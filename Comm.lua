@@ -13,8 +13,10 @@ local Comm = {}
 ns.Comm = Comm
 ns.seen = {}
 
-local highQ, lowQ = {}, {}
+local highQ, lowQ, whisperQ = {}, {}, {}
 local tokens, lastRefill = 8, 0
+local wTokens = 10            -- los susurros fuera de instancias tienen su propio limite (mas holgado)
+local queuedIds = {}          -- registros que ya estan en la cola (no duplicarlos)
 local pushes, pushCount = {}, 0
 local summaryDue, lastSummary = nil, -1000
 local lastReq = {}
@@ -34,11 +36,12 @@ local function canSend()
   return true
 end
 
-function Comm.Send(text, channel, target, low)
+function Comm.Send(text, channel, target, low, rid)
   if #text > 255 then return end
-  local q = low and lowQ or highQ
+  local q = (channel == "WHISPER") and whisperQ or (low and lowQ or highQ)
   if #q > 600 then return end
-  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target }
+  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid }
+  if rid then queuedIds[rid] = true end
 end
 
 -- devuelve "ok", "retry" (bloqueo/limite: reintentar sin descartar) o "fail"
@@ -51,10 +54,29 @@ local function sendOne(m)
   return "fail"                                                -- p. ej. 12 = destinatario desconectado
 end
 
+local function sendWhispers()
+  local sent = 0
+  while wTokens >= 1 and sent < 6 and #whisperQ > 0 do
+    if not canSend() then return end
+    local m = whisperQ[1]
+    local r = sendOne(m)
+    if r == "ok" then
+      table.remove(whisperQ, 1); wTokens = wTokens - 1; sent = sent + 1
+    elseif r == "retry" then
+      wTokens = 0; return
+    else
+      table.remove(whisperQ, 1) -- destinatario desconectado: se descarta
+    end
+  end
+end
+
 function Comm.Pump()
   local t = now()
-  tokens = min(8, tokens + (t - lastRefill) * 1.0)
+  local dt = t - lastRefill
+  tokens = min(8, tokens + dt * 1.0)
+  wTokens = min(10, wTokens + dt * 4.0)
   lastRefill = t
+  sendWhispers()
   Comm.ProcessPushes(t)
   if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
   local sent = 0
@@ -62,11 +84,12 @@ function Comm.Pump()
     local q = (#highQ > 0) and highQ or lowQ
     if #q == 0 or not canSend() then return end
     local m = q[1]
-    if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1)
+    if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
     else
       local r = sendOne(m)
       if r == "ok" then
         table.remove(q, 1)
+        if m.rid then queuedIds[m.rid] = nil end
         tokens = tokens - 1
         sent = sent + 1
       elseif r == "retry" then
@@ -74,7 +97,7 @@ function Comm.Pump()
         return
       else
         m.tries = (m.tries or 0) + 1
-        if m.tries >= 3 then table.remove(q, 1) end
+        if m.tries >= 3 then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end end
         tokens = 0
         return
       end
@@ -87,7 +110,7 @@ end
 ---------------------------------------------------------------------------
 function Comm.BroadcastRecord(id, payload, low)
   local a, s = string.match(id, "^(.+)#(%d+)$")
-  if a then Comm.Send("R;" .. a .. ";" .. s .. ";" .. payload, "GUILD", nil, low) end
+  if a then Comm.Send("R;" .. a .. ";" .. s .. ";" .. payload, "GUILD", nil, low, low and id or nil) end
 end
 
 function Comm.SchedulePushRange(g, a, from, to, minT)
@@ -96,7 +119,7 @@ function Comm.SchedulePushRange(g, a, from, to, minT)
     if pushCount >= 300 then return end
     local id = a .. "#" .. s
     local payload = g.recs[id]
-    if payload and not pushes[id] then
+    if payload and not pushes[id] and not queuedIds[id] then
       local rt = ns.RecTime(payload)
       if rt and rt >= minT then
         pushes[id] = t + 1 + math.random() * 3
@@ -205,20 +228,34 @@ local function onSummary(sender, f)
   local theirs = {}
   for item in string.gmatch(list, "[^,]+") do
     local a, n = string.match(item, "^(.+)=(%d+)$")
-    if a then theirs[a] = tonumber(n) end
+    if a then
+      n = tonumber(n)
+      theirs[a] = n
+      -- nunca reutilizar numeros de registro que otro ya tiene (p. ej. de mis propios personajes)
+      if n > (g.maxSeq[a] or 0) then g.maxSeq[a] = n end
+    end
+  end
+  -- primer resumen recibido: dejar unos segundos para que lleguen mis registros y empezar
+  if not ns.ready and not Comm.readyScheduled then
+    Comm.readyScheduled = true
+    C_Timer.After(6, ns.SetReady)
   end
   local needMine = false
   for a, n in pairs(theirs) do
     if n > (g.contig[a] or 0) then needMine = true end
   end
   local minT = max(day, g.snap and g.snap.day or 0)
+  local pushed = false
   for a, c in pairs(g.contig) do
     if inRange(a, lo, hi) then
       local tn = theirs[a] or 0
-      if c > tn then Comm.SchedulePushRange(g, a, tn + 1, c, minT) end
+      if c > tn then Comm.SchedulePushRange(g, a, tn + 1, c, minT); pushed = true end
     end
   end
   if needMine then Comm.ScheduleSummary(2 + math.random() * 4) end
+  -- si le estoy enviando cosas, al rato le mando mi resumen: asi, si aun le falta
+  -- algo (los envios van por tandas), lo vuelve a pedir sin esperar 10 minutos
+  if pushed then Comm.ScheduleSummary(25 + math.random() * 10) end
 end
 
 local function onRecord(f)
@@ -299,6 +336,8 @@ end
 function Comm.MaybeCreateSnapshot()
   local g = ns.G()
   if not g then return end
+  -- sin la lista de la guild cargada no se sabe quien es oficial: esperar
+  if not next(ns.rosterByName) then return end
   local serverNow = GetServerTime()
   local target = floor(serverNow / C.DAY) * C.DAY - C.SNAP_LAG_DAYS * C.DAY
   local cur = g.snap and g.snap.day or 0
@@ -366,4 +405,4 @@ function Comm.Init()
   C_Timer.NewTicker(0.25, Comm.Pump)
 end
 
-function Comm.QueueSizes() return #highQ, #lowQ, pushCount end
+function Comm.QueueSizes() return #highQ, #lowQ, pushCount, #whisperQ end

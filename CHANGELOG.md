@@ -1,5 +1,16 @@
 # Mascota de Guild
 
+## 1.8.2 (bug fixes)
+- Crash games were never re-sent to players who missed them and were deleted when old data was compacted. Fixed.
+- Sync no longer gets stuck when a player missed records older than the compacted data.
+- Reinstalling the addon (or a new PC) no longer reuses record numbers: your first actions wait until the guild data arrives.
+- Faster catch-up for new players: no duplicate messages in the queue, and the data snapshot is sent by whisper at its own speed.
+- Chips paid at the start of a week (adventure, whim, rescue rewards) no longer skip the 100 starting chips.
+- Crash games in flight and adventure bets are cancelled and refunded when the casino week ends.
+- Challenges always target the player (account), never yourself through another character.
+- Casino: at most one play every 1.2 s (avoids flooding the guild channel).
+- Corrección de errores: sincronización del crash, reinstalaciones, cola de mensajes, inicio de semana y retos.
+
 ## 1.8.1
 - Fixed challenging from the drop-down list ("no encuentro a A-..."). / Arreglado retar desde el desplegable.
 

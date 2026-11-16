@@ -329,14 +329,14 @@ function ns.G()
 end
 
 function ns.RecTime(payload)
-  return tonumber(string.match(payload, "^%a;(%d+)"))
+  return tonumber(string.match(payload, "^%a+;(%d+)"))
 end
 
 function ns.UpdateContig(g, a)
   local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
   local c = g.contig[a] or 0
   if c < base then c = base end
-  while g.recs[a .. "#" .. (c + 1)] do c = c + 1 end
+  while g.recs[a .. "#" .. (c + 1)] or (g.skip and g.skip[a .. "#" .. (c + 1)]) do c = c + 1 end
   g.contig[a] = c
 end
 

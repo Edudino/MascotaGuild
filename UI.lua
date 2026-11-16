@@ -800,7 +800,17 @@ function UI.CreateWindow()
   win.content = content
   makeInput(1); makeInput(2); makeInput(3)
 
-  local scroll = CreateFrame("ScrollFrame", nil, content, "UIPanelScrollFrameTemplate")
+  -- plantilla clasica de desplazamiento; si no existe en este cliente, una sin barra con la rueda del raton
+  local okT, scroll = pcall(CreateFrame, "ScrollFrame", nil, content, "UIPanelScrollFrameTemplate")
+  if not okT or not scroll then
+    scroll = CreateFrame("ScrollFrame", nil, content)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+      local cur = self:GetVerticalScroll() or 0
+      local maxS = max(0, (win.child:GetHeight() or 0) - (self:GetHeight() or 0))
+      self:SetVerticalScroll(max(0, min(maxS, cur - delta * 40)))
+    end)
+  end
   win.scroll = scroll
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(CONTENT_W, 400)
@@ -1488,7 +1498,9 @@ local function updateDR(card)
   card.left:SetText(ns.Short(d.a)); card.right:SetText(ns.Short(d.b))
   card.vs:SetText(d.bet * 2 .. " fichas en juego")
   local n = #d.rolls
-  local seen = drShown[d.id] or 0
+  -- al ver un duelo por primera vez no se repiten las tiradas antiguas
+  if drShown[d.id] == nil then drShown[d.id] = n end
+  local seen = drShown[d.id]
   -- nueva tirada: animarla (para los dos jugadores y para quien mire)
   if n > seen and not drAnim then
     local r = d.rolls[seen + 1]
@@ -1582,13 +1594,13 @@ local function createStage()
   -- selector de juego
   stage.sel = {}
   for i, gdef in ipairs(GAMES) do
-    local b = button(stage, 118, 30, gdef.label, "ghost", function()
+    local b = button(stage, 112, 30, gdef.label, "ghost", function()
       ns.db.ui.game = gdef.key
       showGame()
       UI.RefreshWindow()
     end)
     b.key = gdef.key
-    b:SetPoint("TOPLEFT", stage, "TOPLEFT", (i - 1) * 124, 0)
+    b:SetPoint("TOPLEFT", stage, "TOPLEFT", (i - 1) * 118, 0)
     stage.sel[i] = b
   end
   -- tarjeta del juego

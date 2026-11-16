@@ -32,6 +32,21 @@ do
   check(all and string.find(toc, "SavedVariables: MascotaGuildDB", 1, true), "el .toc lista todos los archivos y los datos guardados")
 end
 
+print("== 0b. Lectura de registros ==")
+do
+  local probe = {}
+  for _, f in ipairs({ "Data.lua", "Core.lua" }) do
+    local chunk = loadfile(arg[1] .. "/" .. f)
+    if setfenv then setfenv(chunk, setmetatable({ UnitFullName = function() end }, { __index = _G })) end
+    chunk("MascotaGuild", probe)
+  end
+  local okAll = true
+  for _, kind in ipairs({ "C", "D", "N", "I", "M", "O", "G", "H", "J", "L", "Z", "U", "CR", "CO" }) do
+    if probe.RecTime(kind .. ";1796000000;x") ~= 1796000000 then okAll = false; print("     falla con " .. kind) end
+  end
+  check(okAll, "se lee la hora de todos los tipos de registro (también los de 2 letras: CR, CO)")
+end
+
 local ana = H.Client("Ana Ruiz", 0)    -- jefa de guild
 local beto = H.Client("Beto Gil", 1)  -- oficial
 local caro = H.Client("Caro Paz", 3)
@@ -613,8 +628,10 @@ check(okV, "pestañas nuevas y casino visual sin errores " .. tostring(errV or "
 
 print("== 31. Crash ==")
 local function crashOnce(cl, cashAt)
+  H.Advance(2) -- el casino no deja jugar más de una vez cada 1,2 s
   local c0 = cl.ns.Chips()
-  local ok = cl.ns.CrashBet(10); cl.ns.Recompute()
+  local ok, why = cl.ns.CrashBet(10); cl.ns.Recompute()
+  if not cl.ns.MyCrash() then print("     no arranca:", ok, why, cl.ns.Chips()) end
   local g = cl.ns.MyCrash()
   if not ok or not g then return nil end
   local info = { cp = g.cp, ct = g.ct, c0 = c0 }
@@ -645,7 +662,9 @@ for i = 1, 30 do
 end
 print("     30 partidas retirándose a los 3 s (x" .. string.format("%.2f", beto.ns.Sim.CrashMult(3) / 100) .. "): " .. wins .. " ganadas, " .. losses .. " explotaron antes")
 check(okAll and wins > 0 and losses > 0, "el crash paga bien al retirarte y te quita la apuesta si explota")
+H.Advance(2)
 local okDup = beto.ns.CrashBet(10); beto.ns.Recompute()
+H.Advance(2)
 local okDup2 = beto.ns.CrashBet(10)
 check(okDup and not okDup2, "solo una partida de crash a la vez")
 H.Advance(70); H.Settle(10)
@@ -660,6 +679,11 @@ for i = 1, 4000 do
 end
 print(string.format("     explota antes de x1.5: %d%%  ·  entre x1.5 y x3: %d%%  ·  después de x3: %d%%", math.floor(low * 100 / n), math.floor(mid * 100 / n), math.floor(high * 100 / n)))
 
+H.Advance(2)
+local okR1 = beto.ns.PlaySlots(5)
+local okR2, errR2 = beto.ns.PlaySlots(5)
+check(okR1 and not okR2, "no se puede jugar más de una vez cada 1,2 s (" .. tostring(errR2) .. ")")
+
 print("== 32. Interfaz: juegos y minimizar ==")
 local okG, errG = pcall(function()
   for _, gk in ipairs({ "slot", "dice", "crash", "dr" }) do
@@ -671,6 +695,41 @@ local okG, errG = pcall(function()
 end)
 check(okG, "las cuatro pantallas de juego y el minimizar funcionan " .. tostring(errG or ""))
 check(beto.env.MascotaGuildDB.ui.mini == nil, "al desplegar se recuerda que está desplegada")
+
+print("== 33. Reinstalar el addon (se pierden los datos guardados) ==")
+quests(caro, 6); caro.ns.Flush(); H.Settle(10)
+local caroSeq = caro.env.MascotaGuildDB.guilds and (function()
+  for _, g in pairs(caro.env.MascotaGuildDB.guilds) do return g.maxSeq[caro.guid] end
+end)()
+H.Logout(caro)
+caro.saved, caro.savedChar = nil, nil -- instalación limpia
+H.Login(caro)
+quests(caro, 3); caro.ns.Flush() -- hace cosas nada más entrar
+H.Settle(300) -- una instalación limpia necesita recibir el snapshot (unos minutos)
+local newSeq
+for _, g in pairs(caro.env.MascotaGuildDB.guilds) do newSeq = g.maxSeq[caro.guid] end
+check(newSeq and caroSeq and newSeq > caroSeq, "no reutiliza números de registro antiguos (" .. tostring(caroSeq) .. " -> " .. tostring(newSeq) .. ")")
+if not allEqual(H.Hashes({ beto, caro, eva })) then
+  local A, B = S(beto), S(caro)
+  for k, v in pairs(A) do
+    local x, y = beto.ns.Serialize(v), caro.ns.Serialize(B[k])
+    if x ~= y and k ~= "t" then print("     difiere:", k, #x, #y, string.sub(x, 1, 160), "|", string.sub(y, 1, 160)) end
+  end
+  local gb, gc
+  for _, g in pairs(beto.env.MascotaGuildDB.guilds) do gb = g end
+  for _, g in pairs(caro.env.MascotaGuildDB.guilds) do gc = g end
+  print("     snap beto/caro:", gb.snap and gb.snap.day, gb.snap and gb.snap.hash, gc.snap and gc.snap.day, gc.snap and gc.snap.hash)
+  for _, cl in ipairs({ beto, caro }) do
+    local g; for _, x in pairs(cl.env.MascotaGuildDB.guilds) do g = x end
+    local n = 0; for id in pairs(g.recs) do if string.find(id, beto.guid, 1, true) then n = n + 1 end end
+    print("     colas", cl.name, cl.ns.Comm.QueueSizes())
+    print("     " .. cl.name .. ": registros de Beto=" .. n .. " contig=" .. tostring(g.contig[beto.guid]) .. " maxSeq=" .. tostring(g.maxSeq[beto.guid]) .. " seqAt=" .. tostring(g.snap and g.snap.seqAt[beto.guid]))
+  end
+end
+check(allEqual(H.Hashes({ beto, caro, eva })), "tras reinstalar, todos siguen viendo la misma mascota")
+local lostQuests = S(beto).cnt.q
+quests(caro, 2); caro.ns.Flush(); H.Settle(10)
+check(S(beto).cnt.q == lostQuests + 2, "lo que hace después llega a los demás")
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

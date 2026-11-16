@@ -53,7 +53,12 @@ function ns.StoreRecord(id, payload, remote)
   if not r then return false end
   local snapDay = g.snap and g.snap.day or 0
   if r.s > (g.maxSeq[r.a] or 0) then g.maxSeq[r.a] = r.s end
-  if r.t < snapDay then return false end
+  if r.t < snapDay then
+    g.skip = g.skip or {}
+    g.skip[id] = true
+    ns.UpdateContig(g, r.a)
+    return false
+  end
   if r.t > GetServerTime() + 900 then return false end
   local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
   if r.s <= base then return false end
@@ -89,6 +94,7 @@ function ns.AccountId()
 end
 
 function ns.EnsureIdentity()
+  if not ns.ready then return end
   local g, me, name, acct = ns.G(), ns.Me(), ns.MyName(), ns.AccountId()
   if not g or not me or not name or not acct then return end
   g.idSent = g.idSent or {}
@@ -155,7 +161,25 @@ function ns.BetAdventure(outcome, amount)
   return true
 end
 
+-- Al entrar, los registros propios esperan unos segundos a que lleguen los
+-- resumenes de los demas: asi, si se perdieron los datos (reinstalar, otro PC),
+-- no se reutilizan numeros de registro que la guild ya tiene.
+local ownQueue = {}
+function ns.SetReady()
+  if ns.ready then return end
+  ns.ready = true
+  ns.EnsureIdentity()
+  local q = ownQueue
+  ownQueue = {}
+  for _, payload in ipairs(q) do ns.AddOwn(payload) end
+  ns.MarkDirty()
+end
+
 function ns.AddOwn(payload)
+  if not ns.ready then
+    if #ownQueue < 200 then ownQueue[#ownQueue + 1] = payload end
+    return true
+  end
   local g = ns.G()
   local me = ns.Me()
   if not g or not me then return false end
@@ -351,7 +375,10 @@ function ns.Chips(a)
   return (S.chips and S.chips[a]) or ns.C.CHIPS_START
 end
 
+local lastPlay = 0
 local function betOk(bet)
+  if GetTime() - lastPlay < 1.2 then return nil, "más despacio..." end
+  lastPlay = GetTime()
   bet = math.floor(tonumber(bet) or 0)
   if bet < 1 or bet > ns.C.MAX_BET then return nil, "apuesta entre 1 y " .. ns.C.MAX_BET end
   if bet > ns.Chips() then return nil, "no tienes tantas fichas (tienes " .. ns.Chips() .. ")" end
@@ -672,7 +699,8 @@ local function startup()
     if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
   end)
   C_Timer.NewTicker(2, function() if dirty then ns.Recompute() end end)
-  C_Timer.After(8 + math.random() * 5, function() ns.Comm.SendSummary() end)
+  C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
+  C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
   C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
   C_Timer.NewTicker(600, function()
     ns.Comm.CleanBuffers()
@@ -739,6 +767,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif event == "PLAYER_REGEN_ENABLED" then
     if ns.UI then ns.UI.SetCombat(false) end
   elseif event == "PLAYER_LOGOUT" then
+    ns.SetReady() -- no perder lo pendiente si se sale nada mas entrar
     ns.Flush()
   end
 end)

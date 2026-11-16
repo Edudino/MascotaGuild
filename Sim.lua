@@ -250,7 +250,7 @@ local function capProgress(S, T, counts, P)
     cap.done = true
     local n = 0
     for a in pairs(cap.by or {}) do
-      S.chips[a] = (S.chips[a] or 0) + C.CAP_CHIPS
+      Sim.Credit(S, a, C.CAP_CHIPS)
       n = n + 1
     end
     if n > 0 then feed(S, T, "Capricho cumplido: " .. n .. (n == 1 and " persona gana " or " personas ganan ") .. C.CAP_CHIPS .. " fichas por ayudar.") end
@@ -382,6 +382,13 @@ feed = function(S, t, x, a, b)
   while #f > 40 do table.remove(f, 1) end
 end
 
+-- abona fichas; si el jugador aun no tiene cartera esta semana, empieza con las iniciales
+local function credit(S, a, n)
+  if S.chips[a] == nil then S.chips[a] = C.CHIPS_START end
+  S.chips[a] = S.chips[a] + n
+end
+Sim.Credit = credit
+
 local function wallet(S, a)
   if not S.chips[a] then S.chips[a] = C.CHIPS_START end
   if S.paid[a] ~= S.day then
@@ -442,12 +449,12 @@ local function endDuel(S, id, T, winner, reason)
   S.duels[id] = nil
   d.state, d.ended, d.winner, d.reason = "end", T, winner, reason
   if winner then
-    S.chips[winner] = (S.chips[winner] or 0) + d.bet * 2
+    credit(S, winner, d.bet * 2)
     local loser = (winner == d.a) and d.b or d.a
     feed(S, T, whoS(winner) .. " gana el deathroll a " .. whoS(loser) .. " y se lleva " .. (d.bet * 2) .. " fichas.", d.a, d.b)
   elseif d.accepted then
-    S.chips[d.a] = (S.chips[d.a] or 0) + d.bet
-    S.chips[d.b] = (S.chips[d.b] or 0) + d.bet
+    credit(S, d.a, d.bet)
+    credit(S, d.b, d.bet)
     feed(S, T, "Deathroll entre " .. whoS(d.a) .. " y " .. whoS(d.b) .. " anulado (nadie tiraba). Fichas devueltas.", d.a, d.b)
   end
   local log = S.duelLog
@@ -466,6 +473,18 @@ local function endSeason(S, T)
   for _, id in ipairs(ids) do
     local d = S.duels[id]
     if d.state == "playing" then endDuel(S, id, T, nil, "season") else S.duels[id] = nil end
+  end
+  local cids = {}
+  for id in pairs(S.crashes or {}) do cids[#cids + 1] = id end
+  table.sort(cids)
+  for _, id in ipairs(cids) do
+    local g = S.crashes[id]
+    S.crashes[id] = nil
+    credit(S, g.a, g.bet)
+  end
+  if S.exp and S.exp.bets then
+    Sim.RefundBets(S, S.exp, T, "fin de la semana del casino")
+    S.exp.bets = nil
   end
   local best, winners = -1, {}
   local list = {}
@@ -531,7 +550,7 @@ local function crashEnd(S, id, T, state, m)
   while #log > 20 do table.remove(log, 1) end
   if state == "cash" then
     g.win = floor(g.bet * m / 100)
-    S.chips[g.a] = (S.chips[g.a] or 0) + g.win
+    credit(S, g.a, g.win)
     feed(S, T, whoS(g.a) .. " se retira en x" .. string.format("%.2f", m / 100) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
   else
     feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en x" .. string.format("%.2f", g.cp / 100) .. ").", g.a)
@@ -585,7 +604,7 @@ local function refundBets(S, x, T, why)
   if not x or not x.bets then return end
   local n = 0
   for a, b in pairs(x.bets) do
-    S.chips[a] = (S.chips[a] or 0) + b.amt
+    credit(S, a, b.amt)
     n = n + 1
   end
   if n > 0 then feed(S, T, "Apuestas de la aventura devueltas (" .. why .. ").") end
@@ -598,7 +617,7 @@ local function payBets(S, x, T, result)
   for a, b in pairs(x.bets) do
     if b.o == result then
       local win = floor(b.amt * b.mult)
-      S.chips[a] = (S.chips[a] or 0) + win
+      credit(S, a, win)
       winners = winners + 1
       total = total + win
     end
@@ -646,7 +665,7 @@ local function resolveAdventure(S, T)
       if x.tier == "peligrosa" then S.cnt.exph = (S.cnt.exph or 0) + 1 end
       txt = "¡" .. pname(S) .. " vuelve de " .. x.dest .. " con " .. loot .. "! Gana " .. xp .. " XP."
       for a in pairs(x.voters) do
-        if x.votes[a] then S.chips[a] = (S.chips[a] or 0) + tier.chips end
+        if x.votes[a] then credit(S, a, tier.chips) end
       end
       txt = txt .. " Quienes votaron sí ganan " .. tier.chips .. " fichas."
     end
@@ -718,7 +737,7 @@ local function rescueProgress(S, T, counts, P)
   end
   local n = 0
   for a in pairs(r.by or {}) do
-    S.chips[a] = (S.chips[a] or 0) + C.RESCUE_CHIPS
+    credit(S, a, C.RESCUE_CHIPS)
     n = n + 1
   end
   S.rescue, S.zeroSince, S.sickAnnounced = nil, nil, nil
@@ -993,9 +1012,10 @@ function Sim.Apply(S, r)
   elseif k == "G" then
     playGame(S, r)
   elseif k == "H" then
-    if S.chips[r.a] >= r.bet then
-      S.duels[r.id] = { id = r.id, a = r.a, b = r.target, bet = r.bet, t = T, state = "pending", rolls = {} }
-      feed(S, T, whoS(r.a) .. " reta a " .. whoS(r.target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, r.target)
+    local target = pkey(S, r.target)
+    if target ~= r.a and S.chips[r.a] >= r.bet then
+      S.duels[r.id] = { id = r.id, a = r.a, b = target, bet = r.bet, t = T, state = "pending", rolls = {} }
+      feed(S, T, whoS(r.a) .. " reta a " .. whoS(target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, target)
     end
   elseif k == "J" then
     local d = S.duels[r.target]

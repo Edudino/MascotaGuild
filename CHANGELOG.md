@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.5.1
+- First automatic release to CurseForge (same features as 1.5.0).
+- Primera versión publicada automáticamente en CurseForge (igual que la 1.5.0).
+
 ## 1.5.0
 - You can no longer challenge yourself to a deathroll (also blocked for every player, not just in the UI).
 - Deathroll challenges and "your turn" now show in the middle of the screen as well as in chat.

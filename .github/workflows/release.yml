@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   tests:
@@ -25,31 +26,33 @@ jobs:
   publicar:
     needs: tests
     runs-on: ubuntu-latest
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: ¿Versión nueva?
         id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=$(grep '^## Version:' MascotaGuild.toc | awk '{print $3}' | tr -d '\r')
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
-            echo "nueva=false" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then echo "etiqueta=true" >> "$GITHUB_OUTPUT"; else echo "etiqueta=false" >> "$GITHUB_OUTPUT"; fi
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "publicada=true" >> "$GITHUB_OUTPUT"
             echo "La v$V ya está publicada: no hago nada."
           else
-            echo "nueva=true" >> "$GITHUB_OUTPUT"
+            echo "publicada=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Crear etiqueta
-        if: steps.ver.outputs.nueva == 'true'
+        if: steps.ver.outputs.etiqueta == 'false'
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git tag "v${{ steps.ver.outputs.version }}"
           git push origin "v${{ steps.ver.outputs.version }}"
-      - name: Empaquetar y subir a CurseForge
-        if: steps.ver.outputs.nueva == 'true'
-        uses: BigWigsMods/packager@v2
+      - name: Lanzar la publicación sobre la etiqueta
+        if: steps.ver.outputs.publicada == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run packager.yml --ref "v${{ steps.ver.outputs.version }}"

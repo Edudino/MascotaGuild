@@ -39,10 +39,13 @@ end
 ---------------------------------------------------------------------------
 -- clientes
 ---------------------------------------------------------------------------
+local nextGuid = 0
 function H.Client(name, rank, rosterName)
-  local cl = { name = name, full = name .. "-Forever", online = false, saved = nil, savedChar = nil, rank = rank or 3, level = 10 }
+  nextGuid = nextGuid + 1
+  local cl = { name = name, full = name .. "-Forever", online = false, saved = nil, savedChar = nil, rank = rank or 3, level = 10,
+    guid = string.format("Player-4184-%08X", 0x1A2B0000 + nextGuid) }
   world.clients[name] = cl
-  table.insert(world.roster, { name = rosterName or cl.full, rank = cl.rank })
+  table.insert(world.roster, { name = rosterName or cl.full, rank = cl.rank, guid = cl.guid })
   return cl
 end
 
@@ -54,11 +57,16 @@ local function makeEnv(cl)
   env.date = os.date
   env.issecretvalue = function() return false end
   env.UnitFullName = function() return cl.name, "Forever" end
+  env.UnitName = function() return cl.name end
+  env.UnitGUID = function() return cl.guid end
   env.GetNormalizedRealmName = function() return "Forever" end
   env.IsInGuild = function() return true end
   env.GetGuildInfo = function() return "Los Pacos", "Rango", 2, "Forever" end
   env.GetNumGuildMembers = function() return #world.roster end
-  env.GetGuildRosterInfo = function(i) local m = world.roster[i]; return m.name, "r", m.rank end
+  env.GetGuildRosterInfo = function(i)
+    local m = world.roster[i]
+    return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", true, 0, "WARRIOR", 0, 0, false, false, 0, m.guid
+  end
   env.C_GuildInfo = { GuildRoster = function() end }
   env.InCombatLockdown = function() return cl.combat or false end
   env.IsInGroup = function() return cl.group ~= nil end

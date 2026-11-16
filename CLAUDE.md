@@ -7,3 +7,4 @@
 - Nunca escribir un archivo con `open(f,'w').write(open(f).read()...)`: lo vacía (así se rompió el .toc en 1.3.2).
 - Solo caracteres Latin-1 en los textos: la fuente de WoW no tiene →, ←, —, ✓ ni emojis.
 - Todo lo que afecte al estado de la mascota tiene que ser determinista (sin pairs() sin ordenar, sin math.random) y usar ns.Rand / ns.Hash.
+- Identidad = GUID del personaje (ns.Me()). Los nombres de Forever llevan espacio ("Nombre Apellido"): nunca identificar por nombre. Los nombres se publican con el registro I y se muestran con ns.Short(guid).

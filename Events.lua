@@ -65,10 +65,31 @@ function ns.StoreRecord(id, payload, remote)
   return true
 end
 
+local function addRaw(g, me, payload)
+  local s = (g.maxSeq[me] or 0) + 1
+  local id = me .. "#" .. s
+  if ns.StoreRecord(id, payload, false) then
+    ns.Comm.BroadcastRecord(id, payload)
+    return true
+  end
+  return false
+end
+
+-- antes que nada, cada personaje publica su nombre (registro I) para que los
+-- demas puedan mostrarlo: la identidad interna es el GUID
+function ns.EnsureIdentity()
+  local g, me, name = ns.G(), ns.Me(), ns.MyName()
+  if not g or not me or not name then return end
+  g.idSent = g.idSent or {}
+  if g.idSent[me] == name then return end
+  if addRaw(g, me, "I;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(name)) then g.idSent[me] = name end
+end
+
 function ns.AddOwn(payload)
   local g = ns.G()
   local me = ns.Me()
   if not g or not me then return false end
+  ns.EnsureIdentity()
   local s = (g.maxSeq[me] or 0) + 1
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then
@@ -319,31 +340,35 @@ end
 
 -- busca a un miembro de la guild por su nombre corto
 -- prioriza el nombre exacto con el que su addon firma (lo que ya ha enviado), luego la lista de la guild
+-- nombre escrito ("Nombre Apellido", o solo el principio si no hay dudas) -> GUID
 function ns.ResolvePlayer(name)
   name = string.lower(ns.Trim(name or ""))
   if name == "" then return nil end
-  local function match(a) return string.lower(a) == name or string.lower(ns.Short(a)) == name end
-  local S, g = ns.S, ns.G()
-  local pools = {}
-  if S then pools[#pools + 1] = S.chips; pools[#pools + 1] = S.contrib end
-  if g then pools[#pools + 1] = g.maxSeq end
-  for _, pool in ipairs(pools) do
-    for a in pairs(pool or {}) do if match(a) then return a end end
+  if string.find(name, "^player%-") then
+    for _, p in ipairs(ns.AddonPlayers(true)) do if string.lower(p.a) == name then return p.a end end
   end
-  for a in pairs(ns.roster) do if match(a) then return a end end
+  local exact, prefix, nPrefix = nil, nil, 0
+  for _, p in ipairs(ns.AddonPlayers(true)) do
+    local n = string.lower(p.name)
+    if n == name then exact = p.a end
+    if string.sub(n, 1, #name) == name then prefix = p.a; nPrefix = nPrefix + 1 end
+  end
+  if exact then return exact end
+  if nPrefix == 1 then return prefix end
   return nil
 end
 
 -- jugadores de la guild que tienen el addon (los conectados primero)
-function ns.AddonPlayers()
+function ns.AddonPlayers(includeMe)
   local me, g, S = ns.Me(), ns.G(), ns.S
   local set = {}
   if g then for a in pairs(g.maxSeq) do set[a] = true end end
   for a in pairs(ns.seen) do set[a] = true end
+  if includeMe and me then set[me] = true end
   local now = GetTime()
   local list = {}
   for a in pairs(set) do
-    if not ns.SamePlayer(a, me) then
+    if (includeMe or a ~= me) and ns.Short(a) ~= "?" then
       local t = ns.seen[a]
       list[#list + 1] = { a = a, name = ns.Short(a), online = (t ~= nil and now - t < 900),
         chips = (S and S.chips and S.chips[a]) or C.CHIPS_START }
@@ -353,13 +378,7 @@ function ns.AddonPlayers()
     if x.online ~= y.online then return x.online end
     return string.lower(x.name) < string.lower(y.name)
   end)
-  -- quitar duplicados del mismo jugador con el reino escrito distinto
-  local out, used = {}, {}
-  for _, p in ipairs(list) do
-    local k = string.lower(p.name)
-    if not used[k] then used[k] = true; out[#out + 1] = p end
-  end
-  return out
+  return list
 end
 
 function ns.Challenge(name, bet)
@@ -532,6 +551,7 @@ local function startup()
   if ns.UI then ns.UI.Create() end
   onZone()
   ns.cdb.zonesInit = true
+  ns.EnsureIdentity()
   ns.Recompute()
 
   C_Timer.NewTicker(C.FLUSH_EVERY, ns.Flush)
@@ -576,6 +596,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif not ns.started then
     return
   elseif event == "PLAYER_GUILD_UPDATE" then
+    ns.EnsureIdentity()
     ns.MarkDirty()
   elseif event == "GUILD_ROSTER_UPDATE" then
     ns.UpdateRoster()

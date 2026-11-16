@@ -64,6 +64,9 @@ function Sim.Parse(id, payload)
     r.target = ns.Unesc(f[3] or "")
     r.bet = floor(tonumber(f[4]) or 0)
     if r.target == "" or ns.SamePlayer(r.target, a) or r.bet < 1 or r.bet > C.MAX_BET then return nil end
+  elseif k == "I" then
+    r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 48)
+    if r.text == "" then return nil end
   elseif k == "Z" then
     r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 80)
     if r.text == "" then return nil end
@@ -89,6 +92,10 @@ end
 -- Ayudantes
 ---------------------------------------------------------------------------
 local function pname(S) return S.name or "La mascota" end
+-- nombre de un jugador segun sus propios registros (determinista)
+local function who(S, a) return (S.names and S.names[a]) or "Alguien" end
+local CUR -- estado que se esta simulando (para whoS)
+local function whoS(a) return who(CUR, a) end
 
 local function album(S, t, k, x)
   local a = S.album
@@ -249,7 +256,7 @@ local function finalizeElection(S, T)
   end
   S.name, S.nameKey, S.padrino = winner.name, winner.key, winner.a
   local txt = "La guild ha elegido el nombre: " .. winner.name
-  if winner.a then txt = txt .. " (propuesto por " .. ns.Short(winner.a) .. ")" end
+  if winner.a then txt = txt .. " (propuesto por " .. whoS(winner.a) .. ")" end
   if reason == "tie" then txt = txt .. ", tras un empate decidido por los dados"
   elseif reason == "default" then txt = "Nadie propuso nombres, así que se llamará " .. winner.name end
   album(S, T, "named", txt .. ".")
@@ -319,7 +326,7 @@ function Sim.Die(S, T, cause, by)
     while #S.deadNames > 3 do table.remove(S.deadNames) end
   end
   local txt = tomb.name .. " " .. (ns.CAUSES[cause] or "ha muerto")
-  if cause == "valiente" and by then txt = txt .. " junto a " .. ns.Short(by) end
+  if cause == "valiente" and by then txt = txt .. " junto a " .. whoS(by) end
   album(S, T, "death", txt .. ". Descanse en paz.")
   Sim.NewGen(S, T)
 end
@@ -370,7 +377,7 @@ local function playGame(S, r)
     end
     res.win = r.bet * mult
     S.chips[r.a] = bal - r.bet + res.win
-    local who = ns.Short(r.a)
+    local who = whoS(r.a)
     local what = (r.game == "dados") and ("los dados (" .. ns.DICE[r.choice].name .. ")") or "la tragaperras"
     if res.win > r.bet then
       feed(S, r.t, who .. " apuesta " .. r.bet .. " a " .. what .. ": " .. res.roll .. ". ¡Gana " .. res.win .. "!", r.a)
@@ -393,11 +400,11 @@ local function endDuel(S, id, T, winner, reason)
   if winner then
     S.chips[winner] = (S.chips[winner] or 0) + d.bet * 2
     local loser = (winner == d.a) and d.b or d.a
-    feed(S, T, ns.Short(winner) .. " gana el deathroll a " .. ns.Short(loser) .. " y se lleva " .. (d.bet * 2) .. " fichas.", d.a, d.b)
+    feed(S, T, whoS(winner) .. " gana el deathroll a " .. whoS(loser) .. " y se lleva " .. (d.bet * 2) .. " fichas.", d.a, d.b)
   elseif d.accepted then
     S.chips[d.a] = (S.chips[d.a] or 0) + d.bet
     S.chips[d.b] = (S.chips[d.b] or 0) + d.bet
-    feed(S, T, "Deathroll entre " .. ns.Short(d.a) .. " y " .. ns.Short(d.b) .. " anulado (nadie tiraba). Fichas devueltas.", d.a, d.b)
+    feed(S, T, "Deathroll entre " .. whoS(d.a) .. " y " .. whoS(d.b) .. " anulado (nadie tiraba). Fichas devueltas.", d.a, d.b)
   end
   local log = S.duelLog
   log[#log + 1] = d
@@ -430,7 +437,7 @@ local function endSeason(S, T)
     S.seasons[#S.seasons + 1] = season
     while #S.seasons > 20 do table.remove(S.seasons, 1) end
     local names = {}
-    for i, a in ipairs(winners) do names[i] = ns.Short(a) end
+    for i, a in ipairs(winners) do names[i] = whoS(a) end
     local txt = "¡Fin de la semana del casino! " .. (#winners > 1 and "Empatan " or "Gana ") .. table.concat(names, " y ") ..
       " con " .. best .. " fichas."
     if S.prize then txt = txt .. " Premio: " .. S.prize .. ". Un oficial se lo entregará." end
@@ -454,7 +461,7 @@ local function checkSeason(S, T)
       if v > best or (v == best and leader and a < leader) then leader, best = a, v end
     end
     if leader then
-      album(S, warnAt, "season_last", "¡Último día del casino! Va ganando " .. ns.Short(leader) .. " con " .. best .. " fichas." ..
+      album(S, warnAt, "season_last", "¡Último día del casino! Va ganando " .. whoS(leader) .. " con " .. best .. " fichas." ..
         (S.prize and (" Premio: " .. S.prize .. ".") or ""))
     end
   end
@@ -495,7 +502,7 @@ local function resolveAdventure(S, T)
     entry.result = "muerta"
     S.expLog[#S.expLog + 1] = entry
     album(S, T, "exp_back", pname(S) .. " no ha vuelto de " .. x.dest .. "...")
-    feed(S, T, pname(S) .. " no volvió de " .. x.dest .. ". La envió " .. ns.Short(x.a) .. ".", x.a)
+    feed(S, T, pname(S) .. " no volvió de " .. x.dest .. ". La envió " .. whoS(x.a) .. ".", x.a)
     Sim.Die(S, T, "aventura", x.a)
   else
     local xp, txt
@@ -664,8 +671,9 @@ end
 function Sim.Apply(S, r)
   local T = r.t
   S.consumed = (S.consumed or 0) + 1
-  wallet(S, r.a)
   local k = r.k
+  if k == "I" then S.names[r.a] = r.text; return end
+  wallet(S, r.a)
   if k == "C" then
     local used = S.pets[r.a] or 0
     local p = r.p
@@ -738,7 +746,7 @@ function Sim.Apply(S, r)
     if ns.IsOfficer(r.a) then
       local e = S.elec
       if e and not e.done then e.vetoed[r.key] = true else S.bankVetoed[r.key] = true end
-      album(S, T, "veto", ns.Short(r.a) .. " ha vetado el nombre " .. r.name .. ".")
+      album(S, T, "veto", whoS(r.a) .. " ha vetado el nombre " .. r.name .. ".")
     end
   elseif k == "E" then
     local epi = S.epi
@@ -776,7 +784,7 @@ function Sim.Apply(S, r)
       local dest = tier.dest[roll("dest" .. r.id, #tier.dest)]
       S.exp = { id = r.id, a = r.a, t = T, tier = r.tier, dest = dest, state = "vote",
         yes = 1, no = 0, voters = { [r.a] = true }, votes = { [r.a] = true } }
-      album(S, T, "exp_vote", ns.Short(r.a) .. " propone mandar a " .. pname(S) .. " a " .. dest ..
+      album(S, T, "exp_vote", whoS(r.a) .. " propone mandar a " .. pname(S) .. " a " .. dest ..
         " (aventura " .. tier.name .. "). ¡Votad en 3 min!")
     end
   elseif k == "B" then
@@ -791,7 +799,7 @@ function Sim.Apply(S, r)
   elseif k == "H" then
     if S.chips[r.a] >= r.bet then
       S.duels[r.id] = { id = r.id, a = r.a, b = r.target, bet = r.bet, t = T, state = "pending", rolls = {} }
-      feed(S, T, ns.Short(r.a) .. " reta a " .. ns.Short(r.target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, r.target)
+      feed(S, T, whoS(r.a) .. " reta a " .. whoS(r.target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, r.target)
     end
   elseif k == "J" then
     local d = S.duels[r.target]
@@ -818,7 +826,7 @@ function Sim.Apply(S, r)
   elseif k == "Z" then
     if ns.IsOfficer(r.a) then
       S.prize = r.text
-      album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. ns.Short(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
+      album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. whoS(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
     end
   elseif k == "U" then
     if ns.IsOfficer(r.a) then
@@ -859,6 +867,7 @@ function Sim.Upgrade(S)
   S.expLog = S.expLog or {}
   S.seasons = S.seasons or {}
   S.carryLast = S.carryLast or {}
+  S.names = S.names or {}
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end
@@ -880,6 +889,7 @@ end
 -- recs: lista ordenada con Sim.Less, todos con t >= S.t (o casi)
 function Sim.Run(S, recs, untilT)
   Sim.Upgrade(S)
+  CUR = S
   for _, r in ipairs(recs) do
     if r.t > S.t then stepTo(S, r.t) end
     Sim.Apply(S, r)

@@ -218,58 +218,78 @@ end
 ---------------------------------------------------------------------------
 -- Identidad del jugador y de la guild
 ---------------------------------------------------------------------------
+-- Cada jugador se identifica por su GUID (unico e invariable). Los nombres de
+-- Forever llevan espacios y el reino puede venir escrito de varias formas, asi
+-- que el nombre solo se usa para mostrarlo.
 function ns.Me()
   if ns._me then return ns._me end
-  local name, realm = UnitFullName("player")
-  if not name or name == "" then return nil end
-  if not realm or realm == "" then realm = GetNormalizedRealmName and GetNormalizedRealmName() end
-  if realm and realm ~= "" then ns._me = name .. "-" .. realm else ns._me = name end
-  return ns._me
+  local guid = UnitGUID and UnitGUID("player")
+  if type(guid) ~= "string" or guid == "" then return nil end
+  ns._me = guid
+  return guid
 end
 
-function ns.NormSender(sender)
-  if type(sender) ~= "string" or sender == "" then return nil end
-  if string.find(sender, "-", 1, true) then return sender end
-  local realm = GetNormalizedRealmName and GetNormalizedRealmName()
-  if realm and realm ~= "" then return sender .. "-" .. realm end
-  return sender
+-- nombre del personaje sin reino ("Nombre Apellido")
+function ns.MyName()
+  local name = UnitName("player")
+  if type(name) ~= "string" or name == "" then return nil end
+  return name
 end
 
-function ns.Short(author)
-  if not author then return "?" end
-  return string.match(author, "^([^%-]+)") or author
+-- quita el reino de un nombre "Nombre Apellido-Reino"
+function ns.StripRealm(name)
+  if type(name) ~= "string" then return nil end
+  return (string.gsub(name, "%-[^%-]*$", ""))
 end
 
--- mismo jugador aunque el reino venga escrito distinto (Forever no tiene reinos)
+ns.names = {} -- GUID -> nombre (de la lista de la guild y de los resumenes)
+
+function ns.Short(a)
+  if not a then return "?" end
+  local S = ns.S
+  local n = (S and S.names and S.names[a]) or ns.names[a]
+  if n then return n end
+  if string.find(a, "^Player%-") then return "?" end
+  return ns.StripRealm(a) or a
+end
+
 function ns.SamePlayer(a, b)
-  if not a or not b then return false end
-  if a == b then return true end
-  return string.lower(ns.Short(a)) == string.lower(ns.Short(b))
+  return a ~= nil and a == b
 end
 
 function ns.GuildKey()
   if not IsInGuild() then return nil end
   local name, _, _, realm = GetGuildInfo("player")
   if not name or name == "" then return nil end
-  return name .. "@" .. (realm or "")
+  return name .. "@" .. (realm or "") .. "|v2"
 end
 
-ns.roster = {}
+ns.roster, ns.rosterByName = {}, {}
 function ns.UpdateRoster()
-  if not IsInGuild() then ns.roster = {}; return end
-  local t = {}
+  if not IsInGuild() then ns.roster, ns.rosterByName = {}, {}; return end
+  local byGuid, byName = {}, {}
   local n = GetNumGuildMembers() or 0
   for i = 1, n do
-    local name, _, rankIndex = GetGuildRosterInfo(i)
-    local a = ns.NormSender(name)
-    if a then t[a] = rankIndex end
+    local info = { GetGuildRosterInfo(i) }
+    local name, rankIndex, guid = ns.StripRealm(info[1]), info[3], info[17]
+    if name and rankIndex then
+      byName[string.lower(name)] = rankIndex
+      if type(guid) == "string" and guid ~= "" then
+        byGuid[guid] = rankIndex
+        ns.names[guid] = ns.names[guid] or name
+      end
+    end
   end
-  ns.roster = t
+  ns.roster, ns.rosterByName = byGuid, byName
 end
 
 -- rango 0 = jefe de guild, 1 = oficial
-function ns.IsOfficer(author)
-  local r = ns.roster[author]
+function ns.IsOfficer(a)
+  local r = ns.roster[a]
+  if r == nil then
+    local n = ns.Short(a)
+    if n and n ~= "?" then r = ns.rosterByName[string.lower(n)] end
+  end
   return r ~= nil and r <= 1
 end
 

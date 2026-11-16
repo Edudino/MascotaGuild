@@ -2,7 +2,7 @@
 --
 -- Mensajes (separados por ';', maximo 255 bytes):
 --   R;autor;seq;payload               un registro (aportacion, voto, etc.)
---   S;proto;ver;dia;n;hash;lo;hi;lista resumen: que registros tengo de cada autor
+--   S;proto;ver;dia;n;hash;guid;nombre;lo;hi;lista   resumen: quien soy y que registros tengo
 --   Q;dia                              (susurro) pide mi snapshot
 --   P;dia;i;n;hash;trozo               (susurro) trozo de snapshot
 local ADDON, ns = ...
@@ -138,7 +138,8 @@ function Comm.SendSummary()
   lastSummary = now()
   local snap = g.snap
   local head = table.concat({ "S", ns.Num(ns.PROTO), ns.VERSION,
-    ns.Num(snap and snap.day or 0), ns.Num(snap and snap.count or 0), ns.Num(snap and snap.hash or 0) }, ";")
+    ns.Num(snap and snap.day or 0), ns.Num(snap and snap.count or 0), ns.Num(snap and snap.hash or 0),
+    ns.Me() or "", ns.Esc(ns.Utf8Trunc(ns.MyName() or "", 40)) }, ";")
   local authors = {}
   for a, c in pairs(g.contig) do if c > 0 then authors[#authors + 1] = a end end
   table.sort(authors)
@@ -146,7 +147,7 @@ function Comm.SendSummary()
   local chunks, cur, curLen = {}, {}, 0
   for _, a in ipairs(authors) do
     local item = a .. "=" .. ns.Num(g.contig[a])
-    if curLen + #item + 1 > budget - 90 and #cur > 0 then
+    if curLen + #item + 1 > budget - 55 and #cur > 0 then
       chunks[#chunks + 1] = cur
       cur, curLen = {}, 0
     end
@@ -180,18 +181,22 @@ function Comm.CompareSnap(day, count, hash, my)
 end
 
 local function onSummary(sender, f)
+  local guid, name = f[7], ns.Unesc(f[8] or "")
+  if guid == nil or guid == "" or guid == ns.Me() then return end
+  ns.seen[guid] = GetTime()
+  if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
   if proto ~= ns.PROTO or f[3] ~= ns.VERSION then
     if not warnedVersion then
       warnedVersion = true
-      ns.Print(ns.Short(sender) .. " usa otra versión del addon (" .. tostring(f[3]) .. "). Tú tienes la " .. ns.VERSION .. ". Actualizad todos a la misma.")
+      ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. " usa otra versión del addon (" .. tostring(f[3]) .. "). Tú tienes la " .. ns.VERSION .. ". Actualizad todos a la misma.")
     end
     if proto ~= ns.PROTO then return end
   end
   local g = ns.G()
   if not g then return end
   local day, count, hash = tonumber(f[4]) or 0, tonumber(f[5]) or 0, tonumber(f[6]) or 0
-  local lo, hi, list = f[7] or "", f[8] or "", f[9] or ""
+  local lo, hi, list = f[9] or "", f[10] or "", f[11] or ""
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day)
@@ -269,7 +274,7 @@ function Comm.AdoptSnapshot(str, hash, sender)
     if s > (g.maxSeq[a] or 0) then g.maxSeq[a] = s end
   end
   for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
-  if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. ns.Short(sender)) end
+  if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. (ns.StripRealm(sender) or "?")) end
   ns.MarkDirty()
   Comm.ScheduleSummary(3)
   return true
@@ -334,14 +339,13 @@ end
 ---------------------------------------------------------------------------
 function Comm.OnMessage(text, channel, sender)
   if isSecret(text) or isSecret(sender) or isSecret(channel) then return end
-  sender = ns.NormSender(sender)
-  if not sender or sender == ns.Me() then return end
-  ns.seen[sender] = GetTime() -- tiene el addon y esta conectado
+  -- sender se usa tal cual solo para contestar por susurro; la identidad va dentro del mensaje
+  if type(sender) ~= "string" or sender == "" then return end
   local kind = string.sub(text, 1, 1)
   if kind == "R" then
     onRecord(ns.Split(text, ";", 4))
   elseif kind == "S" then
-    onSummary(sender, ns.Split(text, ";", 9))
+    onSummary(sender, ns.Split(text, ";", 11))
   elseif kind == "Q" then
     onQuery(sender, ns.Split(text, ";"))
   elseif kind == "P" then

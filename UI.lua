@@ -457,6 +457,7 @@ local ROW_H = 24
 local CONTENT_W = 590 -- se recalcula al cambiar el tamano de la ventana
 local MIN_W, MIN_H, MAX_W, MAX_H = 660, 420, 1400, 1000
 local rows, inputs = {}, {}
+UI._rows = rows
 UI._inputs = inputs
 
 local function getRow(i)

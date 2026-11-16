@@ -11,7 +11,7 @@ local HELP = {
   "|cffffcc00/mascota aventura facil|media|peligrosa|r - propone mandarla de aventura",
   "|cffffcc00/mascota si|r / |cffffcc00no|r - vota la aventura propuesta",
   "|cffffcc00/mascota dados <apuesta> alto|bajo|siete|r · |cffffcc00/mascota tragaperras <apuesta>|r",
-  "|cffffcc00/mascota reto <jugador> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
+  "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
   "|cffffcc00/mascota fichas|r - tus fichas",
   "|cffffcc00/mascota estado|r - resumen en el chat",
   "|cffffcc00/mascota mostrar|r - muestra u oculta el marco pequeño",
@@ -82,7 +82,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local ok, err = ns.PlaySlots(string.match(rest or "", "^(%d+)"))
     if not ok and err then ns.Print(err) end
   elseif cmd == "reto" then
-    local who, bet = string.match(rest or "", "^(%S+)%s+(%d+)")
+    local who, bet = string.match(rest or "", "^(.-)%s+(%d+)%s*$") -- el nombre puede llevar espacios
     local ok, res = ns.Challenge(who, bet)
     if ok then ns.Print("Has retado a " .. ns.Short(res) .. " por " .. bet .. " fichas.") else ns.Print(res) end
   elseif cmd == "aceptar" then
@@ -124,11 +124,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local n = 0
     if g then for _ in pairs(g.recs) do n = n + 1 end end
     local h, l, p = ns.Comm.QueueSizes()
-    ns.Print("debug " .. (ns.debug and "on" or "off") .. " · v" .. ns.VERSION .. " · yo: " .. tostring(ns.Me()) .. " · registros: " .. n ..
+    ns.Print("debug " .. (ns.debug and "on" or "off") .. " · v" .. ns.VERSION .. " · yo: " .. tostring(ns.MyName()) .. " (" .. tostring(ns.Me()) .. ") · registros: " .. n ..
       " · snapshot día: " .. tostring(g and g.snap and g.snap.day or 0) .. " · cola: " .. h .. "/" .. l .. "/" .. p)
     if ns.S then
       for _, d in pairs(ns.S.duels) do
-        ns.Print("duelo: " .. d.a .. " -> " .. d.b .. " · " .. d.bet .. " fichas · " .. d.state ..
+        ns.Print("duelo: " .. ns.Short(d.a) .. " -> " .. ns.Short(d.b) .. " · " .. d.bet .. " fichas · " .. d.state ..
           (d.turn and (" · turno " .. d.turn) or ""))
       end
     end

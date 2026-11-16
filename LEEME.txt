@@ -1,0 +1,106 @@
+MASCOTA DE GUILD 1.5.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
+==========================================================================
+
+INSTALACIÓN
+1. Descomprime el zip. Tiene que quedar así:
+   World of Warcraft\_forever_\Interface\AddOns\MascotaGuild\MascotaGuild.toc
+   (la carpeta del juego de Forever puede llamarse algo distinto; es la que
+   tiene su propia carpeta Interface\AddOns)
+2. En la pantalla de personajes, botón "AddOns": activa "Mascota de Guild".
+3. TODOS los de la guild tienen que instalarlo, y con la misma versión.
+
+Si sale como "desactualizado" tras un parche, marca "Cargar AddOns desactualizados"
+o cambia el número de la línea "## Interface:" del .toc. Para ver el número
+correcto, escribe en el juego:  /dump (select(4, GetBuildInfo()))
+
+CÓMO FUNCIONA
+- La mascota es común a toda la guild. Crece con lo que hacéis jugando:
+  misiones, niveles, pesca, lugares nuevos, jefes y jugar en grupo con la guild.
+- Fases: Huevo -> Cría -> Joven -> Adulta (exploradora, guerrera, pescadora o
+  espectral, según lo que más haga la guild) -> Legendaria.
+- Tiene hambre, felicidad y ganas de aventura. Si nadie la alimenta:
+  enferma (12 h con hambre a 0) -> agoniza (24 h) -> misión de rescate de 12 h.
+  Si no se completa, MUERE: funeral, epitafio votado, lápida en el cementerio
+  y un huevo nuevo desde cero.
+- En la práctica, si la guild pasa unos 2 días sin jugar, muere.
+- Nombres: en cuanto alguien sugiere el primer nombre se abre una votación de
+  10 MINUTOS. Durante esos 10 minutos se pueden proponer más nombres (2 por
+  persona) y votar (3 votos por persona). Los oficiales pueden vetar.
+  Si había nombres guardados en el banco, la votación empieza nada más nacer el
+  huevo. Si nadie propone nada en 48 h, se elige un nombre al azar.
+  Con la mascota ya nombrada, puedes dejar nombres en el banco para la próxima.
+- Caprichos dos veces al día, cosméticos desbloqueables (votados por la guild),
+  cumplemeses con XP doble y modo valiente (llevarla a una mazmorra: XP doble,
+  pero un 10 % de que muera si mueres dentro). Cada jugador puede llevársela
+  como máximo 1 hora, y solo una vez cada 4 horas.
+
+AVENTURAS (pestaña Aventuras)
+- Cualquiera propone mandarla de aventura: fácil (30 min), media (1 h) o
+  peligrosa (2 h). Los conectados votan sí/no durante 3 minutos. Hacen falta
+  al menos 2 "sí" (contando a quien propone) y más sí que no.
+- Al volver: bien (XP + botín de broma), herida (media XP, hambre y tristeza)
+  o NO VUELVE (muere, con lápida "no volvió de una aventura").
+- Riesgo de muerte: fácil ~3 %, media ~9 %, peligrosa ~20 %. Baja cuanto más
+  mayor es y sube si tiene hambre o está triste.
+- Si vuelve bien, quienes votaron sí ganan fichas.
+
+CASINO (pestaña Casino) · fichas virtuales, no oro
+- Empiezas con 100 fichas, +20 cada día que juegas y +1 por cada 5 XP que
+  das a la mascota.
+- Dados (2d6): alto o bajo pagan x2, siete exacto paga x5.
+- Tragaperras: tres iguales pagan de x8 a x50; dos iguales recuperas la apuesta.
+  (La banca se queda alrededor de un 9 %.)
+- Deathroll: eliges a quién retar en el desplegable (salen los que tienen el
+  addon; los conectados en verde y arriba) y retas por X fichas; al aceptar se reservan las de los
+  dos. Tiráis por turnos de 1-1000 hacia abajo; quien saque 1 pierde.
+  Si nadie tira en 10 minutos se anula y se devuelven.
+- PREMIO SEMANAL: un oficial pone el premio (/mascota premio 500 de oro, o
+  desde la pestaña Casino). Gana quien tenga más fichas cuando acaba la semana
+  (domingo a medianoche, hora de España; en verano a la 1:00 del lunes).
+  El último día sale un aviso con quién va ganando. Al cerrar, todos ven al
+  ganador, las fichas de todos vuelven a 100 y empieza otra semana.
+- El addon no puede dar oro ni objetos: el premio lo entrega un oficial a mano
+  (correo o comercio) y luego lo marca con /mascota entregado o con el botón
+  "Entregado" en la pestaña Casino.
+
+COMANDOS
+/mascota                 abre la ventana (Estado, Ranking, Votaciones,
+                         Cosméticos, Cementerio, Álbum)
+/mascota nombre X        propone un nombre
+/mascota votar X         vota un nombre
+/mascota epitafio frase  propone epitafio cuando hay funeral
+/mascota acariciar       mimos (también con clic en la mascota)
+/mascota llevar | soltar modo valiente
+/mascota aventura facil|media|peligrosa   propone una aventura
+/mascota si | no         vota la aventura
+/mascota dados 20 alto   (alto, bajo o siete)
+/mascota tragaperras 20
+/mascota reto Nombre 50  · /mascota aceptar · /mascota tirar
+/mascota fichas
+/mascota estado          resumen en el chat
+/mascota mostrar         muestra/oculta el marco pequeño
+/mascota sync            fuerza la sincronización
+Oficiales: /mascota vetar X  ·  /mascota frase texto (frases propias de la mascota)
+
+En el marco pequeño: clic = acariciar, clic derecho = ventana, arrastrar = mover,
+Ctrl + rueda del ratón = más grande o más pequeña.
+En la ventana: arrastra la esquina de abajo a la derecha para estirarla, y usa
+A- / A+ (arriba) para agrandar o encoger todo, letra incluida.
+/mascota tamaño ventana 120 · /mascota tamaño mascota 80 · /mascota reset
+
+NOTAS TÉCNICAS
+- No hay servidor: cada addon guarda lo que aporta su personaje y lo comparte
+  por el canal de la guild. Todos calculan la mascota igual con la hora del
+  servidor, así que da igual quién esté conectado.
+- La información solo pasa entre jugadores conectados a la vez. Si alguien
+  juega solo de madrugada, los demás reciben sus datos la próxima vez que
+  coincida con alguien que los tenga.
+- No envía nada en combate ni durante los bloqueos de mensajes de addons;
+  lo envía después.
+- Blizzard está probando que las cuentas de prueba (trial) y veteranas no puedan
+  enviar mensajes de addon. Si se aplica, esos jugadores verán la mascota pero
+  lo que hagan no contará.
+- El azar (dados, aventuras, deathroll) se calcula igual en todos los clientes a
+  partir de cada jugada, así que nadie puede "tirar otra vez" sin que se vea.
+  Es para divertirse: alguien que modifique el addon podría hacer trampas.
+- Los datos de hace más de 2 días se compactan para que no crezcan sin fin.

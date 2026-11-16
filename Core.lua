@@ -1,0 +1,326 @@
+-- Mascota de Guild - utilidades y base de datos
+local ADDON, ns = ...
+local floor = math.floor
+
+function ns.Print(msg)
+  if DEFAULT_CHAT_FRAME then
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00[Mascota]|r " .. tostring(msg))
+  end
+end
+
+-- hash determinista (igual en todos los clientes)
+function ns.Hash(s)
+  local h = 5381
+  for i = 1, #s do
+    h = (h * 33 + string.byte(s, i)) % 2147483647
+  end
+  return h
+end
+
+-- mezclador no lineal (multiplicacion modular exacta en doubles de 53 bits)
+local P = 2147483647
+local function mulmod(a, b)
+  local ahi, alo = floor(a / 65536), a % 65536
+  return ((ahi * b) % P * 65536 + alo * b) % P
+end
+local function mix(x)
+  x = mulmod(x % P + 1, 48271)
+  x = mulmod(x, x)
+  x = (x + 1013904223) % P
+  x = mulmod(x, 16807)
+  x = mulmod(x + 7, x + 7)
+  return x
+end
+-- numero "aleatorio" determinista entre 1 y n; i = numero de la tirada para la misma semilla
+function ns.Rand(seed, n, i)
+  local x = ns.Hash(seed)
+  for _ = 1, (i or 1) do x = mix(x) end
+  return x % n + 1
+end
+
+function ns.R3(x) return floor(x * 1000 + 0.5) / 1000 end
+
+-- numero -> texto estable (enteros sin decimales, resto con 3)
+function ns.Num(n)
+  if n == floor(n) then return string.format("%d", n) end
+  return string.format("%.3f", n)
+end
+
+function ns.Split(s, sep, maxParts)
+  local t, start = {}, 1
+  while true do
+    if maxParts and #t == maxParts - 1 then t[#t + 1] = string.sub(s, start); break end
+    local i = string.find(s, sep, start, true)
+    if not i then t[#t + 1] = string.sub(s, start); break end
+    t[#t + 1] = string.sub(s, start, i - 1)
+    start = i + 1
+  end
+  return t
+end
+
+-- escapado para campos de texto en los mensajes (conserva UTF-8)
+function ns.Esc(s)
+  return (string.gsub(s, "[%%;|,=\r\n]", function(c) return string.format("%%%02X", string.byte(c)) end))
+end
+function ns.Unesc(s)
+  return (string.gsub(s, "%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+-- escapado total (solo ASCII) para la serializacion de snapshots
+local function escAll(s)
+  return (string.gsub(s, "[^%w_%.%- ]", function(c) return string.format("%%%02X", string.byte(c)) end))
+end
+
+function ns.Utf8Len(s)
+  local _, n = string.gsub(s, "[^\128-\191]", "")
+  return n
+end
+
+function ns.Utf8Trunc(s, maxBytes)
+  if #s <= maxBytes then return s end
+  local cut = maxBytes
+  while cut > 0 do
+    local b = string.byte(s, cut + 1)
+    if not b or b < 128 or b >= 192 then break end
+    cut = cut - 1
+  end
+  return string.sub(s, 1, cut)
+end
+
+local function trim(s)
+  s = string.gsub(s, "^%s+", "")
+  s = string.gsub(s, "%s+$", "")
+  return s
+end
+ns.Trim = trim
+
+-- valida y normaliza un nombre de mascota. Devuelve nombreBonito, clave  o  nil, error
+function ns.NormalizeName(raw)
+  if type(raw) ~= "string" then return nil, "nombre vacío" end
+  local s = trim(raw)
+  local i, n, len = 1, #s, 0
+  local keyParts, dispParts = {}, {}
+  while i <= n do
+    local b = string.byte(s, i)
+    if (b >= 65 and b <= 90) or (b >= 97 and b <= 122) then
+      local ch = string.sub(s, i, i)
+      keyParts[#keyParts + 1] = string.lower(ch)
+      dispParts[#dispParts + 1] = (len == 0) and string.upper(ch) or string.lower(ch)
+      i = i + 1
+    elseif b == 195 then
+      local b2 = string.byte(s, i + 1)
+      if not b2 or b2 < 128 or b2 > 191 or b2 == 151 or b2 == 183 then
+        return nil, "solo se permiten letras"
+      end
+      local low = (b2 >= 128 and b2 <= 158) and b2 + 32 or b2
+      local up = (b2 >= 160 and b2 <= 190) and b2 - 32 or b2
+      keyParts[#keyParts + 1] = string.char(195, low)
+      dispParts[#dispParts + 1] = string.char(195, (len == 0) and up or low)
+      i = i + 2
+    else
+      return nil, "solo se permiten letras (sin espacios, números ni símbolos)"
+    end
+    len = len + 1
+  end
+  if len < 2 or len > 16 then return nil, "el nombre debe tener entre 2 y 16 letras" end
+  return table.concat(dispParts), table.concat(keyParts)
+end
+
+function ns.SanitizeText(raw, maxBytes)
+  local s = tostring(raw or "")
+  s = string.gsub(s, "[%c|]", "")
+  s = trim(s)
+  return ns.Utf8Trunc(s, maxBytes or 80)
+end
+
+function ns.DeepCopy(v)
+  if type(v) ~= "table" then return v end
+  local t = {}
+  for k, x in pairs(v) do t[k] = ns.DeepCopy(x) end
+  return t
+end
+
+---------------------------------------------------------------------------
+-- Serializador determinista (claves ordenadas). Sin loadstring: seguro.
+---------------------------------------------------------------------------
+local function keyLess(a, b)
+  local ta, tb = type(a), type(b)
+  if ta ~= tb then return ta < tb end
+  return a < b
+end
+
+local function ser(v, out)
+  local tv = type(v)
+  if tv == "number" then
+    out[#out + 1] = "n" .. ns.Num(v) .. ";"
+  elseif tv == "string" then
+    out[#out + 1] = "s" .. escAll(v) .. ";"
+  elseif tv == "boolean" then
+    out[#out + 1] = v and "T" or "F"
+  elseif tv == "table" then
+    out[#out + 1] = "{"
+    local keys = {}
+    for k in pairs(v) do
+      local tk = type(k)
+      if tk == "string" or tk == "number" then keys[#keys + 1] = k end
+    end
+    table.sort(keys, keyLess)
+    for _, k in ipairs(keys) do
+      local x = v[k]
+      local tx = type(x)
+      if tx == "number" or tx == "string" or tx == "boolean" or tx == "table" then
+        ser(k, out); ser(x, out)
+      end
+    end
+    out[#out + 1] = "}"
+  end
+end
+
+local function deser(s, i, depth)
+  if depth > 40 then error("demasiado profundo") end
+  local c = string.sub(s, i, i)
+  if c == "n" then
+    local j = string.find(s, ";", i, true)
+    local v = tonumber(string.sub(s, i + 1, j - 1))
+    if v == nil then error("numero") end
+    return v, j + 1
+  elseif c == "s" then
+    local j = string.find(s, ";", i, true)
+    return ns.Unesc(string.sub(s, i + 1, j - 1)), j + 1
+  elseif c == "T" then return true, i + 1
+  elseif c == "F" then return false, i + 1
+  elseif c == "{" then
+    local t = {}
+    i = i + 1
+    while string.sub(s, i, i) ~= "}" do
+      local k, v
+      k, i = deser(s, i, depth + 1)
+      v, i = deser(s, i, depth + 1)
+      if type(k) ~= "string" and type(k) ~= "number" then error("clave") end
+      t[k] = v
+    end
+    return t, i + 1
+  end
+  error("token")
+end
+
+function ns.Serialize(v)
+  local out = {}
+  ser(v, out)
+  return table.concat(out)
+end
+
+function ns.Deserialize(s)
+  local ok, v = pcall(deser, s, 1, 0)
+  if ok then return v end
+  return nil
+end
+
+---------------------------------------------------------------------------
+-- Identidad del jugador y de la guild
+---------------------------------------------------------------------------
+function ns.Me()
+  if ns._me then return ns._me end
+  local name, realm = UnitFullName("player")
+  if not name or name == "" then return nil end
+  if not realm or realm == "" then realm = GetNormalizedRealmName and GetNormalizedRealmName() end
+  if realm and realm ~= "" then ns._me = name .. "-" .. realm else ns._me = name end
+  return ns._me
+end
+
+function ns.NormSender(sender)
+  if type(sender) ~= "string" or sender == "" then return nil end
+  if string.find(sender, "-", 1, true) then return sender end
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+  if realm and realm ~= "" then return sender .. "-" .. realm end
+  return sender
+end
+
+function ns.Short(author)
+  if not author then return "?" end
+  return string.match(author, "^([^%-]+)") or author
+end
+
+-- mismo jugador aunque el reino venga escrito distinto (Forever no tiene reinos)
+function ns.SamePlayer(a, b)
+  if not a or not b then return false end
+  if a == b then return true end
+  return string.lower(ns.Short(a)) == string.lower(ns.Short(b))
+end
+
+function ns.GuildKey()
+  if not IsInGuild() then return nil end
+  local name, _, _, realm = GetGuildInfo("player")
+  if not name or name == "" then return nil end
+  return name .. "@" .. (realm or "")
+end
+
+ns.roster = {}
+function ns.UpdateRoster()
+  if not IsInGuild() then ns.roster = {}; return end
+  local t = {}
+  local n = GetNumGuildMembers() or 0
+  for i = 1, n do
+    local name, _, rankIndex = GetGuildRosterInfo(i)
+    local a = ns.NormSender(name)
+    if a then t[a] = rankIndex end
+  end
+  ns.roster = t
+end
+
+-- rango 0 = jefe de guild, 1 = oficial
+function ns.IsOfficer(author)
+  local r = ns.roster[author]
+  return r ~= nil and r <= 1
+end
+
+---------------------------------------------------------------------------
+-- Base de datos
+---------------------------------------------------------------------------
+function ns.InitDB()
+  MascotaGuildDB = MascotaGuildDB or {}
+  local db = MascotaGuildDB
+  db.guilds = db.guilds or {}
+  db.ui = db.ui or {}
+  MascotaGuildCharDB = MascotaGuildCharDB or {}
+  MascotaGuildCharDB.zones = MascotaGuildCharDB.zones or {}
+  ns.db, ns.cdb = db, MascotaGuildCharDB
+end
+
+-- datos de la guild actual
+function ns.G()
+  if not ns.db then return nil end
+  local key = ns.GuildKey()
+  if not key then return nil end
+  local g = ns.db.guilds[key]
+  if not g then
+    g = { recs = {}, maxSeq = {}, contig = {}, snap = nil, lastSeen = 0 }
+    ns.db.guilds[key] = g
+  end
+  if key ~= ns._lastGuildKey then
+    ns._lastGuildKey = key
+    ns.parseCache = {}
+  end
+  return g, key
+end
+
+function ns.RecTime(payload)
+  return tonumber(string.match(payload, "^%a;(%d+)"))
+end
+
+function ns.UpdateContig(g, a)
+  local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
+  local c = g.contig[a] or 0
+  if c < base then c = base end
+  while g.recs[a .. "#" .. (c + 1)] do c = c + 1 end
+  g.contig[a] = c
+end
+
+function ns.FmtTime(sec)
+  if sec < 0 then sec = 0 end
+  local h = floor(sec / 3600)
+  local m = floor((sec % 3600) / 60)
+  if h >= 48 then return floor(h / 24) .. " d" end
+  if h > 0 then return h .. " h " .. m .. " min" end
+  if m > 0 then return m .. " min " .. floor(sec % 60) .. " s" end
+  return floor(sec) .. " s"
+end

@@ -1,0 +1,611 @@
+-- Mascota de Guild - eventos del juego, registros y recalculo del estado
+local ADDON, ns = ...
+local C = ns.C
+local floor, max = math.floor, math.max
+
+ns.parseCache = {}
+ns.debug = false
+
+function ns.Debug(msg)
+  if ns.debug then ns.Print("|cff888888" .. tostring(msg) .. "|r") end
+end
+
+---------------------------------------------------------------------------
+-- Almacen de registros
+---------------------------------------------------------------------------
+local dirty = true
+function ns.MarkDirty() dirty = true end
+
+local function parsed(id, payload)
+  local r = ns.parseCache[id]
+  if r == nil then
+    r = ns.Sim.Parse(id, payload) or false
+    ns.parseCache[id] = r
+  end
+  return r
+end
+
+function ns.SortedRecords(g, minT)
+  local list = {}
+  for id, payload in pairs(g.recs) do
+    local r = parsed(id, payload)
+    if r and r.t >= minT then list[#list + 1] = r end
+  end
+  table.sort(list, ns.Sim.Less)
+  return list
+end
+
+function ns.PruneBefore(g, day)
+  for id, payload in pairs(g.recs) do
+    local t = ns.RecTime(payload)
+    if not t or t < day then
+      g.recs[id] = nil
+      ns.parseCache[id] = nil
+    end
+  end
+end
+
+-- guarda un registro (propio o recibido). Devuelve true si es nuevo.
+function ns.StoreRecord(id, payload, remote)
+  local g = ns.G()
+  if not g or g.recs[id] then return false end
+  local r = ns.Sim.Parse(id, payload)
+  if not r then return false end
+  local snapDay = g.snap and g.snap.day or 0
+  if r.s > (g.maxSeq[r.a] or 0) then g.maxSeq[r.a] = r.s end
+  if r.t < snapDay then return false end
+  if r.t > GetServerTime() + 900 then return false end
+  local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
+  if r.s <= base then return false end
+  g.recs[id] = payload
+  ns.parseCache[id] = r
+  ns.UpdateContig(g, r.a)
+  dirty = true
+  if remote and ns.OnRemoteRecord then ns.OnRemoteRecord(r) end
+  return true
+end
+
+function ns.AddOwn(payload)
+  local g = ns.G()
+  local me = ns.Me()
+  if not g or not me then return false end
+  local s = (g.maxSeq[me] or 0) + 1
+  local id = me .. "#" .. s
+  if ns.StoreRecord(id, payload, false) then
+    ns.Comm.BroadcastRecord(id, payload)
+    return true
+  end
+  return false
+end
+
+---------------------------------------------------------------------------
+-- Recalculo del estado
+---------------------------------------------------------------------------
+function ns.Recompute()
+  dirty = false
+  local g = ns.G()
+  if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
+  local snapDay = g.snap and g.snap.day or 0
+  local list = ns.SortedRecords(g, snapDay)
+  local S
+  if g.snap then
+    S = ns.DeepCopy(g.snap.state)
+  elseif #list > 0 then
+    S = ns.Sim.NewState(list[1].t)
+  else
+    ns.S = nil
+    if ns.UI then ns.UI.Refresh() end
+    return
+  end
+  ns.Sim.Run(S, list, max(GetServerTime(), S.t))
+  ns.S = S
+  ns.CheckAlerts()
+  ns.CheckCasino()
+  if ns.UI then ns.UI.Refresh() end
+end
+
+function ns.CheckAlerts()
+  local S, g = ns.S, ns.G()
+  if not S or not g then return end
+  local latest = g.lastSeen or 0
+  local first = (latest == 0)
+  local shown = 0
+  for _, e in ipairs(S.album) do
+    if e.t > (g.lastSeen or 0) then
+      if not first and ns.ALERT_TYPES[e.k] and shown < 4 then
+        shown = shown + 1
+        if ns.UI then ns.UI.Alert(e) end
+      end
+      if e.t > latest then latest = e.t end
+    end
+  end
+  if first then latest = max(latest, S.t) end
+  g.lastSeen = latest
+end
+
+---------------------------------------------------------------------------
+-- Aportaciones del jugador (se agrupan y se envian cada 5 min)
+---------------------------------------------------------------------------
+local pending = { q = 0, l = 0, fi = 0, z = 0, b = 0, g = 0, p = 0 }
+local petTimer
+
+local function hasPending()
+  for _, k in ipairs(ns.KEYS) do if pending[k] > 0 then return true end end
+  return false
+end
+
+function ns.Flush()
+  if not hasPending() then return end
+  if not ns.G() or not ns.Me() then return end
+  local t = GetServerTime()
+  local mx = UnitLevel("player") or 0
+  local payload = "C;" .. ns.Num(t) .. ";" .. pending.q .. ";" .. pending.l .. ";" .. mx .. ";" ..
+    pending.fi .. ";" .. pending.z .. ";" .. pending.b .. ";" .. pending.g .. ";" .. pending.p
+  for _, k in ipairs(ns.KEYS) do pending[k] = 0 end
+  ns.AddOwn(payload)
+end
+
+function ns.AddPending(key, n)
+  pending[key] = (pending[key] or 0) + (n or 1)
+end
+
+function ns.Pet()
+  ns.AddPending("p", 1)
+  if ns.UI then ns.UI.Bounce() end
+  if not petTimer then
+    petTimer = true
+    C_Timer.After(15, function() petTimer = nil; ns.Flush() end)
+  end
+end
+
+function ns.PendingCount(key) return pending[key] or 0 end
+
+-- registros especiales
+function ns.ProposeName(raw)
+  local disp, key = ns.NormalizeName(raw)
+  if not disp then return false, key end
+  ns.AddOwn("N;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp))
+  return true, disp
+end
+
+function ns.VoteName(raw)
+  local disp = ns.NormalizeName(raw)
+  if not disp then return false end
+  ns.AddOwn("V;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp))
+  return true, disp
+end
+
+function ns.VetoName(raw)
+  local disp = ns.NormalizeName(raw)
+  if not disp then return false end
+  ns.AddOwn("X;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp))
+  return true, disp
+end
+
+function ns.ProposeEpitaph(raw)
+  local txt = ns.SanitizeText(raw, 80)
+  if txt == "" then return false end
+  ns.AddOwn("E;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  return true
+end
+
+function ns.VoteEpitaph(id)
+  ns.AddOwn("F;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(id))
+end
+
+-- segundos que faltan para poder volver a llevartela (0 = ya puedes)
+function ns.CarryWait(a)
+  local S = ns.S
+  a = a or ns.Me()
+  local last = S and S.carryLast and S.carryLast[a]
+  if not last then return 0 end
+  return math.max(0, last + ns.C.CARRY_COOLDOWN - GetServerTime())
+end
+
+function ns.Carrying(a)
+  local S = ns.S
+  a = a or ns.Me()
+  local u = S and S.carry and S.carry[a]
+  return u ~= nil and u > GetServerTime(), u
+end
+
+function ns.Carry(on)
+  if on then
+    local S = ns.S
+    if not S or S.stage == 0 then return false, "un huevo no se puede llevar" end
+    if ns.Carrying() then return false, "ya la llevas contigo" end
+    local wait = ns.CarryWait()
+    if wait > 0 then return false, "solo puedes llevártela una vez cada 4 h: podrás de nuevo en " .. ns.FmtTime(wait) end
+  end
+  ns.AddOwn("K;" .. ns.Num(GetServerTime()) .. ";" .. (on and "1" or "0"))
+  return true
+end
+
+function ns.VoteCosmetic(key)
+  if not ns.COSMETICS[key] then return false end
+  ns.AddOwn("W;" .. ns.Num(GetServerTime()) .. ";" .. key)
+  return true
+end
+
+function ns.AddPhrase(raw)
+  local txt = ns.SanitizeText(raw, 80)
+  if txt == "" then return false end
+  ns.AddOwn("Y;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  return true
+end
+
+-- aventuras
+function ns.ProposeAdventure(tier)
+  if not ns.ADVENTURES[tier] then return false, "dificultad no válida (facil, media o peligrosa)" end
+  local S = ns.S
+  if not S or S.stage == 0 then return false, "un huevo no puede ir de aventura" end
+  if S.rescue then return false, "está agonizando, no puede ir de aventura" end
+  if S.exp then return false, "ya hay una aventura en marcha" end
+  ns.AddOwn("A;" .. ns.Num(GetServerTime()) .. ";" .. tier)
+  return true
+end
+
+function ns.VoteAdventure(yes)
+  local S = ns.S
+  if not S or not S.exp or S.exp.state ~= "vote" then return false end
+  ns.AddOwn("B;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(S.exp.id) .. ";" .. (yes and "1" or "0"))
+  return true
+end
+
+-- casino
+function ns.Chips(a)
+  local S = ns.S
+  a = a or ns.Me()
+  if not S or not a then return 0 end
+  return (S.chips and S.chips[a]) or ns.C.CHIPS_START
+end
+
+local function betOk(bet)
+  bet = math.floor(tonumber(bet) or 0)
+  if bet < 1 or bet > ns.C.MAX_BET then return nil, "apuesta entre 1 y " .. ns.C.MAX_BET end
+  if bet > ns.Chips() then return nil, "no tienes tantas fichas (tienes " .. ns.Chips() .. ")" end
+  return bet
+end
+
+function ns.PlayDice(bet, choice)
+  local b, err = betOk(bet)
+  if not b then return false, err end
+  if not ns.DICE[choice or ""] then return false, "elige alto, bajo o siete" end
+  return ns.AddOwn("G;" .. ns.Num(GetServerTime()) .. ";dados;" .. b .. ";" .. choice)
+end
+
+function ns.PlaySlots(bet)
+  local b, err = betOk(bet)
+  if not b then return false, err end
+  return ns.AddOwn("G;" .. ns.Num(GetServerTime()) .. ";tragaperras;" .. b .. ";-")
+end
+
+-- temporada semanal del casino
+function ns.SetPrize(text)
+  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales pueden poner el premio" end
+  local txt = ns.SanitizeText(text, 80)
+  if txt == "" then return false, "escribe el premio, p. ej. 500 de oro" end
+  ns.AddOwn("Z;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  return true, txt
+end
+
+function ns.MarkDelivered(week)
+  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales" end
+  local S = ns.S
+  if not week and S then
+    for i = #S.seasons, 1, -1 do
+      if not S.seasons[i].delivered then week = S.seasons[i].week; break end
+    end
+  end
+  if not week then return false, "no hay premios pendientes" end
+  ns.AddOwn("U;" .. ns.Num(GetServerTime()) .. ";" .. ns.Num(week))
+  return true
+end
+
+-- posicion en el ranking semanal (1 = primero)
+function ns.ChipRank(a)
+  local S = ns.S
+  a = a or ns.Me()
+  if not S or not a then return nil, 0 end
+  local mine = ns.Chips(a)
+  local pos, n = 1, 0
+  for b, v in pairs(S.chips) do
+    n = n + 1
+    if b ~= a and (v > mine or (v == mine and b < a)) then pos = pos + 1 end
+  end
+  if not S.chips[a] then n = n + 1 end
+  return pos, n
+end
+
+-- busca a un miembro de la guild por su nombre corto
+-- prioriza el nombre exacto con el que su addon firma (lo que ya ha enviado), luego la lista de la guild
+function ns.ResolvePlayer(name)
+  name = string.lower(ns.Trim(name or ""))
+  if name == "" then return nil end
+  local function match(a) return string.lower(a) == name or string.lower(ns.Short(a)) == name end
+  local S, g = ns.S, ns.G()
+  local pools = {}
+  if S then pools[#pools + 1] = S.chips; pools[#pools + 1] = S.contrib end
+  if g then pools[#pools + 1] = g.maxSeq end
+  for _, pool in ipairs(pools) do
+    for a in pairs(pool or {}) do if match(a) then return a end end
+  end
+  for a in pairs(ns.roster) do if match(a) then return a end end
+  return nil
+end
+
+-- jugadores de la guild que tienen el addon (los conectados primero)
+function ns.AddonPlayers()
+  local me, g, S = ns.Me(), ns.G(), ns.S
+  local set = {}
+  if g then for a in pairs(g.maxSeq) do set[a] = true end end
+  for a in pairs(ns.seen) do set[a] = true end
+  local now = GetTime()
+  local list = {}
+  for a in pairs(set) do
+    if not ns.SamePlayer(a, me) then
+      local t = ns.seen[a]
+      list[#list + 1] = { a = a, name = ns.Short(a), online = (t ~= nil and now - t < 900),
+        chips = (S and S.chips and S.chips[a]) or C.CHIPS_START }
+    end
+  end
+  table.sort(list, function(x, y)
+    if x.online ~= y.online then return x.online end
+    return string.lower(x.name) < string.lower(y.name)
+  end)
+  -- quitar duplicados del mismo jugador con el reino escrito distinto
+  local out, used = {}, {}
+  for _, p in ipairs(list) do
+    local k = string.lower(p.name)
+    if not used[k] then used[k] = true; out[#out + 1] = p end
+  end
+  return out
+end
+
+function ns.Challenge(name, bet)
+  local target = ns.ResolvePlayer(name)
+  if not target then return false, "no encuentro a '" .. tostring(name) .. "' en la guild" end
+  if ns.SamePlayer(target, ns.Me()) then return false, "no puedes retarte a ti mismo" end
+  local b, err = betOk(bet)
+  if not b then return false, err end
+  ns.AddOwn("H;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(target) .. ";" .. b)
+  return true, target
+end
+
+local function myDuel(state, mineAs)
+  local S, me = ns.S, ns.Me()
+  if not S then return nil end
+  local best
+  for id, d in pairs(S.duels) do
+    if d.state == state and ((mineAs == "b" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (mineAs == "turn" and ns.SamePlayer(d.turn, me))) then
+      if not best or d.t > best.t then best = d end
+    end
+  end
+  return best
+end
+
+function ns.AcceptDuel(id)
+  local S = ns.S
+  local d = id and S and S.duels[id] or myDuel("pending", "b")
+  if not d then return false, "no tienes ningún reto pendiente" end
+  if ns.Chips() < d.bet then return false, "no tienes fichas suficientes" end
+  ns.AddOwn("J;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
+  return true, d
+end
+
+function ns.RollDuel(id)
+  local S = ns.S
+  local d = id and S and S.duels[id] or myDuel("playing", "turn")
+  if not d or not ns.SamePlayer(d.turn, ns.Me()) then return false, "no es tu turno en ningún deathroll" end
+  ns.AddOwn("L;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
+  return true
+end
+
+-- avisos de casino que te afectan (resultados, retos, tu turno)
+local seenCasino
+function ns.CheckCasino()
+  local S, me = ns.S, ns.Me()
+  if not S or not me or not ns.UI then return end
+  local first = (seenCasino == nil)
+  seenCasino = seenCasino or {}
+  for _, r in ipairs(S.games) do
+    if not seenCasino[r.id] then
+      seenCasino[r.id] = true
+      if not first and r.a == me then ns.UI.GameResult(r) end
+    end
+  end
+  for id, d in pairs(S.duels) do
+    local key = id .. ":" .. d.state .. ":" .. #d.rolls
+    if not seenCasino[key] then
+      seenCasino[key] = true
+      do
+        if d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me) then
+          ns.UI.Notify(ns.Short(d.a) .. " te reta a un deathroll por " .. d.bet .. " fichas. Acéptalo en Casino o con /mascota aceptar.", true)
+        elseif d.state == "playing" and ns.SamePlayer(d.turn, me) then
+          local last = d.rolls[#d.rolls]
+          ns.UI.Notify((last and (ns.Short(last.a) .. " saca " .. last.v .. ". ") or "") .. "¡Te toca tirar (1-" .. d.cur .. ")!", true)
+        end
+      end
+    end
+  end
+  for _, se in ipairs(S.seasons or {}) do
+    local key = "season:" .. se.week
+    if not seenCasino[key] then
+      seenCasino[key] = true
+      local won = false
+      for _, a in ipairs(se.winners) do if a == me then won = true end end
+      if not first and won then
+        ns.UI.Notify("¡HAS GANADO LA SEMANA DEL CASINO con " .. se.chips .. " fichas!" ..
+          (se.prize and (" Premio: " .. se.prize .. ". Pídeselo a un oficial.") or ""))
+        pcall(PlaySound, 888)
+      end
+    end
+  end
+  for _, d in ipairs(S.duelLog) do
+    local key = d.id .. ":end"
+    if not seenCasino[key] then
+      seenCasino[key] = true
+      if not first and (d.a == me or ns.SamePlayer(d.b, me)) and not d.winner then
+        ns.UI.Notify("Deathroll anulado: nadie tiraba. Se han devuelto las fichas.")
+      elseif not first and (d.a == me or ns.SamePlayer(d.b, me)) and d.winner then
+        local last = d.rolls[#d.rolls]
+        ns.UI.Notify((last and (ns.Short(last.a) .. " saca un 1. ") or "") ..
+          (d.winner == me and ("¡Ganas el deathroll! +" .. d.bet * 2 .. " fichas.") or "Has perdido el deathroll."))
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Reacciones a registros de otros (bocadillos)
+---------------------------------------------------------------------------
+function ns.OnRemoteRecord(r)
+  if not ns.UI or not ns.S then return end
+  if r.k == "D" and GetServerTime() - r.t < 120 then
+    local list = ns.DEATH_COMMENTS
+    ns.UI.Say(string.format(list[math.random(#list)], ns.Short(r.a)))
+  elseif r.k == "C" and r.l > 0 and GetServerTime() - r.t < 300 then
+    local list = ns.LEVEL_COMMENTS
+    ns.UI.Say(string.format(list[math.random(#list)], ns.Short(r.a), r.mx))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Eventos del juego
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+local lastBoss = {}
+local groupMinutes = 0
+local loginTime
+
+local function safe(fn, ...)
+  local ok, a, b, c, d = pcall(fn, ...)
+  if ok then return a, b, c, d end
+end
+
+local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
+
+local function onZone()
+  local zone = safe(GetZoneText) or ""
+  local sub = safe(GetSubZoneText) or ""
+  if zone == "" or not notSecret(zone) or not notSecret(sub) then return end
+  local key = zone .. "/" .. sub
+  if not ns.cdb.zones[key] then
+    ns.cdb.zones[key] = true
+    if ns.cdb.zonesInit then ns.AddPending("z", 1) end
+  end
+end
+
+local function bossKilled(id)
+  id = tonumber(id) or 0
+  local t = GetTime()
+  if lastBoss[id] and t - lastBoss[id] < 120 then return end
+  lastBoss[id] = t
+  ns.AddPending("b", 1)
+end
+
+local function groupTick()
+  if InCombatLockdown() then return end
+  if not IsInGroup() then return end
+  local n = GetNumSubgroupMembers() or 0
+  local found = false
+  for i = 1, n do
+    local isG = safe(UnitIsInMyGuild, "party" .. i)
+    if isG and notSecret(isG) then found = true; break end
+  end
+  if found then
+    groupMinutes = groupMinutes + 1
+    if groupMinutes >= 10 then
+      groupMinutes = 0
+      ns.AddPending("g", 1)
+    end
+  end
+end
+
+local function startup()
+  if ns.started then return end
+  if not ns.Me() then return end
+  ns.started = true
+  loginTime = GetTime()
+  ns.Comm.Init()
+  if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
+  if ns.UI then ns.UI.Create() end
+  onZone()
+  ns.cdb.zonesInit = true
+  ns.Recompute()
+
+  C_Timer.NewTicker(C.FLUSH_EVERY, ns.Flush)
+  C_Timer.NewTicker(60, groupTick)
+  C_Timer.NewTicker(30, function()
+    if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
+  end)
+  C_Timer.NewTicker(2, function() if dirty then ns.Recompute() end end)
+  C_Timer.After(8 + math.random() * 5, function() ns.Comm.SendSummary() end)
+  C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
+  C_Timer.NewTicker(600, function()
+    ns.Comm.CleanBuffers()
+    if GetTime() - loginTime > 300 then ns.Comm.MaybeCreateSnapshot() end
+  end)
+end
+
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("PLAYER_GUILD_UPDATE")
+ev:RegisterEvent("GUILD_ROSTER_UPDATE")
+ev:RegisterEvent("QUEST_TURNED_IN")
+ev:RegisterEvent("PLAYER_LEVEL_UP")
+ev:RegisterEvent("PLAYER_DEAD")
+ev:RegisterEvent("LOOT_OPENED")
+ev:RegisterEvent("ZONE_CHANGED")
+ev:RegisterEvent("ZONE_CHANGED_INDOORS")
+ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+ev:RegisterEvent("ENCOUNTER_END")
+ev:RegisterEvent("BOSS_KILL")
+ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("PLAYER_LOGOUT")
+
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
+  if event == "ADDON_LOADED" then
+    if a1 == ADDON then ns.InitDB() end
+  elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+    if not ns.db then ns.InitDB() end
+    startup()
+    if ns.started then ns.MarkDirty() end
+  elseif not ns.started then
+    return
+  elseif event == "PLAYER_GUILD_UPDATE" then
+    ns.MarkDirty()
+  elseif event == "GUILD_ROSTER_UPDATE" then
+    ns.UpdateRoster()
+    ns.MarkDirty()
+  elseif event == "QUEST_TURNED_IN" then
+    ns.AddPending("q", 1)
+  elseif event == "PLAYER_LEVEL_UP" then
+    ns.AddPending("l", 1)
+    C_Timer.After(1, ns.Flush)
+    if ns.UI then ns.UI.Say(string.format(ns.LEVEL_COMMENTS[1], ns.Short(ns.Me()), tonumber(a1) or 0)) end
+  elseif event == "PLAYER_DEAD" then
+    local inInst = safe(IsInInstance)
+    ns.AddOwn("D;" .. ns.Num(GetServerTime()) .. ";" .. (inInst and "1" or "0"))
+    if ns.UI then
+      local list = ns.DEATH_COMMENTS
+      ns.UI.Say(string.format(list[math.random(#list)], ns.Short(ns.Me())))
+    end
+  elseif event == "LOOT_OPENED" then
+    if IsFishingLoot and safe(IsFishingLoot) then ns.AddPending("fi", 1) end
+  elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
+    onZone()
+  elseif event == "ENCOUNTER_END" then
+    if notSecret(a5) and a5 == 1 then bossKilled(a1) end
+  elseif event == "BOSS_KILL" then
+    if notSecret(a1) then bossKilled(a1) end
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    if ns.UI then ns.UI.SetCombat(true) end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    if ns.UI then ns.UI.SetCombat(false) end
+  elseif event == "PLAYER_LOGOUT" then
+    ns.Flush()
+  end
+end)

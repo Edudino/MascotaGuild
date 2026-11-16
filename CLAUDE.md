@@ -1,0 +1,9 @@
+# Notas para Claude
+
+- Addon de WoW Forever (cliente moderno, Lua 5.1, interfaz 16001). Proyecto CurseForge 1811149.
+- Antes de publicar: `cd tests && texlua run.lua ..` (o `lua5.1`) tiene que dar 0 fallos.
+- Publicar = subir versión (Data.lua `ns.VERSION`, toc `## Version`, CHANGELOG.md), commit, `git tag vX.Y.Z`, push con tags. El workflow `release.yml` sube a CurseForge.
+- Subir `ns.PROTO` cuando cambie Sim.lua o el formato de mensajes: si no, clientes de versiones distintas calculan mascotas distintas.
+- Nunca escribir un archivo con `open(f,'w').write(open(f).read()...)`: lo vacía (así se rompió el .toc en 1.3.2).
+- Solo caracteres Latin-1 en los textos: la fuente de WoW no tiene →, ←, —, ✓ ni emojis.
+- Todo lo que afecte al estado de la mascota tiene que ser determinista (sin pairs() sin ordenar, sin math.random) y usar ns.Rand / ns.Hash.

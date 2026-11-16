@@ -333,6 +333,7 @@ H.Slash(ana, "reto Beto " .. bet); H.Settle(5)
 check(lastChat(beto, "te reta a un deathroll"), "Beto recibe el reto")
 check(lastChat(beto, "[RW] Casino:"), "y le sale en grande en el centro de la pantalla")
 check(not lastChat(ana, "te reta a un deathroll"), "a quien reta no le sale el aviso de 'te reta'")
+beto.env.MascotaGuildDB.ui.game = "dr"
 beto.ns.UI.OpenTab("jugar")
 local hasAccept = false
 for _, r in ipairs(beto.ns.UI._rows) do
@@ -454,6 +455,7 @@ for _, p in ipairs(players) do if p.name == "Ana Ruiz" then hasSelf = true end e
 check(#players >= 4 and not hasSelf, "salen los que tienen el addon y no sale uno mismo")
 check(players[1].online, "los conectados salen primero")
 local okP, errP = pcall(function()
+  ana.env.MascotaGuildDB.ui.game = "dr"
   ana.ns.UI.OpenTab("jugar")
   local w = ana.ns.UI._inputs[1]
   assert(w.def and w.def.kind == "picker", "no es desplegable")
@@ -605,6 +607,67 @@ local okV, errV = pcall(function()
   beto.ns.UI.OpenTab("perfil"); beto.ns.UI.OpenTab("fichas"); beto.ns.UI.OpenTab("aventuras"); beto.ns.UI.OpenTab("ayuda")
 end)
 check(okV, "pestañas nuevas y casino visual sin errores " .. tostring(errV or ""))
+
+print("== 31. Crash ==")
+local function crashOnce(cl, cashAt)
+  local c0 = cl.ns.Chips()
+  local ok = cl.ns.CrashBet(10); cl.ns.Recompute()
+  local g = cl.ns.MyCrash()
+  if not ok or not g then return nil end
+  local info = { cp = g.cp, ct = g.ct, c0 = c0 }
+  if cashAt and cashAt < g.ct then
+    H.Advance(cashAt); cl.ns.CrashCashOut(); cl.ns.Recompute()
+    info.cashed = true
+  else
+    H.Advance(g.ct + 1); cl.ns.Recompute()
+  end
+  H.Settle(5)
+  info.c1 = cl.ns.Chips()
+  return info
+end
+local wins, losses, okAll = 0, 0, true
+for i = 1, 30 do
+  local inf = crashOnce(beto, 3)
+  if inf then
+    local m = beto.ns.Sim.CrashMult(3)
+    if inf.cashed then
+      wins = wins + 1
+      if inf.c1 - inf.c0 ~= math.floor(10 * m / 100) - 10 then okAll = false; print("     mal pago", inf.c0, inf.c1) end
+    else
+      losses = losses + 1
+      if inf.c1 - inf.c0 ~= -10 then okAll = false; print("     mala perdida", inf.c0, inf.c1, inf.ct) end
+    end
+  end
+  if beto.ns.Chips() < 20 then quests(beto, 20); beto.ns.Flush(); H.Settle(3) end
+end
+print("     30 partidas retirándose a los 3 s (x" .. string.format("%.2f", beto.ns.Sim.CrashMult(3) / 100) .. "): " .. wins .. " ganadas, " .. losses .. " explotaron antes")
+check(okAll and wins > 0 and losses > 0, "el crash paga bien al retirarte y te quita la apuesta si explota")
+local okDup = beto.ns.CrashBet(10); beto.ns.Recompute()
+local okDup2 = beto.ns.CrashBet(10)
+check(okDup and not okDup2, "solo una partida de crash a la vez")
+H.Advance(70); H.Settle(10)
+check(allEqual(H.Hashes({ beto, caro, eva, alt })), "todos ven los mismos resultados del crash")
+-- reparto de los puntos de explosión
+local n, low, mid, high = 0, 0, 0, 0
+for i = 1, 4000 do
+  local u = beto.ns.Rand("crash" .. "x#" .. i, 10000) - 1
+  local cp = math.floor(96 * 10000 / (10000 - u))
+  n = n + 1
+  if cp < 150 then low = low + 1 elseif cp < 300 then mid = mid + 1 else high = high + 1 end
+end
+print(string.format("     explota antes de x1.5: %d%%  ·  entre x1.5 y x3: %d%%  ·  después de x3: %d%%", math.floor(low * 100 / n), math.floor(mid * 100 / n), math.floor(high * 100 / n)))
+
+print("== 32. Interfaz: juegos y minimizar ==")
+local okG, errG = pcall(function()
+  for _, gk in ipairs({ "slot", "dice", "crash", "dr" }) do
+    beto.env.MascotaGuildDB.ui.game = gk
+    beto.ns.UI.OpenTab("jugar")
+  end
+  beto.ns.UI.SetMini(true); beto.ns.UI.SetMini(false)
+  H.Slash(beto, "minimizar"); H.Slash(beto, "desplegar"); H.Slash(beto, "crash 10"); H.Slash(beto, "crash")
+end)
+check(okG, "las cuatro pantallas de juego y el minimizar funcionan " .. tostring(errG or ""))
+check(beto.env.MascotaGuildDB.ui.mini == nil, "al desplegar se recuerda que está desplegada")
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

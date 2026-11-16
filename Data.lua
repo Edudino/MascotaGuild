@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.7.0"
-ns.PROTO = 9
+ns.VERSION = "1.8.0"
+ns.PROTO = 10
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -56,7 +56,10 @@ ns.C = {
   CAP_CHIPS = 15,                 -- fichas a cada jugador que ayuda a cumplir un capricho
   RESCUE_CHIPS = 40,              -- fichas a cada jugador que ayuda en un rescate
   BET_CLOSE = 60,                 -- las apuestas a la aventura cierran 1 min antes de que vuelva
-  DR_START = 1000,                -- el deathroll empieza en 1-1000
+  DR_START = 1000,
+  CRASH_GROWTH = 108,             -- crash: el multiplicador sube un 8% cada segundo
+  CRASH_MAX_T = 60,               -- como mucho 60 s (~x100)
+  CRASH_EDGE = 96,                -- la banca se queda de media un 4%                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
   DR_IDLE = 600,                  -- 10 min sin tirar = se anula y se devuelven las fichas
 

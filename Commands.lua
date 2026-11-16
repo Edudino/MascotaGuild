@@ -16,6 +16,7 @@ local HELP = {
   "|cffffcc00/mascota apodo <nombre>|r - tu nombre visible (una vez al día)",
   "|cffffcc00/mascota apostar bien|herida|muerta <fichas>|r - apuesta a cómo vuelve de la aventura",
   "|cffffcc00/mascota estado|r - resumen en el chat",
+  "|cffffcc00/mascota minimizar|r / |cffffcc00desplegar|r - mascota en icono pequeño",
   "|cffffcc00/mascota mostrar|r - muestra u oculta el marco pequeño",
   "|cffffcc00/mascota tamaño ventana 120|r · |cffffcc00/mascota tamaño mascota 80|r - en % (60-160)",
   "|cffffcc00/mascota reset|r - vuelve al tamaño y posición iniciales",
@@ -101,6 +102,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local map = { bien = "bien", herida = "herida", muerta = "muerta", muere = "muerta", ["novuelve"] = "muerta" }
     local ok, err = ns.BetAdventure(map[outcome or ""] or outcome, bet)
     if ok then ns.Print("Apuesta hecha.") else ns.Print(err) end
+  elseif cmd == "crash" then
+    local bet = tonumber(string.match(rest or "", "^(%d+)"))
+    local ok, err
+    if ns.MyCrash() then ok, err = ns.CrashCashOut() else ok, err = ns.CrashBet(bet or 10) end
+    if not ok then ns.Print(err) end
   elseif cmd == "fichas" then
     local pos, n = ns.ChipRank()
     ns.Print("Tienes " .. ns.Chips() .. " fichas · vas " .. tostring(pos) .. "º de " .. n .. " esta semana." ..
@@ -122,6 +128,10 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     else ns.Print("Elige 'ventana' o 'mascota'.") end
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "minimizar" or cmd == "mini" then
+    ns.UI.SetMini(true)
+  elseif cmd == "desplegar" then
+    ns.UI.SetMini(false)
   elseif cmd == "mostrar" then
     ns.UI.TogglePet()
   elseif cmd == "sync" then

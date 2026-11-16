@@ -85,6 +85,12 @@ function Sim.Parse(id, payload)
   elseif k == "U" then
     r.week = tonumber(f[3])
     if not r.week then return nil end
+  elseif k == "CR" then
+    r.bet = floor(tonumber(f[3]) or 0)
+    if r.bet < 1 or r.bet > C.MAX_BET then return nil end
+  elseif k == "CO" then
+    r.target = ns.Unesc(f[3] or "")
+    if r.target == "" then return nil end
   elseif k == "J" or k == "L" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
@@ -505,6 +511,43 @@ local function checkSeason(S, T)
   end
 end
 
+-- crash: multiplicador en centesimas tras n segundos (enteros: igual en todos los clientes)
+local CRASH = { [0] = 100 }
+for n = 1, C.CRASH_MAX_T do CRASH[n] = floor(CRASH[n - 1] * C.CRASH_GROWTH / 100) end
+Sim.CRASH = CRASH
+function Sim.CrashMult(dt)
+  if dt < 0 then dt = 0 end
+  if dt > C.CRASH_MAX_T then dt = C.CRASH_MAX_T end
+  return CRASH[dt]
+end
+
+local function crashEnd(S, id, T, state, m)
+  local g = S.crashes[id]
+  if not g then return end
+  S.crashes[id] = nil
+  g.state, g.ended, g.m = state, T, m
+  local log = S.crashLog
+  log[#log + 1] = g
+  while #log > 20 do table.remove(log, 1) end
+  if state == "cash" then
+    g.win = floor(g.bet * m / 100)
+    S.chips[g.a] = (S.chips[g.a] or 0) + g.win
+    feed(S, T, whoS(g.a) .. " se retira en x" .. string.format("%.2f", m / 100) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
+  else
+    feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en x" .. string.format("%.2f", g.cp / 100) .. ").", g.a)
+  end
+end
+
+local function checkCrashes(S, T)
+  local ids = {}
+  for id in pairs(S.crashes) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local g = S.crashes[id]
+    if T >= g.t + g.ct then crashEnd(S, id, g.t + g.ct, "boom") end
+  end
+end
+
 local function checkDuels(S, T)
   local ids = {}
   for id in pairs(S.duels) do ids[#ids + 1] = id end
@@ -712,6 +755,7 @@ end
 local function checkTimers(S, T)
   checkAdventure(S, T)
   checkDuels(S, T)
+  checkCrashes(S, T)
   checkSeason(S, T)
   local e = S.elec
   if e and not e.done then
@@ -927,6 +971,25 @@ function Sim.Apply(S, r)
         x.bets[r.a] = { o = r.outcome, amt = r.bet, mult = odds[r.outcome], t = T }
       end
     end
+  elseif k == "CR" then
+    local busy = false
+    for _, g in pairs(S.crashes) do if g.a == r.a then busy = true end end
+    if not busy and S.chips[r.a] >= r.bet then
+      S.chips[r.a] = S.chips[r.a] - r.bet
+      local u = ns.Rand("crash" .. r.id, 10000) - 1
+      local cp = floor(C.CRASH_EDGE * 10000 / (10000 - u))
+      if cp > CRASH[C.CRASH_MAX_T] then cp = CRASH[C.CRASH_MAX_T] end
+      local ct = 0
+      while ct < C.CRASH_MAX_T and CRASH[ct] < cp do ct = ct + 1 end
+      S.crashes[r.id] = { id = r.id, a = r.a, bet = r.bet, t = T, cp = cp, ct = ct, state = "fly" }
+      if ct == 0 then crashEnd(S, r.id, T, "boom") end
+    end
+  elseif k == "CO" then
+    local g = S.crashes[r.target]
+    if g and g.a == r.a and g.state == "fly" then
+      local dt = T - g.t
+      if dt < g.ct then crashEnd(S, g.id, T, "cash", CRASH[dt]) end
+    end
   elseif k == "G" then
     playGame(S, r)
   elseif k == "H" then
@@ -1005,6 +1068,8 @@ function Sim.Upgrade(S)
   S.mainChar = S.mainChar or {}
   S.nick = S.nick or {}
   S.nickT = S.nickT or {}
+  S.crashes = S.crashes or {}
+  S.crashLog = S.crashLog or {}
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end

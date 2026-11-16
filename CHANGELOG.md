@@ -1,5 +1,12 @@
 # Mascota de Guild
 
+## 1.8.0
+- New game: Crash. The multiplier grows 8% per second; cash out before it explodes.
+- Deathroll arena: the roll animates in big numbers for both players (and anyone watching) at the same time.
+- The Jugar tab now shows one game at a time with big buttons: Slots, Dice, Crash, Deathroll.
+- Minimize the pet to a small round icon (the "-" button); click the icon to bring it back.
+- Nuevo juego Crash, deathroll animado para los dos a la vez, un juego por pantalla y mascota minimizable a un icono.
+
 ## 1.7.0
 - One account = one player: all your characters share chips, weekly rank, votes, daily pay and brave-mode cooldown.
 - Nicknames (/mascota apodo), shown everywhere instead of the character name.

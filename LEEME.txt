@@ -1,4 +1,4 @@
-MASCOTA DE GUILD 1.7.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
+MASCOTA DE GUILD 1.8.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
 ==========================================================================
 
 INSTALACIÓN
@@ -88,6 +88,7 @@ COMANDOS
 Oficiales: /mascota vetar X  ·  /mascota frase texto (frases propias de la mascota)
 
 En el marco pequeño: clic = acariciar, clic derecho = ventana, arrastrar = mover,
+botón "-" = minimizar a un icono redondo (clic en el icono para desplegarla),
 Ctrl + rueda del ratón = más grande o más pequeña.
 En la ventana: arrastra la esquina de abajo a la derecha para estirarla, y usa
 A- / A+ (arriba) para agrandar o encoger todo, letra incluida.

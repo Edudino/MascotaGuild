@@ -179,7 +179,7 @@ end
 ---------------------------------------------------------------------------
 -- Marco pequeno
 ---------------------------------------------------------------------------
-local pet, bubble, win, funeral
+local pet, bubble, win, funeral, mini
 local inCombat = false
 local currentTab = "inicio"
 local lastPhraseWindow
@@ -254,7 +254,7 @@ function UI.Create()
   -- textos
   pet.name = font(pet, "GameFontNormal", T.text)
   pet.name:SetPoint("TOPLEFT", portrait, "TOPRIGHT", 10, -2)
-  pet.name:SetWidth(150)
+  pet.name:SetWidth(134)
   pet.name:SetWordWrap(false)
   pet.name:SetMaxLines(1)
   pet.sub = font(pet, "GameFontHighlightSmall", T.muted)
@@ -300,6 +300,56 @@ function UI.Create()
 
   local open = button(pet, 18, 14, "+", "ghost", function() UI.Toggle() end)
   open:SetPoint("BOTTOMRIGHT", pet.xpbar, "TOPRIGHT", 0, 3)
+  -- minimizar a un icono
+  local minBtn = button(pet, 18, 14, "-", "ghost", function() UI.SetMini(true) end)
+  minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
+  minBtn:SetScript("OnEnter", function(self)
+    local k = self.kind; self:SetBackdropColor(k.hover[1], k.hover[2], k.hover[3], 1)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine("Minimizar"); GameTooltip:Show()
+  end)
+  minBtn:SetScript("OnLeave", function(self)
+    local k = self.kind; self:SetBackdropColor(k.bg[1], k.bg[2], k.bg[3], 1); GameTooltip:Hide()
+  end)
+
+  -- icono minimizado
+  mini = CreateFrame("Button", "MascotaGuildMini", UIParent)
+  mini:SetSize(48, 48)
+  mini:SetFrameStrata("MEDIUM")
+  mini:SetMovable(true)
+  mini:EnableMouse(true)
+  mini:SetClampedToScreen(true)
+  mini:RegisterForDrag("LeftButton")
+  mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  mini:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  mini:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self, "mini") end)
+  restorePos(mini, "mini", "RIGHT", -260, 160)
+  mini.ring = mini:CreateTexture(nil, "BACKGROUND")
+  mini.ring:SetSize(52, 52)
+  mini.ring:SetPoint("CENTER", mini, "CENTER", 0, 0)
+  mini.ring:SetColorTexture(1, 1, 1, 1)
+  pcall(function()
+    local m = mini:CreateMaskTexture()
+    m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(mini.ring)
+    mini.ring:AddMaskTexture(m)
+  end)
+  mini.icon = roundIcon(mini, 44)
+  mini.icon:SetPoint("CENTER", mini, "CENTER", 0, 0)
+  mini.dot = mini:CreateTexture(nil, "OVERLAY")
+  mini.dot:SetSize(10, 10)
+  mini.dot:SetPoint("TOPRIGHT", mini, "TOPRIGHT", -2, -2)
+  mini.dot:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
+  mini.dot:Hide()
+  mini:SetScript("OnClick", function(_, mouse)
+    if mouse == "RightButton" then UI.Toggle() else UI.SetMini(false) end
+  end)
+  mini:SetScript("OnEnter", function(self)
+    UI.Tooltip(self)
+    GameTooltip:AddLine("Clic: desplegar  ·  Clic derecho: menú", 0.5, 0.5, 0.55)
+    GameTooltip:Show()
+  end)
+  mini:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  mini:Hide()
 
   -- bocadillo
   bubble = CreateFrame("Frame", nil, pet, "BackdropTemplate")
@@ -312,7 +362,8 @@ function UI.Create()
   bubble.text:SetJustifyH("CENTER")
   bubble:Hide()
 
-  if ns.db.ui.hidden then pet:Hide() end
+  if ns.db.ui.hidden then pet:Hide()
+  elseif ns.db.ui.mini then pet:Hide(); mini:Show() end
   UI.Refresh()
 end
 
@@ -337,8 +388,17 @@ end
 
 function UI.TogglePet()
   if not pet then return end
-  if pet:IsShown() then pet:Hide(); ns.db.ui.hidden = true
-  else pet:Show(); ns.db.ui.hidden = nil end
+  if pet:IsShown() or mini:IsShown() then pet:Hide(); mini:Hide(); ns.db.ui.hidden = true
+  else ns.db.ui.hidden = nil; UI.SetMini(ns.db.ui.mini) end
+end
+
+-- minimizar la mascota a un icono redondo (y volver a desplegarla)
+function UI.SetMini(on)
+  if not pet then return end
+  ns.db.ui.mini = on and true or nil
+  ns.db.ui.hidden = nil
+  if on then pet:Hide(); mini:Show() else mini:Hide(); pet:Show() end
+  UI.Refresh()
 end
 
 function UI.Tooltip(owner)
@@ -381,9 +441,30 @@ function UI.Tooltip(owner)
   GameTooltip:Show()
 end
 
+local function refreshMini(S)
+  if not mini then return end
+  if not S then
+    mini.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0])); mini.ring:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1); mini.dot:Hide()
+    return
+  end
+  local st = displayStatus(S)
+  local col = STATUS_COL[st] or T.text
+  mini.icon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+  mini.icon:SetDesaturated(st == "aventura")
+  mini.ring:SetVertexColor(col[1], col[2], col[3], 1)
+  -- punto rojo si algo necesita atencion (agoniza, te retan, te toca, votacion)
+  local me, alert = ns.MyKey(), (st == "agonizando" or st == "enferma")
+  for _, d in pairs(S.duels or {}) do
+    if (d.state == "pending" and d.b == me) or (d.state == "playing" and d.turn == me) then alert = true end
+  end
+  if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then alert = true end
+  if alert then mini.dot:Show() else mini.dot:Hide() end
+end
+
 local function refreshPet()
   if not pet then return end
   local S = ns.S
+  refreshMini(S)
   if not S then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pet.name:SetText("Mascota de Guild")
@@ -782,8 +863,9 @@ end
 
 function UI.ResetLayout()
   ns.db.ui.winScale, ns.db.ui.petScale, ns.db.ui.winSize = nil, nil, nil
-  ns.db.ui.win, ns.db.ui.pet = nil, nil
-  if pet then pet:SetScale(1); restorePos(pet, "pet", "RIGHT", -220, 120) end
+  ns.db.ui.win, ns.db.ui.pet, ns.db.ui.mini = nil, nil, nil
+  if mini then mini:Hide(); ns.db.ui.mini = nil end
+  if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
   if win then win:SetScale(1); win:SetSize(780, 520); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end
   ns.Print("Tamaño y posición restablecidos.")
 end
@@ -995,6 +1077,15 @@ end
 
 local function tabJugar(S, out, inp)
   local me = ns.MyKey()
+  if (ns.db.ui.game or "slot") ~= "dr" then
+    header(out, "Lo último en el casino")
+    if #S.feed == 0 then add(out, c("muted", "Aún nadie ha jugado.")) end
+    for i = #S.feed, max(1, #S.feed - 9), -1 do
+      local f = S.feed[i]
+      add(out, c("muted", date("%H:%M", f.t)) .. "   " .. f.x)
+    end
+    return
+  end
   inp[#inp + 1] = { kind = "picker", label = "Deathroll: elige a quién retar (verde = conectado) · apuestas lo que marques abajo", btn = "Retar",
     placeholder = "Elige a quién retar...",
     options = function()
@@ -1122,221 +1213,420 @@ local function tabAyuda(S, out)
 end
 
 -------------------------------------------------------------------------
--- Escenario visual del casino (tragaperras y dados)
+-- Escenario visual del casino: un juego a pantalla completa
 -------------------------------------------------------------------------
-UI.STAGE_H = 236
+UI.STAGE_H = 300
 local stage
-local anim -- { kind = "slot"|"dice", t0, result, stopAt }
+local anim -- animacion de tragaperras/dados: { kind, t0, result }
+local drAnim -- animacion del deathroll: { id, t0, v, max, roller, final }
+local drShown = {} -- tiradas ya animadas por duelo
 local BETS = { 10, 50, 100, 250, 500 }
+local GAMES = {
+  { key = "slot", label = "TRAGAPERRAS" },
+  { key = "dice", label = "DADOS" },
+  { key = "crash", label = "CRASH" },
+  { key = "dr", label = "DEATHROLL" },
+}
 local PIPS = {
   [1] = { "c" }, [2] = { "tl", "br" }, [3] = { "tl", "c", "br" }, [4] = { "tl", "tr", "bl", "br" },
   [5] = { "tl", "tr", "c", "bl", "br" }, [6] = { "tl", "tr", "ml", "mr", "bl", "br" },
 }
-local PIP_POS = { tl = { -14, 14 }, tr = { 14, 14 }, ml = { -14, 0 }, mr = { 14, 0 }, bl = { -14, -14 }, br = { 14, -14 }, c = { 0, 0 } }
+local PIP_POS = { tl = { -16, 16 }, tr = { 16, 16 }, ml = { -16, 0 }, mr = { 16, 0 }, bl = { -16, -16 }, br = { 16, -16 }, c = { 0, 0 } }
 
-function UI.Animating() return anim ~= nil end
+local function selGame() return (ns.db and ns.db.ui.game) or "slot" end
+function UI.Animating() return anim ~= nil or drAnim ~= nil end
 
 local function makeDie(parent)
   local d = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  d:SetSize(58, 58)
+  d:SetSize(66, 66)
   flat(d, { 0.94, 0.92, 0.86, 1 }, { 0.55, 0.5, 0.42, 1 })
   d.pips = {}
   for k, pos in pairs(PIP_POS) do
     local t = d:CreateTexture(nil, "OVERLAY")
-    t:SetSize(10, 10)
+    t:SetSize(11, 11)
     t:SetPoint("CENTER", d, "CENTER", pos[1], pos[2])
     t:SetColorTexture(0.12, 0.1, 0.1, 1)
     d.pips[k] = t
   end
   d.SetFace = function(self, n)
-    for k, t in pairs(self.pips) do t:Hide() end
+    for _, t in pairs(self.pips) do t:Hide() end
     for _, k in ipairs(PIPS[n] or {}) do self.pips[k]:Show() end
   end
   d:SetFace(6)
   return d
 end
 
-local function setBetButtons()
+local function big(parent, col)
+  local f = font(parent, "GameFontNormalHuge", col or T.text)
+  f:SetJustifyH("CENTER")
+  return f
+end
+
+local function setRes(fs, txt, col)
+  fs:SetText(txt)
+  fs:SetTextColor(col[1], col[2], col[3])
+end
+
+local function refreshBets()
   for _, b in ipairs(stage.bets) do b:SetKind(b.value == casinoBet and "primary" or "ghost") end
-  stage.chips:SetText(ns.Chips() .. " fichas")
+  stage.chips:SetText("Tienes " .. ns.Chips() .. " fichas")
 end
 
-local function result(txt, col)
-  stage.res:SetText(txt)
-  stage.res:SetTextColor(col[1], col[2], col[3])
+local function showGame()
+  local g = selGame()
+  for _, b in ipairs(stage.sel) do b:SetKind(b.key == g and "primary" or "ghost") end
+  for key, f in pairs(stage.games) do if key == g then f:Show() else f:Hide() end end
 end
 
-local function startAnim(kind)
-  anim = { kind = kind, t0 = GetTime() }
-  stage.res:SetText("")
-  if kind == "slot" then stage.slotRes:SetText("") else stage.diceRes:SetText("") end
+-- ---------- tragaperras ----------
+local function buildSlot(card)
+  card.reels = {}
+  for i = 1, 3 do
+    local reel = CreateFrame("Frame", nil, card, "BackdropTemplate")
+    reel:SetSize(84, 84)
+    reel:SetPoint("TOP", card, "TOP", (i - 2) * 96, -20)
+    flat(reel, T.bg, T.border)
+    reel.icon = reel:CreateTexture(nil, "ARTWORK")
+    reel.icon:SetPoint("TOPLEFT", reel, "TOPLEFT", 4, -4)
+    reel.icon:SetPoint("BOTTOMRIGHT", reel, "BOTTOMRIGHT", -4, 4)
+    reel.icon:SetTexture(ns.SLOT_ICONS[({ 5, 6, 2 })[i]])
+    card.reels[i] = reel
+  end
+  card.res = big(card, T.text)
+  card.res:SetPoint("TOP", card, "TOP", 0, -116)
+  local spin = button(card, 200, 36, "TIRAR", "primary", function()
+    if anim then return end
+    local ok, err = ns.PlaySlots(casinoBet)
+    if not ok then setRes(card.res, err or "No se puede", T.red); return end
+    for i = 1, 3 do card.reels[i]:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
+    anim = { kind = "slot", t0 = GetTime() }
+    card.res:SetText("")
+    ns.Recompute()
+  end)
+  spin:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
+  spin.label:SetFontObject(GameFontNormalLarge)
+  local pay = font(card, "GameFontHighlightSmall", T.muted)
+  pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
+  pay:SetJustifyH("CENTER")
+  pay:SetText("3 iguales: x8 a x50   ·   2 iguales: recuperas")
 end
 
-local function finishSlot(r)
+local function finishSlot(card, r)
   local mult = r.win / r.bet
   if r.win > r.bet then
-    stage.slotRes:SetText("+" .. r.win)
-    stage.slotRes:SetTextColor(T.green[1], T.green[2], T.green[3])
-    result(mult >= 10 and ("¡¡JACKPOT x" .. mult .. "!!") or ("¡GANAS x" .. mult .. "!"), T.green)
-    pcall(PlaySound, 888)
-    UI.Bounce()
-  elseif r.win == r.bet then
-    stage.slotRes:SetText("=")
-    stage.slotRes:SetTextColor(T.joy[1], T.joy[2], T.joy[3])
-    result("Recuperas la apuesta", T.joy)
-  else
-    stage.slotRes:SetText("-" .. r.bet)
-    stage.slotRes:SetTextColor(T.red[1], T.red[2], T.red[3])
-    result("Sin premio... ¡otra!", T.muted)
-  end
+    setRes(card.res, (mult >= 10 and "¡JACKPOT! " or "¡GANAS! ") .. "+" .. r.win, T.green)
+    pcall(PlaySound, 888); UI.Bounce()
+  elseif r.win == r.bet then setRes(card.res, "Recuperas " .. r.bet, T.joy)
+  else setRes(card.res, "-" .. r.bet, T.red) end
 end
 
-local function finishDice(r)
+-- ---------- dados ----------
+local function buildDice(card)
+  card.dice = { makeDie(card), makeDie(card) }
+  card.dice[1]:SetPoint("TOP", card, "TOP", -44, -26)
+  card.dice[2]:SetPoint("TOP", card, "TOP", 44, -26)
+  card.res = big(card, T.text)
+  card.res:SetPoint("TOP", card, "TOP", 0, -112)
+  local function diceBtn(label, choice, x, kind)
+    local b = button(card, 120, 36, label, kind, function()
+      if anim then return end
+      local ok, err = ns.PlayDice(casinoBet, choice)
+      if not ok then setRes(card.res, err or "No se puede", T.red); return end
+      anim = { kind = "dice", t0 = GetTime() }
+      card.res:SetText("")
+      ns.Recompute()
+    end)
+    b:SetPoint("BOTTOM", card, "BOTTOM", x, 14)
+    b.label:SetFontObject(GameFontNormal)
+  end
+  diceBtn("BAJO  x2", "bajo", -130, "ghost")
+  diceBtn("SIETE  x5", "siete", 0, "primary")
+  diceBtn("ALTO  x2", "alto", 130, "ghost")
+  local pay = font(card, "GameFontHighlightSmall", T.muted)
+  pay:SetPoint("BOTTOM", card, "BOTTOM", 0, 56)
+  pay:SetJustifyH("CENTER")
+  pay:SetText("Bajo: 2-6   ·   Siete: 7   ·   Alto: 8-12")
+end
+
+local function finishDice(card, r)
   local sum = r.d[1] + r.d[2]
-  if r.win > r.bet then
-    stage.diceRes:SetText(sum .. "!  +" .. r.win)
-    stage.diceRes:SetTextColor(T.green[1], T.green[2], T.green[3])
-    result("¡ACIERTAS! x" .. (r.win / r.bet), T.green)
-    pcall(PlaySound, 888)
-    UI.Bounce()
+  if r.win > r.bet then setRes(card.res, sum .. "  ¡GANAS! +" .. r.win, T.green); pcall(PlaySound, 888); UI.Bounce()
+  else setRes(card.res, sum .. "   -" .. r.bet, T.red) end
+end
+
+-- ---------- crash ----------
+local function buildCrash(card)
+  card.mult = big(card, T.text)
+  card.mult:SetPoint("TOP", card, "TOP", 0, -34)
+  card.mult:SetText("x1.00")
+  card.barBg = card:CreateTexture(nil, "ARTWORK")
+  card.barBg:SetPoint("TOPLEFT", card, "TOPLEFT", 40, -90)
+  card.barBg:SetPoint("TOPRIGHT", card, "TOPRIGHT", -40, -90)
+  card.barBg:SetHeight(10)
+  card.barBg:SetColorTexture(1, 1, 1, 0.07)
+  card.bar = card:CreateTexture(nil, "OVERLAY")
+  card.bar:SetPoint("TOPLEFT", card.barBg, "TOPLEFT", 0, 0)
+  card.bar:SetHeight(10)
+  card.bar:SetWidth(1)
+  card.bar:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)
+  card.info = font(card, "GameFontHighlight", T.muted)
+  card.info:SetPoint("TOP", card, "TOP", 0, -110)
+  card.info:SetJustifyH("CENTER")
+  card.info:SetText("Apuesta y retírate antes de que explote.")
+  card.btn = button(card, 240, 40, "APOSTAR", "primary", function()
+    if ns.MyCrash() then
+      local ok, err = ns.CrashCashOut()
+      if not ok then card.info:SetText(err or "") end
+    else
+      local ok, err = ns.CrashBet(casinoBet)
+      if not ok then card.info:SetText(err or "No se puede") end
+    end
+    ns.Recompute()
+  end)
+  card.btn:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
+  card.btn.label:SetFontObject(GameFontNormalLarge)
+  local tip = font(card, "GameFontHighlightSmall", T.muted)
+  tip:SetPoint("BOTTOM", card.btn, "TOP", 0, 6)
+  tip:SetJustifyH("CENTER")
+  tip:SetText("Sube un 8% cada segundo  ·  puede explotar en cualquier momento")
+end
+
+local function updateCrash(card)
+  local g = ns.MyCrash()
+  local barW = max(1, (card.barBg:GetWidth() or 400))
+  if g then
+    local dt = GetServerTime() - g.t
+    if dt >= g.ct then
+      setRes(card.mult, "¡CRASH! x" .. string.format("%.2f", g.cp / 100), T.red)
+      card.bar:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
+      card.info:SetText("Has perdido " .. g.bet .. " fichas")
+      card.btn:SetLabel("APOSTAR " .. casinoBet); card.btn:SetKind("primary")
+      return
+    end
+    local m = ns.Sim.CrashMult(dt)
+    local col = (m >= 300) and T.accent or T.green
+    setRes(card.mult, "x" .. string.format("%.2f", m / 100), col)
+    card.bar:SetColorTexture(col[1], col[2], col[3], 1)
+    card.bar:SetWidth(max(1, min(1, dt / 30) * barW))
+    card.info:SetText("Si te retiras ahora: " .. floor(g.bet * m / 100) .. " fichas")
+    card.btn:SetLabel("¡RETIRAR!  +" .. floor(g.bet * m / 100)); card.btn:SetKind("success")
   else
-    stage.diceRes:SetText(sum .. "   -" .. r.bet)
-    stage.diceRes:SetTextColor(T.red[1], T.red[2], T.red[3])
-    result("Falla... ¡otra!", T.muted)
+    local last = ns.LastCrash()
+    if last and GetServerTime() - (last.ended or 0) < 15 then
+      if last.state == "cash" then
+        setRes(card.mult, "x" .. string.format("%.2f", last.m / 100) .. "  +" .. last.win, T.green)
+        card.info:SetText("Te retiraste a tiempo. Explotaba en x" .. string.format("%.2f", last.cp / 100))
+      else
+        setRes(card.mult, "¡CRASH! x" .. string.format("%.2f", last.cp / 100), T.red)
+        card.info:SetText("Has perdido " .. last.bet .. " fichas")
+      end
+    else
+      setRes(card.mult, "x1.00", T.text)
+      card.info:SetText("Apuesta y retírate antes de que explote.")
+      card.bar:SetWidth(1)
+    end
+    card.btn:SetLabel("APOSTAR " .. casinoBet); card.btn:SetKind("primary")
   end
 end
 
+-- ---------- deathroll ----------
+local function watchedDuel()
+  local S, me = ns.S, ns.MyKey()
+  if not S then return nil end
+  local mine, other
+  for _, d in pairs(S.duels) do
+    if d.a == me or d.b == me then
+      if not mine or d.state == "playing" then mine = d end
+    elseif d.state == "playing" and (not other or d.last > other.last) then other = d end
+  end
+  if mine or other then return mine or other end
+  local log = S.duelLog
+  local d = log[#log]
+  if d and d.winner and GetServerTime() - (d.ended or 0) < 20 then return d end
+  return nil
+end
+
+local function buildDR(card)
+  card.left = font(card, "GameFontNormalLarge", T.text)
+  card.left:SetPoint("TOPLEFT", card, "TOPLEFT", 30, -24)
+  card.right = font(card, "GameFontNormalLarge", T.text)
+  card.right:SetPoint("TOPRIGHT", card, "TOPRIGHT", -30, -24)
+  card.right:SetJustifyH("RIGHT")
+  card.vs = font(card, "GameFontHighlight", T.muted)
+  card.vs:SetPoint("TOP", card, "TOP", 0, -28)
+  card.vs:SetJustifyH("CENTER")
+  card.num = big(card, T.accent)
+  card.num:SetPoint("TOP", card, "TOP", 0, -64)
+  card.info = font(card, "GameFontHighlight", T.muted)
+  card.info:SetPoint("TOP", card, "TOP", 0, -112)
+  card.info:SetJustifyH("CENTER")
+  card.btn = button(card, 220, 40, "¡TIRAR!", "primary", function()
+    local d = watchedDuel()
+    if not d then return end
+    local me = ns.MyKey()
+    if d.state == "pending" and d.b == me then
+      local ok, e = ns.AcceptDuel(d.id); if not ok then card.info:SetText(e or "") end
+    elseif d.state == "playing" and d.turn == me then
+      ns.RollDuel(d.id)
+    end
+    ns.Recompute()
+  end)
+  card.btn:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
+  card.btn.label:SetFontObject(GameFontNormalLarge)
+end
+
+local function updateDR(card)
+  local d = watchedDuel()
+  local me = ns.MyKey()
+  if not d then
+    card.left:SetText(""); card.right:SetText(""); card.vs:SetText("")
+    setRes(card.num, "1 - " .. C.DR_START, T.muted)
+    card.info:SetText("Elige rival arriba y pulsa Retar. Por turnos: quien saque un 1, pierde.")
+    card.btn:Hide()
+    return
+  end
+  card.left:SetText(ns.Short(d.a)); card.right:SetText(ns.Short(d.b))
+  card.vs:SetText(d.bet * 2 .. " fichas en juego")
+  local n = #d.rolls
+  local seen = drShown[d.id] or 0
+  -- nueva tirada: animarla (para los dos jugadores y para quien mire)
+  if n > seen and not drAnim then
+    local r = d.rolls[seen + 1]
+    drAnim = { id = d.id, t0 = GetTime(), v = r.v, max = r.max, roller = r.a, idx = seen + 1 }
+  end
+  if drAnim and drAnim.id == d.id then
+    local t = GetTime() - drAnim.t0
+    if t < 1.1 then
+      setRes(card.num, tostring(math.random(drAnim.max)), T.text)
+      card.info:SetText(ns.Short(drAnim.roller) .. " tira 1-" .. drAnim.max .. "...")
+      card.btn:Hide()
+      return
+    end
+    drShown[d.id] = drAnim.idx
+    local v, roller = drAnim.v, drAnim.roller
+    drAnim = nil
+    if v == 1 then
+      setRes(card.num, "¡1!", T.red)
+      card.info:SetText(ns.Short(roller) .. " saca un 1 y PIERDE")
+      pcall(PlaySound, 8959)
+    else
+      setRes(card.num, tostring(v), T.accent)
+      card.info:SetText(ns.Short(roller) .. " saca " .. v)
+    end
+    if #d.rolls > (drShown[d.id] or 0) then return end -- quedan tiradas por animar
+  end
+  if d.state == "pending" then
+    setRes(card.num, d.bet .. " fichas", T.accent)
+    if d.b == me then
+      card.info:SetText(ns.Short(d.a) .. " te reta. ¿Aceptas?")
+      card.btn:SetLabel("ACEPTAR"); card.btn:SetKind("success"); card.btn:Show()
+    else
+      card.info:SetText("Esperando a que " .. ns.Short(d.b) .. " acepte...")
+      card.btn:Hide()
+    end
+  elseif d.state == "playing" then
+    if n == 0 then setRes(card.num, "1 - " .. d.cur, T.muted) end
+    if d.turn == me then
+      card.btn:SetLabel("¡TIRAR!  (1-" .. d.cur .. ")"); card.btn:SetKind("primary"); card.btn:Show()
+      if n == 0 then card.info:SetText("¡Empiezas tú!") end
+    else
+      card.btn:Hide()
+      if n == 0 then card.info:SetText("Empieza " .. ns.Short(d.turn)) end
+    end
+  else
+    setRes(card.num, "¡" .. ns.Short(d.winner) .. " gana!", T.green)
+    card.info:SetText("Se lleva " .. d.bet * 2 .. " fichas")
+    card.btn:Hide()
+  end
+end
+
+-- ---------- bucle de animacion ----------
 local function stageUpdate()
-  if not anim then return end
-  local t = GetTime() - anim.t0
-  local r = anim.result
-  if anim.kind == "slot" then
-    for i = 1, 3 do
-      local reel = stage.reels[i]
-      local stopT = 0.7 + (i - 1) * 0.35
-      if r and t >= stopT and r.s then
-        reel.icon:SetTexture(ns.SLOT_ICONS[r.s[i]])
-        reel:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+  if not stage or not stage:IsShown() then return end
+  local g = selGame()
+  if anim then
+    local t = GetTime() - anim.t0
+    local r = anim.result
+    if anim.kind == "slot" then
+      local card = stage.games.slot
+      for i = 1, 3 do
+        local reel = card.reels[i]
+        if r and r.s and t >= 0.7 + (i - 1) * 0.35 then
+          reel.icon:SetTexture(ns.SLOT_ICONS[r.s[i]])
+          reel:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        else
+          reel.icon:SetTexture(ns.SLOT_ICONS[math.random(#ns.SLOT_ICONS)])
+        end
+      end
+      if r and t >= 1.4 then anim = nil; finishSlot(card, r); refreshBets() end
+    else
+      local card = stage.games.dice
+      if r and r.d and t >= 0.8 then
+        card.dice[1]:SetFace(r.d[1]); card.dice[2]:SetFace(r.d[2])
+        anim = nil; finishDice(card, r); refreshBets()
       else
-        reel.icon:SetTexture(ns.SLOT_ICONS[math.random(#ns.SLOT_ICONS)])
+        card.dice[1]:SetFace(math.random(6)); card.dice[2]:SetFace(math.random(6))
       end
     end
-    if r and t >= 0.7 + 2 * 0.35 then anim = nil; finishSlot(r); UI.RefreshWindow() end
-  else
-    if r and t >= 0.8 and r.d then
-      stage.dice[1]:SetFace(r.d[1]); stage.dice[2]:SetFace(r.d[2])
-      anim = nil; finishDice(r); UI.RefreshWindow()
-    else
-      stage.dice[1]:SetFace(math.random(6)); stage.dice[2]:SetFace(math.random(6))
-    end
+    if anim and t > 6 then anim = nil end
   end
-  if anim and t > 6 then anim = nil; result("Sin respuesta... prueba otra vez", T.muted) end
-end
-
-local function card(parent, w, title)
-  local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  f:SetSize(w, 182)
-  flat(f, T.panel, T.border)
-  f.title = font(f, "GameFontNormal", T.accent)
-  f.title:SetPoint("TOP", f, "TOP", 0, -10)
-  f.title:SetJustifyH("CENTER")
-  f.title:SetText(title)
-  return f
+  stage.tick = (stage.tick or 0) + 1
+  if g == "crash" and stage.tick % 6 == 0 then updateCrash(stage.games.crash); refreshBets() end
+  if g == "dr" then updateDR(stage.games.dr) end
 end
 
 local function createStage()
   stage = CreateFrame("Frame", nil, win.content)
   stage:SetHeight(UI.STAGE_H)
   stage:SetScript("OnUpdate", stageUpdate)
-
-  -- tragaperras
-  local slot = card(stage, 290, "TRAGAPERRAS")
-  slot:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, 0)
-  stage.slot = slot
-  stage.reels = {}
-  for i = 1, 3 do
-    local reel = CreateFrame("Frame", nil, slot, "BackdropTemplate")
-    reel:SetSize(66, 66)
-    reel:SetPoint("TOP", slot, "TOP", (i - 2) * 76, -34)
-    flat(reel, T.bg, T.border)
-    reel.icon = reel:CreateTexture(nil, "ARTWORK")
-    reel.icon:SetPoint("TOPLEFT", reel, "TOPLEFT", 3, -3)
-    reel.icon:SetPoint("BOTTOMRIGHT", reel, "BOTTOMRIGHT", -3, 3)
-    reel.icon:SetTexture(ns.SLOT_ICONS[({ 5, 6, 2 })[i]])
-    stage.reels[i] = reel
-  end
-  stage.slotRes = font(slot, "GameFontNormalLarge", T.text)
-  stage.slotRes:SetPoint("TOP", slot, "TOP", 0, -108)
-  stage.slotRes:SetJustifyH("CENTER")
-  local spin = button(slot, 150, 30, "TIRAR", "primary", function()
-    if anim then return end
-    local ok, err = ns.PlaySlots(casinoBet)
-    if not ok then result(err or "No se puede", T.red); return end
-    for i = 1, 3 do stage.reels[i]:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
-    startAnim("slot")
-    ns.Recompute()
-  end)
-  spin:SetPoint("BOTTOM", slot, "BOTTOM", 0, 12)
-  spin.label:SetFontObject(GameFontNormal)
-  local pay = font(slot, "GameFontHighlightSmall", T.muted)
-  pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
-  pay:SetJustifyH("CENTER")
-  pay:SetText("3 iguales: x8 a x50  ·  2 iguales: recuperas")
-
-  -- dados
-  local dice = card(stage, 290, "DADOS")
-  dice:SetPoint("TOPLEFT", slot, "TOPRIGHT", 12, 0)
-  stage.diceCard = dice
-  stage.dice = { makeDie(dice), makeDie(dice) }
-  stage.dice[1]:SetPoint("TOP", dice, "TOP", -36, -36)
-  stage.dice[2]:SetPoint("TOP", dice, "TOP", 36, -36)
-  stage.diceRes = font(dice, "GameFontNormalLarge", T.text)
-  stage.diceRes:SetPoint("TOP", dice, "TOP", 0, -104)
-  stage.diceRes:SetJustifyH("CENTER")
-  local function diceBtn(label, choice, x, kind)
-    local b = button(dice, 84, 30, label, kind, function()
-      if anim then return end
-      local ok, err = ns.PlayDice(casinoBet, choice)
-      if not ok then result(err or "No se puede", T.red); return end
-      startAnim("dice")
-      ns.Recompute()
+  -- selector de juego
+  stage.sel = {}
+  for i, gdef in ipairs(GAMES) do
+    local b = button(stage, 118, 30, gdef.label, "ghost", function()
+      ns.db.ui.game = gdef.key
+      showGame()
+      UI.RefreshWindow()
     end)
-    b:SetPoint("BOTTOM", dice, "BOTTOM", x, 12)
-    return b
+    b.key = gdef.key
+    b:SetPoint("TOPLEFT", stage, "TOPLEFT", (i - 1) * 124, 0)
+    stage.sel[i] = b
   end
-  diceBtn("BAJO  x2", "bajo", -90, "ghost")
-  diceBtn("7  x5", "siete", 0, "primary")
-  diceBtn("ALTO  x2", "alto", 90, "ghost")
-  local dpay = font(dice, "GameFontHighlightSmall", T.muted)
-  dpay:SetPoint("BOTTOM", dice, "BOTTOM", 0, 48)
-  dpay:SetJustifyH("CENTER")
-  dpay:SetText("Bajo: 2-6   ·   Siete: 7   ·   Alto: 8-12")
-
+  -- tarjeta del juego
+  stage.games = {}
+  local builders = { slot = buildSlot, dice = buildDice, crash = buildCrash, dr = buildDR }
+  for _, gdef in ipairs(GAMES) do
+    local card = CreateFrame("Frame", nil, stage, "BackdropTemplate")
+    card:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, -40)
+    card:SetPoint("RIGHT", stage, "RIGHT", 0, 0)
+    card:SetHeight(206)
+    flat(card, T.panel, T.border)
+    builders[gdef.key](card)
+    stage.games[gdef.key] = card
+  end
   -- fila de apuesta
   local betLabel = font(stage, "GameFontNormal", T.muted)
-  betLabel:SetPoint("TOPLEFT", slot, "BOTTOMLEFT", 2, -16)
+  betLabel:SetPoint("TOPLEFT", stage, "TOPLEFT", 2, -262)
   betLabel:SetText("APUESTA")
   stage.bets = {}
   for i, v in ipairs(BETS) do
-    local b = button(stage, 56, 28, tostring(v), "ghost", function() casinoBet = v; setBetButtons(); UI.RefreshWindow() end)
+    local b = button(stage, 58, 30, tostring(v), "ghost", function() casinoBet = v; refreshBets(); UI.RefreshWindow() end)
     b.value = v
-    b:SetPoint("LEFT", betLabel, "RIGHT", 12 + (i - 1) * 62, 0)
+    b:SetPoint("LEFT", betLabel, "RIGHT", 12 + (i - 1) * 64, 0)
     stage.bets[i] = b
   end
-  stage.chips = font(stage, "GameFontNormalLarge", T.accent)
+  stage.chips = font(stage, "GameFontNormal", T.accent)
   stage.chips:SetPoint("LEFT", stage.bets[#BETS], "RIGHT", 18, 0)
-  stage.res = font(stage, "GameFontNormalLarge", T.text)
-  stage.res:SetPoint("TOPLEFT", dice, "TOPRIGHT", 14, -60)
-  stage.res:SetWidth(150)
-  stage.res:SetJustifyH("LEFT")
 end
 
 function UI.ShowStage(top)
   if not stage then createStage() end
   stage:ClearAllPoints()
   stage:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  stage:SetPoint("RIGHT", win.content, "RIGHT", 0, 0)
-  setBetButtons()
+  stage:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  showGame()
+  refreshBets()
+  if selGame() == "crash" then updateCrash(stage.games.crash) end
+  if selGame() == "dr" then updateDR(stage.games.dr) end
   stage:Show()
 end
 
@@ -1353,6 +1643,7 @@ function UI.StageResult(r)
   end
   return false
 end
+UI.SelectedGame = selGame
 
 local function topList(tbl, n)
   local list = {}

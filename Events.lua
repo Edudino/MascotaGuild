@@ -408,6 +408,34 @@ function ns.ChipRank(a)
   return pos, n
 end
 
+-- crash
+function ns.MyCrash()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not S.crashes then return nil end
+  for _, g in pairs(S.crashes) do if g.a == me then return g end end
+  return nil
+end
+
+function ns.LastCrash()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not S.crashLog then return nil end
+  for i = #S.crashLog, 1, -1 do if S.crashLog[i].a == me then return S.crashLog[i] end end
+  return nil
+end
+
+function ns.CrashBet(bet)
+  if ns.MyCrash() then return false, "ya tienes una partida de crash en marcha" end
+  local b, err = betOk(bet)
+  if not b then return false, err end
+  return ns.AddOwn("CR;" .. ns.Num(GetServerTime()) .. ";" .. b)
+end
+
+function ns.CrashCashOut()
+  local g = ns.MyCrash()
+  if not g then return false, "no tienes ninguna partida de crash" end
+  return ns.AddOwn("CO;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(g.id))
+end
+
 -- busca a un miembro de la guild por su nombre corto
 -- prioriza el nombre exacto con el que su addon firma (lo que ya ha enviado), luego la lista de la guild
 -- nombre escrito ("Nombre Apellido", o solo el principio si no hay dudas) -> GUID

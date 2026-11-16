@@ -1,4 +1,4 @@
-MASCOTA DE GUILD 1.8.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
+MASCOTA DE GUILD 1.8.1  ·  addon para World of Warcraft: Forever (interfaz 16001)
 ==========================================================================
 
 INSTALACIÓN

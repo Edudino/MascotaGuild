@@ -1,5 +1,8 @@
 # Mascota de Guild
 
+## 1.8.1
+- Fixed challenging from the drop-down list ("no encuentro a A-..."). / Arreglado retar desde el desplegable.
+
 ## 1.8.0
 - New game: Crash. The multiplier grows 8% per second; cash out before it explodes.
 - Deathroll arena: the roll animates in big numbers for both players (and anyone watching) at the same time.

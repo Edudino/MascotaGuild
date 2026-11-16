@@ -468,7 +468,10 @@ local okP, errP = pcall(function()
 end)
 check(okP, "el desplegable se abre y reta a quien eliges " .. tostring(errP or ""))
 H.Settle(5)
-check(lastChat(beto, "te reta a un deathroll"), "Beto recibe el reto hecho desde el desplegable")
+local viaDD = false
+for _, d in pairs(S(beto).duels) do if d.a == K(ana) and d.b == K(beto) and d.state == "pending" then viaDD = true end end
+check(viaDD, "el reto hecho desde el desplegable existe (Ana -> Beto)")
+check(not lastChat(ana, "no encuentro"), "sin el error 'no encuentro a A-...'")
 
 print("== 23. Modo valiente: 1 h y una vez cada 4 h ==")
 if S(beto).stage == 0 then quests(beto, 40); beto.ns.Flush(); H.Settle(5) end

@@ -440,11 +440,18 @@ end
 -- prioriza el nombre exacto con el que su addon firma (lo que ya ha enviado), luego la lista de la guild
 -- nombre escrito ("Nombre Apellido", o solo el principio si no hay dudas) -> GUID
 function ns.ResolvePlayer(name)
-  name = string.lower(ns.Trim(name or ""))
-  if name == "" then return nil end
-  if string.find(name, "^player%-") then
-    for _, p in ipairs(ns.AddonPlayers(true)) do if string.lower(p.a) == name then return p.a end end
+  local raw = ns.Trim(name or "")
+  if raw == "" then return nil end
+  -- identificador interno de jugador (cuenta "A-..." o personaje "Player-..."), p. ej. desde el desplegable
+  local players = ns.AddonPlayers(true)
+  for _, p in ipairs(players) do if p.a == raw then return p.a end end
+  local S = ns.S
+  if S and S.acct then
+    for g, acct in pairs(S.acct) do
+      if g == raw or acct == raw then return acct end
+    end
   end
+  name = string.lower(raw)
   local exact, prefix, nPrefix = nil, nil, 0
   for _, p in ipairs(ns.AddonPlayers(true)) do
     local n = string.lower(p.name)

@@ -1,9 +1,11 @@
 name: Publicar en CurseForge
 
+# Al subir a main un "## Version" nuevo en MascotaGuild.toc:
+# pasa las pruebas, crea la etiqueta vX.Y.Z y publica en CurseForge.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -30,4 +32,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: BigWigsMods/packager@v2
+      - name: ¿Versión nueva?
+        id: ver
+        run: |
+          V=$(grep '^## Version:' MascotaGuild.toc | awk '{print $3}' | tr -d '\r')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            echo "nueva=false" >> "$GITHUB_OUTPUT"
+            echo "La v$V ya está publicada: no hago nada."
+          else
+            echo "nueva=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Crear etiqueta
+        if: steps.ver.outputs.nueva == 'true'
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git tag "v${{ steps.ver.outputs.version }}"
+          git push origin "v${{ steps.ver.outputs.version }}"
+      - name: Empaquetar y subir a CurseForge
+        if: steps.ver.outputs.nueva == 'true'
+        uses: BigWigsMods/packager@v2

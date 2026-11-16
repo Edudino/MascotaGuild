@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.6.0"
-ns.PROTO = 8
+ns.VERSION = "1.7.0"
+ns.PROTO = 9
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -53,6 +53,9 @@ ns.C = {
   WEEK_OFFSET = 4 * DAY - HOUR,
   CHIPS_PER_XP = 5,               -- 1 ficha por cada 5 XP que das a la mascota
   MAX_BET = 1000,
+  CAP_CHIPS = 15,                 -- fichas a cada jugador que ayuda a cumplir un capricho
+  RESCUE_CHIPS = 40,              -- fichas a cada jugador que ayuda en un rescate
+  BET_CLOSE = 60,                 -- las apuestas a la aventura cierran 1 min antes de que vuelva
   DR_START = 1000,                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
   DR_IDLE = 600,                  -- 10 min sin tirar = se anula y se devuelven las fichas
@@ -188,6 +191,14 @@ ns.DICE = {
   siete = { name = "siete", mult = 5 },
 }
 ns.SLOT_SYMBOLS = { "Múrloc", "Dragón", "Pez", "Calavera", "Oro", "Mascota" }
+ns.SLOT_ICONS = {
+  "Interface\\Icons\\INV_Misc_Head_Murloc_01",
+  "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+  "Interface\\Icons\\INV_Misc_Fish_02",
+  "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  "Interface\\Icons\\INV_Misc_Coin_01",
+  "Interface\\Icons\\INV_Box_PetCarrier_01",
+}
 ns.SLOT_TRIPLE = { 10, 15, 8, 0, 50, 25 } -- premio por tres iguales (x apuesta); dos iguales = recuperas la apuesta
 
 -- tipos de entradas del album que muestran aviso en pantalla

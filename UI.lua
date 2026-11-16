@@ -181,7 +181,7 @@ end
 ---------------------------------------------------------------------------
 local pet, bubble, win, funeral
 local inCombat = false
-local currentTab = "estado"
+local currentTab = "inicio"
 local lastPhraseWindow
 
 function UI.Create()
@@ -404,7 +404,7 @@ local function refreshPet()
   if S.branch and S.stage >= 3 then pet.badge:SetTexture(ItemIcon(ns.BRANCHES[S.branch].icon)); pet.badge:Show()
   else pet.badge:Hide() end
   local who = caretakerToday(S)
-  if who and who == ns.Me() then pet.crown:Show() else pet.crown:Hide() end
+  if who and who == ns.MyKey() then pet.crown:Show() else pet.crown:Hide() end
   pet.name:SetText(petName(S))
   if S.exp and S.exp.state == "away" then
     pet.sub:SetText("En " .. S.exp.dest .. " · vuelve en " .. ns.FmtTime(S.exp.back - GetServerTime()))
@@ -443,19 +443,26 @@ end
 ---------------------------------------------------------------------------
 -- Ventana principal
 ---------------------------------------------------------------------------
+-- menu lateral agrupado por secciones
 local TABS = {
-  { key = "estado", label = "Estado" },
+  { section = "MASCOTA" },
+  { key = "inicio", label = "Inicio" },
   { key = "aventuras", label = "Aventuras" },
-  { key = "casino", label = "Casino" },
+  { key = "armario", label = "Armario" },
+  { section = "GUILD" },
   { key = "votos", label = "Votaciones" },
   { key = "ranking", label = "Ranking" },
-  { key = "cosmeticos", label = "Cosméticos" },
-  { key = "cementerio", label = "Cementerio" },
-  { key = "album", label = "Álbum" },
+  { key = "historia", label = "Historia" },
+  { section = "CASINO" },
+  { key = "jugar", label = "Jugar" },
+  { key = "fichas", label = "Fichas y premio" },
+  { section = "TÚ" },
+  { key = "perfil", label = "Mi perfil" },
+  { key = "ayuda", label = "Ayuda" },
 }
 local ROW_H = 24
 local CONTENT_W = 590 -- se recalcula al cambiar el tamano de la ventana
-local MIN_W, MIN_H, MAX_W, MAX_H = 660, 420, 1400, 1000
+local MIN_W, MIN_H, MAX_W, MAX_H = 700, 500, 1400, 1000
 local rows, inputs = {}, {}
 UI._rows = rows
 UI._inputs = inputs
@@ -621,7 +628,7 @@ function UI.CreateWindow()
   if win then return end
   win = CreateFrame("Frame", "MascotaGuildWindow", UIParent, "BackdropTemplate")
   local sz = ns.db.ui.winSize
-  win:SetSize(sz and sz[1] or 780, sz and sz[2] or 520)
+  win:SetSize(sz and sz[1] or 820, sz and sz[2] or 560)
   flat(win, T.bg, T.border)
   win:SetFrameStrata("DIALOG")
   draggable(win, "win")
@@ -668,10 +675,18 @@ function UI.CreateWindow()
   side:SetWidth(150)
   flat(side, T.panel, T.panel)
   win.tabs = {}
-  for i, tab in ipairs(TABS) do
+  local y = -8
+  for _, tab in ipairs(TABS) do
+    if tab.section then
+      local h = font(side, "GameFontNormalSmall", T.muted)
+      h:SetPoint("TOPLEFT", side, "TOPLEFT", 18, y - 8)
+      h:SetText(tab.section)
+      y = y - 24
+    else
     local b = CreateFrame("Button", nil, side, "BackdropTemplate")
-    b:SetSize(150, 34)
-    b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -10 - (i - 1) * 36)
+    b:SetSize(150, 30)
+    b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, y)
+    y = y - 30
     b:SetBackdrop({ bgFile = WHITE })
     b:SetBackdropColor(0, 0, 0, 0)
     b.mark = b:CreateTexture(nil, "ARTWORK")
@@ -680,7 +695,7 @@ function UI.CreateWindow()
     b.mark:SetWidth(3)
     b.mark:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
     b.label = font(b, "GameFontHighlight", T.muted)
-    b.label:SetPoint("LEFT", b, "LEFT", 18, 0)
+    b.label:SetPoint("LEFT", b, "LEFT", 26, 0)
     b.label:SetText(tab.label)
     b.dot = b:CreateTexture(nil, "OVERLAY")
     b.dot:SetSize(6, 6)
@@ -689,8 +704,9 @@ function UI.CreateWindow()
     b.dot:Hide()
     b:SetScript("OnEnter", function(self) if currentTab ~= tab.key then self:SetBackdropColor(1, 1, 1, 0.04) end end)
     b:SetScript("OnLeave", function(self) if currentTab ~= tab.key then self:SetBackdropColor(0, 0, 0, 0) end end)
-    b:SetScript("OnClick", function() closePopup(); currentTab = tab.key; UI.RefreshWindow() end)
+    b:SetScript("OnClick", function() closePopup(); currentTab = tab.key; win.scroll:SetVerticalScroll(0); UI.RefreshWindow() end)
     win.tabs[tab.key] = b
+    end
   end
   local ver = font(side, "GameFontDisableSmall", T.muted)
   ver:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 18, 12)
@@ -730,7 +746,7 @@ function UI.CreateWindow()
   win:SetScript("OnShow", function() UI.RefreshWindow() end)
   win:SetScript("OnHide", function() closePopup() end)
   C_Timer.NewTicker(5, function()
-    if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "casino") then UI.RefreshWindow() end
+    if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas") and not UI.Animating() then UI.RefreshWindow() end
   end)
 end
 
@@ -793,9 +809,12 @@ end
 local function header(out, text) out[#out + 1] = { text = string.upper(text), header = true } end
 local function gap(out) out[#out + 1] = { text = "", gap = true } end
 local function pct(v) return floor(v + 0.5) end
+local casinoBet = 10 -- apuesta elegida (casino y apuestas de aventura)
+local function intro(out, text) out[#out + 1] = { text = c("muted", text) } end
 
 local function tabEstado(S, out)
   local st = displayStatus(S)
+  intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
   header(out, "Resumen")
   add(out, c("white", petName(S)) .. "   " .. c("muted", stageText(S) .. " · generación " .. S.gen))
   add(out, "Estado: " .. c((st == "enferma" or st == "agonizando") and "red" or "green", STATUS_TXT[st] or st))
@@ -834,7 +853,7 @@ local function tabEstado(S, out)
     else add(out, def.txt .. c("muted", "  (" .. S.cap.prog .. "/" .. def.n .. ")")) end
   end
   gap(out); header(out, "Cuidarla")
-  local me = ns.Me()
+  local me = ns.MyKey()
   add(out, "Tus caricias de hoy: " .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY, "Acariciar", function() ns.Pet(); UI.RefreshWindow() end, "primary")
   if S.stage > 0 then
     local carrying, untilT = ns.Carrying()
@@ -859,10 +878,11 @@ local function tabEstado(S, out)
     cn.q, cn.l, cn.fi, cn.z, cn.b, cn.d, cn.cap, cn.exp or 0))
 end
 
-local function tabAventuras(S, out)
+local function tabAventuras(S, out, inp)
   local now = GetServerTime()
   local x = S.exp
-  local me = ns.Me()
+  local me = ns.MyKey()
+  intro(out, "Se propone, se vota 3 minutos y, si sale, se va. Puede volver con XP, herida... o no volver.")
   header(out, "Aventura actual")
   if x and x.state == "away" then
     local tier = ns.ADVENTURES[x.tier]
@@ -880,6 +900,39 @@ local function tabAventuras(S, out)
     end
   else
     add(out, c("muted", "La mascota está en casa."))
+  end
+
+  -- apuestas a como vuelve
+  if x then
+    local closeT = (x.state == "away") and (x.back - C.BET_CLOSE) or (x.t + C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - C.BET_CLOSE)
+    gap(out); header(out, "Apuesta: ¿cómo vuelve?")
+    local mine = x.bets and x.bets[me]
+    local names = { bien = "Vuelve bien", herida = "Vuelve herida", muerta = "No vuelve" }
+    if mine then
+      add(out, "Has apostado " .. c("accent", mine.amt .. " fichas") .. " a " .. c("white", names[mine.o]) .. " (x" .. mine.mult .. ")  ->  si aciertas cobras " .. c("green", floor(mine.amt * mine.mult)))
+    elseif now >= closeT then
+      add(out, c("muted", "Apuestas cerradas."))
+    else
+      local odds, prob = ns.Sim.BetOdds(S, x)
+      inp[#inp + 1] = { label = "Cuánto apuestas (ahora: " .. casinoBet .. " fichas; tienes " .. ns.Chips() .. ")", btn = "Cambiar", fn = function(txt)
+        local n = floor(tonumber(txt) or 0)
+        if n >= 1 and n <= C.MAX_BET then casinoBet = n; UI.RefreshWindow() else ns.Print("Entre 1 y " .. C.MAX_BET .. ".") end
+      end }
+      add(out, c("muted", "Una apuesta por persona. Cierran en " .. ns.FmtTime(closeT - now) .. "."))
+      for _, o in ipairs({ "bien", "herida", "muerta" }) do
+        if odds[o] then
+          local col = (o == "bien") and "green" or (o == "herida") and "ffff9940" or "red"
+          add(out, c(col, names[o]) .. "   " .. c("white", "x" .. odds[o]) .. c("muted", "   (" .. prob[o] .. "%)  ·  " .. casinoBet .. " -> " .. floor(casinoBet * odds[o])),
+            "Apostar " .. casinoBet, function()
+              local ok, err = ns.BetAdventure(o, casinoBet)
+              if ok then ns.Print("Apuesta hecha: " .. casinoBet .. " fichas a '" .. names[o] .. "'.") else ns.Print(err) end
+            end, o == "muerta" and "danger" or "primary")
+        end
+      end
+    end
+    local nb = 0
+    for _ in pairs(x.bets or {}) do nb = nb + 1 end
+    if nb > 0 then add(out, c("muted", nb .. (nb == 1 and " persona ha apostado." or " personas han apostado."))) end
   end
 
   gap(out); header(out, "Mandarla de aventura")
@@ -914,27 +967,35 @@ local function tabAventuras(S, out)
   end
 end
 
-local casinoBet = 10
-local function tabCasino(S, out, inp)
-  local me = ns.Me()
-  local officer = ns.IsOfficer(me)
-  local endT = ns.Sim.WeekStart(S.casinoWeek + 1)
-  local pos, n = ns.ChipRank()
-  header(out, "Premio de la semana")
-  if S.prize then
-    add(out, c("accent", S.prize))
-  else
-    add(out, c("muted", "Los oficiales aún no han puesto premio" .. (officer and " (ponlo en el cuadro de abajo)." or ".")))
+
+local function duelRows(S, out, me)
+  local any = false
+  local ids = {}
+  for id in pairs(S.duels) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local d = S.duels[id]
+    any = true
+    if d.state == "pending" then
+      local txt = c("white", ns.Short(d.a)) .. " reta a " .. c("white", ns.Short(d.b)) .. " por " .. c("accent", d.bet .. " fichas") ..
+        c("muted", "   (caduca en " .. ns.FmtTime(d.t + C.DR_ACCEPT - GetServerTime()) .. ")")
+      if d.b == me and d.a ~= me then
+        add(out, c("accent", "¡TE RETAN!  ") .. txt, "Aceptar", function() local ok, e = ns.AcceptDuel(id); if not ok then ns.Print(e) end end, "success")
+      else add(out, txt) end
+    else
+      local last = d.rolls[#d.rolls]
+      local txt = c("white", ns.Short(d.a)) .. " vs " .. c("white", ns.Short(d.b)) .. c("muted", "  ·  " .. d.bet * 2 .. " en juego  ·  ") ..
+        (last and (ns.Short(last.a) .. " sacó " .. c("accent", last.v) .. "  ·  ") or "") .. "tira " .. c("accent", ns.Short(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
+      if d.turn == me then add(out, c("green", "¡TU TURNO!  ") .. txt, "¡TIRAR!", function() ns.RollDuel(id) end, "primary")
+      else add(out, txt) end
+    end
   end
-  add(out, "Gana quien tenga " .. c("white", "más fichas") .. " al acabar la semana: " .. c("white", date("%d/%m a las %H:%M", endT)) ..
-    c("muted", "  (quedan " .. ns.FmtTime(endT - GetServerTime()) .. "). Después todos vuelven a " .. C.CHIPS_START .. "."))
-  add(out, "Tienes " .. c("accent", ns.Chips() .. " fichas") .. " y vas " .. c("white", pos .. "º") .. c("muted", " de " .. n ..
-    "   ·   +" .. C.CHIPS_DAILY .. " al día si juegas, +1 por cada " .. C.CHIPS_PER_XP .. " XP que das a la mascota"))
-  inp[#inp + 1] = { label = "Apuesta actual: " .. casinoBet .. " fichas", btn = "Cambiar apuesta", fn = function(txt)
-    local n = floor(tonumber(txt) or 0)
-    if n >= 1 and n <= C.MAX_BET then casinoBet = n; UI.RefreshWindow() else ns.Print("Apuesta entre 1 y " .. C.MAX_BET .. ".") end
-  end }
-  inp[#inp + 1] = { kind = "picker", label = "Retar a deathroll por " .. casinoBet .. " fichas (verde = conectado)", btn = "Retar",
+  if not any then add(out, c("muted", "Sin duelos ahora. Elige a alguien arriba y pulsa Retar.")) end
+end
+
+local function tabJugar(S, out, inp)
+  local me = ns.MyKey()
+  inp[#inp + 1] = { kind = "picker", label = "Deathroll: elige a quién retar (verde = conectado) · apuestas lo que marques abajo", btn = "Retar",
     placeholder = "Elige a quién retar...",
     options = function()
       local opts = {}
@@ -947,50 +1008,34 @@ local function tabCasino(S, out, inp)
       local ok, res = ns.Challenge(o.value, casinoBet)
       if ok then ns.Print("Has retado a " .. ns.Short(res) .. " por " .. casinoBet .. " fichas.") else ns.Print(res) end
     end }
-
-  local function play(fn, ...)
-    local args = { ... }
-    return function()
-      local ok, err = fn(casinoBet, args[1])
-      if not ok and err then ns.Print(err) end
-    end
-  end
-  gap(out); header(out, "Dados (2d6)")
-  add(out, "Alto (8-12) paga x2   ·   Bajo (2-6) paga x2", "Bajo", play(ns.PlayDice, "bajo"), "ghost", "Alto", play(ns.PlayDice, "alto"), "ghost")
-  add(out, "Siete exacto paga x5", "Siete", play(ns.PlayDice, "siete"), "primary")
-  gap(out); header(out, "Tragaperras")
-  add(out, "3 Oro x50 · 3 Mascota x25 · 3 Dragón x15 · 3 Múrloc x10 · 3 Pez x8 · 2 iguales recuperas", "Tirar", play(ns.PlaySlots), "primary")
-
-  gap(out); header(out, "Deathroll")
-  add(out, c("muted", "Cada uno tira por turnos (empieza en 1-" .. C.DR_START .. ", luego 1-lo que salió). Quien saque 1 pierde."))
-  local any = false
-  local ids = {}
-  for id in pairs(S.duels) do ids[#ids + 1] = id end
-  table.sort(ids)
-  for _, id in ipairs(ids) do
-    local d = S.duels[id]
-    any = true
-    if d.state == "pending" then
-      local txt = ns.Short(d.a) .. " reta a " .. ns.Short(d.b) .. " por " .. c("accent", d.bet) .. c("muted", " (caduca en " .. ns.FmtTime(d.t + C.DR_ACCEPT - GetServerTime()) .. ")")
-      if ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me) then add(out, txt, "Aceptar", function() local ok, e = ns.AcceptDuel(id); if not ok then ns.Print(e) end end, "success")
-      else add(out, txt) end
-    else
-      local last = d.rolls[#d.rolls]
-      local txt = ns.Short(d.a) .. " vs " .. ns.Short(d.b) .. c("muted", " · " .. d.bet * 2 .. " en juego · ") ..
-        (last and (ns.Short(last.a) .. " sacó " .. c("white", last.v) .. " · ") or "") .. "turno de " .. c("accent", ns.Short(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
-      if ns.SamePlayer(d.turn, me) then add(out, txt, "¡Tirar!", function() ns.RollDuel(id) end, "primary")
-      else add(out, txt) end
-    end
-  end
-  if not any then add(out, c("muted", "No hay duelos en marcha. Reta a alguien con el cuadro de arriba.")) end
-
+  header(out, "Deathroll")
+  duelRows(S, out, me)
   gap(out); header(out, "Lo último en el casino")
   if #S.feed == 0 then add(out, c("muted", "Aún nadie ha jugado.")) end
-  for i = #S.feed, max(1, #S.feed - 14), -1 do
+  for i = #S.feed, max(1, #S.feed - 9), -1 do
     local f = S.feed[i]
     add(out, c("muted", date("%H:%M", f.t)) .. "   " .. f.x)
   end
+end
 
+local function tabFichas(S, out, inp)
+  local me = ns.MyKey()
+  local officer = ns.IsOfficer(ns.Me())
+  local endT = ns.Sim.WeekStart(S.casinoWeek + 1)
+  local pos, n = ns.ChipRank()
+  intro(out, "Gana la semana quien tenga más fichas. El lunes todos vuelven a " .. C.CHIPS_START .. ".")
+  header(out, "Premio de la semana")
+  add(out, S.prize and c("accent", S.prize) or c("muted", "Aún sin premio" .. (officer and ": ponlo en el cuadro de arriba." or ".")))
+  add(out, "Acaba el " .. c("white", date("%d/%m a las %H:%M", endT)) .. c("muted", "   (quedan " .. ns.FmtTime(endT - GetServerTime()) .. ")"))
+  add(out, "Tienes " .. c("accent", ns.Chips() .. " fichas") .. " y vas " .. c("white", pos .. "º") .. c("muted", " de " .. n))
+  gap(out); header(out, "Cómo ganar fichas")
+  add(out, c("white", "+" .. C.CHIPS_DAILY) .. "   cada día que juegas")
+  add(out, c("white", "+1") .. "   por cada " .. C.CHIPS_PER_XP .. " XP que das a la mascota (misiones, niveles, pesca, jefes...)")
+  add(out, c("white", "+" .. C.CAP_CHIPS) .. "   si ayudas a cumplir un capricho")
+  add(out, c("white", "+" .. C.RESCUE_CHIPS) .. "   si ayudas a rescatarla cuando agoniza")
+  add(out, c("white", "+10 / 25 / 60") .. "   si votaste sí y vuelve bien de una aventura")
+  add(out, c("white", "x1,1 a x30") .. "   acertando cómo vuelve de una aventura (pestaña Aventuras)")
+  add(out, c("white", "Casino") .. "   tragaperras, dados y deathroll (pestaña Jugar)")
   gap(out); header(out, "Ranking de la semana")
   local list = {}
   for a, v in pairs(S.chips) do list[#list + 1] = { a = a, v = v } end
@@ -1003,7 +1048,6 @@ local function tabCasino(S, out, inp)
     add(out, c(medal[i] or "white", i .. ".  " .. name) .. "   " .. c("accent", list[i].v .. " fichas") ..
       ((i == 1 and S.prize) and c("muted", "   (se lleva el premio si acaba así)") or ""))
   end
-
   gap(out); header(out, "Ganadores anteriores")
   if #S.seasons == 0 then add(out, c("muted", "Todavía no ha terminado ninguna semana.")) end
   for i = #S.seasons, 1, -1 do
@@ -1028,6 +1072,288 @@ local function tabCasino(S, out, inp)
   end
 end
 
+local function tabPerfil(S, out, inp)
+  local me = ns.MyKey()
+  intro(out, "Todos los personajes de tu cuenta son un mismo jugador: comparten fichas, puesto, votos y paga diaria.")
+  header(out, "Cómo te ven los demás")
+  add(out, "Te llamas " .. c("accent", ns.Short(me)) .. (S.nick[me] and c("muted", "   (apodo)") or c("muted", "   (nombre de tu personaje; ponte un apodo)")))
+  local last = S.nickT[me]
+  if last and GetServerTime() < last + C.DAY then
+    add(out, c("muted", "Podrás cambiar el apodo otra vez en " .. ns.FmtTime(last + C.DAY - GetServerTime()) .. "."))
+  else
+    inp[#inp + 1] = { label = "Tu apodo (2-16 caracteres, una vez al día)", btn = "Guardar apodo", fn = function(txt)
+      local ok, res = ns.SetNick(txt)
+      if ok then ns.Print("Ahora te llamas " .. res .. ".") else ns.Print(res) end
+    end }
+  end
+  gap(out); header(out, "Tus personajes")
+  local chars = ns.MyChars()
+  if #chars == 0 then add(out, c("muted", "Entra con tus personajes de la guild y aparecerán aquí.")) end
+  for _, ch in ipairs(chars) do add(out, ch.name .. (ch.isMe and c("green", "   (estás con este)") or "")) end
+  gap(out); header(out, "Tus números")
+  local pos, n = ns.ChipRank()
+  add(out, "Fichas: " .. c("accent", ns.Chips()) .. c("muted", "   ·   puesto " .. tostring(pos) .. "º de " .. n .. " esta semana"))
+  add(out, "XP que le has dado a " .. petName(S) .. ": " .. c("purple", floor(S.contrib[me] or 0)) .. c("muted", "   ·   hoy: " .. floor(S.today[me] or 0)))
+  add(out, "Caricias de hoy: " .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY)
+  local wait = ns.CarryWait()
+  if ns.Carrying() then add(out, c("ffff9940", "Llevas a la mascota contigo (modo valiente)."))
+  elseif wait > 0 then add(out, c("muted", "Modo valiente disponible en " .. ns.FmtTime(wait) .. "."))
+  else add(out, "Modo valiente disponible (pestaña Inicio).") end
+end
+
+local function tabAyuda(S, out)
+  intro(out, "Resumen rápido de cada sección. Todo también se puede hacer con /mascota.")
+  header(out, "Mascota")
+  add(out, c("white", "Inicio") .. "   cómo está, su capricho, rescates y modo valiente")
+  add(out, c("white", "Aventuras") .. "   mandarla de aventura (se vota) y apostar a cómo vuelve")
+  add(out, c("white", "Armario") .. "   votar qué lleva puesto")
+  header(out, "Guild")
+  add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
+  add(out, c("white", "Ranking") .. "   quién la cuida más")
+  add(out, c("white", "Historia") .. "   cementerio y álbum de recuerdos")
+  header(out, "Casino")
+  add(out, c("white", "Jugar") .. "   tragaperras, dados y deathroll")
+  add(out, c("white", "Fichas y premio") .. "   premio semanal, ranking y cómo ganar fichas")
+  header(out, "Comandos")
+  add(out, "/mascota  ·  /mascota estado  ·  /mascota fichas  ·  /mascota acariciar")
+  add(out, "/mascota apodo Nombre  ·  /mascota reto Nombre Apellido 50  ·  /mascota aceptar  ·  /mascota tirar")
+  add(out, "/mascota aventura facil|media|peligrosa  ·  /mascota si  ·  /mascota no")
+  add(out, "/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar")
+end
+
+-------------------------------------------------------------------------
+-- Escenario visual del casino (tragaperras y dados)
+-------------------------------------------------------------------------
+UI.STAGE_H = 236
+local stage
+local anim -- { kind = "slot"|"dice", t0, result, stopAt }
+local BETS = { 10, 50, 100, 250, 500 }
+local PIPS = {
+  [1] = { "c" }, [2] = { "tl", "br" }, [3] = { "tl", "c", "br" }, [4] = { "tl", "tr", "bl", "br" },
+  [5] = { "tl", "tr", "c", "bl", "br" }, [6] = { "tl", "tr", "ml", "mr", "bl", "br" },
+}
+local PIP_POS = { tl = { -14, 14 }, tr = { 14, 14 }, ml = { -14, 0 }, mr = { 14, 0 }, bl = { -14, -14 }, br = { 14, -14 }, c = { 0, 0 } }
+
+function UI.Animating() return anim ~= nil end
+
+local function makeDie(parent)
+  local d = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  d:SetSize(58, 58)
+  flat(d, { 0.94, 0.92, 0.86, 1 }, { 0.55, 0.5, 0.42, 1 })
+  d.pips = {}
+  for k, pos in pairs(PIP_POS) do
+    local t = d:CreateTexture(nil, "OVERLAY")
+    t:SetSize(10, 10)
+    t:SetPoint("CENTER", d, "CENTER", pos[1], pos[2])
+    t:SetColorTexture(0.12, 0.1, 0.1, 1)
+    d.pips[k] = t
+  end
+  d.SetFace = function(self, n)
+    for k, t in pairs(self.pips) do t:Hide() end
+    for _, k in ipairs(PIPS[n] or {}) do self.pips[k]:Show() end
+  end
+  d:SetFace(6)
+  return d
+end
+
+local function setBetButtons()
+  for _, b in ipairs(stage.bets) do b:SetKind(b.value == casinoBet and "primary" or "ghost") end
+  stage.chips:SetText(ns.Chips() .. " fichas")
+end
+
+local function result(txt, col)
+  stage.res:SetText(txt)
+  stage.res:SetTextColor(col[1], col[2], col[3])
+end
+
+local function startAnim(kind)
+  anim = { kind = kind, t0 = GetTime() }
+  stage.res:SetText("")
+  if kind == "slot" then stage.slotRes:SetText("") else stage.diceRes:SetText("") end
+end
+
+local function finishSlot(r)
+  local mult = r.win / r.bet
+  if r.win > r.bet then
+    stage.slotRes:SetText("+" .. r.win)
+    stage.slotRes:SetTextColor(T.green[1], T.green[2], T.green[3])
+    result(mult >= 10 and ("¡¡JACKPOT x" .. mult .. "!!") or ("¡GANAS x" .. mult .. "!"), T.green)
+    pcall(PlaySound, 888)
+    UI.Bounce()
+  elseif r.win == r.bet then
+    stage.slotRes:SetText("=")
+    stage.slotRes:SetTextColor(T.joy[1], T.joy[2], T.joy[3])
+    result("Recuperas la apuesta", T.joy)
+  else
+    stage.slotRes:SetText("-" .. r.bet)
+    stage.slotRes:SetTextColor(T.red[1], T.red[2], T.red[3])
+    result("Sin premio... ¡otra!", T.muted)
+  end
+end
+
+local function finishDice(r)
+  local sum = r.d[1] + r.d[2]
+  if r.win > r.bet then
+    stage.diceRes:SetText(sum .. "!  +" .. r.win)
+    stage.diceRes:SetTextColor(T.green[1], T.green[2], T.green[3])
+    result("¡ACIERTAS! x" .. (r.win / r.bet), T.green)
+    pcall(PlaySound, 888)
+    UI.Bounce()
+  else
+    stage.diceRes:SetText(sum .. "   -" .. r.bet)
+    stage.diceRes:SetTextColor(T.red[1], T.red[2], T.red[3])
+    result("Falla... ¡otra!", T.muted)
+  end
+end
+
+local function stageUpdate()
+  if not anim then return end
+  local t = GetTime() - anim.t0
+  local r = anim.result
+  if anim.kind == "slot" then
+    for i = 1, 3 do
+      local reel = stage.reels[i]
+      local stopT = 0.7 + (i - 1) * 0.35
+      if r and t >= stopT and r.s then
+        reel.icon:SetTexture(ns.SLOT_ICONS[r.s[i]])
+        reel:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+      else
+        reel.icon:SetTexture(ns.SLOT_ICONS[math.random(#ns.SLOT_ICONS)])
+      end
+    end
+    if r and t >= 0.7 + 2 * 0.35 then anim = nil; finishSlot(r); UI.RefreshWindow() end
+  else
+    if r and t >= 0.8 and r.d then
+      stage.dice[1]:SetFace(r.d[1]); stage.dice[2]:SetFace(r.d[2])
+      anim = nil; finishDice(r); UI.RefreshWindow()
+    else
+      stage.dice[1]:SetFace(math.random(6)); stage.dice[2]:SetFace(math.random(6))
+    end
+  end
+  if anim and t > 6 then anim = nil; result("Sin respuesta... prueba otra vez", T.muted) end
+end
+
+local function card(parent, w, title)
+  local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  f:SetSize(w, 182)
+  flat(f, T.panel, T.border)
+  f.title = font(f, "GameFontNormal", T.accent)
+  f.title:SetPoint("TOP", f, "TOP", 0, -10)
+  f.title:SetJustifyH("CENTER")
+  f.title:SetText(title)
+  return f
+end
+
+local function createStage()
+  stage = CreateFrame("Frame", nil, win.content)
+  stage:SetHeight(UI.STAGE_H)
+  stage:SetScript("OnUpdate", stageUpdate)
+
+  -- tragaperras
+  local slot = card(stage, 290, "TRAGAPERRAS")
+  slot:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, 0)
+  stage.slot = slot
+  stage.reels = {}
+  for i = 1, 3 do
+    local reel = CreateFrame("Frame", nil, slot, "BackdropTemplate")
+    reel:SetSize(66, 66)
+    reel:SetPoint("TOP", slot, "TOP", (i - 2) * 76, -34)
+    flat(reel, T.bg, T.border)
+    reel.icon = reel:CreateTexture(nil, "ARTWORK")
+    reel.icon:SetPoint("TOPLEFT", reel, "TOPLEFT", 3, -3)
+    reel.icon:SetPoint("BOTTOMRIGHT", reel, "BOTTOMRIGHT", -3, 3)
+    reel.icon:SetTexture(ns.SLOT_ICONS[({ 5, 6, 2 })[i]])
+    stage.reels[i] = reel
+  end
+  stage.slotRes = font(slot, "GameFontNormalLarge", T.text)
+  stage.slotRes:SetPoint("TOP", slot, "TOP", 0, -108)
+  stage.slotRes:SetJustifyH("CENTER")
+  local spin = button(slot, 150, 30, "TIRAR", "primary", function()
+    if anim then return end
+    local ok, err = ns.PlaySlots(casinoBet)
+    if not ok then result(err or "No se puede", T.red); return end
+    for i = 1, 3 do stage.reels[i]:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
+    startAnim("slot")
+    ns.Recompute()
+  end)
+  spin:SetPoint("BOTTOM", slot, "BOTTOM", 0, 12)
+  spin.label:SetFontObject(GameFontNormal)
+  local pay = font(slot, "GameFontHighlightSmall", T.muted)
+  pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
+  pay:SetJustifyH("CENTER")
+  pay:SetText("3 iguales: x8 a x50  ·  2 iguales: recuperas")
+
+  -- dados
+  local dice = card(stage, 290, "DADOS")
+  dice:SetPoint("TOPLEFT", slot, "TOPRIGHT", 12, 0)
+  stage.diceCard = dice
+  stage.dice = { makeDie(dice), makeDie(dice) }
+  stage.dice[1]:SetPoint("TOP", dice, "TOP", -36, -36)
+  stage.dice[2]:SetPoint("TOP", dice, "TOP", 36, -36)
+  stage.diceRes = font(dice, "GameFontNormalLarge", T.text)
+  stage.diceRes:SetPoint("TOP", dice, "TOP", 0, -104)
+  stage.diceRes:SetJustifyH("CENTER")
+  local function diceBtn(label, choice, x, kind)
+    local b = button(dice, 84, 30, label, kind, function()
+      if anim then return end
+      local ok, err = ns.PlayDice(casinoBet, choice)
+      if not ok then result(err or "No se puede", T.red); return end
+      startAnim("dice")
+      ns.Recompute()
+    end)
+    b:SetPoint("BOTTOM", dice, "BOTTOM", x, 12)
+    return b
+  end
+  diceBtn("BAJO  x2", "bajo", -90, "ghost")
+  diceBtn("7  x5", "siete", 0, "primary")
+  diceBtn("ALTO  x2", "alto", 90, "ghost")
+  local dpay = font(dice, "GameFontHighlightSmall", T.muted)
+  dpay:SetPoint("BOTTOM", dice, "BOTTOM", 0, 48)
+  dpay:SetJustifyH("CENTER")
+  dpay:SetText("Bajo: 2-6   ·   Siete: 7   ·   Alto: 8-12")
+
+  -- fila de apuesta
+  local betLabel = font(stage, "GameFontNormal", T.muted)
+  betLabel:SetPoint("TOPLEFT", slot, "BOTTOMLEFT", 2, -16)
+  betLabel:SetText("APUESTA")
+  stage.bets = {}
+  for i, v in ipairs(BETS) do
+    local b = button(stage, 56, 28, tostring(v), "ghost", function() casinoBet = v; setBetButtons(); UI.RefreshWindow() end)
+    b.value = v
+    b:SetPoint("LEFT", betLabel, "RIGHT", 12 + (i - 1) * 62, 0)
+    stage.bets[i] = b
+  end
+  stage.chips = font(stage, "GameFontNormalLarge", T.accent)
+  stage.chips:SetPoint("LEFT", stage.bets[#BETS], "RIGHT", 18, 0)
+  stage.res = font(stage, "GameFontNormalLarge", T.text)
+  stage.res:SetPoint("TOPLEFT", dice, "TOPRIGHT", 14, -60)
+  stage.res:SetWidth(150)
+  stage.res:SetJustifyH("LEFT")
+end
+
+function UI.ShowStage(top)
+  if not stage then createStage() end
+  stage:ClearAllPoints()
+  stage:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  stage:SetPoint("RIGHT", win.content, "RIGHT", 0, 0)
+  setBetButtons()
+  stage:Show()
+end
+
+function UI.HideStage()
+  if stage then stage:Hide() end
+  anim = nil
+end
+
+-- resultado de una partida propia: si el escenario esta animando, se lo pasa
+function UI.StageResult(r)
+  if anim and not anim.result and ((anim.kind == "slot" and r.game == "tragaperras") or (anim.kind == "dice" and r.game == "dados")) then
+    anim.result = r
+    return true
+  end
+  return false
+end
+
 local function topList(tbl, n)
   local list = {}
   for a, v in pairs(tbl or {}) do list[#list + 1] = { a = a, v = v } end
@@ -1038,6 +1364,7 @@ local function topList(tbl, n)
 end
 
 local function tabRanking(S, out)
+  intro(out, "Quién cuida más a la mascota (XP que le da). El primero del día lleva corona.")
   local who, xp = caretakerToday(S)
   header(out, "Cuidador del día")
   if who then add(out, c("accent", ns.Short(who)) .. c("muted", "  ·  " .. floor(xp) .. " XP hoy"))
@@ -1053,9 +1380,10 @@ local function tabRanking(S, out)
 end
 
 local function tabVotos(S, out, inp)
+  intro(out, "Aquí se decide el nombre de cada mascota nueva y el epitafio de las que mueren.")
   local now = GetServerTime()
   local e = S.elec
-  local me = ns.Me()
+  local me = ns.MyKey()
   local officer = ns.IsOfficer(me)
   if e and not e.done then
     local left = C.MAX_VOTES - ((e.vcount and e.vcount[me]) or 0)
@@ -1118,6 +1446,7 @@ local function tabVotos(S, out, inp)
 end
 
 local function tabCosmeticos(S, out)
+  intro(out, "Cosas que se desbloquean entre todos. Vota qué lleva puesto.")
   header(out, "Lleva puesto")
   add(out, S.equipped and c("accent", ns.COSMETICS[S.equipped].name) or c("muted", "Nada"))
   add(out, c("muted", "Cada uno vota qué lleva; cuentan los votos de los últimos 7 días."))
@@ -1164,10 +1493,17 @@ local function tabAlbum(S, out)
   end
 end
 
+local function tabHistoria(S, out)
+  intro(out, "Las mascotas que se fueron y los momentos de la guild.")
+  tabCementerio(S, out)
+  gap(out)
+  tabAlbum(S, out)
+end
+
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
   local S = ns.S
-  local me = ns.Me()
+  local me = ns.MyKey()
   for key, b in pairs(win.tabs) do
     local active = (key == currentTab)
     b:SetBackdropColor(1, 1, 1, active and 0.07 or 0)
@@ -1191,19 +1527,21 @@ function UI.RefreshWindow()
     if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then win.tabs.aventuras.dot:Show() end
     if (S.elec and not S.elec.done and S.elec.first) or (S.epi and not S.epi.voted[me]) then win.tabs.votos.dot:Show() end
     if ns.IsOfficer(me) then
-      for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then win.tabs.casino.dot:Show() end end
+      for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then win.tabs.fichas.dot:Show() end end
     end
     for _, d in pairs(S.duels) do
-      if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then win.tabs.casino.dot:Show() end
+      if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then win.tabs.jugar.dot:Show() end
     end
-    if currentTab == "estado" then tabEstado(S, out)
-    elseif currentTab == "aventuras" then tabAventuras(S, out)
-    elseif currentTab == "casino" then tabCasino(S, out, inp)
-    elseif currentTab == "ranking" then tabRanking(S, out)
+    if currentTab == "inicio" then tabEstado(S, out)
+    elseif currentTab == "aventuras" then tabAventuras(S, out, inp)
+    elseif currentTab == "armario" then tabCosmeticos(S, out)
     elseif currentTab == "votos" then tabVotos(S, out, inp)
-    elseif currentTab == "cosmeticos" then tabCosmeticos(S, out)
-    elseif currentTab == "cementerio" then tabCementerio(S, out)
-    elseif currentTab == "album" then tabAlbum(S, out) end
+    elseif currentTab == "ranking" then tabRanking(S, out)
+    elseif currentTab == "historia" then tabHistoria(S, out)
+    elseif currentTab == "jugar" then tabJugar(S, out, inp)
+    elseif currentTab == "fichas" then tabFichas(S, out, inp)
+    elseif currentTab == "perfil" then tabPerfil(S, out, inp)
+    elseif currentTab == "ayuda" then tabAyuda(S, out) end
   end
   for i = 1, 3 do
     local w, def = inputs[i], inp[i]
@@ -1224,8 +1562,15 @@ function UI.RefreshWindow()
       w.holder:Hide()
     end
   end
+  local top = -(#inp * 48) - (#inp > 0 and 6 or 0)
+  if currentTab == "jugar" and S then
+    UI.ShowStage(top)
+    top = top - UI.STAGE_H - 10
+  else
+    UI.HideStage()
+  end
   win.scroll:ClearAllPoints()
-  win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, -(#inp * 48) - (#inp > 0 and 6 or 0))
+  win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
   win.scroll:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", -22, 0)
   local y, zebra = 0, false
   for i, def in ipairs(out) do
@@ -1283,6 +1628,7 @@ end
 
 function UI.GameResult(r)
   if r.rejected then ns.Print("Apuesta rechazada: no tenías fichas suficientes.") return end
+  if UI.StageResult(r) then return end -- lo enseña la animacion del casino
   local txt = r.roll .. "   ·   " .. ((r.win > r.bet) and ("¡ganas " .. r.win .. " fichas!") or (r.win == r.bet) and "recuperas la apuesta" or ("pierdes " .. r.bet))
   ns.Print(((r.game == "dados") and "Dados: " or "Tragaperras: ") .. txt)
   UI.Say(txt)

@@ -244,12 +244,17 @@ end
 
 ns.names = {} -- GUID -> nombre (de la lista de la guild y de los resumenes)
 
+-- nombre visible de un personaje (GUID) o de un jugador (cuenta, con su apodo)
 function ns.Short(a)
   if not a then return "?" end
   local S = ns.S
-  local n = (S and S.names and S.names[a]) or ns.names[a]
+  if S and ns.Sim and ns.Sim.Who then
+    local n = ns.Sim.Who(S, a)
+    if n ~= "Alguien" then return n end
+  end
+  local n = ns.names[a]
   if n then return n end
-  if string.find(a, "^Player%-") then return "?" end
+  if string.find(a, "^Player%-") or string.find(a, "^A%-") then return "?" end
   return ns.StripRealm(a) or a
 end
 

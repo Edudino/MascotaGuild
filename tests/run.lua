@@ -12,6 +12,7 @@ local function allEqual(t)
   return true
 end
 local function S(cl) cl.ns.Recompute(); return cl.ns.S end
+local function K(cl) return cl.ns.MyKey() end -- jugador (cuenta)
 local function lastChat(cl, pat)
   for i = #cl.chat, 1, -1 do if string.find(cl.chat[i], pat, 1, true) then return true end end
   return false
@@ -96,7 +97,7 @@ H.Slash(beto, "votar Chispas"); H.Slash(beto, "votar Chispas")
 H.Settle(10)
 check(S(dani).name == "Paquito", "a los 10 min se decide el nombre: " .. tostring(S(dani).name))
 check(S(dani).elec.votes.chispas == 2, "los votos fuera de plazo no cuentan")
-check(S(dani).padrino == ana.guid, "padrino = quien lo propuso")
+check(S(dani).padrino == K(ana), "padrino = quien lo propuso")
 check(allEqual(H.Hashes({ ana, beto, caro, dani })), "todos coinciden tras la votación")
 
 print("== 5. Jugador desconectado que vuelve ==")
@@ -139,6 +140,9 @@ ana.ns.Flush(); H.Settle(5)
 check(S(ana).rescue == nil and S(ana).scars == 1, "rescate completado, 1 cicatriz")
 check(S(ana).unlocked.parche == true, "desbloquea el parche pirata")
 check(lastChat(ana, "Rescate completado"), "aviso de rescate")
+local paidRescue = false
+for _, f in ipairs(S(ana).feed) do if string.find(f.x, "por salvar", 1, true) then paidRescue = true end end
+check(paidRescue, "quien ayuda en el rescate gana fichas")
 
 print("== 8. Muerte por hambre y funeral ==")
 for _ = 1, 80 do
@@ -173,7 +177,7 @@ H.Settle(10)
 local props = S(ana).epi.props
 check(#props == 2, "dos epitafios propuestos")
 local anaEpi
-for _, p in ipairs(props) do if p.a == ana.guid then anaEpi = p.id end end
+for _, p in ipairs(props) do if p.a == K(ana) then anaEpi = p.id end end
 H.Login(caro); H.Settle(60)
 caro.ns.VoteEpitaph(anaEpi); beto.ns.VoteEpitaph(anaEpi)
 H.Settle(10)
@@ -212,12 +216,12 @@ ana.inInstance = false
 H.Settle(30)
 check(died, "acaba muriendo en una mazmorra por llevarla")
 local tomb = S(ana).epi and S(ana).epi.tomb
-check(tomb and tomb.cause == "valiente" and tomb.by == ana.guid, "causa: cayó en combate junto a Ana")
+check(tomb and tomb.cause == "valiente" and tomb.by == K(ana), "causa: cayó en combate junto a Ana")
 check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven la misma muerte valiente")
 
 print("== 12. Interfaz y comandos ==")
 local ok, err = pcall(function()
-  for _, tab in ipairs({ "estado", "ranking", "votos", "cosmeticos", "cementerio", "album" }) do
+  for _, tab in ipairs({ "inicio", "aventuras", "armario", "votos", "ranking", "historia", "jugar", "fichas", "perfil", "ayuda" }) do
     ana.ns.UI.OpenTab(tab)
     beto.ns.UI.OpenTab(tab)
   end
@@ -303,10 +307,10 @@ H.Slash(ana, "dados 10 alto"); H.Settle(5)
 H.Slash(ana, "tragaperras 10"); H.Settle(5)
 local g = S(beto).games
 local mine = 0
-for _, r in ipairs(g) do if r.a == ana.guid then mine = mine + 1 end end
+for _, r in ipairs(g) do if r.a == K(ana) then mine = mine + 1 end end
 check(mine >= 2, "las partidas de Ana se registran")
 check(lastChat(ana, "Dados:") and lastChat(ana, "Tragaperras:"), "Ana ve el resultado de sus partidas")
-check(beto.ns.Chips(ana.guid) == ana.ns.Chips(), "todos ven el mismo saldo de Ana")
+check(beto.ns.Chips(K(ana)) == ana.ns.Chips(), "todos ven el mismo saldo de Ana")
 local okBig, errBig = ana.ns.PlayDice(ana.ns.Chips() + 1, "alto")
 check(not okBig, "no se puede apostar más de lo que tienes: " .. tostring(errBig))
 -- muchas tiradas para comprobar la ventaja de la banca
@@ -329,7 +333,7 @@ H.Slash(ana, "reto Beto " .. bet); H.Settle(5)
 check(lastChat(beto, "te reta a un deathroll"), "Beto recibe el reto")
 check(lastChat(beto, "[RW] Casino:"), "y le sale en grande en el centro de la pantalla")
 check(not lastChat(ana, "te reta a un deathroll"), "a quien reta no le sale el aviso de 'te reta'")
-beto.ns.UI.OpenTab("casino")
+beto.ns.UI.OpenTab("jugar")
 local hasAccept = false
 for _, r in ipairs(beto.ns.UI._rows) do
   if r._shown and r.btn._shown and r.btn.label._text == "Aceptar" then hasAccept = true end
@@ -342,7 +346,7 @@ while turns < 40 do
   local d
   for _, x in pairs(S(ana).duels) do d = x end
   if not d then break end
-  local who = (d.turn == ana.guid) and ana or beto
+  local who = (d.turn == K(ana)) and ana or beto
   H.Slash(who, "tirar"); H.Settle(4)
   turns = turns + 1
 end
@@ -355,7 +359,7 @@ check(allEqual(H.Hashes(all4)), "todos ven el mismo deathroll")
 local cb, eb = caro.ns.Chips(), eva.ns.Chips()
 H.Slash(caro, "reto Eva 5"); H.Settle(5); H.Slash(eva, "aceptar"); H.Settle(5)
 local pd
-for _, x in pairs(S(caro).duels) do if x.a == caro.guid then pd = x end end
+for _, x in pairs(S(caro).duels) do if x.a == K(caro) then pd = x end end
 print("     duelo Caro-Eva:", pd and pd.state, cb, caro.ns.Chips(), eb, eva.ns.Chips())
 local paid = caro.ns.Chips() - (cb - 5)
 check(pd and pd.state == "playing" and (paid == 0 or paid == 20), "al aceptar se reservan las fichas (paga diaria aparte)")
@@ -364,7 +368,7 @@ check(caro.ns.Chips() == cb + paid and lastChat(caro, "anulado"), "si nadie tira
 
 print("== 18. Interfaz nueva ==")
 local okUI, errUI = pcall(function()
-  for _, tab in ipairs({ "estado", "aventuras", "casino", "votos", "ranking", "cosmeticos", "cementerio", "album" }) do
+  for _, tab in ipairs({ "inicio", "aventuras", "armario", "votos", "ranking", "historia", "jugar", "fichas", "perfil", "ayuda" }) do
     for _, cl in ipairs(all4) do cl.ns.UI.OpenTab(tab) end
   end
   ana.ns.UI.Tooltip(ana.env.UIParent)
@@ -401,7 +405,7 @@ H.Slash(beto, "entregado"); H.Settle(5)
 check(S(ana).seasons[#S(ana).seasons].delivered, "el oficial lo marca como entregado")
 H.Slash(ana, "fichas")
 check(lastChat(ana, "esta semana"), "/mascota fichas muestra tu puesto")
-local okUI2, errUI2 = pcall(function() ana.ns.UI.OpenTab("casino"); beto.ns.UI.OpenTab("casino"); beto.ns.UI.Tooltip(beto.env.UIParent) end)
+local okUI2, errUI2 = pcall(function() ana.ns.UI.OpenTab("fichas"); beto.ns.UI.OpenTab("fichas"); ana.ns.UI.OpenTab("jugar"); beto.ns.UI.Tooltip(beto.env.UIParent) end)
 check(okUI2, "pestaña casino con premio y ganadores " .. tostring(errUI2 or ""))
 check(allEqual(H.Hashes(all4)), "todos coinciden tras el cierre de la semana")
 
@@ -424,12 +428,12 @@ check(lastChat(fran, "te reta a un deathroll"), "Fran recibe el aviso del reto")
 H.Slash(fran, "aceptar"); H.Settle(5)
 local fd
 for _, x in pairs(S(fran).duels) do fd = x end
-check(fd and fd.state == "playing" and fd.b == fran.guid, "Fran puede aceptar y el duelo empieza")
+check(fd and fd.state == "playing" and fd.b == K(fran), "Fran puede aceptar y el duelo empieza")
 local n = 0
 while n < 40 do
   local d; for _, x in pairs(S(ana).duels) do d = x end
   if not d then break end
-  H.Slash(d.turn == ana.guid and ana or fran, "tirar"); H.Settle(4); n = n + 1
+  H.Slash(d.turn == K(ana) and ana or fran, "tirar"); H.Settle(4); n = n + 1
 end
 check(next(S(ana).duels) == nil and S(ana).duelLog[#S(ana).duelLog].winner, "el duelo termina con ganador")
 -- aviso al entrar si te retaron estando desconectado
@@ -450,8 +454,8 @@ for _, p in ipairs(players) do if p.name == "Ana Ruiz" then hasSelf = true end e
 check(#players >= 4 and not hasSelf, "salen los que tienen el addon y no sale uno mismo")
 check(players[1].online, "los conectados salen primero")
 local okP, errP = pcall(function()
-  ana.ns.UI.OpenTab("casino")
-  local w = ana.ns.UI._inputs[2]
+  ana.ns.UI.OpenTab("jugar")
+  local w = ana.ns.UI._inputs[1]
   assert(w.def and w.def.kind == "picker", "no es desplegable")
   w.dd.fn() -- abre la lista
   local opts = w.def.options()
@@ -498,9 +502,109 @@ check(not inList, "no sales en tu propio desplegable")
 print("== 25. Nombres de Forever con espacio ==")
 H.Slash(caro, "reto Beto Gil 2"); H.Settle(5)
 local found = false
-for _, d in pairs(S(beto).duels) do if d.a == caro.guid and d.b == beto.guid then found = true end end
+for _, d in pairs(S(beto).duels) do if d.a == K(caro) and d.b == K(beto) then found = true end end
 check(found, "/mascota reto Beto Gil 2 reta a Beto Gil")
 check(lastChat(beto, "Caro Paz te reta"), "el aviso muestra el nombre completo con espacio")
+
+local function deepcopy(v) if type(v) ~= "table" then return v end local t = {} for k, x in pairs(v) do t[k] = deepcopy(x) end return t end
+
+print("== 26. Varios personajes, una cuenta ==")
+local anaChips0 = ana.ns.Chips()
+H.Logout(ana)
+local alt = H.Client("Anabel Ruiz", 3)
+alt.saved = deepcopy(ana.saved) -- mismos datos de cuenta (mismo MascotaGuildDB)
+H.Login(alt); H.Settle(30)
+check(S(alt).acct[alt.guid] == S(alt).acct[ana.guid] and S(alt).acct[alt.guid] ~= nil, "el personaje nuevo se une a la cuenta de Ana")
+check(alt.ns.Chips() >= anaChips0 and alt.ns.Chips() <= anaChips0 + 20, "comparte las fichas de Ana (" .. anaChips0 .. " -> " .. alt.ns.Chips() .. ")")
+quests(alt, 5); alt.ns.Flush(); H.Settle(10)
+check(beto.ns.Chips(K(alt)) == alt.ns.Chips(), "los demás ven un solo saldo para la cuenta")
+local entries = 0
+for _, p in ipairs(beto.ns.AddonPlayers()) do if p.a == K(alt) then entries = entries + 1 end end
+local dupA = 0
+for _, p in ipairs(beto.ns.AddonPlayers()) do if p.a == ana.guid or p.a == alt.guid then dupA = dupA + 1 end end
+check(entries == 1 and dupA == 0, "en el desplegable de Beto la cuenta sale una sola vez")
+local okSelf = alt.ns.Challenge(K(alt), 5)
+check(not okSelf, "con el otro personaje tampoco te puedes retar a ti mismo")
+local chars = alt.ns.MyChars()
+check(#chars == 2, "en Mi perfil salen tus 2 personajes")
+
+print("== 27. Apodo ==")
+local okN = alt.ns.SetNick("Anita"); H.Settle(5)
+check(okN and beto.ns.Short(K(alt)) == "Anita", "los demás te ven con tu apodo")
+local okN2, errN2 = alt.ns.SetNick("Otra")
+check(not okN2, "solo un cambio al día: " .. tostring(errN2))
+local okN3, errN3 = beto.ns.SetNick("anita")
+check(not okN3, "no se puede repetir un apodo: " .. tostring(errN3))
+
+print("== 28. Fichas por capricho ==")
+local function doCap(cl, def)
+  if def.k == "q" then quests(cl, def.n) elseif def.k == "fi" then fish(cl, def.n)
+  elseif def.k == "b" then for i = 1, def.n do H.Fire(cl, "BOSS_KILL", 900 + i + math.random(1000), "Jefe") end
+  elseif def.k == "z" then for i = 1, def.n do cl.sub = "Rincon" .. math.random(100000); H.Fire(cl, "ZONE_CHANGED") end
+  elseif def.k == "l" then for i = 1, def.n do cl.level = cl.level + 1; H.Fire(cl, "PLAYER_LEVEL_UP", cl.level) end
+  else return false end
+  return true
+end
+if S(caro).stage == 0 then quests(caro, 40); caro.ns.Flush(); H.Settle(5) end
+local gotCap = false
+for _ = 1, 8 do
+  local cap = S(caro).cap
+  local def = cap and ns_cap_def or nil
+  def = cap and caro.ns.CAPRICHOS[cap.idx]
+  if cap and not cap.done and def and def.k ~= "g" and def.k ~= "p" then
+    local before = caro.ns.Chips()
+    doCap(caro, def); caro.ns.Flush(); H.Settle(10)
+    local after = caro.ns.Chips()
+    check(S(caro).cap.done and after - before >= caro.ns.C.CAP_CHIPS, "capricho cumplido: Caro gana sus fichas (" .. before .. " -> " .. after .. ")")
+    gotCap = true
+    break
+  end
+  H.Wait(12 * 3600, 3600); quests(caro, 5); quests(beto, 5); flushAll({ caro, beto }); H.Settle(5)
+end
+check(gotCap, "se ha podido probar un capricho")
+
+print("== 29. Apuestas a la aventura ==")
+local function hatchC(cl) if S(cl).stage == 0 then quests(cl, 40); cl.ns.Flush(); H.Settle(5) end end
+hatchC(beto)
+for _ = 1, 3 do quests(beto, 10); quests(caro, 10); flushAll({ beto, caro }); H.Settle(3) end
+local okA = beto.ns.ProposeAdventure("facil"); H.Settle(5)
+check(okA, "Beto propone una aventura")
+H.Slash(caro, "si"); H.Settle(5)
+local c0, e0 = caro.ns.Chips(), eva.ns.Chips()
+local okB1, eB1 = caro.ns.BetAdventure("bien", 20)
+local okB2, eB2 = eva.ns.BetAdventure("muerta", 10)
+H.Settle(5)
+check(okB1 and okB2, "Caro y Eva apuestan " .. tostring(eB1 or "") .. tostring(eB2 or ""))
+check(caro.ns.Chips() == c0 - 20, "la apuesta se descuenta al momento")
+local okB3 = caro.ns.BetAdventure("herida", 5)
+check(not okB3, "una sola apuesta por persona")
+local betC = S(caro).exp.bets[K(caro)]
+local betE = S(caro).exp.bets[K(eva)]
+H.Wait(40 * 60, 600)
+local last = S(caro).expLog[#S(caro).expLog]
+print("     resultado: " .. tostring(last and last.result) .. " (Caro x" .. betC.mult .. ", Eva x" .. betE.mult .. ")")
+local expC = c0 - 20 + ((last.result == "bien") and math.floor(20 * betC.mult) or 0)
+local cAfter = caro.ns.Chips()
+check(cAfter >= expC and cAfter <= expC + 60, "Caro cobra según el resultado (" .. cAfter .. " ~ " .. expC .. ")")
+local expE = e0 - 10 + ((last.result == "muerta") and math.floor(10 * betE.mult) or 0)
+check(eva.ns.Chips() >= expE and eva.ns.Chips() <= expE + 60, "Eva cobra según el resultado")
+-- aventura rechazada: se devuelve lo apostado
+hatchC(beto)
+beto.ns.ProposeAdventure("media"); H.Settle(5)
+local e1 = eva.ns.Chips()
+eva.ns.BetAdventure("bien", 10); H.Settle(5)
+H.Settle(200, 4)
+check(eva.ns.Chips() == e1, "si la aventura no sale, se devuelven las apuestas")
+check(allEqual(H.Hashes({ beto, caro, eva, alt })), "todos coinciden")
+
+print("== 30. Casino visual ==")
+local okV, errV = pcall(function()
+  beto.ns.UI.OpenTab("jugar")
+  beto.ns.PlaySlots(10); beto.ns.Recompute()
+  beto.ns.PlayDice(10, "siete"); beto.ns.Recompute()
+  beto.ns.UI.OpenTab("perfil"); beto.ns.UI.OpenTab("fichas"); beto.ns.UI.OpenTab("aventuras"); beto.ns.UI.OpenTab("ayuda")
+end)
+check(okV, "pestañas nuevas y casino visual sin errores " .. tostring(errV or ""))
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

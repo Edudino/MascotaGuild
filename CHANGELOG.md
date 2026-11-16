@@ -1,5 +1,14 @@
 # Mascota de Guild
 
+## 1.7.0
+- One account = one player: all your characters share chips, weekly rank, votes, daily pay and brave-mode cooldown.
+- Nicknames (/mascota apodo), shown everywhere instead of the character name.
+- New ways to earn chips: helping complete a whim (+15), helping a rescue (+40).
+- Bet on how the pet comes back from an adventure (odds from x1.1 to x30).
+- Visual casino: spinning slot reels, drawn dice, one-click bet chips.
+- Menu reorganised into sections: Mascota, Guild, Casino, Tú.
+- Una cuenta = un jugador (fichas, puesto, votos y paga compartidos entre tus personajes), apodos, fichas por caprichos y rescates, apuestas a la aventura, casino visual y menú por secciones.
+
 ## 1.6.0
 - Players are now identified by their character GUID instead of their name: fixes Forever's two-word names (you showed up in your own challenge list, challenges were not detected as yours, no notice and no Accept button).
 - Los jugadores se identifican por su GUID y no por el nombre: arregla los nombres de Forever con espacio (salías en tu propio desplegable, no te llegaba el aviso del reto ni el botón Aceptar).

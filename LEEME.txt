@@ -1,4 +1,4 @@
-MASCOTA DE GUILD 1.6.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
+MASCOTA DE GUILD 1.7.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
 ==========================================================================
 
 INSTALACIÓN
@@ -44,7 +44,12 @@ AVENTURAS (pestaña Aventuras)
   mayor es y sube si tiene hambre o está triste.
 - Si vuelve bien, quienes votaron sí ganan fichas.
 
-CASINO (pestaña Casino) · fichas virtuales, no oro
+CUENTA Y APODO
+- Todos los personajes de tu cuenta son un mismo jugador: comparten fichas,
+  puesto, votos, paga diaria y el límite del modo valiente.
+- Ponte un apodo con /mascota apodo Nombre (o en Mi perfil). Una vez al día.
+
+CASINO (sección Casino) · fichas virtuales, no oro
 - Empiezas con 100 fichas, +20 cada día que juegas y +1 por cada 5 XP que
   das a la mascota.
 - Dados (2d6): alto o bajo pagan x2, siete exacto paga x5.

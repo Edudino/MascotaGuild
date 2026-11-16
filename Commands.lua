@@ -13,6 +13,8 @@ local HELP = {
   "|cffffcc00/mascota dados <apuesta> alto|bajo|siete|r · |cffffcc00/mascota tragaperras <apuesta>|r",
   "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
   "|cffffcc00/mascota fichas|r - tus fichas",
+  "|cffffcc00/mascota apodo <nombre>|r - tu nombre visible (una vez al día)",
+  "|cffffcc00/mascota apostar bien|herida|muerta <fichas>|r - apuesta a cómo vuelve de la aventura",
   "|cffffcc00/mascota estado|r - resumen en el chat",
   "|cffffcc00/mascota mostrar|r - muestra u oculta el marco pequeño",
   "|cffffcc00/mascota tamaño ventana 120|r · |cffffcc00/mascota tamaño mascota 80|r - en % (60-160)",
@@ -91,6 +93,14 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "tirar" then
     local ok, err = ns.RollDuel()
     if not ok then ns.Print(err) end
+  elseif cmd == "apodo" then
+    local ok, res = ns.SetNick(rest)
+    if ok then ns.Print("Ahora te llamas " .. res .. ".") else ns.Print(res) end
+  elseif cmd == "apostar" then
+    local outcome, bet = string.match(rest or "", "^(%S+)%s+(%d+)")
+    local map = { bien = "bien", herida = "herida", muerta = "muerta", muere = "muerta", ["novuelve"] = "muerta" }
+    local ok, err = ns.BetAdventure(map[outcome or ""] or outcome, bet)
+    if ok then ns.Print("Apuesta hecha.") else ns.Print(err) end
   elseif cmd == "fichas" then
     local pos, n = ns.ChipRank()
     ns.Print("Tienes " .. ns.Chips() .. " fichas · vas " .. tostring(pos) .. "º de " .. n .. " esta semana." ..

@@ -67,6 +67,18 @@ function Sim.Parse(id, payload)
   elseif k == "I" then
     r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 48)
     if r.text == "" then return nil end
+    local acct = f[4]
+    if acct and string.find(acct, "^A%-%x+$") and #acct <= 20 then r.acct = acct end
+  elseif k == "M" then
+    r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 32)
+    local n = ns.Utf8Len(r.text)
+    if n < 2 or n > 16 then return nil end
+  elseif k == "O" then
+    r.target = ns.Unesc(f[3] or "")
+    r.outcome = f[4]
+    r.bet = floor(tonumber(f[5]) or 0)
+    if r.target == "" or (r.outcome ~= "bien" and r.outcome ~= "herida" and r.outcome ~= "muerta") then return nil end
+    if r.bet < 1 or r.bet > C.MAX_BET then return nil end
   elseif k == "Z" then
     r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 80)
     if r.text == "" then return nil end
@@ -93,7 +105,19 @@ end
 ---------------------------------------------------------------------------
 local function pname(S) return S.name or "La mascota" end
 -- nombre de un jugador segun sus propios registros (determinista)
-local function who(S, a) return (S.names and S.names[a]) or "Alguien" end
+-- a puede ser un GUID de personaje o una cuenta ("A-xxxxxxxx")
+local function who(S, a)
+  if not a then return "Alguien" end
+  if S.nick and S.nick[a] then return S.nick[a] end
+  local main = S.mainChar and S.mainChar[a]
+  if main and S.names[main] then return S.names[main] end
+  return (S.names and S.names[a]) or "Alguien"
+end
+Sim.Who = who
+-- jugador (cuenta) al que pertenece un personaje
+local function pkey(S, g) return (S.acct and S.acct[g]) or g end
+Sim.PlayerKey = pkey
+local feed -- se define mas abajo (seccion de fichas)
 local CUR -- estado que se esta simulando (para whoS)
 local function whoS(a) return who(CUR, a) end
 
@@ -205,21 +229,32 @@ local function ensureCap(S, T)
   S.cap = { w = w, idx = idx, prog = 0, done = false }
 end
 
-local function capProgress(S, T, counts)
+local function capProgress(S, T, counts, P)
   ensureCap(S, T)
   local cap = S.cap
   if not cap or cap.done then return end
   local def = ns.CAPRICHOS[cap.idx]
-  cap.prog = cap.prog + (counts[def.k] or 0)
+  local add = counts[def.k] or 0
+  cap.prog = cap.prog + add
+  if add > 0 and P then
+    cap.by = cap.by or {}
+    cap.by[P] = true
+  end
   if cap.prog >= def.n then
     cap.done = true
+    local n = 0
+    for a in pairs(cap.by or {}) do
+      S.chips[a] = (S.chips[a] or 0) + C.CAP_CHIPS
+      n = n + 1
+    end
+    if n > 0 then feed(S, T, "Capricho cumplido: " .. n .. (n == 1 and " persona gana " or " personas ganan ") .. C.CAP_CHIPS .. " fichas por ayudar.") end
     S.xp = S.xp + 100
     if not S.rescue then
       S.F = R3(min(100, S.F + 25))
       S.A = R3(min(100, S.A + 10))
     end
     S.cnt.cap = S.cnt.cap + 1
-    album(S, T, "capricho", "¡Capricho cumplido! " .. def.txt)
+    album(S, T, "capricho", "¡Capricho cumplido! " .. def.txt .. " Quienes ayudaron ganan " .. C.CAP_CHIPS .. " fichas.")
   end
 end
 
@@ -306,6 +341,7 @@ function Sim.NewGen(S, T)
 end
 
 function Sim.Die(S, T, cause, by)
+  if S.exp and cause ~= "aventura" then Sim.RefundBets(S, S.exp, T, "la mascota murió antes de volver") end
   finalizeElection(S, T)
   if S.epi then finalizeEpitaph(S) end
   local best, care = -1, nil
@@ -334,7 +370,7 @@ end
 ---------------------------------------------------------------------------
 -- Fichas, casino y aventuras
 ---------------------------------------------------------------------------
-local function feed(S, t, x, a, b)
+feed = function(S, t, x, a, b)
   local f = S.feed
   f[#f + 1] = { t = t, x = x, a = a, b = b }
   while #f > 40 do table.remove(f, 1) end
@@ -361,6 +397,7 @@ local function playGame(S, r)
       local d1, d2 = roll("dados" .. r.id, 6, 1), roll("dados" .. r.id, 6, 2)
       local sum = d1 + d2
       res.roll = d1 .. " + " .. d2 .. " = " .. sum
+      res.d = { d1, d2 }
       if (r.choice == "alto" and sum >= 8) or (r.choice == "bajo" and sum <= 6) or (r.choice == "siete" and sum == 7) then
         mult = ns.DICE[r.choice].mult
       end
@@ -368,6 +405,7 @@ local function playGame(S, r)
       local a1, a2, a3 = roll("slot" .. r.id, 6, 1), roll("slot" .. r.id, 6, 2), roll("slot" .. r.id, 6, 3)
       local sy = ns.SLOT_SYMBOLS
       res.roll = sy[a1] .. " | " .. sy[a2] .. " | " .. sy[a3]
+      res.s = { a1, a2, a3 }
       if a1 == a2 and a2 == a3 then
         mult = ns.SLOT_TRIPLE[a1]
         if a1 == 4 and S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 5)) end -- tres calaveras: se asusta
@@ -489,6 +527,49 @@ local function adventureDeath(S, x)
 end
 Sim.AdventureRisk = adventureDeath
 
+-- cuotas: 90% del pago justo (la banca se queda un 10%), minimo x1.1
+function Sim.BetOdds(S, x)
+  local death, hurt = adventureDeath(S, x)
+  local p = { bien = 100 - death - hurt, herida = hurt, muerta = death }
+  local odds = {}
+  for _, o in ipairs({ "bien", "herida", "muerta" }) do
+    if p[o] > 0 then odds[o] = max(1.1, floor(90 / p[o] * 10) / 10) end
+  end
+  return odds, p
+end
+
+local function refundBets(S, x, T, why)
+  if not x or not x.bets then return end
+  local n = 0
+  for a, b in pairs(x.bets) do
+    S.chips[a] = (S.chips[a] or 0) + b.amt
+    n = n + 1
+  end
+  if n > 0 then feed(S, T, "Apuestas de la aventura devueltas (" .. why .. ").") end
+end
+Sim.RefundBets = refundBets
+
+local function payBets(S, x, T, result)
+  if not x.bets then return end
+  local winners, total = 0, 0
+  for a, b in pairs(x.bets) do
+    if b.o == result then
+      local win = floor(b.amt * b.mult)
+      S.chips[a] = (S.chips[a] or 0) + win
+      winners = winners + 1
+      total = total + win
+    end
+  end
+  local names = { bien = "vuelve bien", herida = "vuelve herida", muerta = "no vuelve" }
+  if winners > 0 then
+    feed(S, T, "Apuestas: acertaron \"" .. names[result] .. "\" " .. winners .. (winners == 1 and " persona" or " personas") .. " y se reparten " .. total .. " fichas.")
+  else
+    local n = 0
+    for _ in pairs(x.bets) do n = n + 1 end
+    if n > 0 then feed(S, T, "Apuestas: nadie acertó que " .. pname(S) .. " " .. names[result] .. ". La banca se lo queda todo.") end
+  end
+end
+
 local function resolveAdventure(S, T)
   local x = S.exp
   local tier = ns.ADVENTURES[x.tier]
@@ -496,6 +577,7 @@ local function resolveAdventure(S, T)
   local r = ns.Rand("exp" .. x.id, 100) - 1
   local loot = ns.LOOT[roll("loot" .. x.id, #ns.LOOT)]
   local entry = { id = x.id, a = x.a, tier = x.tier, dest = x.dest, t = T }
+  payBets(S, x, T, (r < death) and "muerta" or (r < death + hurt) and "herida" or "bien")
   S.exp = nil
   S.cnt.exp = (S.cnt.exp or 0) + 1
   if r < death then
@@ -547,6 +629,7 @@ local function checkAdventure(S, T)
       x.back = close + ns.ADVENTURES[x.tier].dur
       album(S, close, "exp_start", "¡" .. pname(S) .. " parte hacia " .. x.dest .. " (aventura " .. ns.ADVENTURES[x.tier].name .. ")! Vuelve en " .. floor(ns.ADVENTURES[x.tier].dur / 60) .. " min.")
     else
+      refundBets(S, x, close, "la aventura no salió")
       S.exp = nil
       album(S, close, "exp_reject", "La guild decide que " .. pname(S) .. " no va a " .. x.dest .. " (" .. x.yes .. " sí, " .. x.no .. " no).")
       return
@@ -577,20 +660,30 @@ local function decay(S, t0, t1)
   S.A = R3(max(0, S.A - rate(C.A_EMPTY_HOURS) * dt))
 end
 
-local function rescueProgress(S, T, counts)
+local function rescueProgress(S, T, counts, P)
   local r = S.rescue
   local def = ns.RESCUES[r.idx]
   for _, k in ipairs(ns.KEYS) do
-    if def.goal[k] then r.prog[k] = (r.prog[k] or 0) + (counts[k] or 0) end
+    if def.goal[k] then
+      local add = counts[k] or 0
+      r.prog[k] = (r.prog[k] or 0) + add
+      if add > 0 and P then r.by = r.by or {}; r.by[P] = true end
+    end
   end
   for _, k in ipairs(ns.KEYS) do
     if def.goal[k] and (r.prog[k] or 0) < def.goal[k] then return end
+  end
+  local n = 0
+  for a in pairs(r.by or {}) do
+    S.chips[a] = (S.chips[a] or 0) + C.RESCUE_CHIPS
+    n = n + 1
   end
   S.rescue, S.zeroSince, S.sickAnnounced = nil, nil, nil
   S.H = 50
   S.F = max(S.F, 40)
   S.scars = S.scars + 1
-  album(S, T, "rescued", "¡Rescate completado! " .. pname(S) .. " se salva, pero le queda una cicatriz.")
+  album(S, T, "rescued", "¡Rescate completado! " .. pname(S) .. " se salva, pero le queda una cicatriz. Quienes ayudaron ganan " .. C.RESCUE_CHIPS .. " fichas.")
+  if n > 0 then feed(S, T, "Rescate: " .. n .. (n == 1 and " persona gana " or " personas ganan ") .. C.RESCUE_CHIPS .. " fichas por salvar a " .. pname(S) .. ".") end
   checkCosmetics(S, T)
 end
 
@@ -672,7 +765,36 @@ function Sim.Apply(S, r)
   local T = r.t
   S.consumed = (S.consumed or 0) + 1
   local k = r.k
-  if k == "I" then S.names[r.a] = r.text; return end
+  if k == "I" then
+    S.names[r.a] = r.text
+    if r.acct and S.acct[r.a] ~= r.acct then
+      -- el personaje se une a la cartera de su cuenta: se trae sus fichas
+      local old = S.acct[r.a] or r.a
+      S.acct[r.a] = r.acct
+      if S.chips[old] and old ~= r.acct then
+        if S.chips[r.acct] then S.chips[r.acct] = S.chips[r.acct] + max(0, S.chips[old] - C.CHIPS_START)
+        else S.chips[r.acct] = S.chips[old] end
+        S.chips[old] = nil
+        if S.paid[old] then S.paid[r.acct] = S.paid[old]; S.paid[old] = nil end
+      end
+    end
+    if r.acct then S.mainChar[r.acct] = r.a end
+    return
+  end
+  local char = r.a
+  local P = pkey(S, char)
+  if k == "M" then
+    local last = S.nickT[P]
+    if last and T < last + C.DAY then return end
+    local low = string.lower(r.text)
+    for other, n in pairs(S.nick) do
+      if other ~= P and string.lower(n) == low then return end
+    end
+    S.nick[P], S.nickT[P] = r.text, T
+    return
+  end
+  -- a partir de aqui r.a es el JUGADOR (cuenta) y r.char el personaje
+  r = setmetatable({ a = P, char = char }, { __index = r })
   wallet(S, r.a)
   if k == "C" then
     local used = S.pets[r.a] or 0
@@ -681,7 +803,7 @@ function Sim.Apply(S, r)
     S.pets[r.a] = used + p
     local counts = { q = r.q, l = r.l, fi = r.fi, z = r.z, b = r.b, g = r.g, p = p }
     local mult = 1
-    if carrying(S, r.a, T) then mult = mult * 2 end
+    if carrying(S, r.char, T) then mult = mult * 2 end
     if S.bdayUntil and T < S.bdayUntil then mult = mult * 2 end
     local xp = 0
     for _, key in ipairs(ns.KEYS) do xp = xp + counts[key] * ns.XP[key] end
@@ -697,7 +819,7 @@ function Sim.Apply(S, r)
     if r.mx >= 60 then S.has60 = true end
     if S.stage > 0 then
       if S.rescue then
-        rescueProgress(S, T, counts)
+        rescueProgress(S, T, counts, r.a)
       else
         for _, key in ipairs(ns.KEYS) do
           local eff, v = ns.BAR[key], counts[key]
@@ -709,14 +831,14 @@ function Sim.Apply(S, r)
         end
         if S.H > 0 then S.zeroSince, S.sickAnnounced = nil, nil end
       end
-      capProgress(S, T, counts)
+      capProgress(S, T, counts, r.a)
     end
     checkStage(S, T)
     checkCosmetics(S, T)
   elseif k == "D" then
     S.cnt.d = S.cnt.d + 1
     if S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 3)) end
-    if r.inst and S.stage > 0 and carrying(S, r.a, T) then
+    if r.inst and S.stage > 0 and carrying(S, r.char, T) then
       if ns.Rand("brave" .. r.id, 100) - 1 < C.BRAVE_DEATH_PCT then
         Sim.Die(S, T, "valiente", r.a)
         return
@@ -743,7 +865,7 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "X" then
-    if ns.IsOfficer(r.a) then
+    if ns.IsOfficer(r.char) then
       local e = S.elec
       if e and not e.done then e.vetoed[r.key] = true else S.bankVetoed[r.key] = true end
       album(S, T, "veto", whoS(r.a) .. " ha vetado el nombre " .. r.name .. ".")
@@ -768,12 +890,12 @@ function Sim.Apply(S, r)
   elseif k == "K" then
     if r.on then
       local last = S.carryLast[r.a]
-      if S.stage > 0 and not (S.carry[r.a] and S.carry[r.a] > T) and not (last and T < last + C.CARRY_COOLDOWN) then
-        S.carry[r.a] = T + C.CARRY_DURATION
+      if S.stage > 0 and not (S.carry[r.char] and S.carry[r.char] > T) and not (last and T < last + C.CARRY_COOLDOWN) then
+        S.carry[r.char] = T + C.CARRY_DURATION
         S.carryLast[r.a] = T
       end
     else
-      S.carry[r.a] = nil
+      S.carry[r.char] = nil
     end
   elseif k == "W" then
     S.cvotes[#S.cvotes + 1] = { t = T, a = r.a, key = r.key }
@@ -793,6 +915,17 @@ function Sim.Apply(S, r)
       x.voters[r.a] = true
       x.votes[r.a] = r.yes
       if r.yes then x.yes = x.yes + 1 else x.no = x.no + 1 end
+    end
+  elseif k == "O" then
+    local x = S.exp
+    local closeT = x and ((x.state == "away") and (x.back - C.BET_CLOSE) or (x.t + C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - C.BET_CLOSE))
+    if x and x.id == r.target and T < closeT and S.chips[r.a] >= r.bet then
+      x.bets = x.bets or {}
+      local odds = Sim.BetOdds(S, x)
+      if not x.bets[r.a] and odds[r.outcome] then
+        S.chips[r.a] = S.chips[r.a] - r.bet
+        x.bets[r.a] = { o = r.outcome, amt = r.bet, mult = odds[r.outcome], t = T }
+      end
     end
   elseif k == "G" then
     playGame(S, r)
@@ -824,18 +957,18 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "Z" then
-    if ns.IsOfficer(r.a) then
+    if ns.IsOfficer(r.char) then
       S.prize = r.text
       album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. whoS(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
     end
   elseif k == "U" then
-    if ns.IsOfficer(r.a) then
+    if ns.IsOfficer(r.char) then
       for _, se in ipairs(S.seasons) do
         if se.week == r.week then se.delivered = true; se.deliveredBy = r.a end
       end
     end
   elseif k == "Y" then
-    if ns.IsOfficer(r.a) then
+    if ns.IsOfficer(r.char) then
       S.phrases[#S.phrases + 1] = r.text
       while #S.phrases > C.PHRASES_MAX do table.remove(S.phrases, 1) end
     end
@@ -868,6 +1001,10 @@ function Sim.Upgrade(S)
   S.seasons = S.seasons or {}
   S.carryLast = S.carryLast or {}
   S.names = S.names or {}
+  S.acct = S.acct or {}
+  S.mainChar = S.mainChar or {}
+  S.nick = S.nick or {}
+  S.nickT = S.nickT or {}
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end

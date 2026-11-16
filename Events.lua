@@ -77,12 +77,82 @@ end
 
 -- antes que nada, cada personaje publica su nombre (registro I) para que los
 -- demas puedan mostrarlo: la identidad interna es el GUID
+-- cada cuenta tiene un identificador propio (lo comparten todos sus personajes,
+-- porque los datos del addon son por cuenta)
+function ns.AccountId()
+  if not ns.db then return nil end
+  if not ns.db.account then
+    local seed = tostring(ns.Me()) .. ":" .. tostring(GetTime()) .. ":" .. tostring(GetServerTime()) .. ":" .. tostring(math.random(1, 1000000))
+    ns.db.account = string.format("A-%08x", ns.Hash(seed))
+  end
+  return ns.db.account
+end
+
 function ns.EnsureIdentity()
-  local g, me, name = ns.G(), ns.Me(), ns.MyName()
-  if not g or not me or not name then return end
+  local g, me, name, acct = ns.G(), ns.Me(), ns.MyName(), ns.AccountId()
+  if not g or not me or not name or not acct then return end
   g.idSent = g.idSent or {}
-  if g.idSent[me] == name then return end
-  if addRaw(g, me, "I;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(name)) then g.idSent[me] = name end
+  local sig = name .. "|" .. acct
+  if g.idSent[me] == sig then return end
+  if addRaw(g, me, "I;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(name) .. ";" .. acct) then g.idSent[me] = sig end
+end
+
+-- clave de jugador (cuenta) de un personaje; sin argumento, la tuya
+function ns.MyKey()
+  local S = ns.S
+  local me = ns.Me()
+  return (S and S.acct and me and S.acct[me]) or ns.AccountId() or me
+end
+function ns.PlayerOf(g)
+  local S = ns.S
+  return (S and S.acct and S.acct[g]) or g
+end
+
+-- tus personajes conocidos (de esta cuenta)
+function ns.MyChars()
+  local S, key = ns.S, ns.MyKey()
+  local list = {}
+  if not S then return list end
+  for g, a in pairs(S.acct) do
+    if a == key then list[#list + 1] = { g = g, name = S.names[g] or "?", isMe = (g == ns.Me()) } end
+  end
+  table.sort(list, function(x, y) return x.name < y.name end)
+  return list
+end
+
+function ns.SetNick(raw)
+  local txt = ns.SanitizeText(raw, 32)
+  local n = ns.Utf8Len(txt)
+  if n < 2 or n > 16 then return false, "el apodo debe tener entre 2 y 16 caracteres" end
+  local S, key = ns.S, ns.MyKey()
+  if S and S.nickT[key] and GetServerTime() < S.nickT[key] + ns.C.DAY then
+    return false, "solo puedes cambiar el apodo una vez al día (podrás en " .. ns.FmtTime(S.nickT[key] + ns.C.DAY - GetServerTime()) .. ")"
+  end
+  if S then
+    for other, nick in pairs(S.nick) do
+      if other ~= key and string.lower(nick) == string.lower(txt) then return false, "ese apodo ya lo usa otra persona" end
+    end
+  end
+  ns.AddOwn("M;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  return true, txt
+end
+
+-- apostar a como vuelve la mascota de la aventura
+function ns.BetAdventure(outcome, amount)
+  local S = ns.S
+  local x = S and S.exp
+  if not x then return false, "no hay ninguna aventura en marcha" end
+  local key = ns.MyKey()
+  if x.bets and x.bets[key] then return false, "ya has apostado en esta aventura" end
+  local closeT = (x.state == "away") and (x.back - ns.C.BET_CLOSE) or (x.t + ns.C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - ns.C.BET_CLOSE)
+  if GetServerTime() >= closeT then return false, "las apuestas ya están cerradas" end
+  local odds = ns.Sim.BetOdds(S, x)
+  if not odds[outcome] then return false, "ese resultado no puede pasar" end
+  local b = math.floor(tonumber(amount) or 0)
+  if b < 1 or b > ns.C.MAX_BET then return false, "apuesta entre 1 y " .. ns.C.MAX_BET end
+  if b > ns.Chips() then return false, "no tienes tantas fichas" end
+  ns.AddOwn("O;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(x.id) .. ";" .. outcome .. ";" .. b)
+  return true
 end
 
 function ns.AddOwn(payload)
@@ -217,7 +287,7 @@ end
 -- segundos que faltan para poder volver a llevartela (0 = ya puedes)
 function ns.CarryWait(a)
   local S = ns.S
-  a = a or ns.Me()
+  a = a or ns.MyKey()
   local last = S and S.carryLast and S.carryLast[a]
   if not last then return 0 end
   return math.max(0, last + ns.C.CARRY_COOLDOWN - GetServerTime())
@@ -276,7 +346,7 @@ end
 -- casino
 function ns.Chips(a)
   local S = ns.S
-  a = a or ns.Me()
+  a = a or ns.MyKey()
   if not S or not a then return 0 end
   return (S.chips and S.chips[a]) or ns.C.CHIPS_START
 end
@@ -326,7 +396,7 @@ end
 -- posicion en el ranking semanal (1 = primero)
 function ns.ChipRank(a)
   local S = ns.S
-  a = a or ns.Me()
+  a = a or ns.MyKey()
   if not S or not a then return nil, 0 end
   local mine = ns.Chips(a)
   local pos, n = 1, 0
@@ -360,17 +430,24 @@ end
 
 -- jugadores de la guild que tienen el addon (los conectados primero)
 function ns.AddonPlayers(includeMe)
-  local me, g, S = ns.Me(), ns.G(), ns.S
-  local set = {}
-  if g then for a in pairs(g.maxSeq) do set[a] = true end end
-  for a in pairs(ns.seen) do set[a] = true end
-  if includeMe and me then set[me] = true end
+  local me, g, S = ns.MyKey(), ns.G(), ns.S
   local now = GetTime()
+  -- personajes conocidos -> jugador (cuenta); conectado si alguno de sus personajes lo esta
+  local players = {}
+  local function addChar(c)
+    local p = ns.PlayerOf(c)
+    local t = ns.seen[c]
+    local e = players[p] or { online = false }
+    if t and now - t < 900 then e.online = true end
+    players[p] = e
+  end
+  if g then for c in pairs(g.maxSeq) do addChar(c) end end
+  for c in pairs(ns.seen) do addChar(c) end
+  if includeMe and me then players[me] = players[me] or { online = true } end
   local list = {}
-  for a in pairs(set) do
+  for a, e in pairs(players) do
     if (includeMe or a ~= me) and ns.Short(a) ~= "?" then
-      local t = ns.seen[a]
-      list[#list + 1] = { a = a, name = ns.Short(a), online = (t ~= nil and now - t < 900),
+      list[#list + 1] = { a = a, name = ns.Short(a), online = e.online,
         chips = (S and S.chips and S.chips[a]) or C.CHIPS_START }
     end
   end
@@ -384,7 +461,7 @@ end
 function ns.Challenge(name, bet)
   local target = ns.ResolvePlayer(name)
   if not target then return false, "no encuentro a '" .. tostring(name) .. "' en la guild" end
-  if ns.SamePlayer(target, ns.Me()) then return false, "no puedes retarte a ti mismo" end
+  if target == ns.MyKey() or target == ns.Me() then return false, "no puedes retarte a ti mismo" end
   local b, err = betOk(bet)
   if not b then return false, err end
   ns.AddOwn("H;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(target) .. ";" .. b)
@@ -392,7 +469,7 @@ function ns.Challenge(name, bet)
 end
 
 local function myDuel(state, mineAs)
-  local S, me = ns.S, ns.Me()
+  local S, me = ns.S, ns.MyKey()
   if not S then return nil end
   local best
   for id, d in pairs(S.duels) do
@@ -415,7 +492,7 @@ end
 function ns.RollDuel(id)
   local S = ns.S
   local d = id and S and S.duels[id] or myDuel("playing", "turn")
-  if not d or not ns.SamePlayer(d.turn, ns.Me()) then return false, "no es tu turno en ningún deathroll" end
+  if not d or d.turn ~= ns.MyKey() then return false, "no es tu turno en ningún deathroll" end
   ns.AddOwn("L;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
   return true
 end
@@ -423,7 +500,7 @@ end
 -- avisos de casino que te afectan (resultados, retos, tu turno)
 local seenCasino
 function ns.CheckCasino()
-  local S, me = ns.S, ns.Me()
+  local S, me = ns.S, ns.MyKey()
   if not S or not me or not ns.UI then return end
   local first = (seenCasino == nil)
   seenCasino = seenCasino or {}
@@ -606,13 +683,13 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif event == "PLAYER_LEVEL_UP" then
     ns.AddPending("l", 1)
     C_Timer.After(1, ns.Flush)
-    if ns.UI then ns.UI.Say(string.format(ns.LEVEL_COMMENTS[1], ns.Short(ns.Me()), tonumber(a1) or 0)) end
+    if ns.UI then ns.UI.Say(string.format(ns.LEVEL_COMMENTS[1], ns.MyName() or "?", tonumber(a1) or 0)) end
   elseif event == "PLAYER_DEAD" then
     local inInst = safe(IsInInstance)
     ns.AddOwn("D;" .. ns.Num(GetServerTime()) .. ";" .. (inInst and "1" or "0"))
     if ns.UI then
       local list = ns.DEATH_COMMENTS
-      ns.UI.Say(string.format(list[math.random(#list)], ns.Short(ns.Me())))
+      ns.UI.Say(string.format(list[math.random(#list)], ns.MyName() or "?"))
     end
   elseif event == "LOOT_OPENED" then
     if IsFishingLoot and safe(IsFishingLoot) then ns.AddPending("fi", 1) end

@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.12.1
+- Text and menu pass: accented capitals in section titles, correct singular/plural, decimal comma in multipliers, unknown players shown as "alguien" instead of "?", clearer tab names ("Aventuras y jefes", "Cuidadores") and a complete "how to earn chips" list.
+- Repaso de textos y menús: títulos con tildes bien escritos, singulares y plurales, multiplicadores con coma, nombres de pestañas más claros y lista completa de cómo ganar fichas.
+
 ## 1.12.0
 - New: shared jackpot. 1% of every bet feeds a pot; three Gold symbols on the slot machine with a bet of 50+ wins it.
 - Brave mode now works anywhere: any death of yours while carrying the pet has a 10% chance to kill it, and if it dies you lose 200 chips (your balance can go negative).

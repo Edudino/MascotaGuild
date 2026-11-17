@@ -506,7 +506,7 @@ function Sim.Die(S, T, cause, by)
     while #S.deadNames > 3 do table.remove(S.deadNames) end
   end
   local txt = tomb.name .. " " .. (ns.CAUSES[cause] or "ha muerto")
-  if cause == "valiente" and by then txt = txt .. " junto a " .. whoS(by) end
+  if cause == "valiente" then txt = tomb.name .. " murió estando a cargo de " .. (by and whoS(by) or "alguien") end
   album(S, T, "death", txt .. ". Descanse en paz.")
   Sim.NewGen(S, T)
 end
@@ -754,9 +754,9 @@ local function crashEnd(S, id, T, state, m)
     if m >= 500 then award(S, g.a, "nervios", T) end
     local dl = S.dlog
     if dl and (not dl.crash or m > dl.crash.m) then dl.crash = { a = g.a, m = m } end
-    feed(S, T, whoS(g.a) .. " se retira en x" .. string.format("%.2f", m / 100) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
+    feed(S, T, whoS(g.a) .. " se retira en " .. ns.Mult(m / 100, 2) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
   else
-    feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en x" .. string.format("%.2f", g.cp / 100) .. ").", g.a)
+    feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en " .. ns.Mult(g.cp / 100, 2) .. ").", g.a)
   end
 end
 
@@ -1349,7 +1349,7 @@ local function writeDiary(S, day, T)
     lines[#lines + 1] = whoS(dl.casino.a) .. " ganó " .. dl.casino.win .. " fichas en " .. dl.casino.what .. " y no invitó a nadie."
   end
   if dl.crash and dl.crash.m >= 300 then
-    lines[#lines + 1] = whoS(dl.crash.a) .. " se retiró del crash en x" .. string.format("%.2f", dl.crash.m / 100) .. ". Nervios de acero o pura suerte."
+    lines[#lines + 1] = whoS(dl.crash.a) .. " se retiró del crash en " .. ns.Mult(dl.crash.m / 100, 2) .. ". Nervios de acero o pura suerte."
   end
   if dl.wdl then
     if dl.wdl.att == 1 then lines[#lines + 1] = whoS(dl.wdl.a) .. " acertó el Wowdle a la primera. Sospechoso."

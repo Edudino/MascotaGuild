@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.12.0"
-ns.PROTO = 18
+ns.VERSION = "1.12.1"
+ns.PROTO = 19
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -113,7 +113,7 @@ ns.BRANCHES = {
 ns.CAUSES = {
   hambre = "murió de hambre",
   aventura = "no volvió de una aventura",
-  valiente = "murió estando a cargo de alguien",
+  valiente = "murió en modo valiente",
   vejez = "murió de vieja, rodeada de su guild",
   jefe = "cayó luchando contra un jefe",
 }

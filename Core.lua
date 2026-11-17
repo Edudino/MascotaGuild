@@ -67,6 +67,15 @@ function ns.MadridOffset(T)
   return (T >= c[1] and T < c[2]) and 7200 or 3600
 end
 
+-- multiplicador con coma decimal ("x1,5", "x25", "x2,35")
+function ns.Mult(v, dec)
+  local s = string.format("%." .. (dec or 1) .. "f", v)
+  if not dec or dec == 1 then s = string.gsub(s, "%.0$", "") end
+  return "x" .. (string.gsub(s, "%.", ","))
+end
+-- "1 día" / "3 días"
+function ns.Plural(n, one, many) return n .. " " .. ((n == 1) and one or many) end
+
 function ns.R3(x) return floor(x * 1000 + 0.5) / 1000 end
 
 -- numero -> texto estable (enteros sin decimales, resto con 3)

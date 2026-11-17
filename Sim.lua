@@ -10,6 +10,12 @@ local Sim = {}
 ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
+local OFFICER_KINDS = { X = true, Z = true, U = true, GB = true, Y = true }
+-- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
+local function byOfficer(r)
+  if r.rank ~= nil then return r.rank <= 1 end
+  return ns.IsOfficer(r.char)
+end
 local C_FIELDS = { "q", "l", "mx", "fi", "z", "b", "g", "p" }
 
 ---------------------------------------------------------------------------
@@ -27,6 +33,12 @@ function Sim.Parse(id, payload)
   local nz = f[#f] and string.match(f[#f], "^~(%d+)$")
   if nz and #f > 2 then r.nz = nz; f[#f] = nil end
   r.seed = id .. (nz and ("~" .. nz) or "")
+  -- acciones de oficial: llevan al final el rango que tenia quien la hizo ("r1"). Asi valen igual
+  -- para todos, aunque luego le cambien el rango o la lista de la guild no este cargada.
+  if OFFICER_KINDS[k] and #f > 3 then
+    local rk = string.match(f[#f], "^r(%d+)$")
+    if rk then r.rank = tonumber(rk); f[#f] = nil end
+  end
   if k == "C" then
     for i, nm in ipairs(C_FIELDS) do
       local v = floor(tonumber(f[i + 2]) or 0)
@@ -1931,7 +1943,7 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "X" then
-    if ns.IsOfficer(r.char) then
+    if byOfficer(r) then
       local e = S.elec
       if e and not e.done then e.vetoed[r.key] = true else S.bankVetoed[r.key] = true end
       album(S, T, "veto", whoS(r.a) .. " ha vetado el nombre " .. r.name .. ".")
@@ -2152,12 +2164,12 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "Z" then
-    if ns.IsOfficer(r.char) then
+    if byOfficer(r) then
       S.prize = r.text
       album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. whoS(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
     end
   elseif k == "U" then
-    if ns.IsOfficer(r.char) then
+    if byOfficer(r) then
       for _, se in ipairs(S.seasons) do
         if se.week == r.week then se.delivered = true; se.deliveredBy = r.a end
       end
@@ -2165,12 +2177,12 @@ function Sim.Apply(S, r)
   elseif k == "EV" then
     Sim.ApplyEvent(S, r, T)
   elseif k == "GB" then
-    if ns.IsOfficer(r.char) then
+    if byOfficer(r) then
       S.gbday = { m = r.m, d = r.d }
       album(S, T, "event", "El cumpleaños de la guild será el " .. r.d .. "/" .. r.m .. ". ¡Habrá fiesta!")
     end
   elseif k == "Y" then
-    if ns.IsOfficer(r.char) then
+    if byOfficer(r) then
       S.phrases[#S.phrases + 1] = r.text
       while #S.phrases > C.PHRASES_MAX do table.remove(S.phrases, 1) end
     end

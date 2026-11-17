@@ -58,14 +58,14 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local ok, res = ns.VoteName(rest)
     if ok then ns.Print("Has votado por: " .. res) else ns.Print("Nombre no válido.") end
   elseif cmd == "vetar" then
-    if not ns.IsOfficer(ns.Me()) then ns.Print("Solo los oficiales pueden vetar nombres.") return end
+    if not ns.AmOfficer() then ns.Print("Solo los oficiales pueden vetar nombres.") return end
     local ok, res = ns.VetoName(rest)
     if ok then ns.Print("Has vetado: " .. res) end
   elseif cmd == "epitafio" then
     if not (ns.S and ns.S.epi) then ns.Print("Ahora mismo no hay ningún funeral.") return end
     if ns.ProposeEpitaph(rest) then ns.Print("Epitafio propuesto.") end
   elseif cmd == "frase" then
-    if not ns.IsOfficer(ns.Me()) then ns.Print("Solo los oficiales pueden añadir frases.") return end
+    if not ns.AmOfficer() then ns.Print("Solo los oficiales pueden añadir frases.") return end
     if ns.AddPhrase(rest) then ns.Print("Frase añadida.") end
   elseif cmd == "acariciar" then
     ns.Pet()

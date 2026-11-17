@@ -1477,6 +1477,29 @@ do
   check(sawSync == true, "mientras tanto ve «Sincronizando con la guild» y el porcentaje en vez de un huevo")
   check(H.world.msgCount - msgs0 < 1500, "sin inundar el canal de la guild (" .. (H.world.msgCount - msgs0) .. " mensajes)")
 end
+
+print("== 53. Acciones de oficial que no dependen del rango actual ==")
+do
+  local Sim = eva.ns.Sim
+  local t0 = H.world.server
+  local function run(vetoRank)
+    local st = Sim.NewState(t0)
+    local recs = {
+      Sim.Parse("Player-PROPON#1", "N;" .. (t0 + 10) .. ";Pelusa"),
+      Sim.Parse("Player-PROPON#2", "V;" .. (t0 + 20) .. ";Pelusa"),
+      Sim.Parse("Player-PROPON#3", "N;" .. (t0 + 30) .. ";Chispa"),
+      Sim.Parse("Player-EXOFICIAL#1", "X;" .. (t0 + 40) .. ";Pelusa;r" .. vetoRank),
+    }
+    Sim.Run(st, recs, t0 + 3600)
+    return st.name
+  end
+  -- nadie de estos esta en la lista de la guild: solo cuenta el rango que trae el registro
+  check(run(1) == "Chispa", "el veto de alguien que era oficial al hacerlo vale (sale Chispa)")
+  check(run(3) == "Pelusa", "el de alguien que no era oficial no vale (sale Pelusa)")
+  local p = Sim.Parse("Player-X#1", "Y;" .. t0 .. ";r1")
+  check(p and p.text == "r1" and p.rank == nil, "una frase que dice «r1» no se confunde con el rango")
+  check(not eva.ns.VetoName("Pelusa"), "quien no es oficial no puede vetar")
+end
 end
 newFeatures()
 

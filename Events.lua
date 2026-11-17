@@ -329,7 +329,8 @@ end
 function ns.VetoName(raw)
   local disp = ns.NormalizeName(raw)
   if not disp then return false end
-  ns.AddOwn("X;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp))
+  if not ns.AmOfficer() then return false, "solo los oficiales pueden vetar nombres" end
+  ns.AddOwn("X;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp) .. ns.RankTag())
   return true, disp
 end
 
@@ -381,7 +382,8 @@ end
 function ns.AddPhrase(raw)
   local txt = ns.SanitizeText(raw, 80)
   if txt == "" then return false end
-  ns.AddOwn("Y;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  if not ns.AmOfficer() then return false, "solo los oficiales pueden añadir frases" end
+  ns.AddOwn("Y;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt) .. ns.RankTag())
   return true
 end
 
@@ -463,15 +465,15 @@ end
 
 -- temporada semanal del casino
 function ns.SetPrize(text)
-  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales pueden poner el premio" end
+  if not ns.AmOfficer() then return false, "solo los oficiales pueden poner el premio" end
   local txt = ns.SanitizeText(text, 80)
   if txt == "" then return false, "escribe el premio, p. ej. 500 de oro" end
-  ns.AddOwn("Z;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
+  ns.AddOwn("Z;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt) .. ns.RankTag())
   return true, txt
 end
 
 function ns.MarkDelivered(week)
-  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales" end
+  if not ns.AmOfficer() then return false, "solo los oficiales" end
   local S = ns.S
   if not week and S then
     for i = #S.seasons, 1, -1 do
@@ -479,7 +481,7 @@ function ns.MarkDelivered(week)
     end
   end
   if not week then return false, "no hay premios pendientes" end
-  ns.AddOwn("U;" .. ns.Num(GetServerTime()) .. ";" .. ns.Num(week))
+  ns.AddOwn("U;" .. ns.Num(GetServerTime()) .. ";" .. ns.Num(week) .. ns.RankTag())
   return true
 end
 
@@ -906,8 +908,8 @@ function ns.SetGuildBirthday(txt)
   local d, m = string.match(txt or "", "^%s*(%d+)%s*/%s*(%d+)%s*$")
   d, m = tonumber(d), tonumber(m)
   if not d or not m or m < 1 or m > 12 or d < 1 or d > 31 then return false, "escribe la fecha así: 15/3" end
-  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales pueden poner el cumpleaños de la guild" end
-  ns.AddOwn("GB;" .. ns.Num(GetServerTime()) .. ";" .. m .. ";" .. d)
+  if not ns.AmOfficer() then return false, "solo los oficiales pueden poner el cumpleaños de la guild" end
+  ns.AddOwn("GB;" .. ns.Num(GetServerTime()) .. ";" .. m .. ";" .. d .. ns.RankTag())
   return true
 end
 

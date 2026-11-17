@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.13.3
+- Officer actions (name vetoes, weekly prize, delivered prizes, phrases, guild birthday) now carry the officer's rank at the time they were made, so they count the same for everyone, even if that officer is later demoted or the guild roster isn't loaded. Officer checks use your own rank from the game.
+- Las acciones de oficial valen igual para todos aunque luego cambie el rango de quien las hizo.
+
 ## 1.13.2
 - While data is still arriving from the guild (and during the first minute after login, until it's known), the pet frame and every tab show "Sincronizando con la guild" with the percentage instead of a half-built pet (which could show a wrong name or stage). No alerts are shown until sync finishes.
 - Mientras faltan datos, sale «Sincronizando con la guild» y el porcentaje en vez de una mascota a medias.

@@ -61,7 +61,7 @@ local function makeEnv(cl)
   env.UnitGUID = function() return cl.guid end
   env.GetNormalizedRealmName = function() return "Forever" end
   env.IsInGuild = function() return true end
-  env.GetGuildInfo = function() return "Los Pacos", "Rango", 2, "Forever" end
+  env.GetGuildInfo = function() return "Los Pacos", "Rango", cl.rank, "Forever" end
   env.GetNumGuildMembers = function() return #world.roster end
   env.GetGuildRosterInfo = function(i)
     local m = world.roster[i]

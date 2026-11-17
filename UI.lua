@@ -1445,7 +1445,7 @@ end
 
 local function tabFichas(S, out, inp)
   local me = ns.MyKey()
-  local officer = ns.IsOfficer(ns.Me())
+  local officer = ns.AmOfficer()
   local endT = ns.Sim.WeekStart(S.casinoWeek + 1)
   local pos, n = ns.ChipRank()
   intro(out, "Gana la semana quien tenga más fichas. El lunes todos vuelven a " .. C.CHIPS_START .. ".")
@@ -2029,7 +2029,7 @@ local function tabVotos(S, out, inp)
   local now = GetServerTime()
   local e = S.elec
   local me = ns.MyKey()
-  local officer = ns.IsOfficer(me)
+  local officer = ns.AmOfficer()
   if e and not e.done then
     local left = C.MAX_VOTES - ((e.vcount and e.vcount[me]) or 0)
     header(out, "Nombre de la generación " .. S.gen)
@@ -2486,7 +2486,7 @@ function UI.RefreshWindow()
     local tm = ns.MyTourMatch()
     if tm and not tm.w and tm.b and (not tm.ready[me] or (S.duels[tm.id] and S.duels[tm.id].turn == me)) then win.tabs.torneo.dot:Show() end
     if (S.elec and not S.elec.done and S.elec.first) or (S.epi and not S.epi.voted[me]) then win.tabs.votos.dot:Show() end
-    if ns.IsOfficer(me) then
+    if ns.AmOfficer() then
       for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then win.tabs.fichas.dot:Show() end end
     end
     for _, d in pairs(S.duels) do

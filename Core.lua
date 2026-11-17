@@ -362,6 +362,20 @@ function ns.UpdateRoster()
   ns.roster, ns.rosterByName, ns.rosterOnline = byGuid, byName, online
 end
 
+-- mi rango en la guild (0 = jefe de guild, 1 = oficial), sacado del juego, no de la lista
+function ns.MyRank()
+  if not IsInGuild() then return nil end
+  local ok, _, _, idx = pcall(GetGuildInfo, "player")
+  if ok and type(idx) == "number" then return idx end
+  return ns.roster[ns.Me()]
+end
+function ns.AmOfficer()
+  local r = ns.MyRank()
+  return r ~= nil and r <= 1
+end
+-- texto que se pone al final de las acciones de oficial
+function ns.RankTag() return ";r" .. (ns.MyRank() or 9) end
+
 -- rango 0 = jefe de guild, 1 = oficial
 function ns.IsOfficer(a)
   local r = ns.roster[a]

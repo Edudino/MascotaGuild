@@ -2265,6 +2265,15 @@ local function updateCrash(card)
   local barW = max(1, (card.barBg:GetWidth() or 400))
   if g then
     local dt = GetServerTime() - g.t
+    if g.at and g.at < g.ct and dt >= g.at then
+      -- ya se ha retirado solo (el resultado llega en un segundo)
+      local win = floor(g.bet * g.auto / 100)
+      setRes(card.mult, mult(g.auto / 100, 2) .. "  +" .. win, T.green)
+      card.bar:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)
+      card.info:SetText("Retirada automática en " .. mult(g.auto / 100, 2))
+      card.btn:SetLabel("APOSTAR " .. casinoBet); card.btn:SetKind("primary")
+      return
+    end
     if dt >= g.ct then
       setRes(card.mult, "¡CRASH! " .. mult(g.cp / 100, 2), T.red)
       card.bar:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
@@ -2277,7 +2286,8 @@ local function updateCrash(card)
     setRes(card.mult, mult(m / 100, 2), col)
     card.bar:SetColorTexture(col[1], col[2], col[3], 1)
     card.bar:SetWidth(max(1, min(1, dt / 30) * barW))
-    card.info:SetText("Si te retiras ahora: " .. floor(g.bet * m / 100) .. " fichas")
+    card.info:SetText("Si te retiras ahora: " .. floor(g.bet * m / 100) .. " fichas" ..
+      (g.auto and c("muted", "   ·   se retira solo en " .. mult(g.auto / 100, 2)) or ""))
     card.btn:SetLabel("¡RETIRAR!  +" .. floor(g.bet * m / 100)); card.btn:SetKind("success")
   else
     local last = ns.LastCrash()

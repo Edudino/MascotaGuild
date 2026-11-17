@@ -1393,6 +1393,13 @@ local function startup()
     if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
   end)
   C_Timer.NewTicker(1, function()
+    local S, now = ns.S, GetServerTime()
+    for _, g in pairs(S and S.crashes or {}) do
+      local due = (g.at and g.at < g.ct) and (g.t + g.at) or (g.t + g.ct)
+      if now >= due then ns.Recompute(); return end
+    end
+  end)
+  C_Timer.NewTicker(1, function()
     local b = ns.S and ns.S.boss
     if not b or b.state == "vote" and GetServerTime() < b.t + C.BOSS_VOTE then return end
     local now = GetServerTime()

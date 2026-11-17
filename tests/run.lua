@@ -1825,14 +1825,14 @@ do
     local g = st.crashLog[#st.crashLog]
     if g.state == "cash" then
       cashed = cashed + 1
-      if g.m < 150 or g.cp < 150 or g.win ~= math.floor(100 * g.m / 100) then exact = false end
+      if g.m ~= 150 or g.cp <= 150 or g.win ~= 150 then exact = false end
     else
       boomed = boomed + 1
       if g.cp >= Sim.CRASH[g.at or 0] and g.at and g.at < g.ct then exact = false end
     end
   end
   check(cashed > 0 and boomed > 0, "con objetivo x1,50: unas veces se retira solo y otras explota antes (" .. cashed .. "/" .. boomed .. ")")
-  check(exact, "se retira justo al llegar al objetivo y cobra eso")
+  check(exact, "se retira justo en el objetivo y cobra exactamente eso (x1,50 = 150 de 100)")
   -- el cliente manda el objetivo con la apuesta
   eva.ns.db.crashAuto = 200
   if eva.ns.Chips() < 20 then quests(eva, 40); eva.ns.Flush(); H.Settle(5) end
@@ -1841,9 +1841,13 @@ do
   local last
   for id, pl in pairs(eva.ns.G().recs) do if pl:find("^CR;") and (not last or id > last.id) then last = { id = id, pl = pl } end end
   check(okC and last and last.pl:find(";10;200;", 1, true), "la apuesta lleva el objetivo de retirada")
-  H.Settle(70)
-  eva.ns.Recompute()
-  check(eva.ns.MyCrash() == nil, "y la partida termina sola sin pulsar nada")
+  -- sin recalcular a mano: el propio addon la cierra en cuanto llega el momento
+  local g0 = eva.ns.MyCrash()
+  local due = g0 and ((g0.at and g0.at < g0.ct) and (g0.t + g0.at) or (g0.t + g0.ct))
+  if g0 then H.Settle(math.max(0, due - eva.env.GetServerTime()) + 2) end
+  check(g0 and eva.ns.MyCrash() == nil, "y la partida termina sola en el segundo justo, sin pulsar nada")
+  local lc = eva.ns.LastCrash()
+  check(lc and (lc.state == "boom" or lc.m == 200), "si se retira, es en x2,00 justos (" .. tostring(lc and lc.m) .. ")")
   eva.ns.db.crashAuto = 0
   -- botones de la tarjeta
   local okU = pcall(function() eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow() end)

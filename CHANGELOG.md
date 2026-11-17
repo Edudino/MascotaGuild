@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.19.1
+- Crash auto cash-out fixed: it now cashes out at exactly the target you set (before it paid the next whole-second value, e.g. x2.10 for x2.00) and the game ends at that very second (before it could keep climbing on screen for up to 30 s until the next refresh). While flying, the card shows the target.
+- Retirada automática del crash: cobra justo el objetivo y para en el momento.
+
 ## 1.19.0
 - New two-level menu: four sections on the left (Mascota, Guild, Juegos, Tú) and the tabs of the open section in a bar on top. Each section remembers the last tab you used, and red dots show where something is waiting for you.
 - Guild: Roster (sign up your character and the guild summary), new Personajes (every character with the addon and a gear sheet button) and new Profesiones (with search) tabs.

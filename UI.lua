@@ -1853,7 +1853,7 @@ end
 -------------------------------------------------------------------------
 -- Escenario visual del casino: un juego a pantalla completa
 -------------------------------------------------------------------------
-UI.STAGE_H = 300
+UI.STAGE_H = 314
 local stage
 local anim -- animacion de tragaperras/dados: { kind, t0, result }
 local drAnim -- animacion del deathroll: { id, t0, v, max, roller, final }
@@ -1906,9 +1906,35 @@ local function setRes(fs, txt, col)
 end
 
 local function refreshBets()
-  for _, b in ipairs(stage.bets) do b:SetKind(b.value == casinoBet and "primary" or "ghost") end
+  local preset = false
+  for _, b in ipairs(stage.bets) do
+    b:SetKind(b.value == casinoBet and "primary" or "ghost")
+    if b.value == casinoBet then preset = true end
+  end
+  local eb = stage.betBox
+  if eb then
+    if preset then
+      if not eb:HasFocus() then eb:SetText("") end
+      eb:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1)
+    else
+      if not eb:HasFocus() then eb:SetText(tostring(casinoBet)) end
+      eb:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) -- la apuesta elegida es la escrita
+    end
+    eb.hint:SetShown(eb:GetText() == "" and not eb:HasFocus())
+  end
   stage.chips:SetText("Tienes " .. ns.Chips() .. " fichas")
 end
+
+-- cantidad escrita a mano (cualquier numero entre 1 y el maximo)
+function UI.SetBet(n)
+  n = math.floor(tonumber(n) or 0)
+  if n < 1 or n > C.MAX_BET then ns.Print("La apuesta tiene que ser entre 1 y " .. C.MAX_BET .. " fichas.") return false end
+  casinoBet = n
+  if stage then refreshBets() end
+  UI.RefreshWindow()
+  return true
+end
+function UI.GetBet() return casinoBet end
 
 local function showGame()
   local g = selGame()
@@ -2255,8 +2281,34 @@ local function createStage()
     b:SetPoint("LEFT", betLabel, "RIGHT", 12 + (i - 1) * 64, 0)
     stage.bets[i] = b
   end
+  -- casilla para escribir otra cantidad
+  local eb = CreateFrame("EditBox", nil, stage, "BackdropTemplate")
+  eb:SetSize(64, 30)
+  eb:SetPoint("LEFT", stage.bets[#BETS], "RIGHT", 6, 0)
+  flat(eb, T.panel, T.border)
+  eb:SetFontObject("GameFontHighlight")
+  eb:SetAutoFocus(false)
+  eb:SetNumeric(true)
+  eb:SetMaxLetters(4)
+  eb:SetJustifyH("CENTER")
+  eb:SetTextInsets(4, 4, 0, 0)
+  eb.hint = font(eb, "GameFontHighlightSmall", T.muted)
+  eb.hint:SetPoint("CENTER", eb, "CENTER", 0, 0)
+  eb.hint:SetText("Otra")
+  local function apply(self)
+    local t = self:GetText()
+    if t ~= "" and tonumber(t) then UI.SetBet(t) end
+    self:ClearFocus()
+    refreshBets()
+  end
+  eb:SetScript("OnEnterPressed", apply)
+  eb:SetScript("OnEditFocusLost", function(self) if self:GetText() ~= "" and tonumber(self:GetText()) ~= casinoBet then apply(self) else refreshBets() end end)
+  eb:SetScript("OnEditFocusGained", function(self) self.hint:Hide() end)
+  eb:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); refreshBets() end)
+  stage.betBox = eb
+  UI._betBox = eb
   stage.chips = font(stage, "GameFontNormal", T.accent)
-  stage.chips:SetPoint("LEFT", stage.bets[#BETS], "RIGHT", 18, 0)
+  stage.chips:SetPoint("TOPLEFT", betLabel, "BOTTOMLEFT", 0, -10)
 end
 
 function UI.ShowStage(top)

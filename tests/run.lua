@@ -1789,6 +1789,25 @@ do
   check(cfg.msg == "Buscamos sanadores para MC", "se puede cambiar el anuncio")
   cfg.on = false
 end
+
+print("== 62. Apuesta con cantidad escrita ==")
+do
+  local okJ, errJ = pcall(function() eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow() end)
+  check(okJ and eva.ns.UI.GetBet() == 10, "por defecto se apuesta 10 " .. tostring(errJ or ""))
+  local eb = eva.ns.UI._betBox
+  check(eb ~= nil, "hay una casilla para escribir otra cantidad")
+  eb:SetText("37"); eb:GetScript("OnEnterPressed")(eb)
+  check(eva.ns.UI.GetBet() == 37, "se puede apostar una cantidad cualquiera (37)")
+  eb:SetText("5000"); eb:GetScript("OnEnterPressed")(eb)
+  check(eva.ns.UI.GetBet() == 37, "pero no más del máximo")
+  local c0 = eva.ns.Chips()
+  if c0 < 37 then quests(eva, 40); eva.ns.Flush(); H.Settle(5); c0 = eva.ns.Chips() end
+  H.Advance(2)
+  local okD = eva.ns.PlayDice(eva.ns.UI.GetBet(), "alto"); H.Settle(3)
+  local last = S(eva).games[#S(eva).games]
+  check(okD and last.bet == 37, "y la partida usa esa cantidad (" .. tostring(last and last.bet) .. ")")
+  eva.ns.UI.SetBet(10)
+end
 end
 newFeatures()
 

@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.16.1
+- Casino: new "Otra" box next to the bet buttons to type any amount (1 to the maximum). Default bet is still 10.
+- Casino: casilla «Otra» para apostar la cantidad que quieras.
+
 ## 1.16.0
 - Roster: professions and gear are read from the game and shared automatically (and updated when they change). Guild professions list with a search box, average item level next to each character, and a character sheet with the icon, quality and tooltip of every equipped item.
 - New "Reclutar" tab: recruitment message (Sons of Odyn by default, editable), channel picker and an interval slider from 3 minutes to 1 hour. Off by default. WoW only allows posting to public channels from a click, so when it's time a small window pops up with a "Send" button.

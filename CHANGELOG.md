@@ -1,5 +1,10 @@
 # Mascota de Guild
 
+## 1.14.3
+- New "Resincronizar" button (My profile > Sincronización) and /mascota resincronizar: deletes this PC's guild data (keeping your own records) and fetches everything again. For whoever carries data from an old version and never quite matches.
+- While there's no data yet, the window says "Sincronizando con la guild" instead of "there's no pet yet".
+- Nuevo botón «Resincronizar» para quien arrastra datos de una versión antigua.
+
 ## 1.14.2
 - Fix: someone could get stuck with "le faltan N registros" for good. The records they missed were older than the others' compacted copy, so only that copy could fix it, and it was only sent by whisper. If whispers don't work, it now comes through the guild channel (a few minutes).
 - No compacted copy is built while data is still missing (it came out wrong and then had to be replaced).

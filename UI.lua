@@ -1563,6 +1563,11 @@ local function tabPerfil(S, out, inp)
     add(out, c("accent", "Mensajes privados entre addons: no llegan. Se usa el canal de la guild, que es más lento."))
   end
   add(out, c("muted", "Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge."))
+  add(out, c("muted", "¿No terminas de cuadrar con los demás? Borra los datos de este PC y vuelve a pedirlos (no pierdes nada tuyo)."),
+    "Resincronizar", function()
+      local ok, err = ns.Resync()
+      ns.Print(ok and "Pidiéndolo todo a la guild otra vez (tarda unos minutos)..." or err)
+    end, "ghost")
 end
 
 local function tabAyuda(S, out)
@@ -1592,7 +1597,7 @@ local function tabAyuda(S, out)
   add(out, "/mascota torneo  ·  /mascota torneo listo")
   add(out, "Eventos: /mascota regalo  ·  /mascota trato  ·  /mascota hoguera  ·  /mascota uva")
   add(out, "Oficiales: /mascota cumpleguild 15/3 (fecha del cumpleaños de la guild)")
-  add(out, "/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar")
+  add(out, "/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar  ·  /mascota resincronizar")
 end
 
 -------------------------------------------------------------------------
@@ -2506,7 +2511,12 @@ function UI.RefreshWindow()
     win.subtitle:SetText(IsInGuild() and "Esperando datos de la guild..." or "Tienes que estar en una guild")
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
-    add(out, c("muted", "Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo."))
+    if syncing then
+      header(out, "Sincronizando con la guild...")
+      add(out, c("muted", "Recibiendo los datos de la mascota. Suele tardar uno o dos minutos."))
+    else
+      add(out, c("muted", "Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo."))
+    end
   else
     win.title:SetText(syncing and "Mascota de Guild" or petName(S))
     win.subtitle:SetText(syncing and "Sincronizando con la guild..." or (stageText(S) .. "  ·  generación " .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))

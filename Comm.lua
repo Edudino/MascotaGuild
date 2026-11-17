@@ -658,6 +658,17 @@ function Comm.Init()
 end
 
 -- cierto si un mensaje nuevo saldria ahora mismo (cola vacia y sin limite de envio)
+-- olvidar lo que se sabia de la sincronizacion (para resincronizar desde cero)
+function Comm.ResetSync()
+  catchup = nil
+  for k in pairs(snapReq) do snapReq[k] = nil end
+  for k in pairs(Comm.remoteSeq) do Comm.remoteSeq[k] = nil end
+  for k in pairs(snapBuf) do snapBuf[k] = nil end
+  pushes, pushCount = {}, 0
+  Comm.gotSummary = false
+  Comm.startT = now()
+end
+
 function Comm.Idle()
   return #highQ == 0 and tokens >= 1 and canSend()
 end

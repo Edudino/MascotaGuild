@@ -186,6 +186,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.UI.SetMini(false)
   elseif cmd == "mostrar" then
     ns.UI.TogglePet()
+  elseif cmd == "resincronizar" then
+    local ok, err = ns.Resync()
+    ns.Print(ok and "Datos borrados de este PC. Pidiéndolo todo a la guild otra vez (tarda unos minutos)..." or err)
   elseif cmd == "sync" then
     ns.Flush()
     ns.Comm.SendSummary()

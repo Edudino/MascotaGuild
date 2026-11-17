@@ -187,6 +187,25 @@ end
 -- resumenes de los demas: asi, si se perdieron los datos (reinstalar, otro PC),
 -- no se reutilizan numeros de registro que la guild ya tiene.
 local ownQueue = {}
+-- Borra los datos de la guild guardados en este PC (menos mis propios registros) y los vuelve a pedir
+-- a los demas. Para quien arrastra datos de una version antigua y no termina de cuadrar.
+function ns.Resync()
+  local g = ns.G()
+  if not g then return false, "no estás en una guild" end
+  local me = ns.Me()
+  local keep = {}
+  for id, payload in pairs(g.recs) do
+    if string.sub(id, 1, #me + 1) == me .. "#" then keep[id] = payload end
+  end
+  g.recs, g.snap, g.contig, g.skip, g.lastSeen = keep, nil, {}, nil, 0
+  ns.parseCache = {}
+  for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
+  ns.Comm.ResetSync()
+  ns.Recompute()
+  ns.Comm.SendSummary()
+  return true
+end
+
 function ns.SetReady()
   if ns.ready then return end
   ns.ready = true

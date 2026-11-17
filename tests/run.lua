@@ -1572,6 +1572,36 @@ do
   check(dani.ns.Comm.whisperBad, "y el panel avisa de que los mensajes privados no llegan")
   dani.noWhisper = false
 end
+
+print("== 57. Resincronizar desde cero ==")
+do
+  for _, cl in ipairs({ beto, eva }) do if not cl.online then H.Login(cl) end end
+  if not dani.online then H.Login(dani) end
+  H.Settle(120)
+  -- datos viejos en el PC de Dani: misma copia en apariencia, pero calculada distinta
+  local g = dani.ns.G()
+  check(g.snap ~= nil, "Dani tiene copia compactada")
+  g.snap.state.xp = g.snap.state.xp + 777
+  dani.ns.Recompute(); H.Settle(200)
+  check(not allEqual(H.Hashes({ eva, dani })), "con datos viejos no cuadra (y no se arregla solo)")
+  local okR = dani.ns.Resync()
+  local t = 0
+  while t < 900 do
+    H.Settle(15, 0.5); t = t + 15
+    if not dani.ns.Comm.Syncing() and allEqual(H.Hashes({ eva, dani })) then break end
+  end
+  check(okR and allEqual(H.Hashes({ eva, dani })), "tras «Resincronizar» ve lo mismo que los demás (" .. t .. " s)")
+  local okC = pcall(function() dani.ns.UI.OpenTab("perfil"); dani.ns.UI.RefreshWindow() end)
+  local btn = false
+  for _, r in ipairs(dani.ns.UI._rows) do if r._shown and r.btn._shown and r.btn.label._text == "Resincronizar" then btn = true end end
+  check(okC and btn, "botón y comando para resincronizar")
+  local okS = pcall(function() H.Slash(dani, "resincronizar"); dani.ns.UI.RefreshWindow() end)
+  local saysSync = false
+  for _, r in ipairs(dani.ns.UI._rows) do if r._shown and string.find(r.text._text or "", "SINCRONIZANDO", 1, true) then saysSync = true end end
+  check(okS and saysSync, "mientras se resincroniza la ventana dice «Sincronizando»")
+  H.Settle(300)
+  check(allEqual(H.Hashes({ eva, dani, beto })), "y todos siguen coincidiendo")
+end
 end
 newFeatures()
 

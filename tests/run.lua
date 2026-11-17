@@ -341,13 +341,26 @@ check(not okBig, "no se puede apostar más de lo que tienes: " .. tostring(errBi
 local spent, won = 0, 0
 for i = 1, 200 do
   local before = ana.ns.Chips()
-  if before < 5 then break end
-  ana.ns.PlaySlots(5); H.Advance(1); ana.ns.Recompute()
-  spent = spent + 5; won = won + (ana.ns.Chips() - before + 5)
+  if before < 6 then break end
+  ana.ns.PlaySlots(6); H.Advance(1); ana.ns.Recompute()
+  spent = spent + 6; won = won + (ana.ns.Chips() - before + 6)
 end
 print(string.format("     200 tiradas de tragaperras: apostado %d, devuelto %d (%.0f%%)", spent, won, won / spent * 100))
 H.Settle(30)
 check(allEqual(H.Hashes(all4)), "saldos iguales en todos tras 200 tiradas")
+local pairOk, pairs7, tripOk = true, 0, true
+for _, g in ipairs(S(ana).games) do
+  if g.game == "tragaperras" and g.s and not g.rejected then
+    local x, y, z = g.s[1], g.s[2], g.s[3]
+    if x == y and y == z then
+      if g.win ~= g.bet * ana.ns.SLOT_TRIPLE[x] then tripOk = false end
+    elseif x == y or y == z or x == z then
+      pairs7 = pairs7 + 1
+      if g.win ~= math.floor(g.bet * 1.5) then pairOk = false end
+    elseif g.win ~= 0 then pairOk = false end
+  end
+end
+check(pairs7 > 0 and pairOk and tripOk, "tabla nueva: dos iguales pagan x1,5 y tres iguales según la tabla (" .. pairs7 .. " parejas)")
 
 print("== 17. Deathroll ==")
 quests(beto, 30); beto.ns.Flush(); H.Settle(5)

@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.10.1
+- Slot machine rebalanced: two of a kind now pays x1.5 (was: bet back), three of a kind x8 to x20 (was x8 to x50). Average return 93%, and you win something on 44% of spins instead of 2%. Games played before this version keep their old result.
+- Tragaperras reequilibrada: dos iguales pagan x1,5 y tres iguales de x8 a x20. Ganas algo en el 44% de las tiradas.
+
 ## 1.10.0
 - New: 36 achievements per player (all your characters), forever. Each one gives XP to the pet and chips. New "Logros" tab with progress.
 - New: the pet's diary. Every night it writes a (funny) page about the guild's day: who cared for it, who died the most, casino wins, adventures, Wowdle... New "Diario" tab; the last pages go to the grave when it dies.

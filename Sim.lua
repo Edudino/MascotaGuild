@@ -489,14 +489,14 @@ local function playGame(S, r)
       res.roll = sy[a1] .. " | " .. sy[a2] .. " | " .. sy[a3]
       res.s = { a1, a2, a3 }
       if a1 == a2 and a2 == a3 then
-        mult = ns.SLOT_TRIPLE[a1]
+        mult = ((r.t >= ns.SLOT_V2_T) and ns.SLOT_TRIPLE or ns.SLOT_TRIPLE_OLD)[a1]
         if mult >= 10 then award(S, r.a, "jackpot", r.t) end
         if a1 == 4 and S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 5)) end -- tres calaveras: se asusta
       elseif a1 == a2 or a2 == a3 or a1 == a3 then
-        mult = 1
+        mult = (r.t >= ns.SLOT_V2_T) and ns.SLOT_PAIR or 1
       end
     end
-    res.win = r.bet * mult
+    res.win = floor(r.bet * mult)
     S.chips[r.a] = bal - r.bet + res.win
     local dl = S.dlog
     if dl and res.win > r.bet and (not dl.casino or res.win > dl.casino.win) then

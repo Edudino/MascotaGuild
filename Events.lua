@@ -395,6 +395,8 @@ end
 function ns.PlaySlots(bet)
   local b, err = betOk(bet)
   if not b then return false, err end
+  b = b - b % 2 -- apuestas pares: dos iguales pagan x1,5 exacto
+  if b < 2 then return false, "en la tragaperras la apuesta mínima es 2" end
   return ns.AddOwn("G;" .. ns.Num(GetServerTime()) .. ";tragaperras;" .. b .. ";-")
 end
 

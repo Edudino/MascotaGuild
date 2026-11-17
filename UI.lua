@@ -1399,7 +1399,7 @@ local function buildSlot(card)
   local pay = font(card, "GameFontHighlightSmall", T.muted)
   pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
   pay:SetJustifyH("CENTER")
-  pay:SetText("3 iguales: x8 a x50   ·   2 iguales: recuperas")
+  pay:SetText("3 iguales: x8 a x20   ·   2 iguales: x1,5")
 end
 
 local function finishSlot(card, r)

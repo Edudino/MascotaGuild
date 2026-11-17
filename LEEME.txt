@@ -53,7 +53,7 @@ CASINO (sección Casino) · fichas virtuales, no oro
 - Empiezas con 100 fichas, +20 cada día que juegas y +1 por cada 5 XP que
   das a la mascota.
 - Dados (2d6): alto o bajo pagan x2, siete exacto paga x5.
-- Tragaperras: tres iguales pagan de x8 a x50; dos iguales recuperas la apuesta.
+- Tragaperras: tres iguales pagan de x8 a x20 (tres calaveras, nada); dos iguales pagan x1,5.
   (La banca se queda alrededor de un 9 %.)
 - Deathroll: eliges a quién retar en el desplegable (salen los que tienen el
   addon; los conectados en verde y arriba) y retas por X fichas; al aceptar se reservan las de los

@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.10.0"
-ns.PROTO = 13
+ns.VERSION = "1.10.1"
+ns.PROTO = 14
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -202,7 +202,12 @@ ns.SLOT_ICONS = {
   "Interface\\Icons\\INV_Misc_Coin_01",
   "Interface\\Icons\\INV_Box_PetCarrier_01",
 }
-ns.SLOT_TRIPLE = { 10, 15, 8, 0, 50, 25 } -- premio por tres iguales (x apuesta); dos iguales = recuperas la apuesta
+-- premio por tres iguales (x apuesta); dos iguales = x1,5 (redondeando hacia abajo). Devuelve un 93% de media.
+ns.SLOT_TRIPLE = { 10, 12, 8, 0, 20, 16 }
+ns.SLOT_PAIR = 1.5
+-- partidas anteriores a este momento (17/11/2026 03:00 UTC) se calculan con la tabla vieja
+ns.SLOT_V2_T = 1794884400
+ns.SLOT_TRIPLE_OLD = { 10, 15, 8, 0, 50, 25 }
 
 -- Logros: por jugador (cuenta) y para siempre. Dan XP a la mascota (y por tanto fichas).
 -- stat/goal: contador de por vida que se muestra como progreso.

@@ -1551,6 +1551,27 @@ do
   end
   check(tried > 3 and bad == 0, "da exactamente lo mismo partir de cero que de una copia compactada (" .. bad .. " de " .. tried .. " distintos)")
 end
+
+print("== 56. Vuelve tras días fuera y los mensajes privados no llegan ==")
+do
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  if dani.online then H.Logout(dani) end
+  for d = 1, 4 do
+    for i = 1, 30 do local cl = ({ beto, caro, eva })[(i % 3) + 1]; quests(cl, 1); cl.ns.Flush(); H.Settle(2, 1) end
+    H.Wait(86400, 3600)
+  end
+  H.Login(dani)
+  dani.noWhisper = true
+  local t = 0
+  while t < 1800 do
+    H.Settle(30, 0.5); t = t + 30
+    if not dani.ns.Comm.Syncing() and allEqual(H.Hashes({ eva, dani })) then break end
+  end
+  check(allEqual(H.Hashes({ eva, dani })), "se pone al día por el canal de la guild (" .. t .. " s)")
+  check(dani.ns.G().snap and eva.ns.G().snap and dani.ns.G().snap.hash == eva.ns.G().snap.hash, "con la misma copia compactada que los demás")
+  check(dani.ns.Comm.whisperBad, "y el panel avisa de que los mensajes privados no llegan")
+  dani.noWhisper = false
+end
 end
 newFeatures()
 

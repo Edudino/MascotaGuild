@@ -277,7 +277,7 @@ local function onSummary(sender, f)
   Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH }
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
-  if cmp > 0 then Comm.RequestSnapshot(sender, day)
+  if cmp > 0 then Comm.RequestSnapshot(sender, day, guid)
   elseif cmp < 0 then Comm.ScheduleSummary(2 + math.random() * 3) end
 
   local theirs = {}
@@ -396,7 +396,7 @@ function Comm.StartCatchup(sender, guid)
     -- 30 s sin avanzar: el que me ayudaba no llega; si van dos por susurro, paso al canal de la guild
     if not c.guildMode then
       c.fails = c.fails + 1
-      if c.fails >= 2 then c.guildMode = true end
+      if c.fails >= 2 then c.guildMode = true; Comm.whisperBad = true end
     end
     -- probar con otro ayudante
     if c.guid == guid then
@@ -492,13 +492,22 @@ local function onBulk(sender, text)
   end
 end
 
-function Comm.RequestSnapshot(sender, day)
-  -- a una sola persona a la vez: si en 90 s no ha llegado, se pide a otra
-  local key = "dia:" .. day
+-- Pide la copia compactada a una sola persona. Si en 60 s no ha llegado por susurro, la siguiente
+-- vez se pide por el canal de la guild (mas lento, pero llega aunque los susurros no funcionen).
+local snapReq = {}
+function Comm.RequestSnapshot(sender, day, guid)
   local t = now()
-  if lastReq[key] and t - lastReq[key] < 90 then return end
-  lastReq[key] = t
-  Comm.Send("Q;" .. ns.Num(day), "WHISPER", sender)
+  local r = snapReq[day]
+  if r and t - r.t < ((r.n >= 2) and 300 or 60) then return end
+  r = r or { n = 0 }
+  r.n, r.t = r.n + 1, t
+  snapReq[day] = r
+  if r.n >= 2 and guid then
+    Comm.whisperBad = true
+    Comm.Send("Q;" .. ns.Num(day) .. ";" .. guid, "GUILD")
+  else
+    Comm.Send("Q;" .. ns.Num(day), "WHISPER", sender)
+  end
 end
 
 local onQuery
@@ -510,20 +519,26 @@ function Comm.SendSnapshot(sender)
   onQuery(sender, { "Q", ns.Num(ns.G().snap.day) })
 end
 
-function onQuery(sender, f)
+function onQuery(sender, f, viaGuild)
   local g = ns.G()
   if not g or not g.snap then return end
+  if viaGuild and f[3] ~= ns.Me() then return end
   local day = tonumber(f[2])
   if day ~= g.snap.day then return end
   local t = now()
-  if sendingSnap[sender] and t - sendingSnap[sender] < 120 then return end
-  sendingSnap[sender] = t
+  local key = viaGuild and "GUILD" or sender
+  if sendingSnap[key] and t - sendingSnap[key] < (viaGuild and 300 or 120) then return end
+  sendingSnap[key] = t
   local str = snapPayload(g.snap)
   local size = 215
   local n = math.ceil(#str / size)
   for i = 1, n do
     local chunk = string.sub(str, (i - 1) * size + 1, i * size)
-    Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(g.snap.hash) .. ";" .. chunk, "WHISPER", sender, true)
+    if viaGuild then
+      Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(g.snap.hash) .. ";" .. chunk, "GUILD", nil, true)
+    else
+      Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(g.snap.hash) .. ";" .. chunk, "WHISPER", sender, true)
+    end
   end
 end
 
@@ -565,6 +580,8 @@ end
 function Comm.MaybeCreateSnapshot()
   local g = ns.G()
   if not g then return end
+  -- con datos a medias la copia saldria mal (y luego habria que pedir la buena)
+  if Comm.Syncing() then return end
   -- sin la lista de la guild cargada no se sabe quien es oficial: esperar
   if not next(ns.rosterByName) then return end
   local serverNow = GetServerTime()
@@ -610,12 +627,13 @@ function Comm.OnMessage(text, channel, sender)
   -- sender se usa tal cual solo para contestar por susurro; la identidad va dentro del mensaje
   if type(sender) ~= "string" or sender == "" then return end
   local kind = string.sub(text, 1, 1)
+  if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then
     onRecord(ns.Split(text, ";", 4))
   elseif kind == "S" then
     onSummary(sender, ns.Split(text, ";", 12))
   elseif kind == "Q" then
-    onQuery(sender, ns.Split(text, ";"))
+    onQuery(sender, ns.Split(text, ";"), channel == "GUILD")
   elseif kind == "P" then
     onSnapPart(sender, ns.Split(text, ";", 6))
   elseif kind == "K" then

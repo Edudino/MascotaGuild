@@ -1557,6 +1557,11 @@ local function tabPerfil(S, out, inp)
     else st = c("red", "mismos datos pero ve otra mascota (avísame)") end
     add(out, nm(r.guid) .. "   " .. st)
   end
+  if ns.Comm.whisperOK then
+    add(out, c("muted", "Mensajes privados entre addons: funcionan (la puesta al día va rápida)."))
+  elseif ns.Comm.whisperBad then
+    add(out, c("accent", "Mensajes privados entre addons: no llegan. Se usa el canal de la guild, que es más lento."))
+  end
   add(out, c("muted", "Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge."))
 end
 

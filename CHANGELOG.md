@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.14.2
+- Fix: someone could get stuck with "le faltan N registros" for good. The records they missed were older than the others' compacted copy, so only that copy could fix it, and it was only sent by whisper. If whispers don't work, it now comes through the guild channel (a few minutes).
+- No compacted copy is built while data is still missing (it came out wrong and then had to be replaced).
+- The sync panel says whether whispers between addons work.
+- Arreglado: quien se quedaba en «le faltan N registros» ya se pone al día aunque los mensajes privados no lleguen.
+
 ## 1.14.1
 - Fix: players with the same data could see a slightly different pet. Computing from the compacted copy or from scratch rounded hunger, happiness and adventure at different instants, and the tiny differences grew (illness, thresholds...). Time steps are now aligned to the clock, so every path gives exactly the same result. New test that checks it.
 - The sync panel now compares everyone's pet at the same instant with the same records, so it no longer warns by mistake when someone just got XP.

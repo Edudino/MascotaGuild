@@ -892,7 +892,12 @@ local function bossOf(cl) return S(cl).boss end
 if S(beto).stage == 0 then for _ = 1, 4 do quests(beto, 40); beto.ns.Flush(); H.Settle(5) end end
 check(S(beto).stage >= 1, "la mascota ya ha nacido (fase " .. S(beto).stage .. ")")
 local fighters = { beto, caro, eva }
-local okB, errB = beto.ns.ProposeBoss("hogger")
+-- bien comida y contenta, para que el resultado no dependa de la suerte
+for _ = 1, 2 do quests(caro, 15); fish(eva, 10); caro.ns.Flush(); eva.ns.Flush(); H.Settle(3) end
+for _, cl in ipairs(fighters) do for _ = 1, 5 do cl.ns.Pet() end; cl.ns.Flush() end
+H.Settle(5)
+print("     antes del combate: hambre " .. math.floor(S(beto).H) .. ", felicidad " .. math.floor(S(beto).F) .. ", fuerza " .. beto.ns.Sim.PetPower(S(beto)))
+local okB, errB = beto.ns.AddOwn("BS;" .. beto.ns.Num(H.world.server) .. ";hogger;~" .. (BOSS_NONCE or 2))
 check(okB, "Beto propone luchar contra Hogger " .. tostring(errB or ""))
 H.Settle(5)
 check(bossOf(eva) and bossOf(eva).state == "vote", "todos ven la votación")

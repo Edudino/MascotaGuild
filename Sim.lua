@@ -1565,6 +1565,19 @@ function Sim.Apply(S, r)
     if used + p > C.PETS_PER_DAY then p = max(0, C.PETS_PER_DAY - used) end
     S.pets[r.a] = used + p
     local counts = { q = r.q, l = r.l, fi = r.fi, z = r.z, b = r.b, g = r.g, p = p }
+    -- topes por hora: lo que pase del tope no cuenta
+    local hr = floor(T / C.HOUR)
+    local hc = S.hcap
+    if not hc or hc.h ~= hr then hc = { h = hr, u = {} }; S.hcap = hc end
+    local used = hc.u[r.a]
+    if not used then used = {}; hc.u[r.a] = used end
+    for key, cap in pairs(ns.HOUR_CAPS) do
+      local v = counts[key] or 0
+      local u = used[key] or 0
+      if u + v > cap then v = max(0, cap - u) end
+      counts[key] = v
+      used[key] = u + v
+    end
     local mult = 1
     if carrying(S, r.char, T) then mult = mult * 2 end
     if S.bdayUntil and T < S.bdayUntil then mult = mult * 2 end

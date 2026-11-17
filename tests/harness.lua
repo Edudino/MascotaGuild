@@ -132,11 +132,18 @@ function H.Login(cl)
     end
     chunk("MascotaGuild", ns)
   end
+  if world.caps then ns.HOUR_CAPS = world.caps end
   cl.env, cl.ns, cl.online = env, ns, true
   H.Fire(cl, "ADDON_LOADED", "MascotaGuild")
   H.Fire(cl, "PLAYER_LOGIN")
   H.Fire(cl, "PLAYER_ENTERING_WORLD")
   H.Fire(cl, "GUILD_ROSTER_UPDATE")
+end
+
+-- topes por hora para las pruebas (nil = los reales); se aplica a todos y a los que entren despues
+function H.SetCaps(caps)
+  world.caps = caps
+  for _, cl in pairs(world.clients) do if cl.ns then cl.ns.HOUR_CAPS = caps or cl.realCaps or cl.ns.HOUR_CAPS end end
 end
 
 function H.Logout(cl)

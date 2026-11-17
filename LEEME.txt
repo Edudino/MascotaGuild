@@ -118,6 +118,10 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.11.2
+- Topes por hora y jugador (todos sus personajes): 40 misiones, 8 niveles, 300 peces, 40 lugares
+  nuevos y 40 jefes. Lo que pase de ahí no cuenta. Jugando normal no se llega.
+
 Novedades 1.11.1
 - Deathroll: si quien tiene el turno no tira en 10 minutos, el addon tira por él.
 - No se puede jugar al casino, al deathroll, al torneo ni al Wowdle en mazmorras, bandas, combate

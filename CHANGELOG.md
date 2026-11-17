@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.11.2
+- Anti-cheat: hourly limits per player (all characters) on what counts for the pet: 40 quests, 8 levels, 300 fish, 40 new places, 40 bosses and 6 group bonuses per hour. Far above normal play; protects against modified addons inventing activity.
+- Antitrampas: topes por hora por jugador (40 misiones, 8 niveles, 300 peces, 40 lugares, 40 jefes).
+
 ## 1.11.1 (fixes and anti-cheat)
 - Deathroll: if the player whose turn it is doesn't roll in 10 minutes, the addon rolls for them (no more cancelling a losing duel).
 - Casino, deathroll, tournament matches and Wowdle can't be played in dungeons, raids, combat or with nobody else online with the addon, so closing the game no longer undoes a bad result. Wowdle guesses are shared one by one.

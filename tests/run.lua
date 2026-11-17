@@ -54,6 +54,9 @@ do
   check(okAll, "se lee la hora de todos los tipos de registro (también los de 2 letras: CR, CO)")
 end
 
+-- las pruebas antiguas hacen cientos de misiones de golpe: sin topes por hora (se prueban al final)
+REAL_CAPS = { q = 40, l = 8, fi = 300, z = 40, b = 40, g = 6 }
+H.SetCaps({ q = 1e9, l = 1e9, fi = 1e9, z = 1e9, b = 1e9, g = 1e9 })
 local ana = H.Client("Ana Ruiz", 0)    -- jefa de guild
 local beto = H.Client("Beto Gil", 1)  -- oficial
 local caro = H.Client("Caro Paz", 3)
@@ -1145,6 +1148,27 @@ do
   check(Sim.DayIndex(mon) ~= Sim.DayIndex(mon - 1), "el día cambia a medianoche de Madrid")
   local monW = 1795388400 -- lunes 23 de noviembre de 2026 00:00 Madrid (23:00 UTC del domingo)
   check(Sim.WeekStart(Sim.WeekIndex(monW + 60)) == monW, "en invierno también")
+end
+
+print("== 45. Topes por hora ==")
+do
+  H.SetCaps(REAL_CAPS)
+  check(eva.ns.HOUR_CAPS.q == 40, "topes reales activos")
+  H.Wait(3600 - (H.world.server % 3600) + 5, 600) -- empezar una hora nueva
+  local x0 = S(eva).ps[K(caro)] and S(eva).ps[K(caro)].q or 0
+  for _ = 1, 3 do quests(caro, 30); caro.ns.Flush(); H.Settle(5) end -- 90 misiones en una hora
+  local x1 = S(eva).ps[K(caro)].q
+  check(x1 - x0 == 40, "en una hora solo cuentan 40 misiones (" .. (x1 - x0) .. ")")
+  H.Wait(3600, 600)
+  quests(caro, 10); caro.ns.Flush(); H.Settle(5)
+  check(S(eva).ps[K(caro)].q - x1 == 10, "a la hora siguiente vuelven a contar")
+  -- un addon modificado que manda registros falsos con mucha pesca no saca nada de más
+  local fakeXp = S(eva).xp
+  for i = 1, 20 do caro.ns.AddOwn("C;" .. caro.ns.Num(H.world.server) .. ";0;0;30;100;0;0;0;0"); H.Settle(1) end
+  H.Settle(10)
+  local gained = S(eva).xp - fakeXp
+  check(gained <= 300 * 2 * 1.25 * 4 + 1000, "20 registros falsos de 100 peces no dan XP sin límite (+" .. math.floor(gained) .. ")")
+  check(allEqual(H.Hashes({ beto, caro, eva })), "todos aplican los mismos topes")
 end
 end
 newFeatures()

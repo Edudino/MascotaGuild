@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.11.1"
-ns.PROTO = 16
+ns.VERSION = "1.11.2"
+ns.PROTO = 17
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -79,6 +79,10 @@ ns.C = {
 ns.KEYS = { "q", "l", "fi", "z", "b", "g", "p" }
 
 ns.XP = { q = 5, l = 25, fi = 2, z = 8, b = 15, g = 3, p = 1 }
+
+-- Topes por jugador (todos sus personajes) y por hora de reloj. Muy por encima de lo que se puede
+-- hacer jugando; lo que pase de aqui no cuenta (protege contra addons modificados).
+ns.HOUR_CAPS = { q = 40, l = 8, fi = 300, z = 40, b = 40, g = 6 }
 
 -- efecto de cada aportacion en las barras (H hambre, F felicidad, A aventura)
 ns.BAR = {

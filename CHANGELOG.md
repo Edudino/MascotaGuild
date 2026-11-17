@@ -1,5 +1,12 @@
 # Mascota de Guild
 
+## 1.14.0
+- Faster sync: records are sent packed (several per message) by whisper and by guild channel. A newcomer with 3,000 records to fetch: about 2 minutes by whisper, about 14 minutes if whispers don't work (was over 2 hours).
+- Everyone checks what they're missing every 3 minutes (was 10), so differences between players last much less.
+- Online players are seen within seconds: when someone new appears, everyone answers right away (it could take up to 10 minutes to see someone to challenge).
+- New "Sincronización con la guild" panel in My profile: each online player's version and whether they see the same as you.
+- Sincronización más rápida, conectados al momento y panel para ver con quién coincides.
+
 ## 1.13.3
 - Officer actions (name vetoes, weekly prize, delivered prizes, phrases, guild birthday) now carry the officer's rank at the time they were made, so they count the same for everyone, even if that officer is later demoted or the guild roster isn't loaded. Officer checks use your own rank from the game.
 - Las acciones de oficial valen igual para todos aunque luego cambie el rango de quien las hizo.

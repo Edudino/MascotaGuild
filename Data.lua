@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.13.3"
-ns.PROTO = 22
+ns.VERSION = "1.14.0"
+ns.PROTO = 23
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -75,7 +75,7 @@ ns.C = {
   TOUR_DRAW = 3 * DAY,            -- el cuadro se sortea el jueves a las 00:00 (inscripcion lunes a miercoles)
 
   FLUSH_EVERY = 300,              -- envia tus aportaciones cada 5 min
-  SUMMARY_EVERY = 600,
+  SUMMARY_EVERY = 180,            -- cada 3 min cada uno dice que tiene (antes 10)
   CATCHUP_MIN = 40,
   SYNC_SHOW = 3,                  -- con 3 registros o mas por recibir se muestra "Sincronizando"               -- si a alguien le faltan 40 registros o mas, se pone al dia por susurro
 }

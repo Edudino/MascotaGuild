@@ -1531,6 +1531,32 @@ local function tabPerfil(S, out, inp)
   if ns.Carrying() then add(out, c("ffff9940", "Llevas a la mascota contigo (modo valiente)."))
   elseif wait > 0 then add(out, c("muted", "Modo valiente disponible en " .. ns.FmtTime(wait) .. "."))
   else add(out, "Modo valiente disponible (pestaña Inicio).") end
+  -- con quien coincides: version, registros y como ve la mascota cada uno
+  gap(out); header(out, "Sincronización con la guild")
+  local myRecs, myPet = ns.Comm.RecCount(), string.match(ns.Comm.MyPrint(), "^%d+:(.+)$")
+  local syncing = ns.Comm.Syncing()
+  add(out, c("muted", "Tú: versión " .. ns.VERSION .. " · " .. myRecs .. " registros" .. (syncing and " · sincronizando..." or "")))
+  local rows = {}
+  local now = GetTime()
+  for guid, p in pairs(ns.Comm.peers) do
+    if now - p.t < C.SUMMARY_EVERY * 2 + 60 and guid ~= ns.Me() then rows[#rows + 1] = { guid = guid, p = p } end
+  end
+  table.sort(rows, function(x, y) return nm(x.guid) < nm(y.guid) end)
+  if #rows == 0 then add(out, c("muted", "Ahora mismo no hay nadie más conectado con el addon.")) end
+  for _, r in ipairs(rows) do
+    local p, st = r.p
+    if p.old or p.proto ~= ns.PROTO then
+      st = c("red", "tiene la versión " .. tostring(p.ver) .. ": tiene que actualizar")
+    elseif p.ver ~= ns.VERSION then
+      st = c("accent", "versión " .. tostring(p.ver) .. " (conviene actualizar)")
+    elseif not p.recs then st = c("muted", "comprobando...")
+    elseif p.recs == myRecs and p.pet == myPet then st = c("green", "coincide contigo")
+    elseif p.recs < myRecs then st = c("muted", "le faltan " .. (myRecs - p.recs) .. " registros (se está poniendo al día)")
+    elseif p.recs > myRecs then st = c("muted", "te faltan " .. (p.recs - myRecs) .. " registros (te estás poniendo al día)")
+    else st = c("red", "mismos datos pero ve otra mascota (avísame)") end
+    add(out, nm(r.guid) .. "   " .. st)
+  end
+  add(out, c("muted", "Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge."))
 end
 
 local function tabAyuda(S, out)

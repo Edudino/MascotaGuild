@@ -1500,6 +1500,32 @@ do
   check(p and p.text == "r1" and p.rank == nil, "una frase que dice «r1» no se confunde con el rango")
   check(not eva.ns.VetoName("Pelusa"), "quien no es oficial no puede vetar")
 end
+
+print("== 54. Ver rápido quién está conectado ==")
+do
+  for _, cl in ipairs({ beto, caro }) do if not cl.online then H.Login(cl) end end
+  H.Settle(300) -- llevan un rato conectados
+  if dani.online then H.Logout(dani); H.Settle(5) end
+  H.Login(dani)
+  local seenBeto, seenByCaro, t = false, false, 0
+  while t < 60 and not (seenBeto and seenByCaro) do
+    H.Settle(1, 0.5); t = t + 1
+    for _, e in ipairs(dani.ns.AddonPlayers(false)) do if e.a == K(beto) and e.online then seenBeto = true end end
+    for _, e in ipairs(caro.ns.AddonPlayers(false)) do if e.a == K(dani) and e.online then seenByCaro = true end end
+  end
+  check(seenBeto, "quien acaba de entrar ve conectados a los demás enseguida (" .. t .. " s)")
+  check(seenByCaro, "y los demás le ven a él")
+  check(t <= 15, "en menos de 15 segundos (" .. t .. " s)")
+  local okP, errP = pcall(function() dani.ns.UI.OpenTab("perfil"); dani.ns.UI.RefreshWindow() end)
+  local sawPanel = false
+  for _, r in ipairs(dani.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "SINCRONIZACIÓN", 1, true) then sawPanel = true end end
+  check(okP and sawPanel, "Mi perfil enseña con quién coincides " .. tostring(errP or ""))
+  H.Settle(400)
+  local coincide = false
+  dani.ns.UI.RefreshWindow()
+  for _, r in ipairs(dani.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "coincide contigo", 1, true) then coincide = true end end
+  check(coincide, "y al rato dice que coincide con los demás")
+end
 end
 newFeatures()
 

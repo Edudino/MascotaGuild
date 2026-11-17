@@ -648,10 +648,12 @@ function ns.AddonPlayers(includeMe)
     local t = ns.seen[c]
     local e = players[p] or { online = false }
     local ro = ns.rosterOnline
-    if ro and next(ns.roster or {}) then
+    if t and now - t < 120 then
+      e.online = true -- ha mandado algo hace menos de 2 minutos
+    elseif ro and next(ns.roster or {}) then
       -- la lista de la guild del juego dice quien esta conectado ahora mismo
-      if ro[c] and t and now - t < 1500 then e.online = true end
-    elseif t and now - t < 900 then e.online = true end
+      if ro[c] and t and now - t < C.SUMMARY_EVERY * 2 + 60 then e.online = true end
+    elseif t and now - t < C.SUMMARY_EVERY + 60 then e.online = true end
     players[p] = e
   end
   if g then for c in pairs(g.maxSeq) do addChar(c) end end

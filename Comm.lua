@@ -2,11 +2,12 @@
 --
 -- Mensajes (separados por ';', maximo 255 bytes):
 --   R;autor;seq;payload               un registro (aportacion, voto, etc.)
---   S;proto;ver;dia;n;hash;guid;nombre;lo;hi;lista   resumen: quien soy y que registros tengo
+--   S;proto;ver;dia;n;hash;guid;nombre;lo;hi;huella;lista   resumen: quien soy, que registros tengo
+--        y una huella de lo que tengo y de como veo la mascota (para comprobar que coincidimos)
 --   Q;dia                              (susurro) pide mi snapshot
 --   P;dia;i;n;hash;trozo               (susurro) trozo de snapshot
 --   K;dia[;guid]                       pide una puesta al dia (por susurro; por GUILD si va con el guid del ayudante)
---   B;id=payload,id=payload...         (susurro) varios registros juntos (puesta al dia)
+--   B;autor;seq=payload,seq=payload... varios registros del mismo autor juntos (susurro o guild)
 local ADDON, ns = ...
 local C = ns.C
 local floor, min, max = math.floor, math.min, math.max
@@ -138,17 +139,14 @@ function Comm.ProcessPushes(t)
   if pushCount == 0 then return end
   local g = ns.G()
   if not g then pushes, pushCount = {}, 0; return end
-  local n = 0
-  for id, due in pairs(pushes) do
-    if due <= t then
-      pushes[id] = nil
-      pushCount = pushCount - 1
-      local payload = g.recs[id]
-      if payload then Comm.BroadcastRecord(id, payload, true) end
-      n = n + 1
-      if n >= 10 then return end
-    end
+  local due = {}
+  for id, d in pairs(pushes) do
+    if d <= t then due[#due + 1] = id end
   end
+  if #due == 0 then return end
+  table.sort(due)
+  for _, id in ipairs(due) do pushes[id] = nil; pushCount = pushCount - 1 end
+  Comm.SendPacked(due, "GUILD", nil, true)
 end
 
 ---------------------------------------------------------------------------
@@ -156,8 +154,29 @@ end
 ---------------------------------------------------------------------------
 function Comm.ScheduleSummary(delay)
   local t = now() + (delay or 0)
-  if t < lastSummary + 20 then t = lastSummary + 20 end
+  if t < lastSummary + 8 then t = lastSummary + 8 end
   if not summaryDue or t < summaryDue then summaryDue = t end
+end
+
+-- huella: cuantos registros tengo y como veo la mascota (generacion, nombre, XP)
+function Comm.RecCount()
+  local g = ns.G()
+  local n = 0
+  if g then
+    for a, c in pairs(g.contig) do
+      local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
+      if c > base then n = n + c - base end
+    end
+  end
+  return n
+end
+function Comm.PetPrint(S)
+  if not S then return "-" end
+  return tostring(ns.Hash((S.gen or 0) .. ":" .. (S.name or "") .. ":" .. floor(S.xp or 0) .. ":" .. (S.stage or 0)) % 100000)
+end
+function Comm.MyPrint()
+  local g = ns.G()
+  return Comm.RecCount() .. ":" .. ((g and g.snap and g.snap.hash or 0) % 1000) .. "-" .. Comm.PetPrint(ns.S)
 end
 
 function Comm.SendSummary()
@@ -171,7 +190,9 @@ function Comm.SendSummary()
   local authors = {}
   for a, c in pairs(g.contig) do if c > 0 then authors[#authors + 1] = a end end
   table.sort(authors)
-  local budget = 240 - #head
+  local print_ = Comm.MyPrint()
+  head = head .. ";"
+  local budget = 240 - #head - #print_ - 1
   local chunks, cur, curLen = {}, {}, 0
   for _, a in ipairs(authors) do
     local item = a .. "=" .. ns.Num(g.contig[a])
@@ -188,7 +209,7 @@ function Comm.SendSummary()
     local hi = (i < #chunks) and chunks[i + 1][1].a or ""
     local items = {}
     for _, it in ipairs(ch) do items[#items + 1] = it.item end
-    Comm.Send(head .. ";" .. lo .. ";" .. hi .. ";" .. table.concat(items, ","), "GUILD")
+    Comm.Send(head .. lo .. ";" .. hi .. ";" .. print_ .. ";" .. table.concat(items, ","), "GUILD")
   end
 end
 
@@ -211,7 +232,10 @@ end
 local function onSummary(sender, f)
   local guid, name = f[7], ns.Unesc(f[8] or "")
   if guid == nil or guid == "" or guid == ns.Me() then return end
+  -- alguien a quien no veia (acaba de entrar, o entro yo): le contesto con mi resumen para que me vea ya
+  local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
+  if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3) end
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
   if proto ~= ns.PROTO or f[3] ~= ns.VERSION then
@@ -219,13 +243,15 @@ local function onSummary(sender, f)
       warnedVersion = true
       ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. " usa otra versión del addon (" .. tostring(f[3]) .. "). Tú tienes la " .. ns.VERSION .. ". Actualizad todos a la misma.")
     end
+    Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), old = true }
     if proto ~= ns.PROTO then return end
   end
   local g = ns.G()
   if not g then return end
   Comm.gotSummary = true
   local day, count, hash = tonumber(f[4]) or 0, tonumber(f[5]) or 0, tonumber(f[6]) or 0
-  local lo, hi, list = f[9] or "", f[10] or "", f[11] or ""
+  local lo, hi, print_, list = f[9] or "", f[10] or "", f[11] or "", f[12] or ""
+  Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), recs = tonumber(string.match(print_, "^(%d+)")), pet = string.match(print_, "^%d+:(.+)$") }
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day)
@@ -285,6 +311,7 @@ end
 local function onRecord(f)
   local a, s, payload = f[2], tonumber(f[3]), f[4]
   if not a or not s or not payload or payload == "" then return end
+  ns.seen[a] = GetTime() -- los R los manda su autor en el momento: esta conectado
   local id = a .. "#" .. s
   if pushes[id] then pushes[id] = nil; pushCount = pushCount - 1 end
   ns.StoreRecord(id, payload, true)
@@ -296,6 +323,7 @@ end
 ---------------------------------------------------------------------------
 -- Puesta al dia de quien acaba de entrar (o vuelve tras dias sin jugar)
 ---------------------------------------------------------------------------
+Comm.peers = {}      -- version, registros y huella de la mascota de cada uno (de su resumen)
 Comm.remoteSeq = {}
 Comm.peerSeq = {}    -- lo que tiene cada uno segun su ultimo resumen
 local serving = {}
@@ -341,7 +369,7 @@ function Comm.StartCatchup(sender, guid)
   local c = catchup
   if c then
     if miss < c.miss then c.miss = miss; c.last = t end -- va avanzando
-    if t - c.last < 30 then return end
+    if t - c.last < (c.guildMode and 30 or 15) then return end
     -- 30 s sin avanzar: el que me ayudaba no llega; si van dos por susurro, paso al canal de la guild
     if not c.guildMode then
       c.fails = c.fails + 1
@@ -368,7 +396,7 @@ function Comm.CatchupTick()
   if not c or not c.from then return end
   local syncing = Comm.Syncing()
   if not syncing then catchup = nil; return end
-  if now() - c.last >= 30 then Comm.StartCatchup(c.from, c.guid) end
+  if now() - c.last >= (c.guildMode and 30 or 15) then Comm.StartCatchup(c.from, c.guid) end
 end
 
 local function onCatchupRequest(sender, f, viaGuild)
@@ -382,30 +410,62 @@ local function onCatchupRequest(sender, f, viaGuild)
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
   local minT = max(theirDay, g.snap and g.snap.day or 0)
   local list = ns.SortedRecords(g, minT)
+  local ids = {}
   if viaGuild then
-    -- solo lo que le falta (segun su ultimo resumen), de lo mas antiguo a lo mas nuevo
+    -- solo lo que le falta (segun su ultimo resumen), en tandas de 600 registros
     local has = Comm.peerSeq[f[4] or ""] or {}
     for _, r in ipairs(list) do
-      if r.s > (has[r.a] or 0) then Comm.SchedulePushRange(g, r.a, r.s, r.s, minT) end
+      if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
     end
+    Comm.SendPacked(ids, "GUILD", nil, true)
     return
   end
-  local cur, len = {}, 2
-  for _, r in ipairs(list) do
-    local item = r.id .. "=" .. g.recs[r.id]
-    if len + #item + 1 > 250 and #cur > 0 then
-      Comm.Send("B;" .. table.concat(cur, ","), "WHISPER", sender, true)
-      cur, len = {}, 2
+  for _, r in ipairs(list) do ids[#ids + 1] = r.id end
+  Comm.SendPacked(ids, "WHISPER", sender, true)
+end
+
+-- manda registros agrupados por autor: B;autor;seq=payload,seq=payload...
+function Comm.SendPacked(ids, channel, target, low)
+  local g = ns.G()
+  if not g then return 0 end
+  local byA, order = {}, {}
+  for _, id in ipairs(ids) do
+    local a, sq = string.match(id, "^(.+)#(%d+)$")
+    if a and g.recs[id] then
+      if not byA[a] then byA[a] = {}; order[#order + 1] = a end
+      byA[a][#byA[a] + 1] = tonumber(sq)
     end
-    if #item + 2 <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
   end
-  if #cur > 0 then Comm.Send("B;" .. table.concat(cur, ","), "WHISPER", sender, true) end
+  table.sort(order)
+  local n = 0
+  for _, a in ipairs(order) do
+    local list = byA[a]
+    table.sort(list)
+    local head = "B;" .. a .. ";"
+    local cur, len = {}, #head
+    for _, sq in ipairs(list) do
+      local item = sq .. "=" .. g.recs[a .. "#" .. sq]
+      if len + #item + 1 > 250 and #cur > 0 then
+        Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1
+        cur, len = {}, #head
+      end
+      if #head + #item <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
+    end
+    if #cur > 0 then Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1 end
+  end
+  return n
 end
 
 local function onBulk(sender, text)
-  for item in string.gmatch(string.sub(text, 3), "[^,]+") do
-    local id, payload = string.match(item, "^([^=]+#%d+)=(.+)$")
-    if id then ns.StoreRecord(id, payload, true) end
+  local a, rest = string.match(text, "^B;([^;]+);(.*)$")
+  if not a then return end
+  for item in string.gmatch(rest, "[^,]+") do
+    local sq, payload = string.match(item, "^(%d+)=(.+)$")
+    if sq then
+      local id = a .. "#" .. sq
+      if pushes[id] then pushes[id] = nil; pushCount = pushCount - 1 end -- otro ya lo ha mandado
+      ns.StoreRecord(id, payload, true)
+    end
   end
 end
 
@@ -436,7 +496,7 @@ function onQuery(sender, f)
   if sendingSnap[sender] and t - sendingSnap[sender] < 120 then return end
   sendingSnap[sender] = t
   local str = snapPayload(g.snap)
-  local size = 190
+  local size = 215
   local n = math.ceil(#str / size)
   for i = 1, n do
     local chunk = string.sub(str, (i - 1) * size + 1, i * size)
@@ -530,14 +590,14 @@ function Comm.OnMessage(text, channel, sender)
   if kind == "R" then
     onRecord(ns.Split(text, ";", 4))
   elseif kind == "S" then
-    onSummary(sender, ns.Split(text, ";", 11))
+    onSummary(sender, ns.Split(text, ";", 12))
   elseif kind == "Q" then
     onQuery(sender, ns.Split(text, ";"))
   elseif kind == "P" then
     onSnapPart(sender, ns.Split(text, ";", 6))
   elseif kind == "K" then
     onCatchupRequest(sender, ns.Split(text, ";"), channel == "GUILD")
-  elseif kind == "B" and channel == "WHISPER" then
+  elseif kind == "B" then
     onBulk(sender, text)
   end
 end

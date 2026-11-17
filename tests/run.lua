@@ -402,7 +402,13 @@ print("     duelo Caro-Eva:", pd and pd.state, cb, caro.ns.Chips(), eb, eva.ns.C
 local paid = caro.ns.Chips() - (cb - 5)
 check(pd and pd.state == "playing" and (paid == 0 or paid == 20), "al aceptar se reservan las fichas (paga diaria aparte)")
 H.Wait(11 * 60, 120)
-check(caro.ns.Chips() == cb + paid and lastChat(caro, "anulado"), "si nadie tira en 10 min se devuelven")
+local pd2 = S(eva).duels[pd.id]
+check((pd2 and #pd2.rolls == 1 and pd2.rolls[1].auto) or (not pd2), "si nadie tira en 10 min, el addon tira solo")
+H.Wait(6 * 3600, 600)
+local endD
+for _, x in ipairs(S(eva).duelLog) do if x.id == pd.id then endD = x end end
+check(endD and endD.winner and endD.reason == "auto", "el duelo abandonado acaba con ganador (tiradas automáticas)")
+check(caro.ns.Chips() + eva.ns.Chips() >= cb + eb - 10, "y nadie recupera la apuesta gratis")
 
 print("== 18. Interfaz nueva ==")
 local okUI, errUI = pcall(function()
@@ -786,6 +792,7 @@ local okNext = beto.ns.WordleGuess(string.rep("Z", #beto.ns.Sim.WordleWord(beto.
 check(okNext, "al día siguiente hay palabra nueva")
 local okUIw, errUIw = pcall(function() beto.ns.UI.OpenTab("wowdle"); H.Slash(beto, "wowdle"); H.Slash(caro, "wowdle " .. string.rep("A", 5)) end)
 check(okUIw, "pestaña y comando del Wowdle sin errores " .. tostring(errUIw or ""))
+H.Settle(10)
 check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden")
 
 print("== 35. Logros ==")
@@ -1011,6 +1018,134 @@ H.Wait(3 * 86400, 3600)
 check(S(beto).tour.state == "cancel" and beto.ns.Chips() >= c0b, "con 1 inscrito se cancela y se devuelve la entrada")
 end
 
+
+print("== 40. Bloqueos para jugar ==")
+do
+  local chips0 = eva.ns.Chips()
+  eva.inInstance = true
+  local okI, errI = eva.ns.PlaySlots(10)
+  check(not okI and errI and errI:find("mazmorra"), "no se juega dentro de mazmorras: " .. tostring(errI))
+  local okW = eva.ns.WordleGuess(string.rep("Q", #eva.ns.Sim.WordleWord(eva.ns.Sim.WordleDay(H.world.server))))
+  check(not okW, "ni al Wowdle")
+  eva.inInstance = false
+  eva.combat = true
+  local okC, errC = eva.ns.PlayDice(10, "alto")
+  check(not okC and errC:find("combate"), "ni en combate: " .. tostring(errC))
+  eva.combat = false
+  -- nadie mas conectado: los demas se desconectan un rato
+  local others = {}
+  for _, cl in ipairs({ beto, caro, fran, alt }) do if cl.online then H.Logout(cl); others[#others + 1] = cl end end
+  H.Wait(20 * 60, 300)
+  local okA, errA = eva.ns.PlaySlots(10)
+  check(not okA and errA and errA:find("nadie"), "ni sin nadie conectado: " .. tostring(errA))
+  for _, cl in ipairs(others) do H.Login(cl) end
+  H.Settle(60)
+  local okB, errB = eva.ns.PlaySlots(10)
+  check(okB, "con alguien conectado sí se puede " .. tostring(errB or ""))
+  H.Settle(5)
+  -- banda: la ventana no se abre
+  eva.raid = true
+  eva.ns.UI.CheckRaid()
+  eva.ns.UI.OpenTab("inicio")
+  local wv = false
+  for _, r in ipairs(eva.ns.UI._rows) do if r:IsShown() then wv = true end end
+  check(lastChat(eva, "banda"), "en banda el addon no se abre")
+  eva.raid = false
+  eva.ns.UI.CheckRaid()
+end
+
+print("== 41. Un reto pendiente por persona ==")
+do
+  H.Settle(3)
+  local ok1 = beto.ns.Challenge(K(caro), 10); H.Settle(3)
+  local ok2, err2 = beto.ns.Challenge(K(caro), 10); H.Settle(3)
+  check(ok1 and not ok2, "no deja retar dos veces a la misma persona: " .. tostring(err2))
+  local n = 0
+  for _, d in pairs(S(eva).duels) do if d.state == "pending" and d.a == K(beto) and d.b == K(caro) then n = n + 1 end end
+  check(n == 1, "solo hay un reto pendiente")
+  local okX = beto.ns.CancelDuel(); H.Settle(3)
+  n = 0
+  for _, d in pairs(S(eva).duels) do if d.state == "pending" and d.a == K(beto) and d.b == K(caro) then n = n + 1 end end
+  check(okX and n == 0, "se puede cancelar el reto")
+  local ok3 = beto.ns.Challenge(K(caro), 10); H.Settle(3)
+  check(ok3, "tras cancelar, se puede volver a retar")
+  beto.ns.CancelDuel(); H.Settle(3)
+  check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden tras los retos")
+end
+
+print("== 42. Wowdle: cerrar el juego no devuelve intentos ==")
+do
+  local day = caro.ns.Sim.WordleDay(H.world.server)
+  local word = caro.ns.Sim.WordleWord(day)
+  local w0 = caro.ns.WordleState()
+  if not w0.done then
+    local bad = string.rep("Q", #word); if bad == word then bad = string.rep("Z", #word) end
+    caro.ns.WordleGuess(bad); H.Settle(2); caro.ns.WordleGuess(bad); H.Settle(5)
+    local used = #caro.ns.WordleState().guesses
+    caro.env.MascotaGuildDB.wordle = nil -- como si se hubiera cerrado el juego sin guardar
+    caro.ns.db.wordle = nil
+    local w = caro.ns.WordleState()
+    check(#w.guesses == used, "los intentos ya gastados se recuperan de la guild (" .. #w.guesses .. "/" .. used .. ")")
+    local c0 = caro.ns.Chips()
+    caro.ns.WordleGuess(word); H.Settle(5)
+    check(S(eva).wdl[day][K(caro)] == used + 1, "acertar cuenta como intento " .. (used + 1) .. ": " .. tostring(S(eva).wdl[day][K(caro)]))
+  else
+    check(true, "Caro ya había jugado hoy")
+  end
+end
+
+print("== 43. Cuenta de Battle.net ==")
+do
+  -- Anabel (personaje de la cuenta de Ana) pasa a la cuenta del BattleTag: se mueve toda la cuenta
+  local oldKey = K(alt)
+  local anaGuid = ana.guid or ana.ns and ana.ns.Me and nil
+  local st = S(eva)
+  alt.ns.PlaySlots(2); H.Settle(5); st = S(eva)
+  local before = st.chips[oldKey]
+  local achN = 0
+  for _ in pairs(st.ach[oldKey] or {}) do achN = achN + 1 end
+  local total0 = 0
+  for _, v in pairs(st.chips) do total0 = total0 + v end
+  alt.bnet = "Ana#1234"
+  alt.ns.EnsureIdentity(); H.Settle(10)
+  local newKey = K(alt)
+  st = S(eva)
+  check(newKey ~= oldKey and newKey:find("^A%-"), "nueva cuenta por BattleTag: " .. tostring(oldKey) .. " -> " .. tostring(newKey))
+  check(before and st.chips[oldKey] == nil and st.chips[newKey] == before, "las fichas pasan enteras a la cuenta nueva (" .. tostring(before) .. " -> " .. tostring(st.chips[newKey]) .. ")")
+  local achN2 = 0
+  for _ in pairs(st.ach[newKey] or {}) do achN2 = achN2 + 1 end
+  check(achN2 >= achN and st.ach[oldKey] == nil, "y los logros (" .. achN .. " -> " .. achN2 .. ")")
+  local allMoved = true
+  for c, a in pairs(st.acct) do if a == oldKey then allMoved = false end end
+  check(allMoved, "todos los personajes de la cuenta vieja pasan a la nueva")
+  -- Ana entra con la cuenta vieja guardada: no se le crea una cartera nueva
+  ana.bnet = "Ana#1234"
+  if ana.online then H.Logout(ana); H.Settle(5) end
+  H.Login(ana)
+  H.Settle(30)
+  st = S(eva)
+  check(K(ana) == newKey and st.chips[oldKey] == nil, "Ana usa la misma cuenta y no aparecen fichas de la nada")
+  local total1 = 0
+  for _, v in pairs(st.chips) do total1 = total1 + v end
+  check(total1 <= total0 + 40, "el total de fichas no se infla (" .. total0 .. " -> " .. total1 .. ")")
+  -- borrar los datos guardados no da una cuenta nueva
+  alt.ns.db.account = "A-deadbeef"
+  check(alt.ns.AccountId() == newKey, "editar o borrar los datos guardados no cambia la cuenta")
+  check(allEqual(H.Hashes({ beto, caro, eva, alt })), "todos coinciden tras el cambio de cuenta")
+end
+
+print("== 44. Horario de verano ==")
+do
+  local Sim = beto.ns.Sim
+  -- lunes 6 de julio de 2026 00:00 en Madrid = domingo 5 a las 22:00 UTC
+  local mon = 1783288800
+  local w = Sim.WeekIndex(mon + 60)
+  check(Sim.WeekStart(w) == mon, "en verano la semana empieza el lunes a las 00:00 de Madrid (" .. (Sim.WeekStart(w) - mon) .. ")")
+  check(Sim.WeekIndex(mon - 60) == w - 1, "un minuto antes es la semana anterior")
+  check(Sim.DayIndex(mon) ~= Sim.DayIndex(mon - 1), "el día cambia a medianoche de Madrid")
+  local monW = 1795388400 -- lunes 23 de noviembre de 2026 00:00 Madrid (23:00 UTC del domingo)
+  check(Sim.WeekStart(Sim.WeekIndex(monW + 60)) == monW, "en invierno también")
+end
 end
 newFeatures()
 

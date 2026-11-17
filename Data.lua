@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.11.0"
-ns.PROTO = 15
+ns.VERSION = "1.11.1"
+ns.PROTO = 16
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -61,7 +61,7 @@ ns.C = {
   CRASH_MAX_T = 60,               -- como mucho 60 s (~x100)
   CRASH_EDGE = 96,                -- la banca se queda de media un 4%                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
-  DR_IDLE = 600,                  -- 10 min sin tirar = se anula y se devuelven las fichas
+  DR_IDLE = 600,                  -- 10 min sin tirar = el addon tira por quien tiene el turno
   -- jefes
   BOSS_VOTE = 120,                -- 2 min de votacion
   BOSS_PREP = 120,                -- y 2 min para reunirse antes del combate

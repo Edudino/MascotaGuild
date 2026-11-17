@@ -94,7 +94,10 @@ function Sim.Parse(id, payload)
   elseif k == "CO" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
-  elseif k == "J" or k == "L" then
+  elseif k == "WG" then
+    r.day, r.n = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
+    if r.n < 1 or r.n > ns.WOWDLE_TRIES then return nil end
+  elseif k == "J" or k == "L" or k == "HC" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
   elseif k == "BS" then
@@ -140,7 +143,14 @@ local function who(S, a)
 end
 Sim.Who = who
 -- jugador (cuenta) al que pertenece un personaje
-local function pkey(S, g) return (S.acct and S.acct[g]) or g end
+-- jugador (cuenta) de un personaje o de una clave antigua; sigue los alias de cuentas fusionadas
+local function resolve(S, k)
+  local al = S.alias
+  local n = 0
+  while al and al[k] and n < 10 do k = al[k]; n = n + 1 end
+  return k
+end
+local function pkey(S, g) return resolve(S, (S.acct and S.acct[g]) or g) end
 Sim.PlayerKey = pkey
 local feed -- se define mas abajo (seccion de fichas)
 local CUR -- estado que se esta simulando (para whoS)
@@ -178,8 +188,8 @@ local function award(S, P, key, T)
   local def = ns.ACH[key]
   if not def then return end
   got[key] = T
-  S.xp = S.xp + def.xp
-  S.contrib[P] = (S.contrib[P] or 0) + def.xp
+  S.xp = R3(S.xp + def.xp)
+  S.contrib[P] = R3((S.contrib[P] or 0) + def.xp)
   Sim.Credit(S, P, floor(def.xp / C.CHIPS_PER_XP))
   album(S, T, "ach", "¡" .. whoS(P) .. " consigue «" .. def.name .. "»! +" .. def.xp .. " XP para " .. pname(S) .. ".")
   local dl = S.dlog
@@ -367,7 +377,7 @@ local function capProgress(S, T, counts, P)
       n = n + 1
     end
     if n > 0 then feed(S, T, "Capricho cumplido: " .. n .. (n == 1 and " persona gana " or " personas ganan ") .. C.CAP_CHIPS .. " fichas por ayudar.") end
-    S.xp = S.xp + 100
+    S.xp = R3(S.xp + 100)
     if not S.rescue then
       S.F = R3(min(100, S.F + 25))
       S.A = R3(min(100, S.A + 10))
@@ -507,12 +517,14 @@ end
 
 -- abona fichas; si el jugador aun no tiene cartera esta semana, empieza con las iniciales
 local function credit(S, a, n)
+  a = resolve(S, a)
   if S.chips[a] == nil then S.chips[a] = C.CHIPS_START end
   S.chips[a] = S.chips[a] + n
 end
 Sim.Credit = credit
 
 local function wallet(S, a)
+  a = resolve(S, a)
   if not S.chips[a] then S.chips[a] = C.CHIPS_START end
   if S.paid[a] ~= S.day then
     S.paid[a] = S.day
@@ -614,8 +626,17 @@ local function endDuel(S, id, T, winner, reason)
   while #log > 15 do table.remove(log, 1) end
 end
 
-function Sim.WeekIndex(T) return floor((T - C.WEEK_OFFSET) / C.WEEK) end
-function Sim.WeekStart(w) return w * C.WEEK + C.WEEK_OFFSET end
+-- dias y semanas en hora de Madrid (con horario de verano)
+function Sim.DayIndex(T) return floor((T + ns.MadridOffset(T)) / C.DAY) end
+function Sim.DayStart(d)
+  local t = d * C.DAY - 3600
+  return d * C.DAY - ns.MadridOffset(t)
+end
+function Sim.WeekIndex(T) return floor((T + ns.MadridOffset(T) - 4 * C.DAY) / C.WEEK) end
+function Sim.WeekStart(w)
+  local t = w * C.WEEK + 4 * C.DAY - 3600
+  return w * C.WEEK + 4 * C.DAY - ns.MadridOffset(t)
+end
 
 local function endSeason(S, T)
   -- se anulan los duelos abiertos (devolviendo lo reservado) antes de contar
@@ -684,7 +705,7 @@ local function checkSeason(S, T)
 end
 
 -- dia del Wowdle (hora de Espana en invierno) y su palabra
-function Sim.WordleDay(T) return floor((T + 3600) / C.DAY) end
+function Sim.WordleDay(T) return Sim.DayIndex(T) end
 function ns.WordleNumber(day) return day - ns.WOWDLE_EPOCH + 1 end
 function Sim.WordleWord(day)
   local list = ns.WOWDLE_WORDS
@@ -731,6 +752,19 @@ local function checkCrashes(S, T)
   end
 end
 
+function Sim.DuelRoll(S, d, who, T, seed, auto)
+  local v = roll(seed, d.cur)
+  d.rolls[#d.rolls + 1] = { a = who, v = v, max = d.cur, auto = auto or nil }
+  d.last = T
+  if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
+  if v == 1 then
+    endDuel(S, d.id, T, (who == d.a) and d.b or d.a, auto and "auto" or "roll")
+  else
+    d.cur = v
+    d.turn = (who == d.a) and d.b or d.a
+  end
+end
+
 local function checkDuels(S, T)
   local ids = {}
   for id in pairs(S.duels) do ids[#ids + 1] = id end
@@ -739,8 +773,11 @@ local function checkDuels(S, T)
     local d = S.duels[id]
     if d.state == "pending" and T >= d.t + C.DR_ACCEPT then
       S.duels[id] = nil
-    elseif d.state == "playing" and not d.tour and T >= d.last + C.DR_IDLE then
-      endDuel(S, id, d.last + C.DR_IDLE, nil, "idle")
+    else
+      -- si quien tiene el turno no tira en 10 min, el addon tira por el
+      while S.duels[id] == d and d.state == "playing" and T >= d.last + C.DR_IDLE do
+        Sim.DuelRoll(S, d, d.turn, d.last + C.DR_IDLE, "drauto" .. d.id .. ":" .. #d.rolls, true)
+      end
     end
   end
 end
@@ -841,7 +878,7 @@ local function resolveAdventure(S, T)
     end
     entry.xp = xp
     S.expLog[#S.expLog + 1] = entry
-    S.xp = S.xp + xp
+    S.xp = R3(S.xp + xp)
     album(S, T, "exp_back", txt)
     feed(S, T, txt, x.a)
     checkStage(S, T)
@@ -893,14 +930,14 @@ local function endBoss(S, T, won)
   local def = ns.BOSSES[b.key]
   local parts = sortedKeys(b.part)
   S.boss = nil
-  S.bossDay = floor(T / C.DAY)
+  S.bossDay = Sim.DayIndex(T)
   local log = S.bossLog
   log[#log + 1] = { key = b.key, won = won, t = T, n = #parts, turns = b.turn - 1, id = b.id }
   while #log > 15 do table.remove(log, 1) end
   local dl = S.dlog
   if dl and #dl.boss < 3 then dl.boss[#dl.boss + 1] = { key = b.key, won = won, a = b.a } end
   if won then
-    S.xp = S.xp + def.xp
+    S.xp = R3(S.xp + def.xp)
     S.F = R3(min(100, S.F + 15))
     S.A = R3(min(100, S.A + 20))
     S.bossWins[b.key] = (S.bossWins[b.key] or 0) + 1
@@ -1326,7 +1363,7 @@ lastPage = function(S, T, cause, by)
     txt = string.format(txt, by and whoS(by) or "Alguien")
   end
   local d = S.diary
-  d[#d + 1] = { day = floor(T / C.DAY), t = T, gen = S.gen, pet = pname(S), text = txt, last = true }
+  d[#d + 1] = { day = Sim.DayIndex(T), t = T, gen = S.gen, pet = pname(S), text = txt, last = true }
   while #d > 30 do table.remove(d, 1) end
 end
 
@@ -1365,19 +1402,20 @@ local function checkTimers(S, T)
       award(S, pkey(S, ch), "guardaesp", u)
     end
   end
-  local d = floor(T / C.DAY)
+  local d = Sim.DayIndex(T)
   if d ~= S.day then
+    local dayT = Sim.DayStart(d)
     -- cuidador del dia (logro) y pagina del diario del dia que acaba
     local best, who = 0, nil
     for _, a in ipairs(sortedKeys(S.today)) do
       if S.today[a] > best then best, who = S.today[a], a end
     end
-    if who then bump(S, who, "care", 1, d * C.DAY) end
+    if who then bump(S, who, "care", 1, dayT) end
     if isP(S, "ludopata") and S.stage > 0 and S.dlog and (S.dlog.cas or 0) == 0 then
       S.F = R3(max(0, S.F - 10))
       if S.dlog then S.dlog.ev[#S.dlog.ev + 1] = "nocasino" end
     end
-    writeDiary(S, S.day, d * C.DAY)
+    writeDiary(S, S.day, dayT)
     newDayLog(S)
     S.day = d
     S.today, S.pets = {}, {}
@@ -1407,24 +1445,103 @@ local function carrying(S, a, T)
   return u ~= nil and u > T
 end
 
+-- Un personaje pasa a otra cuenta: se mueven TODOS los personajes de la cuenta vieja, su cartera,
+-- logros y estadisticas. La clave vieja queda como alias, asi nunca se vuelve a crear con 100 fichas.
+local function mergeInto(dst, src, how)
+  for _, k in ipairs(sortedKeys(src)) do
+    local v = src[k]
+    if how == "max" then
+      if type(v) == "number" then dst[k] = max(dst[k] or 0, v) elseif dst[k] == nil then dst[k] = v end
+    elseif how == "min" then dst[k] = dst[k] and min(dst[k], v) or v
+    elseif dst[k] == nil then dst[k] = v end
+  end
+end
+
+local function mergePlayer(S, old, new)
+  if old == new then return end
+  S.alias = S.alias or {}
+  S.alias[old] = new
+  for _, c in ipairs(sortedKeys(S.acct)) do if S.acct[c] == old then S.acct[c] = new end end
+  if S.chips[old] then
+    if S.chips[new] then S.chips[new] = S.chips[new] + max(0, S.chips[old] - C.CHIPS_START)
+    else S.chips[new] = S.chips[old] end
+    S.chips[old] = nil
+  end
+  if S.paid[old] then S.paid[new] = max(S.paid[new] or 0, S.paid[old]); S.paid[old] = nil end
+  if S.ach[old] then S.ach[new] = S.ach[new] or {}; mergeInto(S.ach[new], S.ach[old], "min"); S.ach[old] = nil end
+  if S.ps[old] then
+    local o, n = S.ps[old], S.ps[new] or {}
+    S.ps[new] = n
+    local seen = n.pseen or {}
+    if o.pseen then mergeInto(seen, o.pseen, "keep") end
+    local cnt = 0
+    for _ in pairs(seen) do cnt = cnt + 1 end
+    local oseen = o.pseen
+    o.pseen, n.pseen = nil, nil
+    mergeInto(n, o, "max")
+    o.pseen = oseen
+    if cnt > 0 then n.pseen, n.pers = seen, cnt end
+    S.ps[old] = nil
+  end
+  for _, t in ipairs({ S.contrib, S.today, S.pets }) do
+    if t[old] then t[new] = R3((t[new] or 0) + t[old]); t[old] = nil end
+  end
+  for _, day in ipairs(sortedKeys(S.week)) do
+    local wk = S.week[day]
+    if wk[old] then wk[new] = R3((wk[new] or 0) + wk[old]); wk[old] = nil end
+  end
+  if S.carryLast[old] then S.carryLast[new] = max(S.carryLast[new] or 0, S.carryLast[old]); S.carryLast[old] = nil end
+  if S.nick[old] and not S.nick[new] then S.nick[new], S.nickT[new] = S.nick[old], S.nickT[old] end
+  S.nick[old], S.nickT[old] = nil, nil
+  if S.mainChar[old] and not S.mainChar[new] then S.mainChar[new] = S.mainChar[old] end
+  S.mainChar[old] = nil
+  for _, id in ipairs(sortedKeys(S.duels)) do
+    local d = S.duels[id]
+    if d.a == old then d.a = new end
+    if d.b == old then d.b = new end
+    if d.turn == old then d.turn = new end
+    if d.a == d.b then
+      S.duels[id] = nil
+      if d.accepted then credit(S, new, d.bet * 2) end
+    end
+  end
+  for _, id in ipairs(sortedKeys(S.crashes)) do if S.crashes[id].a == old then S.crashes[id].a = new end end
+  local t = S.tour
+  if t then
+    if t.inscr and t.inscr[old] then
+      t.inscr[old] = nil
+      if t.inscr[new] then
+        for i = #t.players, 1, -1 do if t.players[i] == old then table.remove(t.players, i) end end
+        if t.state == "signup" then t.pot = t.pot - C.TOUR_FEE; credit(S, new, C.TOUR_FEE) end
+      else
+        t.inscr[new] = true
+        for i, a in ipairs(t.players) do if a == old then t.players[i] = new end end
+      end
+    end
+    for _, round in ipairs(t.rounds or {}) do
+      for _, m in ipairs(round) do
+        if m.a == old then m.a = new end
+        if m.b == old then m.b = new end
+        if m.w == old then m.w = new end
+        if m.ready and m.ready[old] then m.ready[new] = true; m.ready[old] = nil end
+      end
+    end
+  end
+end
+
 function Sim.Apply(S, r)
   local T = r.t
   S.consumed = (S.consumed or 0) + 1
   local k = r.k
   if k == "I" then
     S.names[r.a] = r.text
-    if r.acct and S.acct[r.a] ~= r.acct then
-      -- el personaje se une a la cartera de su cuenta: se trae sus fichas
-      local old = S.acct[r.a] or r.a
-      S.acct[r.a] = r.acct
-      if S.chips[old] and old ~= r.acct then
-        if S.chips[r.acct] then S.chips[r.acct] = S.chips[r.acct] + max(0, S.chips[old] - C.CHIPS_START)
-        else S.chips[r.acct] = S.chips[old] end
-        S.chips[old] = nil
-        if S.paid[old] then S.paid[r.acct] = S.paid[old]; S.paid[old] = nil end
-      end
+    if r.acct then
+      local new = resolve(S, r.acct)
+      local old = pkey(S, r.a)
+      S.acct[r.a] = new
+      if old ~= new then mergePlayer(S, old, new) end
+      S.mainChar[new] = r.a
     end
-    if r.acct then S.mainChar[r.acct] = r.a end
     return
   end
   local char = r.a
@@ -1461,13 +1578,13 @@ function Sim.Apply(S, r)
     xp = R3(xp * mult)
     persAdd(S, "glotona", counts.q * 5); persAdd(S, "pescadora", counts.fi * 2)
     persAdd(S, "aventurera", counts.b * 15 + counts.z * 8); persAdd(S, "mimosa", p * 6)
-    S.xp = S.xp + xp
+    S.xp = R3(S.xp + xp)
     S.chips[r.a] = S.chips[r.a] + floor(xp / C.CHIPS_PER_XP)
-    S.contrib[r.a] = (S.contrib[r.a] or 0) + xp
-    S.today[r.a] = (S.today[r.a] or 0) + xp
+    S.contrib[r.a] = R3((S.contrib[r.a] or 0) + xp)
+    S.today[r.a] = R3((S.today[r.a] or 0) + xp)
     local wk = S.week[S.day]
     if not wk then wk = {}; S.week[S.day] = wk end
-    wk[r.a] = (wk[r.a] or 0) + xp
+    wk[r.a] = R3((wk[r.a] or 0) + xp)
     for _, key in ipairs(ns.KEYS) do S.cnt[key] = S.cnt[key] + counts[key] end
     if r.mx >= 60 then S.has60 = true end
     -- estadisticas de por vida del jugador (logros) y del dia (diario)
@@ -1591,8 +1708,22 @@ function Sim.Apply(S, r)
         x.bets[r.a] = { o = r.outcome, amt = r.bet, mult = odds[r.outcome], t = T }
       end
     end
+  elseif k == "WG" then
+    -- intentos gastados (se envian uno a uno: cerrar el juego no devuelve intentos)
+    if r.day == Sim.WordleDay(T) then
+      local wt = S.wtry[r.day]
+      if not wt then
+        wt = {}
+        S.wtry[r.day] = wt
+        for k2 in pairs(S.wtry) do if k2 < r.day - 2 then S.wtry[k2] = nil end end
+      end
+      if r.n > (wt[r.a] or 0) then wt[r.a] = r.n end
+    end
   elseif k == "WD" then
     -- resultado del Wowdle del dia (uno por jugador y dia)
+    local used = S.wtry[r.day] and S.wtry[r.day][r.a] or 0
+    if r.att > 0 and r.att <= used then r = setmetatable({ att = used + 1 }, { __index = r }) end
+    if r.att > ns.WOWDLE_TRIES then r = setmetatable({ att = 0 }, { __index = r }) end
     if r.day == Sim.WordleDay(T) then
       local d = S.wdl[r.day]
       if not d then
@@ -1646,9 +1777,20 @@ function Sim.Apply(S, r)
     playGame(S, r)
   elseif k == "H" then
     local target = pkey(S, r.target)
-    if target ~= r.a and S.chips[r.a] >= r.bet then
+    local dup = false
+    for _, id2 in ipairs(sortedKeys(S.duels)) do
+      local d2 = S.duels[id2]
+      if d2.state == "pending" and d2.a == r.a and d2.b == target then dup = true end
+    end
+    if target ~= r.a and not dup and S.chips[r.a] >= r.bet then
       S.duels[r.id] = { id = r.id, a = r.a, b = target, bet = r.bet, t = T, state = "pending", rolls = {} }
       feed(S, T, whoS(r.a) .. " reta a " .. whoS(target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, target)
+    end
+  elseif k == "HC" then
+    local d = S.duels[r.target]
+    if d and d.state == "pending" and d.a == r.a then
+      S.duels[r.target] = nil
+      feed(S, T, whoS(r.a) .. " retira su reto a " .. whoS(d.b) .. ".", r.a, d.b)
     end
   elseif k == "J" then
     local d = S.duels[r.target]
@@ -1661,20 +1803,12 @@ function Sim.Apply(S, r)
     end
   elseif k == "L" then
     local d = S.duels[r.target]
-    if d and d.state == "playing" and d.turn == r.a then
-      local v = roll("dr" .. r.id .. ":" .. d.id, d.cur)
-      d.rolls[#d.rolls + 1] = { a = r.a, v = v, max = d.cur }
-      d.last = T
-      if v == 1 then
-        endDuel(S, d.id, T, (r.a == d.a) and d.b or d.a, "roll")
-      else
-        d.cur = v
-        d.turn = (r.a == d.a) and d.b or d.a
-      end
+    if d and d.state == "playing" and d.turn == r.a and T < d.last + C.DR_IDLE then
+      Sim.DuelRoll(S, d, r.a, T, "dr" .. r.id .. ":" .. d.id, false)
     end
   elseif k == "BS" then
     local def = ns.BOSSES[r.boss]
-    if S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= floor(T / C.DAY) then
+    if S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= Sim.DayIndex(T) then
       S.boss = { id = r.id, a = r.a, key = r.boss, t = T, state = "vote", yes = 1, no = 0,
         voters = { [r.a] = true }, part = {} }
       album(S, T, "boss_vote", whoS(r.a) .. " quiere que " .. pname(S) .. " luche contra " .. def.name .. " (" .. def.diff .. "). ¡Votad en 2 min!")
@@ -1750,7 +1884,7 @@ end
 ---------------------------------------------------------------------------
 function Sim.NewState(t0)
   local S = {
-    t = t0, gen = 0, day = floor(t0 / C.DAY),
+    t = t0, gen = 0, day = Sim.DayIndex(t0),
     album = {}, cemetery = {}, bank = {}, bankVetoed = {}, deadNames = {}, phrases = {},
     week = {}, today = {}, pets = {}, cvotes = {}, consumed = 0,
   }
@@ -1778,6 +1912,7 @@ function Sim.Upgrade(S)
   S.crashes = S.crashes or {}
   S.crashLog = S.crashLog or {}
   S.wdl = S.wdl or {}
+  S.wtry = S.wtry or {}
   S.ps = S.ps or {}
   S.ach = S.ach or {}
   S.diary = S.diary or {}

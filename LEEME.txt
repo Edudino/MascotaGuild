@@ -118,6 +118,13 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.11.1
+- Deathroll: si quien tiene el turno no tira en 10 minutos, el addon tira por él.
+- No se puede jugar al casino, al deathroll, al torneo ni al Wowdle en mazmorras, bandas, combate
+  o sin nadie más conectado con el addon. En banda el addon está cerrado.
+- Solo un reto pendiente a la misma persona; se puede cancelar con /mascota cancelar.
+- La cuenta sale de tu BattleTag (la misma en cualquier PC).
+
 Novedades 1.11
 - Personalidad: al hacerse joven, la mascota se vuelve glotona, pescadora, aventurera, ludópata,
   dramática o mimosa según lo que más haya hecho la guild con ella. Cambia sus frases, su diario y

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Mascota de Guild
 ## Notes: Una mascota compartida por toda la guild: crece, evoluciona, va de aventuras, puede morir y renacer con un nombre elegido entre todos. Incluye casino con fichas.
-## Version: 1.11.0
+## Version: 1.11.1
 ## SavedVariables: MascotaGuildDB
 ## SavedVariablesPerCharacter: MascotaGuildCharDB
 ## X-Curse-Project-ID: 1811149

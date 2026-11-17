@@ -11,7 +11,7 @@ local HELP = {
   "|cffffcc00/mascota aventura facil|media|peligrosa|r - propone mandarla de aventura",
   "|cffffcc00/mascota si|r / |cffffcc00no|r - vota la aventura propuesta",
   "|cffffcc00/mascota dados <apuesta> alto|bajo|siete|r · |cffffcc00/mascota tragaperras <apuesta>|r",
-  "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
+  "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r · |cffffcc00cancelar|r - deathroll",
   "|cffffcc00/mascota jefe hogger|vancleef|lich|onyxia|r - propone un combate · |cffffcc00/mascota jefe si|no|r - vota",
   "|cffffcc00/mascota luchar atacar|curar|defender|animar|r - tu acción en el turno",
   "|cffffcc00/mascota torneo|r - te apunta al torneo semanal de deathroll · |cffffcc00/mascota torneo listo|r - tu combate de hoy",
@@ -81,6 +81,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if ok then ns.Print("Has propuesto la aventura. Los demás tienen 3 minutos para votar.") else ns.Print(err) end
   elseif cmd == "si" or cmd == "sí" or cmd == "no" then
     if ns.VoteAdventure(cmd ~= "no") then ns.Print("Voto registrado.") else ns.Print("No hay ninguna aventura en votación.") end
+  elseif cmd == "cancelar" then
+    local ok, res = ns.CancelDuel()
+    ns.Print(ok and ("Reto a " .. ns.Short(res.b) .. " cancelado.") or res)
   elseif cmd == "jefe" then
     local arg = string.lower(rest or "")
     if arg == "si" or arg == "sí" or arg == "no" then

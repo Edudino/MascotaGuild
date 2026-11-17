@@ -74,6 +74,8 @@ local function makeEnv(cl)
   env.UnitIsInMyGuild = function() return true end
   env.UnitLevel = function() return cl.level end
   env.IsInInstance = function() return cl.inInstance or false end
+  env.BNGetInfo = function() if cl.bnet then return 1, cl.bnet end return nil end
+  env.IsInRaid = function() return cl.raid or false end
   env.IsFishingLoot = function() return cl.fishing or false end
   env.GetZoneText = function() return cl.zone or "Elwynn" end
   env.GetSubZoneText = function() return cl.sub or "" end

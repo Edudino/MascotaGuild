@@ -840,8 +840,12 @@ function UI.CreateWindow()
   UI.UpdateWidths()
 
   win:Hide()
-  win:SetScript("OnShow", function() UI.RefreshWindow() end)
+  win:SetScript("OnShow", function()
+    if UI.InRaid() then win:Hide(); ns.Print("En banda el addon está cerrado. Se abre al salir de la banda."); return end
+    UI.RefreshWindow()
+  end)
   win:SetScript("OnHide", function() closePopup() end)
+  C_Timer.NewTicker(2, UI.CheckRaid)
   C_Timer.NewTicker(5, function()
     if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
@@ -884,6 +888,22 @@ function UI.ResetLayout()
   if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
   if win then win:SetScale(1); win:SetSize(780, 520); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end
   ns.Print("Tamaño y posición restablecidos.")
+end
+
+-- en banda el addon se cierra (ventana y mascota) y no deja abrirse
+function UI.InRaid() return (IsInRaid and IsInRaid()) and true or false end
+local raidHidden = false
+function UI.CheckRaid()
+  local inRaid = UI.InRaid()
+  if inRaid and not raidHidden then
+    raidHidden = true
+    if win and win:IsShown() then win:Hide() end
+    if pet then pet:Hide() end
+    if mini then mini:Hide() end
+  elseif not inRaid and raidHidden then
+    raidHidden = false
+    if pet and not ns.db.ui.hidden then UI.SetMini(ns.db.ui.mini) end
+  end
 end
 
 function UI.Toggle()
@@ -1083,7 +1103,7 @@ local function tabAventuras(S, out, inp)
     add(out, c("muted", "Cada turno (30 s) elige una acción. El jefe avisa un turno antes de su golpe fuerte: ¡defended!"))
     add(out, c("muted", "Atacar quita vida · Curar la cura · Defender para el golpe · Animar multiplica el daño de quienes atacan."))
   else
-    local today = floor(now / C.DAY)
+    local today = ns.Sim.DayIndex(now)
     local busy = (S.stage == 0 and "Un huevo no puede luchar.") or (S.rescue and "Está agonizando.") or (x and "Está de aventura.")
       or (S.bossDay == today and "Ya ha luchado hoy. Mañana más.")
     if busy then add(out, c("muted", busy)) end
@@ -1208,10 +1228,12 @@ local function duelRows(S, out, me)
         c("muted", "   (caduca en " .. ns.FmtTime(d.t + C.DR_ACCEPT - GetServerTime()) .. ")")
       if d.b == me and d.a ~= me then
         add(out, c("accent", "¡TE RETAN!  ") .. txt, "Aceptar", function() local ok, e = ns.AcceptDuel(id); if not ok then ns.Print(e) end end, "success")
+      elseif d.a == me then
+        add(out, txt, "Cancelar", function() local ok, e = ns.CancelDuel(id); if not ok then ns.Print(e) end end, "ghost")
       else add(out, txt) end
     else
       local last = d.rolls[#d.rolls]
-      local txt = c("white", ns.Short(d.a)) .. " vs " .. c("white", ns.Short(d.b)) .. c("muted", "  ·  " .. d.bet * 2 .. " en juego  ·  ") ..
+      local txt = c("white", ns.Short(d.a)) .. " vs " .. c("white", ns.Short(d.b)) .. c("muted", "  ·  " .. (d.tour and "torneo" or (d.bet * 2 .. " en juego")) .. "  ·  ") ..
         (last and (ns.Short(last.a) .. " sacó " .. c("accent", last.v) .. "  ·  ") or "") .. "tira " .. c("accent", ns.Short(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
       if d.turn == me then add(out, c("green", "¡TU TURNO!  ") .. txt, "¡TIRAR!", function() ns.RollDuel(id) end, "primary")
       else add(out, txt) end

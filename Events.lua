@@ -84,8 +84,28 @@ end
 -- demas puedan mostrarlo: la identidad interna es el GUID
 -- cada cuenta tiene un identificador propio (lo comparten todos sus personajes,
 -- porque los datos del addon son por cuenta)
+-- La cuenta sale del BattleTag (igual en cualquier PC y no se cambia editando archivos).
+-- Si Battle.net no responde, se usa la guardada (o una al azar la primera vez).
+local bnetAcct
+local function bnetAccount()
+  if bnetAcct then return bnetAcct end
+  if not BNGetInfo then return nil end
+  local ok, _, tag = pcall(BNGetInfo)
+  if not ok or type(tag) ~= "string" or tag == "" or (issecretvalue and issecretvalue(tag)) then return nil end
+  bnetAcct = string.format("A-%08x", ns.Hash("MascotaGuild:bnet:" .. tag))
+  return bnetAcct
+end
+
 function ns.AccountId()
   if not ns.db then return nil end
+  local bn = bnetAccount()
+  if bn then
+    if ns.db.account ~= bn then
+      ns.db.oldAccount = ns.db.account
+      ns.db.account = bn
+    end
+    return bn
+  end
   if not ns.db.account then
     local seed = tostring(ns.Me()) .. ":" .. tostring(GetTime()) .. ":" .. tostring(GetServerTime()) .. ":" .. tostring(math.random(1, 1000000))
     ns.db.account = string.format("A-%08x", ns.Hash(seed))
@@ -378,8 +398,29 @@ function ns.Chips(a)
 end
 
 local lastPlay = 0
+-- Solo se puede jugar cuando la partida llega a otros jugadores al momento: fuera de mazmorras
+-- y de combate, sin bloqueo de mensajes y con alguien mas conectado con el addon. Asi no sirve
+-- de nada cerrar el juego para borrar una mala tirada.
+function ns.CanPlay()
+  if InCombatLockdown() then return false, "no se puede jugar en combate" end
+  local ok, inInst = pcall(IsInInstance)
+  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, "no se puede jugar dentro de mazmorras ni bandas" end
+  if IsInRaid and IsInRaid() then return false, "no se puede jugar estando en banda" end
+  if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+    return false, "el juego está bloqueando los mensajes ahora mismo; prueba en un momento"
+  end
+  local h = ns.Comm.QueueSizes()
+  if h and h > 20 then return false, "espera un momento: todavía se están enviando datos a la guild" end
+  for _, e in ipairs(ns.AddonPlayers(false)) do
+    if e.online then return true end
+  end
+  return false, "no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores"
+end
+
 local function betOk(bet)
   if GetTime() - lastPlay < 1.2 then return nil, "más despacio..." end
+  local can, why = ns.CanPlay()
+  if not can then return nil, why end
   lastPlay = GetTime()
   bet = math.floor(tonumber(bet) or 0)
   if bet < 1 or bet > ns.C.MAX_BET then return nil, "apuesta entre 1 y " .. ns.C.MAX_BET end
@@ -458,7 +499,15 @@ function ns.WordleState()
     w = { day = day, guesses = {} }
     ns.db.wordle = w
   end
-  return w, ns.Sim.WordleWord(day)
+  local word = ns.Sim.WordleWord(day)
+  local S, me = ns.S, ns.MyKey()
+  if S and me and not w.done then
+    local used = (S.wtry and S.wtry[day] and S.wtry[day][me]) or 0
+    while #w.guesses < used and #w.guesses < ns.WOWDLE_TRIES - 1 do w.guesses[#w.guesses + 1] = string.rep("?", #word) end
+    local fin = S.wdl and S.wdl[day] and S.wdl[day][me]
+    if fin ~= nil then w.done, w.won = true, fin > 0 end
+  end
+  return w, word
 end
 
 -- colores de un intento: "g" verde (bien colocada), "y" amarilla (esta en otro sitio), "x" gris
@@ -499,11 +548,15 @@ function ns.WordleGuess(raw)
   if w.done then return false, "ya has jugado el Wowdle de hoy: vuelve mañana" end
   local g = ns.WordleNorm(raw)
   if #g ~= #word then return false, "la palabra de hoy tiene " .. #word .. " letras" end
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
   w.guesses[#w.guesses + 1] = g
   local solved = (g == word)
   if solved or #w.guesses >= ns.WOWDLE_TRIES then
     w.done, w.won = true, solved
     ns.AddOwn("WD;" .. ns.Num(GetServerTime()) .. ";" .. w.day .. ";" .. (solved and #w.guesses or 0))
+  else
+    ns.AddOwn("WG;" .. ns.Num(GetServerTime()) .. ";" .. w.day .. ";" .. #w.guesses)
   end
   return true, solved
 end
@@ -524,6 +577,7 @@ function ns.LastCrash()
 end
 
 function ns.CrashBet(bet)
+  do local can, why = ns.CanPlay(); if not can then return false, why end end
   if ns.MyCrash() then return false, "ya tienes una partida de crash en marcha" end
   local b, err = betOk(bet)
   if not b then return false, err end
@@ -597,6 +651,12 @@ function ns.Challenge(name, bet)
   local target = ns.ResolvePlayer(name)
   if not target then return false, "no encuentro a '" .. tostring(name) .. "' en la guild" end
   if target == ns.MyKey() or target == ns.Me() then return false, "no puedes retarte a ti mismo" end
+  local S, me = ns.S, ns.MyKey()
+  for _, d in pairs(S and S.duels or {}) do
+    if d.state == "pending" and d.a == me and d.b == ns.PlayerOf(target) then
+      return false, "ya tienes un reto pendiente con " .. ns.Short(d.b) .. ": espera a que acepte, caduque o cancélalo"
+    end
+  end
   local b, err = betOk(bet)
   if not b then return false, err end
   ns.AddOwn("H;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(target) .. ";" .. b)
@@ -615,7 +675,21 @@ local function myDuel(state, mineAs)
   return best
 end
 
+function ns.CancelDuel(id)
+  local S, me = ns.S, ns.MyKey()
+  if not S then return false, "aún cargando" end
+  local d = id and S.duels[id]
+  if not d then
+    for _, d2 in pairs(S.duels) do if d2.state == "pending" and d2.a == me and (not d or d2.t > d.t) then d = d2 end end
+  end
+  if not d or d.state ~= "pending" or d.a ~= me then return false, "no tienes ningún reto pendiente que cancelar" end
+  ns.AddOwn("HC;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
+  return true, d
+end
+
 function ns.AcceptDuel(id)
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
   local S = ns.S
   local d = id and S and S.duels[id] or myDuel("pending", "b")
   if not d then return false, "no tienes ningún reto pendiente" end
@@ -625,6 +699,8 @@ function ns.AcceptDuel(id)
 end
 
 function ns.RollDuel(id)
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
   local S = ns.S
   local d = id and S and S.duels[id] or myDuel("playing", "turn")
   if not d or d.turn ~= ns.MyKey() then return false, "no es tu turno en ningún deathroll" end
@@ -645,7 +721,7 @@ function ns.ProposeBoss(key)
   if S.rescue then return false, "está agonizando, no puede luchar" end
   if S.exp then return false, "está de aventura" end
   if S.boss then return false, "ya hay un combate en marcha" end
-  if S.bossDay == math.floor(GetServerTime() / C.DAY) then return false, "ya ha luchado hoy contra un jefe; mañana más" end
+  if S.bossDay == ns.Sim.DayIndex(GetServerTime()) then return false, "ya ha luchado hoy contra un jefe; mañana más" end
   ns.AddOwn("BS;" .. ns.Num(GetServerTime()) .. ";" .. key)
   return true
 end
@@ -723,6 +799,8 @@ function ns.MyTourMatch()
 end
 
 function ns.TourReady()
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
   local m, t = ns.MyTourMatch()
   if not m then return false, "no tienes ningún combate del torneo hoy" end
   if m.w then return false, "tu combate de hoy ya ha terminado" end

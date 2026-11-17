@@ -1,5 +1,15 @@
 # Mascota de Guild
 
+## 1.11.1 (fixes and anti-cheat)
+- Deathroll: if the player whose turn it is doesn't roll in 10 minutes, the addon rolls for them (no more cancelling a losing duel).
+- Casino, deathroll, tournament matches and Wowdle can't be played in dungeons, raids, combat or with nobody else online with the addon, so closing the game no longer undoes a bad result. Wowdle guesses are shared one by one.
+- The addon is closed while in a raid group.
+- Only one pending challenge to the same player; challenges can be cancelled (/mascota cancelar).
+- Your account now comes from your BattleTag: the same on every PC, and deleting or editing the saved data no longer gives a new account. Moving characters between accounts no longer creates chips.
+- Days, weeks, tournament and Wowdle follow Madrid time including summer time.
+- Fixed tiny XP rounding differences between players, gambler personality now counts deathroll, and tournament duels no longer show "0 en juego".
+- Correcciones y antitrampas: tirada automática en el deathroll, sin casino en mazmorras/combate/a solas, addon cerrado en banda, un reto por persona, cuenta por BattleTag y horario de verano.
+
 ## 1.11.0
 - New: pet personality. When it grows up (joven) it becomes glutton, fisher, adventurer, gambler, drama queen or cuddly, depending on what the guild did most. Changes its phrases and diary, with a small gameplay effect.
 - New: live boss fights (Adventures tab). Vote a boss, then a 10-turn fight (30 s per turn): each player picks attack, heal, defend or cheer. Hogger, VanCleef, a bargain Lich King and Onyxia (which can kill it). Rewards: XP, chips, trophies for the wardrobe and achievements.

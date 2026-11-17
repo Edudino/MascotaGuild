@@ -38,6 +38,35 @@ function ns.Rand(seed, n, i)
   return x % n + 1
 end
 
+-- Hora de Madrid (UTC+1, y UTC+2 en verano: del ultimo domingo de marzo al ultimo
+-- domingo de octubre, cambiando a la 01:00 UTC). Calculo puro para que sea igual en todos.
+local function daysFromCivil(y, m, d)
+  if m <= 2 then y = y - 1 end
+  local era = floor(y / 400)
+  local yoe = y - era * 400
+  local mp = (m + 9) % 12
+  local doy = floor((153 * mp + 2) / 5) + d - 1
+  local doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+end
+local function lastSunday(y, m) -- dia (desde 1970) del ultimo domingo del mes
+  local last = daysFromCivil(m == 12 and y + 1 or y, m == 12 and 1 or m + 1, 1) - 1
+  local wd = (last + 4) % 7 -- 0 = domingo (el 1/1/1970 fue jueves)
+  return last - wd
+end
+local dstCache = {}
+function ns.MadridOffset(T)
+  local day = floor(T / 86400)
+  local y = 1970 + floor(day / 365.2425)
+  if daysFromCivil(y, 1, 1) > day then y = y - 1 elseif daysFromCivil(y + 1, 1, 1) <= day then y = y + 1 end
+  local c = dstCache[y]
+  if not c then
+    c = { lastSunday(y, 3) * 86400 + 3600, lastSunday(y, 10) * 86400 + 3600 }
+    dstCache[y] = c
+  end
+  return (T >= c[1] and T < c[2]) and 7200 or 3600
+end
+
 function ns.R3(x) return floor(x * 1000 + 0.5) / 1000 end
 
 -- numero -> texto estable (enteros sin decimales, resto con 3)

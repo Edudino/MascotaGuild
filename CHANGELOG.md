@@ -1,5 +1,12 @@
 # Mascota de Guild
 
+## 1.16.0
+- Roster: professions and gear are read from the game and shared automatically (and updated when they change). Guild professions list with a search box, average item level next to each character, and a character sheet with the icon, quality and tooltip of every equipped item.
+- New "Reclutar" tab: recruitment message (Sons of Odyn by default, editable), channel picker and an interval slider from 3 minutes to 1 hour. Off by default. WoW only allows posting to public channels from a click, so when it's time a small window pops up with a "Send" button.
+- Fix: the godparent and other old names showed "alguien" for accounts from before the BattleTag change.
+- Fix: in boss fights the HP numbers overlapped in the middle; they now sit inside each bar and the turn line goes below.
+- Profesiones y equipo en el Roster, pestaña Reclutar, y arreglos del padrino y del combate.
+
 ## 1.15.1
 - Roster: the role buttons now fit in one row and in order (Tanque, Sanador, DPS); before, classes with three roles got two rows and the order was reversed.
 - Roster: los botones de rol salen en una fila y en orden.

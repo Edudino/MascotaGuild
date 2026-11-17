@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.15.1"
-ns.PROTO = 26
+ns.VERSION = "1.16.0"
+ns.PROTO = 27
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -977,3 +977,29 @@ ns.CLASSES = {
   DEMONHUNTER = { name = "Cazador de demonios", color = "ffa330c9", roles = { "tank", "dps" } },
   EVOKER = { name = "Evocador", color = "ff33937f", roles = { "heal", "dps" } },
 }
+
+-- Anuncio de reclutamiento (cada uno el suyo, guardado en su PC)
+ns.RECRUIT_DEFAULT = "Sons of Odyn, hermandad proveniente de retail con experiencia en raideo mítico recluta para raid, mazmorras, leveo y demás /w para mas info"
+ns.RECRUIT_MIN, ns.RECRUIT_MAX, ns.RECRUIT_EVERY = 3, 60, 15 -- minutos
+
+-- Profesiones que se reconocen al leer las habilidades del personaje (nombres en espanol y en ingles)
+ns.PROFESSIONS = {
+  ["Alquimia"] = true, ["Herrería"] = true, ["Encantamiento"] = true, ["Ingeniería"] = true, ["Herboristería"] = true,
+  ["Peletería"] = true, ["Minería"] = true, ["Desuello"] = true, ["Sastrería"] = true, ["Joyería"] = true,
+  ["Inscripción"] = true, ["Cocina"] = true, ["Primeros auxilios"] = true, ["Pesca"] = true, ["Arqueología"] = true,
+  ["Alchemy"] = true, ["Blacksmithing"] = true, ["Enchanting"] = true, ["Engineering"] = true, ["Herbalism"] = true,
+  ["Leatherworking"] = true, ["Mining"] = true, ["Skinning"] = true, ["Tailoring"] = true, ["Jewelcrafting"] = true,
+  ["Inscription"] = true, ["Cooking"] = true, ["First Aid"] = true, ["Fishing"] = true, ["Archaeology"] = true,
+}
+ns.PROF_ES = { Alchemy = "Alquimia", Blacksmithing = "Herrería", Enchanting = "Encantamiento", Engineering = "Ingeniería",
+  Herbalism = "Herboristería", Leatherworking = "Peletería", Mining = "Minería", Skinning = "Desuello", Tailoring = "Sastrería",
+  Jewelcrafting = "Joyería", Inscription = "Inscripción", Cooking = "Cocina", ["First Aid"] = "Primeros auxilios",
+  Fishing = "Pesca", Archaeology = "Arqueología" }
+
+-- Huecos de equipo que se comparten (en este orden). Camisa y tabardo no cuentan.
+ns.GEAR_SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+ns.SLOT_NAMES = { [1] = "Cabeza", [2] = "Cuello", [3] = "Hombros", [15] = "Espalda", [5] = "Pecho", [9] = "Muñecas",
+  [10] = "Manos", [6] = "Cintura", [7] = "Piernas", [8] = "Pies", [11] = "Anillo", [12] = "Anillo", [13] = "Abalorio",
+  [14] = "Abalorio", [16] = "Mano derecha", [17] = "Mano izquierda", [18] = "A distancia" }
+-- colores de calidad: gris, blanco, verde, azul, morado, naranja, rojo/legendario
+ns.QUALITY_COLORS = { [0] = "ff9d9d9d", [1] = "ffffffff", [2] = "ff1eff00", [3] = "ff0070dd", [4] = "ffa335ee", [5] = "ffff8000", [6] = "ffe6cc80", [7] = "ff00ccff" }

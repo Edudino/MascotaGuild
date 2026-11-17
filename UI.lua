@@ -561,6 +561,7 @@ local TABS = {
   { key = "votos", label = "Votaciones" },
   { key = "ranking", label = "Cuidadores" },
   { key = "roster", label = "Roster" },
+  { key = "reclutar", label = "Reclutar" },
   { key = "historia", label = "Historia" },
   { section = "CASINO" },
   { key = "jugar", label = "Jugar" },
@@ -877,6 +878,7 @@ function UI.CreateWindow()
   C_Timer.NewTicker(2, UI.CheckRaid)
   C_Timer.NewTicker(0.5, UI.UvasTick)
   C_Timer.NewTicker(60, UI.InocentadaTick)
+  C_Timer.NewTicker(5, UI.RecruitTick)
   C_Timer.NewTicker(5, function()
     if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
@@ -1105,15 +1107,58 @@ local function classColor(cls, txt)
   return d and ("|c" .. d.color .. txt .. "|r") or txt
 end
 
-local function tabRoster(S, out)
+local fichaChar, profFilter -- ficha abierta y filtro de profesiones (solo en esta pantalla)
+UI.FICHA_H = 132
+
+local function gearOf(S, c) return S.gear and S.gear[c] and S.gear[c].s end
+local function ilvlTxt(S, c)
+  local avg = ns.GearAvg(gearOf(S, c))
+  return avg and (" · equipo " .. avg) or ""
+end
+
+local function tabRoster(S, out, inp)
   local roster = S.roster or {}
   local me = ns.Me()
   local mine = roster[me]
   local cls, lvl = ns.MyClassLevel()
+  -- ficha de un personaje (se ve arriba, con los iconos de su equipo)
+  if inp then
+    inp[#inp + 1] = { kind = "picker", label = "Ver la ficha de un personaje (su equipo)", btn = "Ver ficha", placeholder = "Elige un personaje...",
+      options = function()
+        local opts = {}
+        for c, e in pairs(S.gear or {}) do
+          opts[#opts + 1] = { value = c, text = charName(S, c), right = (ns.GearAvg(e.s) and ("equipo " .. ns.GearAvg(e.s)) or "") }
+        end
+        table.sort(opts, function(x, y) return x.text < y.text end)
+        return opts
+      end,
+      fn = function(o) fichaChar = o.value; UI.RefreshWindow() end }
+    inp[#inp + 1] = { label = "Buscar profesión (p. ej. herrería; vacío = todas)", btn = "Buscar", fn = function(txt)
+      profFilter = (txt and txt ~= "") and string.lower(txt) or nil
+      UI.RefreshWindow()
+      return true
+    end }
+  end
+  if fichaChar then
+    add(out, "Ficha de " .. c("white", charName(S, fichaChar)) .. c("muted", "  (pasa el ratón por los objetos para verlos)"),
+      "Cerrar ficha", function() fichaChar = nil; UI.RefreshWindow() end, "ghost")
+  end
   intro(out, "Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos.")
   header(out, "Este personaje")
   add(out, classColor(cls, ns.MyName() or "?") .. c("muted", "  ·  " .. className(cls) .. "  ·  nivel " .. lvl) ..
     (mine and ("  ·  " .. c("accent", ns.ROLES[mine.role].name) .. c("muted", mine.main and "  ·  main" or "  ·  alter")) or c("muted", "  ·  sin apuntar")))
+  local myProf = S.prof and S.prof[me]
+  if myProf then
+    local parts = {}
+    for _, p in ipairs(ns.ParseProf(myProf.s)) do parts[#parts + 1] = p.name .. " " .. p.lv .. "/" .. p.mx end
+    add(out, "Profesiones: " .. c("white", table.concat(parts, "  ·  ")))
+  end
+  local myAvg = ns.GearAvg(gearOf(S, me))
+  if gearOf(S, me) then
+    add(out, "Nivel medio de equipo: " .. c("white", myAvg or "?"), "Mi ficha", function() fichaChar = me; UI.RefreshWindow() end, "ghost")
+  else
+    add(out, c("muted", "Tus profesiones y tu equipo se comparten solos al rato de entrar (y cuando cambian)."))
+  end
   local function setRole(role) return function() local ok, e = ns.SetRoster(role); if not ok then ns.Print(e) end end end
   local function kindFor(role) return (mine and mine.role == role) and "primary" or "ghost" end
   -- solo los roles que puede hacer su clase
@@ -1192,11 +1237,34 @@ local function tabRoster(S, out)
           end)
           local names = {}
           for _, it in ipairs(here) do
-            names[#names + 1] = (it.online and c("green", "* ") or "") .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. (it.e.main and "" or " (alter)"))
+            names[#names + 1] = (it.online and c("green", "* ") or "") .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or " (alter)"))
           end
           para(out, classColor(k, className(k)) .. c("muted", " (" .. #here .. "):  ") .. table.concat(names, c("muted", ",  ")))
         end
       end
+    end
+  end
+  -- profesiones de la guild
+  local byProf, profNames = {}, {}
+  for c2, e in pairs(S.prof or {}) do
+    for _, p in ipairs(ns.ParseProf(e.s)) do
+      if not profFilter or string.find(string.lower(p.name), profFilter, 1, true) then
+        if not byProf[p.name] then byProf[p.name] = {}; profNames[#profNames + 1] = p.name end
+        local list2 = byProf[p.name]
+        list2[#list2 + 1] = { c = c2, name = charName(S, c2), lv = p.lv, mx = p.mx }
+      end
+    end
+  end
+  table.sort(profNames)
+  if #profNames > 0 or profFilter then
+    gap(out); header(out, profFilter and ("Profesiones: «" .. profFilter .. "»") or "Profesiones de la guild")
+    if #profNames == 0 then add(out, c("muted", "Nadie tiene esa profesión (de quienes tienen el addon).")) end
+    for _, pn in ipairs(profNames) do
+      local l2 = byProf[pn]
+      table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
+      local parts = {}
+      for _, it in ipairs(l2) do parts[#parts + 1] = c("white", it.name) .. c("muted", " " .. it.lv) end
+      para(out, c("accent", pn) .. c("muted", " (" .. #l2 .. "):  ") .. table.concat(parts, c("muted", ",  ")))
     end
   end
   -- miembros de la guild que aun no se han apuntado (segun la lista de la guild del juego)
@@ -1215,6 +1283,53 @@ local function tabRoster(S, out)
     para(out, table.concat(names, c("muted", ",  ")) .. ((#missing > 40) and c("muted", "  y " .. (#missing - 40) .. " más") or ""))
     add(out, c("muted", "Solo pueden apuntarse quienes tengan el addon. Un * verde = conectado."))
   end
+end
+
+---------------------------------------------------------------------------
+-- Reclutar: anuncio en el canal (con un clic, que es lo que permite WoW)
+---------------------------------------------------------------------------
+UI.RECRUIT_H = 58
+local function tabReclutar(S, out, inp)
+  local cfg = ns.RecruitCfg()
+  intro(out, "WoW no deja que un addon escriba solo en los canales públicos: hace falta un clic tuyo. " ..
+    "Cuando toque, te sale una ventanita con el botón «Enviar anuncio».")
+  inp[#inp + 1] = { label = "Tu anuncio (máx. 255 letras)", btn = "Guardar", maxLetters = 255, fn = function(txt)
+    txt = ns.SanitizeText(txt or "", 255)
+    if txt == "" then ns.Print("Escribe el anuncio primero.") return false end
+    cfg.msg = txt
+    ns.Print("Anuncio guardado.")
+    UI.RefreshWindow()
+    return true
+  end }
+  inp[#inp + 1] = { kind = "picker", label = "Canal donde se publica", btn = "Usar este", placeholder = "Elige un canal...",
+    options = function()
+      local opts = {}
+      for _, ch in ipairs(ns.RecruitChannels()) do opts[#opts + 1] = { value = ch.name, text = ch.id .. ". " .. ch.name } end
+      return opts
+    end,
+    fn = function(o) cfg.chan = o.value; ns.Print("Canal: " .. o.value); UI.RefreshWindow() end }
+  header(out, "Estado")
+  if cfg.on then
+    local due = ns.RecruitDue()
+    add(out, c("green", "Activado") .. c("muted", "  ·  cada " .. cfg.every .. " min  ·  próximo aviso " .. ((due > 0) and ("en " .. ns.FmtTime(due)) or "ya")),
+      "Desactivar", function() cfg.on = false; UI.RefreshWindow() end, "danger")
+  else
+    add(out, c("muted", "Desactivado"), "Activar", function()
+      cfg.on = true
+      if cfg.last == 0 then cfg.last = GetServerTime() - cfg.every * 60 + 10 end -- el primer aviso, enseguida
+      UI.RefreshWindow()
+    end, "success")
+  end
+  local ch = ns.RecruitChannel()
+  add(out, "Canal: " .. (ch and c("white", ch.name) or c("red", "no estás en ningún canal")) .. c("muted", cfg.chan and "" or "  (elegido solo; puedes cambiarlo arriba)"))
+  gap(out); header(out, "Anuncio")
+  para(out, c("white", cfg.msg))
+  add(out, c("muted", #cfg.msg .. " letras"), "Enviar ahora", function()
+    local ok, res = ns.RecruitSend()
+    ns.Print(ok and ("Anuncio enviado a " .. res .. ".") or res)
+    UI.RefreshWindow()
+  end, "primary", (cfg.msg ~= ns.RECRUIT_DEFAULT) and "Restaurar" or nil, function() cfg.msg = ns.RECRUIT_DEFAULT; UI.RefreshWindow() end, "ghost")
+  if cfg.last > 0 then add(out, c("muted", "Último anuncio: " .. date("%d/%m %H:%M", cfg.last))) end
 end
 
 local function tabEstado(S, out, inp)
@@ -1714,7 +1829,8 @@ local function tabAyuda(S, out)
   add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
   add(out, c("white", "Cuidadores") .. "   quién la cuida más")
   add(out, c("white", "Historia") .. "   cementerio y álbum de recuerdos")
-  add(out, c("white", "Roster") .. "   rol de cada personaje (main o alter) y resumen de la guild por roles y clases")
+  add(out, c("white", "Roster") .. "   rol, profesiones y equipo de cada personaje, y resumen de la guild")
+  add(out, c("white", "Reclutar") .. "   anuncio de reclutamiento cada cierto tiempo (con un clic)")
   header(out, "Casino")
   add(out, c("white", "Jugar") .. "   tragaperras, dados, crash y deathroll")
   add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
@@ -2415,6 +2531,187 @@ local function createWordle()
 end
 
 ---------------------------------------------------------------------------
+-- Deslizador del intervalo del anuncio y ventanita de aviso
+---------------------------------------------------------------------------
+local rpanel
+local function createRecruitSlider()
+  rpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  rpanel:SetHeight(UI.RECRUIT_H)
+  flat(rpanel, T.panel2, T.border)
+  rpanel.label = font(rpanel, "GameFontHighlight", T.text)
+  rpanel.label:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -10)
+  local sl = CreateFrame("Slider", nil, rpanel, "BackdropTemplate")
+  sl:SetOrientation("HORIZONTAL")
+  sl:SetHeight(14)
+  sl:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -32)
+  sl:SetPoint("RIGHT", rpanel, "RIGHT", -60, 0)
+  flat(sl, T.panel, T.border)
+  sl:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+  sl:SetMinMaxValues(ns.RECRUIT_MIN, ns.RECRUIT_MAX)
+  sl:SetValueStep(1)
+  if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
+  rpanel.min = font(rpanel, "GameFontHighlightSmall", T.muted)
+  rpanel.min:SetPoint("TOPLEFT", sl, "BOTTOMLEFT", 0, -1)
+  rpanel.max = font(rpanel, "GameFontHighlightSmall", T.muted)
+  rpanel.max:SetPoint("LEFT", sl, "RIGHT", 8, 0)
+  rpanel.max:SetText("1 h")
+  sl:SetScript("OnValueChanged", function(_, v)
+    v = math.floor((v or ns.RECRUIT_EVERY) + 0.5)
+    local cfg = ns.RecruitCfg()
+    cfg.every = math.max(ns.RECRUIT_MIN, math.min(ns.RECRUIT_MAX, v))
+    rpanel.label:SetText("Avisarme cada " .. c("accent", cfg.every .. " minutos") .. c("muted", "  (de 3 min a 1 h)"))
+  end)
+  rpanel.slider = sl
+end
+
+function UI.ShowRecruitSlider(top)
+  if not rpanel then createRecruitSlider() end
+  rpanel:ClearAllPoints()
+  rpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  rpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  local cfg = ns.RecruitCfg()
+  rpanel.slider:SetValue(cfg.every)
+  rpanel.label:SetText("Avisarme cada " .. c("accent", cfg.every .. " minutos") .. c("muted", "  (de 3 min a 1 h)"))
+  rpanel:Show()
+end
+function UI.HideRecruitSlider() if rpanel then rpanel:Hide() end end
+UI.RecruitSliderSet = function(v) if rpanel then rpanel.slider:GetScript("OnValueChanged")(rpanel.slider, v) end end
+
+local rpop
+local function createRecruitPopup()
+  rpop = CreateFrame("Frame", "MascotaGuildRecluta", UIParent, "BackdropTemplate")
+  rpop:SetSize(380, 150)
+  rpop:SetPoint("TOP", UIParent, "TOP", 0, -180)
+  rpop:SetFrameStrata("DIALOG")
+  flat(rpop, T.panel, T.border)
+  rpop.title = font(rpop, "GameFontNormal", T.accent)
+  rpop.title:SetPoint("TOP", rpop, "TOP", 0, -12)
+  rpop.title:SetText("Toca anunciar el reclutamiento")
+  rpop.msg = font(rpop, "GameFontHighlightSmall", T.text)
+  rpop.msg:SetPoint("TOPLEFT", rpop, "TOPLEFT", 14, -34)
+  rpop.msg:SetPoint("TOPRIGHT", rpop, "TOPRIGHT", -14, -34)
+  rpop.msg:SetWordWrap(true)
+  local send = button(rpop, 140, 28, "Enviar anuncio", "primary", function()
+    local ok, res = ns.RecruitSend()
+    ns.Print(ok and ("Anuncio enviado a " .. res .. ".") or res)
+    rpop:Hide()
+  end)
+  send:SetPoint("BOTTOMLEFT", rpop, "BOTTOMLEFT", 14, 12)
+  local skip = button(rpop, 100, 28, "Ahora no", "ghost", function()
+    ns.RecruitCfg().last = GetServerTime() -- el siguiente, dentro del intervalo
+    rpop:Hide()
+  end)
+  skip:SetPoint("LEFT", send, "RIGHT", 8, 0)
+  local off = button(rpop, 92, 28, "Desactivar", "danger", function()
+    ns.RecruitCfg().on = false
+    rpop:Hide()
+    ns.Print("Anuncio de reclutamiento desactivado (puedes volver a activarlo en Guild > Reclutar).")
+  end)
+  off:SetPoint("LEFT", skip, "RIGHT", 8, 0)
+  rpop.send = send
+end
+
+function UI.RecruitTick()
+  local cfg = ns.RecruitCfg()
+  if not cfg.on or ns.RecruitDue() > 0 then return end
+  if rpop and rpop:IsShown() then return end
+  if InCombatLockdown() or UI.InRaid() then return end
+  local ok, inInst = pcall(IsInInstance)
+  if ok and inInst then return end
+  if not rpop then createRecruitPopup() end
+  local ch = ns.RecruitChannel()
+  rpop.msg:SetText(c("muted", "Canal: " .. (ch and ch.name or "ninguno") .. "\n") .. cfg.msg)
+  rpop:Show()
+  pcall(PlaySound, 8959)
+end
+UI.RecruitPopup = function() return rpop end
+
+---------------------------------------------------------------------------
+-- Ficha de personaje: iconos del equipo con su calidad y tooltip
+---------------------------------------------------------------------------
+local fpanel
+local function hexRGB(h)
+  return tonumber(string.sub(h, 3, 4), 16) / 255, tonumber(string.sub(h, 5, 6), 16) / 255, tonumber(string.sub(h, 7, 8), 16) / 255
+end
+
+local function createFicha()
+  fpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  fpanel:SetHeight(UI.FICHA_H)
+  flat(fpanel, T.panel2, T.border)
+  fpanel.title = font(fpanel, "GameFontNormal", T.text)
+  fpanel.title:SetPoint("TOPLEFT", fpanel, "TOPLEFT", 12, -10)
+  fpanel.sub = font(fpanel, "GameFontHighlightSmall", T.muted)
+  fpanel.sub:SetPoint("LEFT", fpanel.title, "RIGHT", 10, 0)
+  fpanel.slots = {}
+  local size, gapx = 36, 6
+  for i = 1, #ns.GEAR_SLOTS do
+    local b = CreateFrame("Button", nil, fpanel, "BackdropTemplate")
+    b:SetSize(size, size)
+    local row = (i <= 9) and 0 or 1
+    local col = (i <= 9) and (i - 1) or (i - 10)
+    b:SetPoint("TOPLEFT", fpanel, "TOPLEFT", 12 + col * (size + gapx), -34 - row * (size + gapx))
+    flat(b, T.panel, T.border)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.lvl = font(b, "GameFontHighlightSmall", T.text)
+    b.lvl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b:SetScript("OnEnter", function(self)
+      if not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local it = self.item
+      if it and it.id > 0 then
+        local ok = false
+        if GameTooltip.SetItemByID then ok = pcall(GameTooltip.SetItemByID, GameTooltip, it.id) end
+        if not ok then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. it.id) end
+      else
+        GameTooltip:SetText((self.slotName or "Hueco") .. ": vacío")
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    fpanel.slots[i] = b
+  end
+end
+
+function UI.ShowFicha(top, c)
+  local S = ns.S
+  if not S then return end
+  if not fpanel then createFicha() end
+  fpanel:ClearAllPoints()
+  fpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  fpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  local e = S.roster and S.roster[c]
+  local inf = ns.rosterInfo and ns.rosterInfo[c]
+  local cls = (e and e.class) or (inf and inf.class)
+  local lvl = (e and e.lvl) or (inf and inf.level)
+  fpanel.title:SetText(classColor(cls, charName(S, c)))
+  local gs = gearOf(S, c)
+  local avg = ns.GearAvg(gs)
+  fpanel.sub:SetText((cls and className(cls) or "") .. (lvl and ("  ·  nivel " .. lvl) or "") .. (avg and ("  ·  nivel medio de equipo " .. avg) or "") ..
+    (S.gear and S.gear[c] and ("  ·  visto el " .. date("%d/%m", S.gear[c].t)) or ""))
+  local items = ns.ParseGear(gs)
+  for i, b in ipairs(fpanel.slots) do
+    local it = items[i] or { id = 0, q = 1, il = 0 }
+    b.item, b.slotName = it, ns.SLOT_NAMES[ns.GEAR_SLOTS[i]]
+    if it.id > 0 then
+      b.icon:SetTexture(ItemIcon(it.id)); b.icon:SetAlpha(1)
+      local r, g, bl = hexRGB(ns.QUALITY_COLORS[it.q] or "ffffffff")
+      b:SetBackdropBorderColor(r, g, bl, 1)
+      b.lvl:SetText(it.il > 0 and it.il or "")
+    else
+      b.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot"); b.icon:SetAlpha(0.4)
+      b:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1)
+      b.lvl:SetText("")
+    end
+  end
+  fpanel:Show()
+end
+
+function UI.HideFicha() if fpanel then fpanel:Hide() end end
+function UI.FichaChar() return fichaChar end
+
+---------------------------------------------------------------------------
 -- Combate contra un jefe: escenario con barras y botones de accion
 ---------------------------------------------------------------------------
 UI.BOSS_H = 196
@@ -2475,17 +2772,19 @@ local function createBoss()
     local icon = roundIcon(bpanel, 56)
     if isBoss then icon:SetPoint("TOPRIGHT", bpanel, "TOPRIGHT", -16, -14) else icon:SetPoint("TOPLEFT", bpanel, "TOPLEFT", 16, -14) end
     local name = font(bpanel, "GameFontNormal", isBoss and T.red or T.green)
-    local barW = 170
-    local sb = bar(bpanel, barW, 12, isBoss and T.red or T.green)
-    local hp = font(bpanel, "GameFontHighlightSmall", T.text)
+    local barW = 140
+    local sb = bar(bpanel, barW, 14, isBoss and T.red or T.green)
+    -- la vida va dentro de la barra: asi nunca se junta con la del otro en el centro
+    local hp = font(sb, "GameFontHighlightSmall", T.text)
+    hp:SetPoint("CENTER", sb, "CENTER", 0, 0)
+    hp:SetJustifyH("CENTER")
+    if hp.SetDrawLayer then hp:SetDrawLayer("OVERLAY", 7) end
     if isBoss then
       name:SetPoint("TOPRIGHT", icon, "TOPLEFT", -10, -6); name:SetJustifyH("RIGHT")
       sb:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -8)
-      hp:SetPoint("RIGHT", sb, "LEFT", -6, 0)
     else
       name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -6)
       sb:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -8)
-      hp:SetPoint("LEFT", sb, "RIGHT", 6, 0)
     end
     return icon, name, sb, hp
   end
@@ -2493,8 +2792,9 @@ local function createBoss()
   bpanel.bossIcon, bpanel.bossName, bpanel.bossBar, bpanel.bossHp = side(true)
   bpanel.vs = font(bpanel, "GameFontNormalLarge", T.accent)
   bpanel.vs:SetPoint("TOP", bpanel, "TOP", 0, -18); bpanel.vs:SetText("VS"); bpanel.vs:SetJustifyH("CENTER")
+  -- el turno, debajo de las barras (no entre ellas)
   bpanel.turn = font(bpanel, "GameFontHighlight", T.text)
-  bpanel.turn:SetPoint("TOP", bpanel.vs, "BOTTOM", 0, -6); bpanel.turn:SetJustifyH("CENTER")
+  bpanel.turn:SetPoint("TOP", bpanel, "TOP", 0, -66); bpanel.turn:SetJustifyH("CENTER")
   bpanel.warn = font(bpanel, "GameFontHighlight", T.text)
   bpanel.warn:SetPoint("TOP", bpanel, "TOP", 0, -88); bpanel.warn:SetJustifyH("CENTER")
   bpanel.btns = {}
@@ -2675,7 +2975,8 @@ function UI.RefreshWindow()
     elseif currentTab == "logros" then tabLogros(S, out)
     elseif currentTab == "votos" then tabVotos(S, out, inp)
     elseif currentTab == "ranking" then tabRanking(S, out)
-    elseif currentTab == "roster" then tabRoster(S, out)
+    elseif currentTab == "roster" then tabRoster(S, out, inp)
+    elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
@@ -2711,6 +3012,18 @@ function UI.RefreshWindow()
     top = top - UI.STAGE_H - 10
   else
     UI.HideStage()
+  end
+  if currentTab == "reclutar" then
+    UI.ShowRecruitSlider(top)
+    top = top - UI.RECRUIT_H - 10
+  else
+    UI.HideRecruitSlider()
+  end
+  if currentTab == "roster" and S and fichaChar and S.gear and S.gear[fichaChar] then
+    UI.ShowFicha(top, fichaChar)
+    top = top - UI.FICHA_H - 10
+  else
+    UI.HideFicha()
   end
   if currentTab == "aventuras" and S and S.boss and S.boss.state ~= "vote" then
     UI.ShowBoss(top)

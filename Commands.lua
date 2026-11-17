@@ -186,6 +186,12 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.UI.SetMini(false)
   elseif cmd == "mostrar" then
     ns.UI.TogglePet()
+  elseif cmd == "reclutar" then
+    local arg = string.lower(rest or "")
+    local cfg = ns.RecruitCfg()
+    if arg == "on" or arg == "activar" then cfg.on = true; ns.Print("Anuncio de reclutamiento activado (cada " .. cfg.every .. " min).")
+    elseif arg == "off" or arg == "desactivar" then cfg.on = false; ns.Print("Anuncio de reclutamiento desactivado.")
+    else ns.UI.OpenTab("reclutar") end
   elseif cmd == "resincronizar" then
     local ok, err = ns.Resync()
     ns.Print(ok and "Datos borrados de este PC. Pidiéndolo todo a la guild otra vez (tarda unos minutos)..." or err)

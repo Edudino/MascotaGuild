@@ -145,6 +145,27 @@ function Sim.Parse(id, payload)
     elseif r.ev ~= "advent" and r.ev ~= "trato" and r.ev ~= "hoguera" then
       return nil
     end
+  elseif k == "PF" then
+    -- profesiones: PF;t;nombre:nivel:max,nombre:nivel:max...
+    local list = {}
+    for item in string.gmatch(f[3] or "", "[^,]+") do
+      local n, lv, mx = string.match(item, "^(.-):(%d+):(%d+)$")
+      if n and #list < 8 then
+        n = ns.SanitizeText(ns.Unesc(n), 24)
+        if n ~= "" then list[#list + 1] = n .. ":" .. math.min(999, tonumber(lv)) .. ":" .. math.min(999, tonumber(mx)) end
+      end
+    end
+    r.prof = table.concat(list, ",")
+  elseif k == "EQ" then
+    -- equipo: EQ;t;id.calidad.nivel,id.calidad.nivel... en el orden de ns.GEAR_SLOTS (0 = vacio)
+    local list, n = {}, 0
+    for item in string.gmatch(f[3] or "", "[^,]+") do
+      n = n + 1
+      if n > #ns.GEAR_SLOTS then break end
+      local id, q, il = string.match(item, "^(%d+)%.?(%d*)%.?(%d*)$")
+      list[n] = (id and tonumber(id) > 0) and (tonumber(id) .. "." .. (tonumber(q) or 1) .. "." .. (tonumber(il) or 0)) or "0"
+    end
+    r.gear = table.concat(list, ",")
   elseif k == "RO" then
     -- roster: RO;t;rol;main;clase;nivel  (rol "-" = quitarse del roster)
     r.role = f[3]
@@ -179,14 +200,7 @@ end
 local function pname(S) return S.name or "La mascota" end
 -- nombre de un jugador segun sus propios registros (determinista)
 -- a puede ser un GUID de personaje o una cuenta ("A-xxxxxxxx")
-local function who(S, a)
-  if not a then return "Alguien" end
-  if S.nick and S.nick[a] then return S.nick[a] end
-  local main = S.mainChar and S.mainChar[a]
-  if main and S.names[main] then return S.names[main] end
-  return (S.names and S.names[a]) or "Alguien"
-end
-Sim.Who = who
+local who
 -- jugador (cuenta) al que pertenece un personaje
 -- jugador (cuenta) de un personaje o de una clave antigua; sigue los alias de cuentas fusionadas
 local function resolve(S, k)
@@ -196,6 +210,24 @@ local function resolve(S, k)
   return k
 end
 local function pkey(S, g) return resolve(S, (S.acct and S.acct[g]) or g) end
+
+-- nombre para mostrar de un jugador o personaje (sigue los alias de cuentas antiguas)
+who = function(S, a)
+  if not a then return "Alguien" end
+  a = resolve(S, a)
+  if S.nick and S.nick[a] then return S.nick[a] end
+  local main = S.mainChar and S.mainChar[a]
+  if main and S.names[main] then return S.names[main] end
+  if S.names and S.names[a] then return S.names[a] end
+  -- cualquier personaje conocido de esa cuenta (el de clave menor, para que sea igual en todos)
+  local best
+  for c, acct in pairs(S.acct or {}) do
+    if S.names[c] and resolve(S, acct) == a and (not best or c < best) then best = c end
+  end
+  if best then return S.names[best] end
+  return "Alguien"
+end
+Sim.Who = who
 Sim.PlayerKey = pkey
 local feed -- se define mas abajo (seccion de fichas)
 local CUR -- estado que se esta simulando (para whoS)
@@ -2189,6 +2221,10 @@ function Sim.Apply(S, r)
         if se.week == r.week then se.delivered = true; se.deliveredBy = r.a end
       end
     end
+  elseif k == "PF" then
+    S.prof[r.char] = (r.prof ~= "") and { s = r.prof, t = T } or nil
+  elseif k == "EQ" then
+    S.gear[r.char] = { s = r.gear, t = T }
   elseif k == "RO" then
     if r.remove then
       S.roster[r.char] = nil
@@ -2261,6 +2297,8 @@ function Sim.Upgrade(S)
   S.tourLog = S.tourLog or {}
   S.evUnlocked = S.evUnlocked or {}
   S.roster = S.roster or {}
+  S.prof = S.prof or {}
+  S.gear = S.gear or {}
   S.evLog = S.evLog or {}
   S.letters = S.letters or {}
   S.uvas = S.uvas or {}

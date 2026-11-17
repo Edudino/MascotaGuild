@@ -90,7 +90,26 @@ local function makeEnv(cl)
   env.IsFishingLoot = function() return cl.fishing or false end
   env.GetZoneText = function() return cl.zone or "Elwynn" end
   env.GetSubZoneText = function() return cl.sub or "" end
-  env.C_Item = { GetItemIconByID = function(id) return 100000 + id end }
+  env.C_Item = { GetItemIconByID = function(id) return 100000 + id end,
+    GetItemQualityByID = function(link) return cl.gearQ or 3 end,
+    GetDetailedItemLevelInfo = function(link) return cl.gearIl or 50 end }
+  env.GetChannelList = function() return 1, "General", false, 2, "Comercio", false, 4, "BuscarGrupo", false end
+  env.GetChannelName = function(name) for id, n in pairs({ "General", "Comercio", nil, "BuscarGrupo" }) do if n == name then return id, n end end return 0 end
+  env.SendChatMessage = function(msg, kind, lang, target)
+    assert(#msg <= 255, "mensaje de chat demasiado largo")
+    cl.chatSent = cl.chatSent or {}
+    table.insert(cl.chatSent, { msg = msg, kind = kind, target = target })
+  end
+  env.GetInventoryItemLink = function(unit, slot)
+    if not cl.gear then return nil end
+    local id = cl.gear[slot]
+    return id and ("|cff0070dd|Hitem:" .. id .. "::::::::60:::::|h[Objeto]|h|r") or nil
+  end
+  env.GetProfessions = function()
+    local p = cl.profs or {}
+    return p[1] and 1 or nil, p[2] and 2 or nil, nil, p[3] and 3 or nil, p[4] and 4 or nil
+  end
+  env.GetProfessionInfo = function(i) local e = (cl.profs or {})[i]; if e then return e[1], 0, e[2], e[3] end end
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) assert(#p <= 16); return 0 end,
     SendAddonMessage = function(prefix, text, chan, target)

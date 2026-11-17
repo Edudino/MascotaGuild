@@ -1683,6 +1683,112 @@ do
   check(S(eva).roster[beto.guid] == nil, "se puede quitar del roster")
   check(allEqual(H.Hashes({ beto, caro, eva })), "todos ven el mismo roster")
 end
+
+print("== 59. Profesiones, equipo y ficha ==")
+do
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(30)
+  caro.profs = { { "Herrería", 245, 300 }, { "Minería", 260, 300 }, { "Cocina", 150, 225 } }
+  caro.gear = { [1] = 16947, [5] = 16950, [16] = 17076, [18] = 18282 }
+  caro.gearIl = 62
+  caro.ns.SendProfGear(); H.Settle(10)
+  local pf, gr = S(eva).prof[caro.guid], S(eva).gear[caro.guid]
+  check(pf and pf.s:find("Herrería:245:300", 1, true), "las profesiones se leen del juego y las ve toda la guild: " .. tostring(pf and pf.s))
+  check(gr and eva.ns.GearAvg(gr.s) == 62, "el equipo también, con su nivel medio (" .. tostring(gr and eva.ns.GearAvg(gr.s)) .. ")")
+  local items = eva.ns.ParseGear(gr and gr.s)
+  check(items[1].id == 16947 and items[1].q == 3 and items[2].id == 0, "cada hueco con su objeto y su calidad (y los vacíos)")
+  local function countPE()
+    local n = 0
+    for id, pl in pairs(caro.ns.G().recs) do if pl:find("^PF;") or pl:find("^EQ;") then n = n + 1 end end
+    return n
+  end
+  local n0 = countPE()
+  caro.ns.SendProfGear(); H.Settle(5)
+  check(countPE() == n0, "si nada cambia, no se vuelve a mandar (" .. n0 .. " -> " .. countPE() .. ")")
+  caro.gear[10] = 16949
+  H.Fire(caro, "PLAYER_EQUIPMENT_CHANGED"); H.Settle(20)
+  check(S(eva).gear[caro.guid].s ~= gr.s, "al cambiarse de equipo se actualiza solo")
+  -- pestaña
+  eva.ns.UI.OpenTab("roster"); eva.ns.UI.RefreshWindow()
+  local all = {}
+  for _, r in ipairs(eva.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
+  local txt = table.concat(all, "\n")
+  check(txt:find("PROFESIONES DE LA GUILD", 1, true) and txt:find("Herrería", 1, true), "el Roster enseña las profesiones de la guild")
+  -- buscar
+  local searchInp, picker
+  for _, w in ipairs(eva.ns.UI._inputs) do
+    if w.def and w.def.label and w.def.label:find("Buscar profesión", 1, true) then searchInp = w end
+    if w.def and w.def.kind == "picker" and w.def.label:find("ficha", 1, true) then picker = w end
+  end
+  check(searchInp and picker, "con buscador de profesiones y selector de ficha")
+  if searchInp then
+    searchInp.def.fn("miner")
+    all = {}
+    for _, r in ipairs(eva.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
+    txt = table.concat(all, "\n")
+    check(txt:find("Minería", 1, true) and not txt:find("Herrería (", 1, true), "buscar «miner» deja solo Minería")
+    searchInp.def.fn("")
+  end
+  if picker then
+    local opts = picker.def.options()
+    check(#opts >= 1, "el selector lista los personajes con equipo")
+    local okF, errF = pcall(function() picker.def.fn({ value = caro.guid, text = "Caro Paz" }) end)
+    check(okF and eva.ns.UI.FichaChar() == caro.guid, "se abre la ficha de Caro sin errores " .. tostring(errF or ""))
+  end
+end
+
+print("== 60. Nombres de cuentas antiguas ==")
+do
+  local st = S(eva)
+  local olds, okNames = 0, true
+  for old in pairs(st.alias or {}) do
+    olds = olds + 1
+    if eva.ns.Sim.Who(st, old) == "Alguien" then okNames = false end
+  end
+  check(olds > 0 and okNames, "una cuenta antigua (antes del BattleTag) sigue mostrando su nombre (" .. olds .. " alias)")
+  if st.padrino then check(eva.ns.Short(st.padrino) ~= "?", "el padrino sale con nombre: " .. eva.ns.Short(st.padrino)) end
+end
+
+print("== 61. Anuncio de reclutamiento ==")
+do
+  local ns0 = eva.ns
+  local cfg = ns0.RecruitCfg()
+  check(cfg.on == false, "viene desactivado")
+  check(cfg.msg == ns0.RECRUIT_DEFAULT and cfg.msg:find("Sons of Odyn", 1, true), "con el anuncio de Sons of Odyn por defecto")
+  check(cfg.every >= 3 and cfg.every <= 60, "y un intervalo entre 3 min y 1 h (" .. cfg.every .. ")")
+  check(ns0.RecruitChannel() and ns0.RecruitChannel().name == "Comercio", "elige Comercio solo")
+  -- la ventanita no sale si esta desactivado
+  eva.ns.UI.RecruitTick()
+  check(not (eva.ns.UI.RecruitPopup() and eva.ns.UI.RecruitPopup():IsShown()), "desactivado: no avisa")
+  -- pestana, activar, deslizador
+  local okT, errT = pcall(function() eva.ns.UI.OpenTab("reclutar"); eva.ns.UI.RefreshWindow() end)
+  check(okT, "la pestaña Reclutar se pinta sin errores " .. tostring(errT or ""))
+  local act
+  for _, r in ipairs(eva.ns.UI._rows) do if r._shown and r.btn._shown and r.btn.label._text == "Activar" then act = r.btn end end
+  check(act ~= nil, "con botón para activarlo")
+  if act then act.fn() end
+  check(cfg.on, "se activa")
+  eva.ns.UI.RecruitSliderSet(1)
+  check(cfg.every == 3, "el deslizador no baja de 3 min")
+  eva.ns.UI.RecruitSliderSet(500)
+  check(cfg.every == 60, "ni sube de 1 h")
+  eva.ns.UI.RecruitSliderSet(10)
+  -- toca avisar: sale la ventanita, y el anuncio sale al pulsar
+  H.Settle(15)
+  local pop = eva.ns.UI.RecruitPopup()
+  check(pop and pop:IsShown(), "cuando toca, sale la ventanita para enviarlo")
+  local n0 = #(eva.chatSent or {})
+  if pop then pop.send.fn() end
+  local sent = (eva.chatSent or {})[#(eva.chatSent or {})]
+  check(#(eva.chatSent or {}) == n0 + 1 and sent.kind == "CHANNEL" and sent.target == 2 and sent.msg == cfg.msg, "al pulsar, el anuncio sale por Comercio")
+  check(ns0.RecruitDue() > 9 * 60, "y el siguiente aviso es dentro de 10 min")
+  -- mensaje propio
+  for _, w in ipairs(eva.ns.UI._inputs) do
+    if w.def and w.def.label and w.def.label:find("Tu anuncio", 1, true) then w.def.fn("Buscamos sanadores para MC") end
+  end
+  check(cfg.msg == "Buscamos sanadores para MC", "se puede cambiar el anuncio")
+  cfg.on = false
+end
 end
 newFeatures()
 

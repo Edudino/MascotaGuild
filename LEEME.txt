@@ -119,6 +119,13 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.16
+- Roster: las profesiones y el equipo se leen solos del juego. Buscador de profesiones y ficha de
+  cada personaje con su equipo (pasa el ratón por los objetos).
+- Pestaña Reclutar (sección Guild): anuncio de reclutamiento, canal e intervalo (3 min a 1 h).
+  Viene desactivado. WoW solo deja publicar en canales con un clic, así que cuando toca sale una
+  ventanita con el botón «Enviar anuncio». /mascota reclutar on|off
+
 Novedades 1.15
 - Pestaña Roster (sección Guild): cada uno apunta sus personajes con su rol (tanque, sanador o
   DPS, solo los que puede hacer su clase) y si es su main o un alter. La clase y el nivel se

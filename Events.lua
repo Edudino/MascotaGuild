@@ -897,6 +897,205 @@ function ns.SetRoster(role, main)
   return true
 end
 
+---------------------------------------------------------------------------
+-- Profesiones y equipo, leidos del juego (con alternativas: el cliente de Forever es moderno
+-- pero con contenido clasico; si ninguna funciona, simplemente no se manda nada)
+---------------------------------------------------------------------------
+local function pack(...) return { n = select("#", ...), ... } end
+-- llama a una funcion del juego si existe, sin errores; respeta los nil intermedios
+local function call(f, ...)
+  if type(f) ~= "function" then return nil end
+  local r = pack(pcall(f, ...))
+  if not r[1] then return nil end
+  return (unpack or table.unpack)(r, 2, r.n)
+end
+
+function ns.ReadProfessions()
+  local out, seen = {}, {}
+  local function addP(name, lv, mx)
+    if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return end
+    if not ns.PROFESSIONS[name] then return end
+    name = ns.PROF_ES[name] or name
+    if seen[name] then return end
+    seen[name] = true
+    out[#out + 1] = { name = name, lv = tonumber(lv) or 0, mx = tonumber(mx) or 0 }
+  end
+  -- cliente moderno
+  if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
+    local idx = pack(call(GetProfessions))
+    for i = 1, math.max(5, idx.n) do
+      if idx[i] then
+        local name, _, lv, mx = call(GetProfessionInfo, idx[i])
+        addP(name, lv, mx)
+      end
+    end
+  end
+  -- cliente clasico: lista de habilidades
+  if #out == 0 and type(GetNumSkillLines) == "function" and type(GetSkillLineInfo) == "function" then
+    local n = call(GetNumSkillLines) or 0
+    for i = 1, n do
+      local name, isHeader, _, rank, _, _, maxRank = call(GetSkillLineInfo, i)
+      if not isHeader then addP(name, rank, maxRank) end
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
+local function itemInfo(link)
+  local id = tonumber(string.match(link or "", "item:(%d+)"))
+  if not id then return nil end
+  local q, il
+  if C_Item and C_Item.GetItemQualityByID then q = call(C_Item.GetItemQualityByID, link) end
+  if C_Item and C_Item.GetDetailedItemLevelInfo then il = call(C_Item.GetDetailedItemLevelInfo, link) end
+  if (not q or not il) and type(GetItemInfo) == "function" then
+    local _, _, q2, il2 = call(GetItemInfo, link)
+    q, il = q or q2, il or il2
+  end
+  return id, tonumber(q) or 1, tonumber(il) or 0
+end
+
+function ns.ReadGear()
+  if type(GetInventoryItemLink) ~= "function" then return nil end
+  local parts, any, missingInfo = {}, false, false
+  for i, slot in ipairs(ns.GEAR_SLOTS) do
+    local link = call(GetInventoryItemLink, "player", slot)
+    local id, q, il = itemInfo(link)
+    if id then
+      any = true
+      if il == 0 then missingInfo = true end
+      parts[i] = id .. "." .. q .. "." .. il
+    else
+      parts[i] = "0"
+    end
+  end
+  if not any then return nil end
+  return table.concat(parts, ","), missingInfo
+end
+
+-- manda profesiones y equipo si han cambiado desde la ultima vez (lo compartido)
+function ns.SendProfGear()
+  if not ns.ready or not ns.S then return end
+  local S, me = ns.S, ns.Me()
+  local profs = ns.ReadProfessions()
+  if #profs > 0 then
+    local p, canon = {}, {}
+    for i, e in ipairs(profs) do
+      p[i] = ns.Esc(e.name) .. ":" .. e.lv .. ":" .. e.mx
+      canon[i] = e.name .. ":" .. e.lv .. ":" .. e.mx
+    end
+    local str = table.concat(p, ",")
+    local cur = S.prof and S.prof[me]
+    if not cur or cur.s ~= table.concat(canon, ",") then
+      ns.AddOwn("PF;" .. ns.Num(GetServerTime()) .. ";" .. str)
+    end
+  end
+  local gear, missing = ns.ReadGear()
+  if gear then
+    local cur = S.gear and S.gear[me]
+    if not cur or cur.s ~= gear then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. gear) end
+    -- si el juego aun no tenia la informacion de algun objeto, se vuelve a mirar en un rato
+    if missing and C_Timer then C_Timer.After(20, function() local g2 = ns.ReadGear(); local c2 = ns.S and ns.S.gear and ns.S.gear[me]; if g2 and (not c2 or c2.s ~= g2) then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. g2) end end) end
+  end
+end
+
+local profGearDue
+function ns.QueueProfGear(delay)
+  if profGearDue then return end
+  profGearDue = true
+  C_Timer.After(delay or 10, function() profGearDue = nil; ns.SendProfGear() end)
+end
+
+-- para la interfaz: "id.calidad.nivel,..." -> lista de { slot, id, q, il }
+function ns.ParseGear(s)
+  local out, i = {}, 0
+  for item in string.gmatch(s or "", "[^,]+") do
+    i = i + 1
+    local id, q, il = string.match(item, "^(%d+)%.(%d+)%.(%d+)$")
+    out[i] = { slot = ns.GEAR_SLOTS[i], id = tonumber(id) or 0, q = tonumber(q) or 1, il = tonumber(il) or 0 }
+  end
+  return out
+end
+function ns.GearAvg(s)
+  local sum, n = 0, 0
+  for _, it in ipairs(ns.ParseGear(s)) do if it.id > 0 and it.il > 0 then sum = sum + it.il; n = n + 1 end end
+  return (n > 0) and math.floor(sum / n + 0.5) or nil
+end
+function ns.ParseProf(s)
+  local out = {}
+  for item in string.gmatch(s or "", "[^,]+") do
+    local n, lv, mx = string.match(item, "^(.-):(%d+):(%d+)$")
+    if n then out[#out + 1] = { name = n, lv = tonumber(lv), mx = tonumber(mx) } end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Anuncio de reclutamiento. WoW solo deja escribir en canales publicos con un clic o una tecla
+-- del jugador, asi que el addon avisa cuando toca y el anuncio sale al pulsar el boton.
+---------------------------------------------------------------------------
+function ns.RecruitCfg()
+  ns.db.recruit = ns.db.recruit or {}
+  local r = ns.db.recruit
+  if r.on == nil then r.on = false end
+  if not r.msg or r.msg == "" then r.msg = ns.RECRUIT_DEFAULT end
+  r.every = math.max(ns.RECRUIT_MIN, math.min(ns.RECRUIT_MAX, tonumber(r.every) or ns.RECRUIT_EVERY))
+  r.last = r.last or 0
+  return r
+end
+
+-- canales en los que estas (General, Comercio, BuscarGrupo...)
+function ns.RecruitChannels()
+  local out = {}
+  if type(GetChannelList) ~= "function" then return out end
+  local v = pack(call(GetChannelList))
+  local i = 1
+  while i <= v.n do
+    if type(v[i]) == "number" and type(v[i + 1]) == "string" then
+      out[#out + 1] = { id = v[i], name = v[i + 1] }
+      i = i + 2
+      if type(v[i]) == "boolean" then i = i + 1 end -- en el cliente moderno va un tercer valor
+    else
+      i = i + 1
+    end
+  end
+  return out
+end
+
+function ns.RecruitChannel()
+  local cfg = ns.RecruitCfg()
+  local list = ns.RecruitChannels()
+  if cfg.chan then
+    for _, ch in ipairs(list) do if ch.name == cfg.chan then return ch end end
+  end
+  for _, want in ipairs({ "Comercio", "Trade", "BuscarGrupo", "LookingForGroup", "General" }) do
+    for _, ch in ipairs(list) do if string.find(ch.name, want, 1, true) then return ch end end
+  end
+  return list[1]
+end
+
+-- tiene que llamarse desde un clic del jugador
+function ns.RecruitSend()
+  local cfg = ns.RecruitCfg()
+  local ch = ns.RecruitChannel()
+  if not ch then return false, "no estás en ningún canal (General, Comercio...)" end
+  local id = ch.id
+  if type(GetChannelName) == "function" then
+    local n = call(GetChannelName, ch.name)
+    if type(n) == "number" and n > 0 then id = n end
+  end
+  local ok = pcall(SendChatMessage, string.sub(cfg.msg, 1, 255), "CHANNEL", nil, id)
+  if not ok then return false, "el juego no ha dejado enviar el mensaje" end
+  cfg.last = GetServerTime()
+  return true, ch.name
+end
+
+-- segundos hasta el siguiente aviso (0 = ya toca)
+function ns.RecruitDue()
+  local cfg = ns.RecruitCfg()
+  return math.max(0, cfg.last + cfg.every * 60 - GetServerTime())
+end
+
 function ns.LeaveRoster()
   if not ns.MyRosterEntry() then return false, "este personaje no está en el roster" end
   ns.AddOwn("RO;" .. ns.Num(GetServerTime()) .. ";-")
@@ -1202,6 +1401,7 @@ local function startup()
   C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
   C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
   C_Timer.After(120, ns.RosterAutoUpdate)
+  C_Timer.After(45, ns.SendProfGear)
   C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
   C_Timer.NewTicker(600, function()
     ns.Comm.CleanBuffers()
@@ -1226,6 +1426,9 @@ ev:RegisterEvent("BOSS_KILL")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_LOGOUT")
+pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
+pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
+pcall(ev.RegisterEvent, ev, "TRADE_SKILL_LIST_UPDATE")
 
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   if event == "ADDON_LOADED" then
@@ -1244,6 +1447,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.MarkDirty()
   elseif event == "QUEST_TURNED_IN" then
     ns.AddPending("q", 1)
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then
+    ns.QueueProfGear(15)
   elseif event == "PLAYER_LEVEL_UP" then
     ns.AddPending("l", 1)
     C_Timer.After(3, ns.RosterAutoUpdate)

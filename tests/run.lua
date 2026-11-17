@@ -816,7 +816,7 @@ local okD, errD = pcall(function() eva.ns.UI.OpenTab("diario"); eva.ns.UI.Refres
 check(okD, "pestaña Diario sin errores " .. tostring(errD or ""))
 local bad = nil
 for _, e in ipairs(sd.diary) do
-  for ch in e.text:gmatch("[\xE2\xF0][\x80-\xBF]+") do bad = ch end
+  for ch in e.text:gmatch("[\226\240][\128-\191]+") do bad = ch end
 end
 check(not bad, "el diario solo usa caracteres que tiene la fuente de WoW")
 check(S(beto).diary[#S(beto).diary].text == page.text and allEqual(H.Hashes({ beto, caro, eva })), "todos leen el mismo diario")

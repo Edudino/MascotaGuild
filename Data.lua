@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.16.1"
-ns.PROTO = 27
+ns.VERSION = "1.17.0"
+ns.PROTO = 28
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -64,7 +64,8 @@ ns.C = {
   CRASH_MAX_T = 60,               -- como mucho 60 s (~x100)
   CRASH_EDGE = 96,                -- la banca se queda de media un 4%                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
-  DR_IDLE = 600,                  -- 10 min sin tirar = el addon tira por quien tiene el turno
+  DR_IDLE = 300,                  -- 5 min sin tirar = el addon tira por quien tiene el turno
+  CRASH_AUTO_MIN = 110, CRASH_AUTO_MAX = 5000, -- retirada automatica del crash: de x1,10 a x50
   -- jefes
   BOSS_VOTE = 120,                -- 2 min de votacion
   BOSS_PREP = 120,                -- y 2 min para reunirse antes del combate
@@ -376,6 +377,20 @@ ns.ACH = {}
 for _, a in ipairs(ns.ACHIEVEMENTS) do ns.ACH[a.key] = a end
 
 -- tipos de entradas del album que muestran aviso en pantalla
+-- Tipos de aviso que se pueden silenciar por separado (pestaña Ajustes)
+ns.NOTIF_CATS = {
+  { key = "mascota", name = "La mascota", desc = "nace, crece, enferma, agoniza, muere, cumplemés, caprichos", kinds = { "hatch", "stage", "branch", "legend", "named", "sick", "rescue_start", "rescued", "death", "bday", "persona", "capricho" } },
+  { key = "votos", name = "Votaciones", desc = "piden vuestro voto para una aventura o un jefe", kinds = { "exp_vote", "boss_vote" } },
+  { key = "aventuras", name = "Aventuras y jefes", desc = "sale, vuelve, empieza el combate, ganáis o perdéis", kinds = { "exp_start", "exp_back", "exp_reject", "boss_start", "boss_fight", "boss_win", "boss_lose", "boss_reject" } },
+  { key = "casino", name = "Casino, torneo y bote", desc = "fin de semana, premio, bote, torneo", kinds = { "season", "season_last", "prize", "pot", "tour_open", "tour_draw", "tour_win", "tour_cancel" } },
+  { key = "personal", name = "Para ti", desc = "te retan, es tu turno, tu combate del torneo, cartas", kinds = {} },
+  { key = "logros", name = "Logros", desc = "cuando alguien consigue un logro", kinds = { "ach" } },
+  { key = "eventos", name = "Eventos y armario", desc = "empieza un evento, cosas nuevas en el armario", kinds = { "event_start", "event", "cosmetic" } },
+  { key = "diario", name = "Diario", desc = "la mascota ha escrito en su diario", kinds = { "diary" } },
+}
+ns.NOTIF_KIND = {}
+for _, cat in ipairs(ns.NOTIF_CATS) do for _, k in ipairs(cat.kinds) do ns.NOTIF_KIND[k] = cat.key end end
+
 ns.ALERT_TYPES = {
   hatch = true, stage = true, branch = true, legend = true, named = true,
   sick = true, rescue_start = true, rescued = true, death = true,

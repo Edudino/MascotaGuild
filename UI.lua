@@ -37,6 +37,9 @@ local function nm(a)
   return (n and n ~= "?") and n or "alguien"
 end
 local plural, mult = ns.Plural, ns.Mult
+-- sonidos, si no estan apagados en Ajustes
+local function snd(id) if ns.Notif().sound then pcall(PlaySound, id) end end
+local function realPlaySound(id) return PlaySound(id) end
 -- mayusculas tambien para las letras con tilde (string.upper no las cambia)
 local UP = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
 local function upper(t)
@@ -387,6 +390,7 @@ end
 local bubbleToken = 0
 function UI.Say(text)
   if not bubble or not text then return end
+  if not ns.Notif().bubble then return end
   bubbleToken = bubbleToken + 1
   local my = bubbleToken
   bubble.text:SetText(text)
@@ -571,6 +575,7 @@ local TABS = {
   { section = "TÚ" },
   { key = "perfil", label = "Mi perfil" },
   { key = "logros", label = "Logros" },
+  { key = "ajustes", label = "Ajustes" },
   { key = "ayuda", label = "Ayuda" },
 }
 local ROW_H = 24
@@ -1332,6 +1337,36 @@ local function tabReclutar(S, out, inp)
   if cfg.last > 0 then add(out, c("muted", "Último anuncio: " .. date("%d/%m %H:%M", cfg.last))) end
 end
 
+---------------------------------------------------------------------------
+-- Ajustes: que avisos ver y como
+---------------------------------------------------------------------------
+local function tabAjustes(S, out)
+  local n = ns.Notif()
+  local function yesno(v) return v and "Sí" or "No" end
+  local function kind(v) return v and "primary" or "ghost" end
+  intro(out, "Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo.")
+  header(out, "General")
+  add(out, "Avisos grandes en pantalla " .. c("muted", "(los de en medio, como los de banda)"),
+    yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
+  add(out, "Sonidos", yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
+  add(out, "Bocadillos de la mascota " .. c("muted", "(lo que dice encima de su icono)"),
+    yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
+  gap(out); header(out, "Por tipo de aviso")
+  add(out, c("muted", "«Pantalla» = aviso grande en medio (y bocadillo y sonido)  ·  «Chat» = mensaje en el chat"))
+  for _, cat in ipairs(ns.NOTIF_CATS) do
+    local scr, cht = n.screen[cat.key] ~= false, n.chat[cat.key] ~= false
+    add(out, c("white", cat.name) .. c("muted", "  -  " .. cat.desc),
+      "Chat: " .. yesno(cht), function() n.chat[cat.key] = not cht; UI.RefreshWindow() end, kind(cht),
+      "Pantalla: " .. yesno(scr), function() n.screen[cat.key] = not scr; UI.RefreshWindow() end, (scr and n.screenAll) and "primary" or "ghost")
+  end
+  if not n.screenAll then add(out, c("accent", "Los avisos grandes están apagados del todo (arriba), aunque aquí ponga «Sí».")) end
+  gap(out)
+  add(out, c("muted", "Volver a dejarlo todo activado"), "Restablecer", function()
+    ns.db.notif = nil
+    UI.RefreshWindow()
+  end, "ghost")
+end
+
 local function tabEstado(S, out, inp)
   local st = displayStatus(S)
   intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
@@ -1839,6 +1874,7 @@ local function tabAyuda(S, out)
   header(out, "Tú")
   add(out, c("white", "Mi perfil") .. "   tu apodo, tus personajes y tus números")
   add(out, c("white", "Logros") .. "   lo que has conseguido y lo que te falta")
+  add(out, c("white", "Ajustes") .. "   qué avisos ver (en pantalla o en el chat), sonidos y bocadillos")
   header(out, "Comandos")
   add(out, "/mascota  ·  /mascota estado  ·  /mascota fichas  ·  /mascota acariciar")
   add(out, "/mascota apodo Nombre  ·  /mascota reto Nombre Apellido 50  ·  /mascota aceptar  ·  /mascota tirar  ·  /mascota cancelar")
@@ -1940,6 +1976,7 @@ local function showGame()
   local g = selGame()
   for _, b in ipairs(stage.sel) do b:SetKind(b.key == g and "primary" or "ghost") end
   for key, f in pairs(stage.games) do if key == g then f:Show() else f:Hide() end end
+  if UI.RefreshCrashAuto then UI.RefreshCrashAuto() end
 end
 
 -- ---------- tragaperras ----------
@@ -2020,6 +2057,17 @@ local function finishDice(card, r)
 end
 
 -- ---------- crash ----------
+-- texto y botones de la retirada automatica del crash
+function UI.RefreshCrashAuto()
+  local card = UI._crashCard
+  if not card then return end
+  local v = ns.db.crashAutoV or 200
+  local on = (ns.db.crashAuto or 0) > 0
+  card.autoTxt:SetText((on and "Retirarse solo en " or "Retirada automática: ") .. c(on and "accent" or "muted", ns.Mult(v / 100, 2)))
+  card.autoOn:SetLabel(on and "On" or "Off")
+  card.autoOn:SetKind(on and "primary" or "ghost")
+end
+
 local function buildCrash(card)
   card.mult = big(card, T.text)
   card.mult:SetPoint("TOP", card, "TOP", 0, -34)
@@ -2050,6 +2098,30 @@ local function buildCrash(card)
   end)
   card.btn:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
   card.btn.label:SetFontObject(GameFontNormalLarge)
+  -- retirada automatica: objetivo con botones - y +, y activarla o no
+  card.autoTxt = font(card, "GameFontHighlight", T.text)
+  card.autoTxt:SetPoint("TOP", card, "TOP", -20, -132)
+  card.autoTxt:SetJustifyH("CENTER")
+  local function stepAuto(dir)
+    local v = ns.db.crashAutoV or 200
+    local st = (v < 300) and 10 or (v < 1000) and 50 or 100
+    if dir < 0 and v > 300 and v - st < 300 then st = 50 end
+    if dir < 0 and v > 1000 and v - st < 1000 then st = 50 end
+    v = math.max(C.CRASH_AUTO_MIN, math.min(C.CRASH_AUTO_MAX, v + dir * st))
+    ns.db.crashAutoV = v
+    if (ns.db.crashAuto or 0) > 0 then ns.db.crashAuto = v end
+    UI.RefreshCrashAuto()
+  end
+  card.autoMinus = button(card, 24, 20, "-", "ghost", function() stepAuto(-1) end)
+  card.autoMinus:SetPoint("RIGHT", card.autoTxt, "LEFT", -8, 0)
+  card.autoPlus = button(card, 24, 20, "+", "ghost", function() stepAuto(1) end)
+  card.autoPlus:SetPoint("LEFT", card.autoTxt, "RIGHT", 8, 0)
+  card.autoOn = button(card, 56, 20, "Off", "ghost", function()
+    if (ns.db.crashAuto or 0) > 0 then ns.db.crashAuto = 0 else ns.db.crashAuto = ns.db.crashAutoV or 200 end
+    UI.RefreshCrashAuto()
+  end)
+  card.autoOn:SetPoint("LEFT", card.autoPlus, "RIGHT", 8, 0)
+  UI._crashCard = card
   local tip = font(card, "GameFontHighlightSmall", T.muted)
   tip:SetPoint("BOTTOM", card.btn, "TOP", 0, 6)
   tip:SetJustifyH("CENTER")
@@ -3029,6 +3101,7 @@ function UI.RefreshWindow()
     elseif currentTab == "ranking" then tabRanking(S, out)
     elseif currentTab == "roster" then tabRoster(S, out, inp)
     elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
+    elseif currentTab == "ajustes" then tabAjustes(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
@@ -3208,9 +3281,13 @@ function UI.InocentadaTick()
 end
 
 function UI.Notify(text, big)
-  ns.Print("|cffffc247" .. text .. "|r")
+  if ns.NotifOn("personal", "chat") then ns.Print("|cffffc247" .. text .. "|r") end
+  if not ns.NotifOn("personal", "screen") then
+    if win and win:IsShown() then UI.RefreshWindow() end
+    return
+  end
   UI.Say(text)
-  pcall(PlaySound, 8959)
+  snd(8959)
   if big and RaidNotice_AddMessage and RaidWarningFrame then
     pcall(RaidNotice_AddMessage, RaidWarningFrame, "Casino: " .. text, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
   end
@@ -3266,13 +3343,18 @@ local function showFuneral()
   pcall(PlaySound, 8959)
 end
 
+
 function UI.Alert(e)
-  ns.Print(e.x)
+  local cat = ns.NOTIF_KIND[e.k] or "otros"
+  local chatOn, screenOn = ns.NotifOn(cat, "chat"), ns.NotifOn(cat, "screen")
+  if chatOn then ns.Print(e.x) end
+  if not screenOn then return end
   if e.k == "death" then showFuneral(); return end
   if e.k == "diary" then UI.Say("He escrito en mi diario. Leedlo (pestaña Diario), que salís vosotros."); return end
   if RaidNotice_AddMessage and RaidWarningFrame then
     pcall(RaidNotice_AddMessage, RaidWarningFrame, "Mascota: " .. e.x, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
   end
+  local PlaySound = function(id) if ns.Notif().sound then return realPlaySound(id) end end
   if e.k == "hatch" or e.k == "stage" or e.k == "branch" or e.k == "legend" or e.k == "rescued" or e.k == "exp_back" then
     pcall(PlaySound, 888)
     UI.Bounce()

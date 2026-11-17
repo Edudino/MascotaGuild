@@ -620,7 +620,8 @@ function ns.CrashBet(bet)
   if ns.MyCrash() then return false, "ya tienes una partida de crash en marcha" end
   local b, err = betOk(bet)
   if not b then return false, err end
-  return ns.AddOwn("CR;" .. ns.Num(GetServerTime()) .. ";" .. b)
+  local auto = ns.db.crashAuto
+  return ns.AddOwn("CR;" .. ns.Num(GetServerTime()) .. ";" .. b .. ((auto and auto > 0) and (";" .. auto) or ""))
 end
 
 function ns.CrashCashOut()

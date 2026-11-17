@@ -59,7 +59,7 @@ CASINO (sección Casino) · fichas virtuales, no oro
 - Deathroll: eliges a quién retar en el desplegable (salen los que tienen el
   addon; los conectados en verde y arriba) y retas por X fichas; al aceptar se reservan las de los
   dos. Tiráis por turnos de 1-1000 hacia abajo; quien saque 1 pierde.
-  Si nadie tira en 10 minutos se anula y se devuelven.
+  Si quien tiene el turno no tira en 5 minutos, el addon tira por él.
 - PREMIO SEMANAL: un oficial pone el premio (/mascota premio 500 de oro, o
   desde la pestaña Casino). Gana quien tenga más fichas cuando acaba la semana
   (domingo a medianoche, hora de España; en verano a la 1:00 del lunes).
@@ -119,6 +119,12 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.17
+- Deathroll: si quien tiene el turno no tira en 5 minutos, tira el addon.
+- Crash: retirada automática en el multiplicador que elijas (botones - y +, y On/Off).
+- Pestaña Ajustes (sección Tú): apagar los avisos grandes, los sonidos o los bocadillos, y elegir
+  por tipo de aviso si sale en pantalla, en el chat, en los dos o en ninguno.
+
 Novedades 1.16
 - Roster: las profesiones y el equipo se leen solos del juego. Buscador de profesiones y ficha de
   cada personaje con su equipo (pasa el ratón por los objetos).
@@ -153,7 +159,7 @@ Novedades 1.11.2
   nuevos y 40 jefes. Lo que pase de ahí no cuenta. Jugando normal no se llega.
 
 Novedades 1.11.1
-- Deathroll: si quien tiene el turno no tira en 10 minutos, el addon tira por él.
+- Deathroll: si quien tiene el turno no tira en 5 minutos, el addon tira por él.
 - No se puede jugar al casino, al deathroll, al torneo ni al Wowdle en mazmorras, bandas, combate
   o sin nadie más conectado con el addon. En banda el addon está cerrado.
 - Solo un reto pendiente a la misma persona; se puede cancelar con /mascota cancelar.

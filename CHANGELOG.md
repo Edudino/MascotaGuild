@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.17.0
+- Deathroll: if the player whose turn it is doesn't roll in 5 minutes (was 10), the addon rolls for them.
+- Crash: optional auto cash-out at a target you set with - and + buttons (x1.10 to x50) and turn On/Off. The target travels with the bet, so it cashes out exactly there even if you lag or disconnect.
+- New "Ajustes" tab (You section): turn off big on-screen alerts, sounds or pet speech bubbles, and choose per alert type (pet, votes, adventures and bosses, casino, "for you", achievements, events, diary) whether it shows on screen, in chat, both or neither.
+- Deathroll a 5 minutos, retirada automática en el crash y pestaña Ajustes para silenciar avisos.
+
 ## 1.16.1
 - Casino: new "Otra" box next to the bet buttons to type any amount (1 to the maximum). Default bet is still 10.
 - Casino: casilla «Otra» para apostar la cantidad que quieras.

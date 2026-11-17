@@ -108,6 +108,9 @@ function Sim.Parse(id, payload)
   elseif k == "CR" then
     r.bet = floor(tonumber(f[3]) or 0)
     if r.bet < 1 or r.bet > C.MAX_BET then return nil end
+    -- retirada automatica (centesimas): CR;t;apuesta;objetivo
+    local auto = floor(tonumber(f[4]) or 0)
+    if auto >= C.CRASH_AUTO_MIN and auto <= C.CRASH_AUTO_MAX then r.auto = auto end
   elseif k == "CO" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
@@ -916,7 +919,9 @@ local function checkCrashes(S, T)
   table.sort(ids)
   for _, id in ipairs(ids) do
     local g = S.crashes[id]
-    if T >= g.t + g.ct then crashEnd(S, id, g.t + g.ct, "boom") end
+    if g.at and g.at < g.ct and T >= g.t + g.at then
+      crashEnd(S, id, g.t + g.at, "cash", CRASH[g.at])
+    elseif T >= g.t + g.ct then crashEnd(S, id, g.t + g.ct, "boom") end
   end
 end
 
@@ -2113,6 +2118,12 @@ function Sim.Apply(S, r)
       local ct = 0
       while ct < C.CRASH_MAX_T and CRASH[ct] < cp do ct = ct + 1 end
       S.crashes[r.id] = { id = r.id, a = r.a, bet = r.bet, t = T, cp = cp, ct = ct, state = "fly" }
+      if r.auto then
+        -- primer segundo en que el multiplicador llega al objetivo; si es antes de explotar, se retira ahi
+        local at = 0
+        while at < C.CRASH_MAX_T and CRASH[at] < r.auto do at = at + 1 end
+        S.crashes[r.id].auto, S.crashes[r.id].at = r.auto, at
+      end
       if ct == 0 then crashEnd(S, r.id, T, "boom") end
     end
   elseif k == "CO" then

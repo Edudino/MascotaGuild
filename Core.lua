@@ -390,6 +390,25 @@ end
 ---------------------------------------------------------------------------
 -- Base de datos
 ---------------------------------------------------------------------------
+-- ajustes de avisos (por defecto, todo activado como siempre)
+function ns.Notif()
+  local db = ns.db or {}
+  db.notif = db.notif or {}
+  local n = db.notif
+  n.screen = n.screen or {}
+  n.chat = n.chat or {}
+  if n.screenAll == nil then n.screenAll = true end
+  if n.sound == nil then n.sound = true end
+  if n.bubble == nil then n.bubble = true end
+  return n
+end
+-- ¿se avisa de este tipo por este medio? medio = "screen" (grande en pantalla) o "chat"
+function ns.NotifOn(cat, how)
+  local n = ns.Notif()
+  if how == "screen" and not n.screenAll then return false end
+  return n[how][cat or "otros"] ~= false
+end
+
 function ns.InitDB()
   MascotaGuildDB = MascotaGuildDB or {}
   local db = MascotaGuildDB

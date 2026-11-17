@@ -400,13 +400,14 @@ check(allEqual(H.Hashes(all4)), "todos ven el mismo deathroll")
 local cb, eb = caro.ns.Chips(), eva.ns.Chips()
 H.Slash(caro, "reto Eva 5"); H.Settle(5); H.Slash(eva, "aceptar"); H.Settle(5)
 local pd
-for _, x in pairs(S(caro).duels) do if x.a == K(caro) then pd = x end end
+for _, x in pairs(S(caro).duels) do if x.a == K(caro) and x.b == K(eva) and (not pd or x.t > pd.t) then pd = x end end
 print("     duelo Caro-Eva:", pd and pd.state, cb, caro.ns.Chips(), eb, eva.ns.Chips())
 local paid = caro.ns.Chips() - (cb - 5)
+if not (pd and pd.state == "playing" and (paid == 0 or paid == 20)) then for _, f in ipairs(S(caro).feed) do if f.t >= H.world.server - 20 then print("     FEED", f.x) end end end
 check(pd and pd.state == "playing" and (paid == 0 or paid == 20), "al aceptar se reservan las fichas (paga diaria aparte)")
 H.Wait(11 * 60, 120)
 local pd2 = S(eva).duels[pd.id]
-check((pd2 and #pd2.rolls == 1 and pd2.rolls[1].auto) or (not pd2), "si nadie tira en 10 min, el addon tira solo")
+check((pd2 and #pd2.rolls >= 1 and pd2.rolls[1].auto) or (not pd2), "si nadie tira en 5 min, el addon tira solo")
 H.Wait(6 * 3600, 600)
 local endD
 for _, x in ipairs(S(eva).duelLog) do if x.id == pd.id then endD = x end end
@@ -1807,6 +1808,96 @@ do
   local last = S(eva).games[#S(eva).games]
   check(okD and last.bet == 37, "y la partida usa esa cantidad (" .. tostring(last and last.bet) .. ")")
   eva.ns.UI.SetBet(10)
+end
+
+print("== 63. Crash con retirada automática y deathroll a 5 min ==")
+do
+  local Sim = eva.ns.Sim
+  local cashed, boomed, exact = 0, 0, true
+  for nz = 1, 60 do
+    local st = Sim.NewState(1000)
+    Sim.Run(st, { Sim.Parse("Player-C#1", "I;1000;Crashero") }, 1001)
+    st.chips["Player-C"] = 1000
+    Sim.Run(st, { Sim.Parse("Player-C#2", "CR;1002;100;150;~" .. nz) }, 1100)
+    local g = st.crashLog[#st.crashLog]
+    if g.state == "cash" then
+      cashed = cashed + 1
+      if g.m < 150 or g.cp < 150 or g.win ~= math.floor(100 * g.m / 100) then exact = false end
+    else
+      boomed = boomed + 1
+      if g.cp >= Sim.CRASH[g.at or 0] and g.at and g.at < g.ct then exact = false end
+    end
+  end
+  check(cashed > 0 and boomed > 0, "con objetivo x1,50: unas veces se retira solo y otras explota antes (" .. cashed .. "/" .. boomed .. ")")
+  check(exact, "se retira justo al llegar al objetivo y cobra eso")
+  -- el cliente manda el objetivo con la apuesta
+  eva.ns.db.crashAuto = 200
+  if eva.ns.Chips() < 20 then quests(eva, 40); eva.ns.Flush(); H.Settle(5) end
+  H.Advance(2)
+  local okC = eva.ns.CrashBet(10); H.Settle(2)
+  local last
+  for id, pl in pairs(eva.ns.G().recs) do if pl:find("^CR;") and (not last or id > last.id) then last = { id = id, pl = pl } end end
+  check(okC and last and last.pl:find(";10;200;", 1, true), "la apuesta lleva el objetivo de retirada")
+  H.Settle(70)
+  eva.ns.Recompute()
+  check(eva.ns.MyCrash() == nil, "y la partida termina sola sin pulsar nada")
+  eva.ns.db.crashAuto = 0
+  -- botones de la tarjeta
+  local okU = pcall(function() eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow() end)
+  local card = eva.ns.UI._crashCard
+  check(okU and card, "la tarjeta del crash tiene los controles de retirada automática")
+  if card then
+    eva.ns.db.crashAutoV = 200
+    card.autoPlus.fn(); check(eva.ns.db.crashAutoV == 210, "+ sube el objetivo (x2,10)")
+    card.autoMinus.fn(); card.autoMinus.fn(); check(eva.ns.db.crashAutoV == 190, "- lo baja (x1,90)")
+    card.autoOn.fn(); check(eva.ns.db.crashAuto == 190, "On la activa")
+    card.autoOn.fn(); check(eva.ns.db.crashAuto == 0, "Off la desactiva")
+  end
+  check(eva.ns.C.DR_IDLE == 300, "en el deathroll, si no tiras en 5 minutos tira el addon")
+end
+
+print("== 64. Ajustes de avisos ==")
+do
+  local UIx = eva.ns.UI
+  local function rw() local n = 0 for _, l in ipairs(eva.chat) do if l:find("^%[RW%]") then n = n + 1 end end return n end
+  local function chats(pat) local n = 0 for _, l in ipairs(eva.chat) do if l:find(pat, 1, true) and not l:find("^%[RW%]") then n = n + 1 end end return n end
+  local okT, errT = pcall(function() UIx.OpenTab("ajustes"); UIx.RefreshWindow() end)
+  check(okT, "la pestaña Ajustes se pinta sin errores " .. tostring(errT or ""))
+  local n = eva.ns.Notif()
+  check(n.screenAll and n.sound and n.bubble, "por defecto todo activado")
+  -- todo activado: sale en pantalla y en el chat
+  local r0, c0 = rw(), chats("PRUEBA-A")
+  UIx.Alert({ k = "ach", x = "PRUEBA-A logro", t = 1 })
+  check(rw() == r0 + 1 and chats("PRUEBA-A") == c0 + 1, "con todo activado: aviso grande y en el chat")
+  -- logros: sin aviso grande, solo chat
+  n.screen.logros = false
+  r0, c0 = rw(), chats("PRUEBA-B")
+  UIx.Alert({ k = "ach", x = "PRUEBA-B logro", t = 1 })
+  check(rw() == r0 and chats("PRUEBA-B") == c0 + 1, "logros en «Pantalla: No»: solo sale en el chat")
+  -- diario: nada
+  n.chat.diario = false; n.screen.diario = false
+  c0 = chats("PRUEBA-C")
+  UIx.Alert({ k = "diary", x = "PRUEBA-C diario", t = 1 })
+  check(chats("PRUEBA-C") == c0, "diario apagado del todo: no sale nada")
+  -- otros tipos siguen saliendo
+  r0 = rw()
+  UIx.Alert({ k = "stage", x = "PRUEBA-D crece", t = 1 })
+  check(rw() == r0 + 1, "los demás tipos siguen avisando")
+  -- interruptor general de avisos grandes
+  n.screenAll = false
+  r0 = rw()
+  UIx.Alert({ k = "stage", x = "PRUEBA-E crece", t = 1 })
+  UIx.Notify("PRUEBA-F tu turno", true)
+  check(rw() == r0 and chats("PRUEBA-E") >= 1 and chats("PRUEBA-F") >= 1, "sin avisos grandes: nada en medio de la pantalla, pero sí en el chat")
+  -- «para ti» sin chat
+  n.chat.personal = false
+  c0 = chats("PRUEBA-G")
+  UIx.Notify("PRUEBA-G te retan", true)
+  check(chats("PRUEBA-G") == c0, "los avisos «para ti» también se pueden silenciar")
+  local okR = pcall(function() UIx.RefreshWindow() end)
+  check(okR, "con todo cambiado, la pestaña sigue bien")
+  eva.ns.db.notif = nil
+  check(eva.ns.Notif().screenAll and eva.ns.NotifOn("logros", "screen"), "«Restablecer» lo deja todo como al principio")
 end
 end
 newFeatures()

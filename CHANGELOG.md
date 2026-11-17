@@ -1,5 +1,10 @@
 # Mascota de Guild
 
+## 1.17.1
+- Crash: the explanation line no longer overlaps the auto cash-out controls.
+- The left menu scrolls (mouse wheel or a thin bar) when the window is too short to show every tab.
+- Crash sin solapes y menú lateral con barra de desplazamiento.
+
 ## 1.17.0
 - Deathroll: if the player whose turn it is doesn't roll in 5 minutes (was 10), the addon rolls for them.
 - Crash: optional auto cash-out at a target you set with - and + buttons (x1.10 to x50) and turn On/Off. The target travels with the bet, so it cashes out exactly there even if you lag or disconnect.

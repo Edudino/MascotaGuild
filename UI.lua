@@ -796,6 +796,41 @@ function UI.CreateWindow()
   side:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 1, 1)
   side:SetWidth(150)
   flat(side, T.panel, T.panel)
+  win.side = side
+  -- los botones van dentro de un marco desplazable: si la ventana es baja se mueve con la rueda o la barra
+  local sscroll = CreateFrame("ScrollFrame", nil, side)
+  sscroll:SetPoint("TOPLEFT", side, "TOPLEFT", 0, 0)
+  sscroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 30)
+  local sinner = CreateFrame("Frame", nil, sscroll)
+  sinner:SetSize(150, 600)
+  sscroll:SetScrollChild(sinner)
+  win.sideScroll, win.sideInner = sscroll, sinner
+  local sbar = CreateFrame("Slider", nil, side)
+  sbar:SetOrientation("VERTICAL")
+  sbar:SetWidth(5)
+  sbar:SetPoint("TOPRIGHT", sscroll, "TOPRIGHT", -2, -4)
+  sbar:SetPoint("BOTTOMRIGHT", sscroll, "BOTTOMRIGHT", -2, 4)
+  local strack = sbar:CreateTexture(nil, "BACKGROUND")
+  strack:SetAllPoints(sbar)
+  strack:SetColorTexture(1, 1, 1, 0.05)
+  local sthumb = sbar:CreateTexture(nil, "OVERLAY")
+  sthumb:SetSize(5, 40)
+  sthumb:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 0.7)
+  sbar:SetThumbTexture(sthumb)
+  sbar:SetMinMaxValues(0, 0)
+  sbar:SetValueStep(1)
+  sbar:SetValue(0)
+  sbar:SetScript("OnValueChanged", function(_, v) sscroll:SetVerticalScroll(v or 0) end)
+  win.sideBar = sbar
+  local function wheel(_, delta)
+    local lo, hi = sbar:GetMinMaxValues()
+    sbar:SetValue(max(lo or 0, min(hi or 0, (sbar:GetValue() or 0) - delta * 30)))
+  end
+  sscroll:EnableMouseWheel(true)
+  sscroll:SetScript("OnMouseWheel", wheel)
+  side:EnableMouseWheel(true)
+  side:SetScript("OnMouseWheel", wheel)
+  side = sinner
   win.tabs = {}
   local y = -8
   for _, tab in ipairs(TABS) do
@@ -830,6 +865,9 @@ function UI.CreateWindow()
     win.tabs[tab.key] = b
     end
   end
+  sinner:SetHeight(-y + 8)
+  win.sideH = -y + 8
+  side = win.side
   local ver = font(side, "GameFontDisableSmall", T.muted)
   ver:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 18, 12)
   ver:SetText("v" .. ns.VERSION .. "  ·  /mascota ayuda")
@@ -877,6 +915,7 @@ function UI.CreateWindow()
   win:Hide()
   win:SetScript("OnShow", function()
     if UI.InRaid() then win:Hide(); ns.Print("En banda el addon está cerrado. Se abre al salir de la banda."); return end
+    UI.UpdateSideScroll()
     UI.RefreshWindow()
   end)
   win:SetScript("OnHide", function() closePopup() end)
@@ -890,8 +929,26 @@ function UI.CreateWindow()
 end
 
 -- ancho del contenido segun el tamano actual de la ventana
+-- barra del menu lateral: solo aparece si los botones no caben
+function UI.UpdateSideScroll()
+  if not (win and win.sideBar) then return end
+  local vis = win.sideScroll:GetHeight() or 0
+  local extra = max(0, floor((win.sideH or 0) - vis + 0.5))
+  if vis <= 0 then extra = 0 end
+  win.sideBar:SetMinMaxValues(0, extra)
+  if extra > 0 then
+    win.sideBar:Show()
+    if (win.sideBar:GetValue() or 0) > extra then win.sideBar:SetValue(extra) end
+  else
+    win.sideBar:SetValue(0)
+    win.sideBar:Hide()
+    win.sideScroll:SetVerticalScroll(0)
+  end
+end
+
 function UI.UpdateWidths()
   if not win then return end
+  UI.UpdateSideScroll()
   local w = win:GetWidth() or 780
   CONTENT_W = max(400, floor(w - 150 - 36 - 24))
   if win.child then win.child:SetWidth(CONTENT_W) end
@@ -2068,6 +2125,7 @@ function UI.RefreshCrashAuto()
   card.autoOn:SetKind(on and "primary" or "ghost")
 end
 
+UI.CRASH_INFO = "Sube un 8% cada segundo y puede explotar en cualquier momento."
 local function buildCrash(card)
   card.mult = big(card, T.text)
   card.mult:SetPoint("TOP", card, "TOP", 0, -34)
@@ -2083,9 +2141,9 @@ local function buildCrash(card)
   card.bar:SetWidth(1)
   card.bar:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)
   card.info = font(card, "GameFontHighlight", T.muted)
-  card.info:SetPoint("TOP", card, "TOP", 0, -110)
+  card.info:SetPoint("TOP", card, "TOP", 0, -108)
   card.info:SetJustifyH("CENTER")
-  card.info:SetText("Apuesta y retírate antes de que explote.")
+  card.info:SetText(UI.CRASH_INFO)
   card.btn = button(card, 240, 40, "APOSTAR", "primary", function()
     if ns.MyCrash() then
       local ok, err = ns.CrashCashOut()
@@ -2100,7 +2158,7 @@ local function buildCrash(card)
   card.btn.label:SetFontObject(GameFontNormalLarge)
   -- retirada automatica: objetivo con botones - y +, y activarla o no
   card.autoTxt = font(card, "GameFontHighlight", T.text)
-  card.autoTxt:SetPoint("TOP", card, "TOP", -20, -132)
+  card.autoTxt:SetPoint("TOP", card, "TOP", -20, -130)
   card.autoTxt:SetJustifyH("CENTER")
   local function stepAuto(dir)
     local v = ns.db.crashAutoV or 200
@@ -2122,10 +2180,6 @@ local function buildCrash(card)
   end)
   card.autoOn:SetPoint("LEFT", card.autoPlus, "RIGHT", 8, 0)
   UI._crashCard = card
-  local tip = font(card, "GameFontHighlightSmall", T.muted)
-  tip:SetPoint("BOTTOM", card.btn, "TOP", 0, 6)
-  tip:SetJustifyH("CENTER")
-  tip:SetText("Sube un 8% cada segundo  ·  puede explotar en cualquier momento")
 end
 
 local function updateCrash(card)
@@ -2159,7 +2213,7 @@ local function updateCrash(card)
       end
     else
       setRes(card.mult, "x1.00", T.text)
-      card.info:SetText("Apuesta y retírate antes de que explote.")
+      card.info:SetText(UI.CRASH_INFO)
       card.bar:SetWidth(1)
     end
     card.btn:SetLabel("APOSTAR " .. casinoBet); card.btn:SetKind("primary")

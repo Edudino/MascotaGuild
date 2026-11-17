@@ -5,6 +5,8 @@
 --   S;proto;ver;dia;n;hash;guid;nombre;lo;hi;lista   resumen: quien soy y que registros tengo
 --   Q;dia                              (susurro) pide mi snapshot
 --   P;dia;i;n;hash;trozo               (susurro) trozo de snapshot
+--   K;dia[;guid]                       pide una puesta al dia (por susurro; por GUILD si va con el guid del ayudante)
+--   B;id=payload,id=payload...         (susurro) varios registros juntos (puesta al dia)
 local ADDON, ns = ...
 local C = ns.C
 local floor, min, max = math.floor, math.min, math.max
@@ -23,6 +25,8 @@ local lastReq = {}
 local snapBuf = {}
 local sendingSnap = {}
 local warnedVersion = false
+local lastCatchupTick
+local catchup = nil      -- puesta al dia en marcha: { from, guid, last, miss, fails, guildMode }
 
 local function now() return GetTime() end
 
@@ -39,7 +43,7 @@ end
 function Comm.Send(text, channel, target, low, rid)
   if #text > 255 then return end
   local q = (channel == "WHISPER") and whisperQ or (low and lowQ or highQ)
-  if #q > 600 then return end
+  if #q > ((channel == "WHISPER") and 3000 or 600) then return end
   q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid }
   if rid then queuedIds[rid] = true end
 end
@@ -74,11 +78,12 @@ function Comm.Pump()
   local t = now()
   local dt = t - lastRefill
   tokens = min(8, tokens + dt * 1.0)
-  wTokens = min(10, wTokens + dt * 4.0)
+  wTokens = min(10, wTokens + dt * 5.0)
   lastRefill = t
   sendWhispers()
   Comm.ProcessPushes(t)
   if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
+  if catchup and (not lastCatchupTick or t - lastCatchupTick >= 5) then lastCatchupTick = t; Comm.CatchupTick() end
   local sent = 0
   while tokens >= 1 and sent < 4 do
     local q = (#highQ > 0) and highQ or lowQ
@@ -245,11 +250,29 @@ local function onSummary(sender, f)
     if n > (g.contig[a] or 0) then needMine = true end
   end
   local minT = max(day, g.snap and g.snap.day or 0)
-  local pushed = false
+  -- lo que le falta a el y lo que me falta a mi
+  local deficit, behind = 0, 0
   for a, c in pairs(g.contig) do
-    if inRange(a, lo, hi) then
-      local tn = theirs[a] or 0
-      if c > tn then Comm.SchedulePushRange(g, a, tn + 1, c, minT); pushed = true end
+    if inRange(a, lo, hi) and c > (theirs[a] or 0) then deficit = deficit + c - (theirs[a] or 0) end
+  end
+  local ps = Comm.peerSeq[guid]
+  if not ps then ps = {}; Comm.peerSeq[guid] = ps end
+  for a, n in pairs(theirs) do
+    ps[a] = n
+    if n > (Comm.remoteSeq[a] or 0) then Comm.remoteSeq[a] = n end
+    if n > (g.contig[a] or 0) then behind = behind + n - (g.contig[a] or 0) end
+  end
+  -- me falta mucho: pido una puesta al dia por susurro a quien me ha mandado el resumen
+  if behind >= C.CATCHUP_MIN then Comm.StartCatchup(sender, guid) end
+  local pushed = false
+  -- si a el le falta mucho, no lo inundo por la guild: le mando mi resumen para que me pida una puesta al dia
+  if deficit >= C.CATCHUP_MIN then Comm.ScheduleSummary(1 + math.random() * 4) end
+  if deficit < C.CATCHUP_MIN then
+    for a, c in pairs(g.contig) do
+      if inRange(a, lo, hi) then
+        local tn = theirs[a] or 0
+        if c > tn then Comm.SchedulePushRange(g, a, tn + 1, c, minT); pushed = true end
+      end
     end
   end
   if needMine then Comm.ScheduleSummary(2 + math.random() * 4) end
@@ -269,19 +292,131 @@ end
 ---------------------------------------------------------------------------
 -- Snapshots (compactacion de datos antiguos)
 ---------------------------------------------------------------------------
-function Comm.RequestSnapshot(sender, day)
-  local key = sender .. ":" .. day
+---------------------------------------------------------------------------
+-- Puesta al dia de quien acaba de entrar (o vuelve tras dias sin jugar)
+---------------------------------------------------------------------------
+Comm.remoteSeq = {}
+Comm.peerSeq = {}    -- lo que tiene cada uno segun su ultimo resumen
+local serving = {}
+
+-- registros que me faltan segun lo que dicen los demas
+function Comm.SyncMissing()
+  local g = ns.G()
+  if not g then return 0, 0 end
+  local miss, total = 0, 0
+  for a, n in pairs(Comm.remoteSeq) do
+    local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
+    if n > base then
+      total = total + n - base
+      local c = max(g.contig[a] or 0, base)
+      if n > c then miss = miss + n - c end
+    end
+  end
+  return miss, total
+end
+
+function Comm.Syncing()
+  local miss = Comm.SyncMissing()
+  return miss >= C.CATCHUP_MIN, miss
+end
+
+local helpers = {}   -- guid -> nombre para susurrar (quien me ha mandado resumenes)
+function Comm.StartCatchup(sender, guid)
+  local g = ns.G()
+  if not g then return end
+  helpers[guid] = sender
   local t = now()
-  if lastReq[key] and t - lastReq[key] < 120 then return end
+  local miss = Comm.SyncMissing()
+  local c = catchup
+  if c then
+    if miss < c.miss then c.miss = miss; c.last = t end -- va avanzando
+    if t - c.last < 30 then return end
+    -- 30 s sin avanzar: el que me ayudaba no llega; si van dos por susurro, paso al canal de la guild
+    if not c.guildMode then
+      c.fails = c.fails + 1
+      if c.fails >= 2 then c.guildMode = true end
+    end
+    -- probar con otro ayudante
+    if c.guid == guid then
+      for og, os in pairs(helpers) do if og ~= c.guid then guid, sender = og, os; break end end
+    end
+  else
+    c = { fails = 0 }
+    catchup = c
+  end
+  c.from, c.guid, c.last, c.miss = sender, guid, t, miss
+  local day = ns.Num(g.snap and g.snap.day or 0)
+  if c.guildMode then Comm.Send("K;" .. day .. ";" .. guid .. ";" .. (ns.Me() or ""), "GUILD")
+  else Comm.Send("K;" .. day, "WHISPER", sender) end
+  ns.Debug("Pidiendo la puesta al día a " .. (ns.StripRealm(sender) or "?") .. (c.guildMode and " (por la guild)" or ""))
+end
+
+-- mientras me falten datos, vuelvo a pedir si se para
+function Comm.CatchupTick()
+  local c = catchup
+  if not c or not c.from then return end
+  local syncing = Comm.Syncing()
+  if not syncing then catchup = nil; return end
+  if now() - c.last >= 30 then Comm.StartCatchup(c.from, c.guid) end
+end
+
+local function onCatchupRequest(sender, f, viaGuild)
+  local g = ns.G()
+  if not g then return end
+  if viaGuild and f[3] ~= ns.Me() then return end
+  local t = now()
+  if serving[sender] and t - serving[sender] < 90 then return end
+  serving[sender] = t
+  local theirDay = tonumber(f[2]) or 0
+  -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
+  local minT = max(theirDay, g.snap and g.snap.day or 0)
+  local list = ns.SortedRecords(g, minT)
+  if viaGuild then
+    -- solo lo que le falta (segun su ultimo resumen), de lo mas antiguo a lo mas nuevo
+    local has = Comm.peerSeq[f[4] or ""] or {}
+    for _, r in ipairs(list) do
+      if r.s > (has[r.a] or 0) then Comm.SchedulePushRange(g, r.a, r.s, r.s, minT) end
+    end
+    return
+  end
+  local cur, len = {}, 2
+  for _, r in ipairs(list) do
+    local item = r.id .. "=" .. g.recs[r.id]
+    if len + #item + 1 > 250 and #cur > 0 then
+      Comm.Send("B;" .. table.concat(cur, ","), "WHISPER", sender, true)
+      cur, len = {}, 2
+    end
+    if #item + 2 <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
+  end
+  if #cur > 0 then Comm.Send("B;" .. table.concat(cur, ","), "WHISPER", sender, true) end
+end
+
+local function onBulk(sender, text)
+  for item in string.gmatch(string.sub(text, 3), "[^,]+") do
+    local id, payload = string.match(item, "^([^=]+#%d+)=(.+)$")
+    if id then ns.StoreRecord(id, payload, true) end
+  end
+end
+
+function Comm.RequestSnapshot(sender, day)
+  -- a una sola persona a la vez: si en 90 s no ha llegado, se pide a otra
+  local key = "dia:" .. day
+  local t = now()
+  if lastReq[key] and t - lastReq[key] < 90 then return end
   lastReq[key] = t
   Comm.Send("Q;" .. ns.Num(day), "WHISPER", sender)
 end
 
+local onQuery
 local function snapPayload(snap)
   return ns.Serialize({ day = snap.day, count = snap.count, seqAt = snap.seqAt, state = snap.state })
 end
 
-local function onQuery(sender, f)
+function Comm.SendSnapshot(sender)
+  onQuery(sender, { "Q", ns.Num(ns.G().snap.day) })
+end
+
+function onQuery(sender, f)
   local g = ns.G()
   if not g or not g.snap then return end
   local day = tonumber(f[2])
@@ -389,6 +524,10 @@ function Comm.OnMessage(text, channel, sender)
     onQuery(sender, ns.Split(text, ";"))
   elseif kind == "P" then
     onSnapPart(sender, ns.Split(text, ";", 6))
+  elseif kind == "K" then
+    onCatchupRequest(sender, ns.Split(text, ";"), channel == "GUILD")
+  elseif kind == "B" and channel == "WHISPER" then
+    onBulk(sender, text)
   end
 end
 

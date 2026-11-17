@@ -98,6 +98,9 @@ local function makeEnv(cl)
       assert(not string.find(text, "\0", 1, true), "byte nulo")
       if #text > world.maxLen then world.maxLen = #text end
       world.msgCount = world.msgCount + 1
+      world.kinds = world.kinds or {}
+      local kk = string.sub(text, 1, 1) .. "/" .. string.sub(chan, 1, 1)
+      world.kinds[kk] = (world.kinds[kk] or 0) + 1
       cl.sent = (cl.sent or 0) + 1
       table.insert(world.bus, { from = cl, prefix = prefix, text = text, chan = chan, target = target })
       return 0
@@ -178,7 +181,7 @@ local function deliver()
       if cl.online then
         local to = false
         if m.chan == "GUILD" then to = true
-        elseif m.chan == "WHISPER" then to = (m.target == cl.full) end
+        elseif m.chan == "WHISPER" then to = (m.target == cl.full) and not cl.noWhisper end
         if to then H.Fire(cl, "CHAT_MSG_ADDON", m.prefix, m.text, m.chan, m.from.full) end
       end
     end

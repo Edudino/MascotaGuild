@@ -1445,6 +1445,38 @@ do
   local okC, errC = pcall(function() H.Slash(eva, "regalo"); H.Slash(eva, "uva"); H.Slash(eva, "cumpleguild 15/3") end)
   check(okC, "comandos de eventos sin errores " .. tostring(errC or ""))
 end
+
+print("== 52. Alguien nuevo entra en la guild ==")
+do
+  local players = { beto, caro, eva }
+  for _, cl in ipairs(players) do if not cl.online then H.Login(cl); H.Settle(10) end end
+  for i = 1, 400 do
+    local cl = players[(i % 3) + 1]
+    quests(cl, 1); cl.ns.Flush()
+    H.Settle(1, 1)
+  end
+  H.Settle(60)
+  local nuevo = H.Client("Nora Vega", 3)
+  H.Login(nuevo)
+  local msgs0 = H.world.msgCount
+  H.world.kinds = {}
+  local sawSync, t = false, 0
+  while t < 600 do
+    H.Settle(10, 0.5); t = t + 10
+    if nuevo.ns.Comm.Syncing() then
+      sawSync = true
+      local okS = pcall(function() nuevo.ns.UI.OpenTab("inicio"); nuevo.ns.UI.Refresh() end)
+      local shows = false
+      for _, r in ipairs(nuevo.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "RECIBIENDO", 1, true) then shows = true end end
+      if not (okS and shows) then sawSync = "sin aviso" end
+    end
+    if allEqual(H.Hashes({ eva, nuevo })) then break end
+  end
+  check(allEqual(H.Hashes({ eva, nuevo })), "la persona nueva ve la misma mascota que la guild (en " .. t .. " s)")
+  check(t <= 240, "y tarda poco (" .. t .. " s)")
+  check(sawSync == true, "mientras tanto ve «Recibiendo los datos de la guild» en vez de un huevo")
+  check(H.world.msgCount - msgs0 < 1500, "sin inundar el canal de la guild (" .. (H.world.msgCount - msgs0) .. " mensajes)")
+end
 end
 newFeatures()
 

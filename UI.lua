@@ -480,10 +480,18 @@ local function refreshPet()
   if not pet then return end
   local S = ns.S
   refreshMini(S)
-  if not S then
+  local syncing, miss = ns.Comm.Syncing()
+  if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
+    pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     pet.name:SetText("Mascota de Guild")
-    pet.sub:SetText(IsInGuild() and "Esperando a la guild..." or "No estás en una guild")
+    if syncing then
+      local _, total = ns.Comm.SyncMissing()
+      local pc = (total > 0) and floor((total - miss) / total * 100) or 0
+      pet.sub:SetText("Recibiendo los datos de la guild... " .. pc .. "%")
+    else
+      pet.sub:SetText(IsInGuild() and "Esperando a la guild..." or "No estás en una guild")
+    end
     pet.pillText:SetText("-")
     for _, b in ipairs({ pet.barH, pet.barF, pet.barA }) do b:SetValue(0); b.val:SetText("") end
     pet.xpbar:SetValue(0); pet.xptext:SetText("")
@@ -1077,6 +1085,14 @@ local function eventSection(S, out, inp)
 end
 
 local function tabEstado(S, out, inp)
+  local syncing, miss = ns.Comm.Syncing()
+  if syncing then
+    local _, total = ns.Comm.SyncMissing()
+    header(out, "Recibiendo los datos de la guild")
+    add(out, "Te faltan " .. c("accent", miss) .. " de " .. total .. " registros. Mientras tanto, lo que ves de la mascota puede no estar al día.")
+    add(out, c("muted", "Suele tardar unos minutos. No hace falta hacer nada."))
+    gap(out)
+  end
   local st = displayStatus(S)
   intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
   header(out, "Resumen")

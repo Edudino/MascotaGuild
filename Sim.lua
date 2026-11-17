@@ -85,6 +85,9 @@ function Sim.Parse(id, payload)
   elseif k == "U" then
     r.week = tonumber(f[3])
     if not r.week then return nil end
+  elseif k == "WD" then
+    r.day, r.att = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1)
+    if r.att < 0 or r.att > ns.WOWDLE_TRIES then return nil end
   elseif k == "CR" then
     r.bet = floor(tonumber(f[3]) or 0)
     if r.bet < 1 or r.bet > C.MAX_BET then return nil end
@@ -528,6 +531,14 @@ local function checkSeason(S, T)
         (S.prize and (" Premio: " .. S.prize .. ".") or ""))
     end
   end
+end
+
+-- dia del Wowdle (hora de Espana en invierno) y su palabra
+function Sim.WordleDay(T) return floor((T + 3600) / C.DAY) end
+function ns.WordleNumber(day) return day - ns.WOWDLE_EPOCH + 1 end
+function Sim.WordleWord(day)
+  local list = ns.WOWDLE_WORDS
+  return list[((day - ns.WOWDLE_EPOCH) % #list) + 1]
 end
 
 -- crash: multiplicador en centesimas tras n segundos (enteros: igual en todos los clientes)
@@ -990,6 +1001,27 @@ function Sim.Apply(S, r)
         x.bets[r.a] = { o = r.outcome, amt = r.bet, mult = odds[r.outcome], t = T }
       end
     end
+  elseif k == "WD" then
+    -- resultado del Wowdle del dia (uno por jugador y dia)
+    if r.day == Sim.WordleDay(T) then
+      local d = S.wdl[r.day]
+      if not d then
+        d = {}
+        S.wdl[r.day] = d
+        for k2 in pairs(S.wdl) do if k2 < r.day - 7 then S.wdl[k2] = nil end end
+      end
+      if d[r.a] == nil then
+        d[r.a] = r.att
+        local n = ns.WordleNumber(r.day)
+        if r.att > 0 then
+          local win = ns.WOWDLE_CHIPS * (7 - r.att)
+          credit(S, r.a, win)
+          feed(S, T, whoS(r.a) .. " resuelve el Wowdle #" .. n .. " en " .. r.att .. "/" .. ns.WOWDLE_TRIES .. " (+" .. win .. " fichas).", r.a)
+        else
+          feed(S, T, whoS(r.a) .. " no ha sacado el Wowdle #" .. n .. ".", r.a)
+        end
+      end
+    end
   elseif k == "CR" then
     local busy = false
     for _, g in pairs(S.crashes) do if g.a == r.a then busy = true end end
@@ -1090,6 +1122,7 @@ function Sim.Upgrade(S)
   S.nickT = S.nickT or {}
   S.crashes = S.crashes or {}
   S.crashLog = S.crashLog or {}
+  S.wdl = S.wdl or {}
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end

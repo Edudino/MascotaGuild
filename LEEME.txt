@@ -1,4 +1,4 @@
-MASCOTA DE GUILD 1.8.2  ·  addon para World of Warcraft: Forever (interfaz 16001)
+MASCOTA DE GUILD 1.9.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
 ==========================================================================
 
 INSTALACIÓN
@@ -67,6 +67,13 @@ CASINO (sección Casino) · fichas virtuales, no oro
 - El addon no puede dar oro ni objetos: el premio lo entrega un oficial a mano
   (correo o comercio) y luego lo marca con /mascota entregado o con el botón
   "Entregado" en la pestaña Casino.
+
+WOWDLE (sección Casino)
+- Una palabra de WoW al día (de 4 a 8 letras), la misma para toda la guild.
+  6 intentos: verde = letra en su sitio, amarilla = está en otro sitio.
+- Fichas: 30 a la primera, 25 a la segunda... 5 a la sexta. Una partida al
+  día por cuenta. Ranking del día y de la semana.
+- Hay palabras para más de un año sin repetir.
 
 COMANDOS
 /mascota                 abre la ventana (Estado, Ranking, Votaciones,

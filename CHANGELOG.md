@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.9.0
+- New: Wowdle, a daily WoW word (4-8 letters) for the whole guild, with colored grid, on-screen keyboard, chips (30 to 5) and daily/weekly ranking. 479 words: over a year without repeats.
+- Nuevo: Wowdle, una palabra de WoW al día para toda la guild, con teclado en pantalla, fichas y ranking.
+
 ## 1.8.2 (bug fixes)
 - Crash games were never re-sent to players who missed them and were deleted when old data was compacted. Fixed.
 - Sync no longer gets stuck when a player missed records older than the compacted data.

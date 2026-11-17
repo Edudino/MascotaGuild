@@ -12,6 +12,7 @@ local HELP = {
   "|cffffcc00/mascota si|r / |cffffcc00no|r - vota la aventura propuesta",
   "|cffffcc00/mascota dados <apuesta> alto|bajo|siete|r · |cffffcc00/mascota tragaperras <apuesta>|r",
   "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
+  "|cffffcc00/mascota wowdle <palabra>|r - juega al Wowdle del día (o ábrelo sin palabra)",
   "|cffffcc00/mascota fichas|r - tus fichas",
   "|cffffcc00/mascota apodo <nombre>|r - tu nombre visible (una vez al día)",
   "|cffffcc00/mascota apostar bien|herida|muerta <fichas>|r - apuesta a cómo vuelve de la aventura",
@@ -102,6 +103,20 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local map = { bien = "bien", herida = "herida", muerta = "muerta", muere = "muerta", ["novuelve"] = "muerta" }
     local ok, err = ns.BetAdventure(map[outcome or ""] or outcome, bet)
     if ok then ns.Print("Apuesta hecha.") else ns.Print(err) end
+  elseif cmd == "wowdle" then
+    if rest == "" then ns.UI.OpenTab("wowdle") return end
+    local ok, res = ns.WordleGuess(rest)
+    if not ok then ns.Print(res) return end
+    local w, word = ns.WordleState()
+    local g = w.guesses[#w.guesses]
+    local cols = ns.WordleColors(g, word)
+    local out = {}
+    for i = 1, #g do
+      local hex = (cols[i] == "g") and "ff40c050" or (cols[i] == "y") and "ffe0b030" or "ff808080"
+      out[i] = "|c" .. hex .. string.sub(g, i, i) .. "|r"
+    end
+    ns.Print("Wowdle " .. #w.guesses .. "/" .. ns.WOWDLE_TRIES .. ":  " .. table.concat(out, " ") ..
+      (w.done and (w.won and "   ¡Acertado!" or ("   Era " .. word)) or ""))
   elseif cmd == "crash" then
     local bet = tonumber(string.match(rest or "", "^(%d+)"))
     local ok, err

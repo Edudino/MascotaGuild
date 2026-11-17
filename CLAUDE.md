@@ -8,3 +8,4 @@
 - Solo caracteres Latin-1 en los textos: la fuente de WoW no tiene →, ←, —, ✓ ni emojis.
 - Todo lo que afecte al estado de la mascota tiene que ser determinista (sin pairs() sin ordenar, sin math.random) y usar ns.Rand / ns.Hash.
 - Identidad = GUID del personaje (ns.Me()). Los nombres de Forever llevan espacio ("Nombre Apellido"): nunca identificar por nombre. Los nombres se publican con el registro I y se muestran con ns.Short(guid).
+- Wowdle: la lista ns.WOWDLE_WORDS es SOLO para añadir al final (no reordenar ni borrar), o cambiarían las palabras de días pasados y futuros.

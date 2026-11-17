@@ -435,6 +435,75 @@ function ns.ChipRank(a)
   return pos, n
 end
 
+-- Wowdle (la partida en curso se guarda en los datos de la cuenta: una al dia por cuenta)
+local ACCENTS = { ["á"] = "A", ["é"] = "E", ["í"] = "I", ["ó"] = "O", ["ú"] = "U", ["ü"] = "U", ["ñ"] = "N",
+  ["Á"] = "A", ["É"] = "E", ["Í"] = "I", ["Ó"] = "O", ["Ú"] = "U", ["Ü"] = "U", ["Ñ"] = "N" }
+function ns.WordleNorm(raw)
+  local s = tostring(raw or "")
+  for k, v in pairs(ACCENTS) do s = string.gsub(s, k, v) end
+  s = string.upper(s)
+  s = string.gsub(s, "[^A-Z]", "")
+  return s
+end
+
+function ns.WordleState()
+  if not ns.db then return nil end
+  local day = ns.Sim.WordleDay(GetServerTime())
+  local w = ns.db.wordle
+  if not w or w.day ~= day then
+    w = { day = day, guesses = {} }
+    ns.db.wordle = w
+  end
+  return w, ns.Sim.WordleWord(day)
+end
+
+-- colores de un intento: "g" verde (bien colocada), "y" amarilla (esta en otro sitio), "x" gris
+function ns.WordleColors(guess, word)
+  local res, left = {}, {}
+  for i = 1, #word do
+    local a, b = string.sub(guess, i, i), string.sub(word, i, i)
+    if a == b then res[i] = "g" else left[b] = (left[b] or 0) + 1 end
+  end
+  for i = 1, #word do
+    if not res[i] then
+      local a = string.sub(guess, i, i)
+      if (left[a] or 0) > 0 then res[i] = "y"; left[a] = left[a] - 1 else res[i] = "x" end
+    end
+  end
+  return res
+end
+
+-- estado de cada letra para el teclado (verde gana a amarilla, amarilla a gris)
+function ns.WordleKeys()
+  local w, word = ns.WordleState()
+  local keys = {}
+  if not w then return keys end
+  local rank = { x = 1, y = 2, g = 3 }
+  for _, g in ipairs(w.guesses) do
+    local cols = ns.WordleColors(g, word)
+    for i = 1, #g do
+      local l = string.sub(g, i, i)
+      if not keys[l] or rank[cols[i]] > rank[keys[l]] then keys[l] = cols[i] end
+    end
+  end
+  return keys
+end
+
+function ns.WordleGuess(raw)
+  local w, word = ns.WordleState()
+  if not w then return false, "aún cargando" end
+  if w.done then return false, "ya has jugado el Wowdle de hoy: vuelve mañana" end
+  local g = ns.WordleNorm(raw)
+  if #g ~= #word then return false, "la palabra de hoy tiene " .. #word .. " letras" end
+  w.guesses[#w.guesses + 1] = g
+  local solved = (g == word)
+  if solved or #w.guesses >= ns.WOWDLE_TRIES then
+    w.done, w.won = true, solved
+    ns.AddOwn("WD;" .. ns.Num(GetServerTime()) .. ";" .. w.day .. ";" .. (solved and #w.guesses or 0))
+  end
+  return true, solved
+end
+
 -- crash
 function ns.MyCrash()
   local S, me = ns.S, ns.MyKey()

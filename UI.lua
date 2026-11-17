@@ -536,6 +536,7 @@ local TABS = {
   { key = "historia", label = "Historia" },
   { section = "CASINO" },
   { key = "jugar", label = "Jugar" },
+  { key = "wowdle", label = "Wowdle" },
   { key = "fichas", label = "Fichas y premio" },
   { section = "TÚ" },
   { key = "perfil", label = "Mi perfil" },
@@ -671,6 +672,7 @@ local function makeInput(i)
   end
   btn.fn = submit
   box:SetScript("OnEnterPressed", submit)
+  box:SetScript("OnTextChanged", function(self) if self.onChange then self.onChange(self:GetText() or "") end end)
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
   box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end)
@@ -1796,6 +1798,183 @@ local function tabAlbum(S, out)
   end
 end
 
+-------------------------------------------------------------------------
+-- Wowdle: cuadricula de letras y teclado en pantalla
+-------------------------------------------------------------------------
+UI.WORDLE_H = 342
+local wpanel
+local wTyped = ""
+local WCOL = { g = { 0.25, 0.62, 0.32 }, y = { 0.80, 0.66, 0.18 }, x = { 0.22, 0.23, 0.27 } }
+local KB = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" }
+
+local function wordleInput() return inputs[1] and inputs[1].box end
+
+local function paintWordle()
+  if not wpanel then return end
+  local w, word = ns.WordleState()
+  if not w then return end
+  local L = #word
+  local size, gap = 36, 4
+  local x0 = -((L * (size + gap)) - gap) / 2
+  for r = 1, ns.WOWDLE_TRIES do
+    local g = w.guesses[r]
+    local cols = g and ns.WordleColors(g, word)
+    local typing = (not g) and (r == #w.guesses + 1) and not w.done
+    for i = 1, 8 do
+      local t = wpanel.tiles[r][i]
+      if i > L then t:Hide() else
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", wpanel, "TOP", x0 + (i - 1) * (size + gap), -8 - (r - 1) * (size + gap))
+        local letter = g and string.sub(g, i, i) or (typing and string.sub(wTyped, i, i)) or ""
+        t.txt:SetText(letter)
+        if cols then
+          local c = WCOL[cols[i]]
+          t:SetBackdropColor(c[1], c[2], c[3], 1); t:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+        else
+          t:SetBackdropColor(T.bg[1], T.bg[2], T.bg[3], 1)
+          if letter ~= "" then t:SetBackdropBorderColor(T.muted[1], T.muted[2], T.muted[3], 1)
+          else t:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
+        end
+        t:Show()
+      end
+    end
+  end
+  local keys = ns.WordleKeys()
+  for l, b in pairs(wpanel.keys) do
+    local st = keys[l]
+    local c = st and WCOL[st] or { 0.30, 0.31, 0.36 }
+    b:SetBackdropColor(c[1], c[2], c[3], 1)
+    b.kind = { bg = { c[1], c[2], c[3], 1 }, hover = { c[1] + 0.1, c[2] + 0.1, c[3] + 0.1, 1 }, text = { 1, 1, 1 } }
+  end
+end
+UI.PaintWordle = paintWordle
+
+local function typeKey(k)
+  local box = wordleInput()
+  local w, word = ns.WordleState()
+  if not box or not w or w.done then return end
+  local cur = ns.WordleNorm(box:GetText() or "")
+  if k == "DEL" then cur = string.sub(cur, 1, #cur - 1)
+  elseif k == "OK" then
+    if box.fn then box.fn(cur) end
+    return
+  elseif #cur < #word then cur = cur .. k end
+  box:SetText(cur)
+end
+
+local function createWordle()
+  wpanel = CreateFrame("Frame", nil, win.content)
+  wpanel:SetHeight(UI.WORDLE_H)
+  wpanel.tiles = {}
+  for r = 1, ns.WOWDLE_TRIES do
+    wpanel.tiles[r] = {}
+    for i = 1, 8 do
+      local t = CreateFrame("Frame", nil, wpanel, "BackdropTemplate")
+      t:SetSize(36, 36)
+      flat(t, T.bg, T.border)
+      t.txt = font(t, "GameFontNormalLarge", T.text)
+      t.txt:SetPoint("CENTER", t, "CENTER", 0, 0)
+      t.txt:SetJustifyH("CENTER")
+      wpanel.tiles[r][i] = t
+    end
+  end
+  wpanel.keys = {}
+  local ky = -8 - ns.WOWDLE_TRIES * 40 - 6
+  for row, letters in ipairs(KB) do
+    local n = #letters + ((row == 3) and 2 or 0)
+    local width = n * 31 + ((row == 3) and 40 or 0)
+    local x = -width / 2
+    if row == 3 then
+      local del = button(wpanel, 50, 24, "BORRAR", "ghost", function() typeKey("DEL") end)
+      del:SetPoint("TOPLEFT", wpanel, "TOP", x, ky - (row - 1) * 27)
+      x = x + 54
+    end
+    for i = 1, #letters do
+      local l = string.sub(letters, i, i)
+      local b = button(wpanel, 28, 24, l, "ghost", function() typeKey(l) end)
+      b:SetPoint("TOPLEFT", wpanel, "TOP", x, ky - (row - 1) * 27)
+      wpanel.keys[l] = b
+      x = x + 31
+    end
+    if row == 3 then
+      local ok = button(wpanel, 60, 24, "ENVIAR", "primary", function() typeKey("OK") end)
+      ok:SetPoint("TOPLEFT", wpanel, "TOP", x + 4, ky - (row - 1) * 27)
+    end
+  end
+end
+
+function UI.ShowWordle(top)
+  if not wpanel then createWordle() end
+  wpanel:ClearAllPoints()
+  wpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  wpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  paintWordle()
+  wpanel:Show()
+end
+
+function UI.HideWordle()
+  if wpanel then wpanel:Hide() end
+end
+
+local function tabWowdle(S, out, inp)
+  local w, word = ns.WordleState()
+  if not w then return end
+  local num = ns.WordleNumber(w.day)
+  if not w.done then
+    inp[#inp + 1] = { label = "Wowdle #" .. num .. ": una palabra de WoW de " .. #word .. " letras. Escríbela o usa el teclado (6 intentos).",
+      btn = "Probar", maxLetters = #word,
+      onChange = function(txt) wTyped = ns.WordleNorm(txt); paintWordle() end,
+      fn = function(txt)
+        local ok, res = ns.WordleGuess(txt)
+        if not ok then ns.Print(res); return end
+        wTyped = ""
+        local w2 = ns.WordleState()
+        if w2.done then
+          if w2.won then
+            ns.Print("¡Wowdle #" .. num .. " resuelto en " .. #w2.guesses .. "/" .. ns.WOWDLE_TRIES .. "! +" .. ns.WOWDLE_CHIPS * (7 - #w2.guesses) .. " fichas.")
+            pcall(PlaySound, 888); UI.Bounce()
+          else
+            ns.Print("Wowdle #" .. num .. ": no lo has sacado. Era " .. word .. ".")
+          end
+        end
+        UI.RefreshWindow()
+      end }
+  end
+  header(out, "Wowdle #" .. num)
+  if w.done then
+    if w.won then add(out, c("green", "¡Resuelto en " .. #w.guesses .. "/" .. ns.WOWDLE_TRIES .. "!") .. "   La palabra era " .. c("white", word) .. c("muted", ".   Mañana, otra."))
+    else add(out, c("red", "Hoy no ha habido suerte.") .. "   La palabra era " .. c("white", word) .. c("muted", ".   Mañana, otra.")) end
+  else
+    add(out, c("green", "Verde") .. ": letra en su sitio  ·  " .. c("ffccaa2e", "Amarilla") .. ": está pero en otro sitio  ·  " .. c("muted", "Gris: no está"))
+    add(out, c("muted", "Premio: " .. ns.WOWDLE_CHIPS * 6 .. " fichas a la primera, " .. ns.WOWDLE_CHIPS .. " a la sexta. Una partida al día por cuenta."))
+  end
+  gap(out); header(out, "Hoy en la guild")
+  local today = S.wdl[w.day] or {}
+  local list = {}
+  for a, att in pairs(today) do list[#list + 1] = { a = a, att = att } end
+  table.sort(list, function(x, y)
+    local ax, ay = (x.att == 0) and 99 or x.att, (y.att == 0) and 99 or y.att
+    if ax ~= ay then return ax < ay end
+    return x.a < y.a
+  end)
+  if #list == 0 then add(out, c("muted", "Nadie lo ha jugado todavía. ¡Sé el primero!")) end
+  for _, e in ipairs(list) do
+    add(out, ns.Short(e.a) .. "   " .. ((e.att > 0) and c("green", e.att .. "/" .. ns.WOWDLE_TRIES) or c("red", "X/" .. ns.WOWDLE_TRIES)))
+  end
+  gap(out); header(out, "Ranking de la semana (puntos: 7 - intentos)")
+  local pts = {}
+  for day, d in pairs(S.wdl) do
+    if day > w.day - 7 then
+      for a, att in pairs(d) do pts[a] = (pts[a] or 0) + ((att > 0) and (7 - att) or 0) end
+    end
+  end
+  local rk = {}
+  for a, p in pairs(pts) do rk[#rk + 1] = { a = a, p = p } end
+  table.sort(rk, function(x, y) if x.p ~= y.p then return x.p > y.p end return x.a < y.a end)
+  if #rk == 0 then add(out, c("muted", "Sin partidas esta semana.")) end
+  for i = 1, min(10, #rk) do add(out, i .. ".  " .. ns.Short(rk[i].a) .. "   " .. c("accent", rk[i].p .. " puntos")) end
+end
+
 local function tabHistoria(S, out)
   intro(out, "Las mascotas que se fueron y los momentos de la guild.")
   tabCementerio(S, out)
@@ -1842,6 +2021,7 @@ function UI.RefreshWindow()
     elseif currentTab == "ranking" then tabRanking(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
+    elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
     elseif currentTab == "fichas" then tabFichas(S, out, inp)
     elseif currentTab == "perfil" then tabPerfil(S, out, inp)
     elseif currentTab == "ayuda" then tabAyuda(S, out) end
@@ -1849,7 +2029,8 @@ function UI.RefreshWindow()
   for i = 1, 3 do
     local w, def = inputs[i], inp[i]
     if def then
-      w.label:SetText(def.label); w.btn:SetLabel(def.btn); w.box.fn = def.fn
+      w.label:SetText(def.label); w.btn:SetLabel(def.btn); w.box.fn = def.fn; w.box.onChange = def.onChange
+      if def.maxLetters then w.box:SetMaxLetters(def.maxLetters) else w.box:SetMaxLetters(80) end
       if def.kind == "picker" then
         if w.def ~= nil and w.def.kind ~= "picker" then w.value = nil end
         w.box:Hide(); w.dd:Show()
@@ -1862,6 +2043,7 @@ function UI.RefreshWindow()
       w.holder:Show()
     else
       w.def, w.value = nil, nil
+      w.box.onChange = nil
       w.holder:Hide()
     end
   end
@@ -1871,6 +2053,12 @@ function UI.RefreshWindow()
     top = top - UI.STAGE_H - 10
   else
     UI.HideStage()
+  end
+  if currentTab == "wowdle" and S then
+    UI.ShowWordle(top)
+    top = top - UI.WORDLE_H - 10
+  else
+    UI.HideWordle()
   end
   win.scroll:ClearAllPoints()
   win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)

@@ -731,6 +731,41 @@ local lostQuests = S(beto).cnt.q
 quests(caro, 2); caro.ns.Flush(); H.Settle(10)
 check(S(beto).cnt.q == lostQuests + 2, "lo que hace después llega a los demás")
 
+print("== 34. Wowdle ==")
+local word = beto.ns.Sim.WordleWord(beto.ns.Sim.WordleDay(H.world.server))
+print("     palabra de hoy: " .. word .. " (Wowdle #" .. beto.ns.WordleNumber(beto.ns.Sim.WordleDay(H.world.server)) .. ")")
+local okBad = beto.ns.WordleGuess("AB")
+check(not okBad, "rechaza palabras con otro número de letras")
+local wrong = string.rep("Z", #word)
+if wrong == word then wrong = string.rep("Q", #word) end
+local c0 = beto.ns.Chips()
+beto.ns.WordleGuess(wrong)
+local okW, solved = beto.ns.WordleGuess(string.lower(word))
+H.Settle(10)
+check(okW and solved, "acierta a la segunda (las minúsculas cuentan igual)")
+check(beto.ns.Chips() >= c0 + 25 and beto.ns.Chips() <= c0 + 45, "gana 25 fichas por acertar en 2 (" .. c0 .. " -> " .. beto.ns.Chips() .. ")")
+local okAgain = beto.ns.WordleGuess(word)
+check(not okAgain, "solo una partida al día")
+check(S(caro).wdl[beto.ns.Sim.WordleDay(H.world.server)][K(beto)] == 2, "la guild ve que Beto lo sacó en 2")
+-- colores con letras repetidas
+local cols = beto.ns.WordleColors("LLAMA", "LEALT")
+check(table.concat(cols) == "gygxx", "colores correctos con letras repetidas (LLAMA vs LEALT): " .. table.concat(cols))
+-- la palabra no se repite en mucho tiempo
+local seenW, rep = {}, nil
+local d0 = beto.ns.Sim.WordleDay(H.world.server)
+for d = d0, d0 + #beto.ns.WOWDLE_WORDS - 1 do
+  local wd = beto.ns.Sim.WordleWord(d)
+  if seenW[wd] then rep = d end
+  seenW[wd] = true
+end
+check(not rep, #beto.ns.WOWDLE_WORDS .. " días seguidos sin repetir palabra")
+H.Wait(26 * 3600, 3600)
+local okNext = beto.ns.WordleGuess(string.rep("Z", #beto.ns.Sim.WordleWord(beto.ns.Sim.WordleDay(H.world.server))))
+check(okNext, "al día siguiente hay palabra nueva")
+local okUIw, errUIw = pcall(function() beto.ns.UI.OpenTab("wowdle"); H.Slash(beto, "wowdle"); H.Slash(caro, "wowdle " .. string.rep("A", 5)) end)
+check(okUIw, "pestaña y comando del Wowdle sin errores " .. tostring(errUIw or ""))
+check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden")
+
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

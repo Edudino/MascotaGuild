@@ -121,6 +121,21 @@ function Sim.Parse(id, payload)
   elseif k == "TJ" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
+  elseif k == "EV" then
+    r.ev = f[3]
+    if r.ev == "carta" then
+      r.target = ns.Unesc(f[4] or "")
+      r.text = ns.SanitizeText(ns.Unesc(f[5] or ""), 80)
+      if r.target == "" or r.text == "" then return nil end
+    elseif r.ev == "uvas" then
+      r.n = floor(tonumber(f[4]) or -1)
+      if r.n < 0 or r.n > 12 then return nil end
+    elseif r.ev ~= "advent" and r.ev ~= "trato" and r.ev ~= "hoguera" then
+      return nil
+    end
+  elseif k == "GB" then
+    r.m, r.d = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
+    if r.m < 1 or r.m > 12 or r.d < 1 or r.d > 31 then return nil end
   else
     return nil
   end
@@ -281,6 +296,81 @@ local function pickPersona(S)
 end
 Sim.PickPersona = pickPersona
 local function isP(S, k) return S.persona == k end
+
+---------------------------------------------------------------------------
+-- Eventos del calendario
+---------------------------------------------------------------------------
+-- prioridad para el disfraz cuando coinciden (el mas corto gana)
+local EV_PRIO = { "inocentes", "nochevieja", "reyes", "cumple", "aniversario", "carnaval", "amor", "solsticio", "cerveza", "halloween", "invierno" }
+
+local function inRange(m, d, from, to)
+  local v, a, b = m * 100 + d, from[1] * 100 + from[2], to[1] * 100 + to[2]
+  if a <= b then return v >= a and v <= b end
+  return v >= a or v <= b
+end
+
+function Sim.EventsAt(S, T)
+  local y, m, d = ns.MadridDate(T)
+  local list = {}
+  for _, key in ipairs(EV_PRIO) do
+    local ev = ns.EVENTS[key]
+    local on = false
+    if ev.carnaval then
+      local day = floor((T + ns.MadridOffset(T)) / C.DAY)
+      local e = ns.EasterDay(y)
+      on = day >= e - 52 and day <= e - 46 -- de jueves lardero a miercoles de ceniza
+    elseif ev.guild then
+      local g = S and S.gbday
+      on = g and g.m == m and g.d == d or false
+    else
+      on = inRange(m, d, ev.from, ev.to)
+    end
+    if on then list[#list + 1] = key end
+  end
+  return list
+end
+
+function Sim.EventActive(S, T, key)
+  for _, k in ipairs(Sim.EventsAt(S, T)) do if k == key then return true end end
+  return false
+end
+
+-- lo que lleva puesta durante el evento principal (el de mas prioridad)
+function Sim.Costume(S, T)
+  local key = Sim.EventsAt(S, T)[1]
+  if not key then return nil end
+  local ev = ns.EVENTS[key]
+  local name = ns.COSMETICS[ev.costume].name
+  if ev.disguises then
+    local day = floor((T + ns.MadridOffset(T)) / C.DAY)
+    name = "disfrazada " .. ev.disguises[ns.Hash("carnaval" .. day) % #ev.disguises + 1]
+  end
+  return key, name
+end
+
+local function evJoin(S, P, T)
+  if not P then return end
+  for _, key in ipairs(Sim.EventsAt(S, T)) do
+    local ev = ns.EVENTS[key]
+    award(S, P, "ev_" .. key, T)
+    if not S.evUnlocked[ev.costume] then
+      S.evUnlocked[ev.costume] = true
+      S.unlocked[ev.costume] = true
+      album(S, T, "cosmetic", "Desbloqueado para siempre: " .. ns.COSMETICS[ev.costume].name .. " (" .. ev.name .. ").")
+    end
+  end
+end
+
+local function yrStat(S, T)
+  local y = ns.MadridDate(T)
+  local yr = S.yr
+  if not yr or yr.y ~= y then
+    if yr and yr.y < y then S.yrLast = yr end
+    yr = { y = y, d = {}, xp = {} }
+    S.yr = yr
+  end
+  return yr
+end
 
 local function checkCosmetics(S, T)
   for _, key in ipairs(ns.COSMETIC_ORDER) do
@@ -470,6 +560,7 @@ function Sim.NewGen(S, T)
   S.bdays, S.bdayUntil = 0, nil
   S.unlocked = {}
   if S.heir then S.unlocked[S.heir] = true end
+  for _, k in ipairs(sortedKeys(S.evUnlocked or {})) do S.unlocked[k] = true end
   local e = { start = T, props = {}, pcount = {}, votes = {}, vcount = {}, vetoed = {} }
   for k, v in pairs(S.bankVetoed) do e.vetoed[k] = v end
   for _, p in ipairs(S.bank) do addProposal(S, e, p, T) end
@@ -557,6 +648,7 @@ local function playGame(S, r)
       res.d = { d1, d2 }
       if (r.choice == "alto" and sum >= 8) or (r.choice == "bajo" and sum <= 6) or (r.choice == "siete" and sum == 7) then
         mult = ns.DICE[r.choice].mult
+        if Sim.EventActive(S, r.t, "cerveza") then mult = mult * 1.1; res.hip = true end
       end
     else
       local a1, a2, a3 = roll("slot" .. r.seed, 6, 1), roll("slot" .. r.seed, 6, 2), roll("slot" .. r.seed, 6, 3)
@@ -567,6 +659,7 @@ local function playGame(S, r)
         mult = ((r.t >= ns.SLOT_V2_T) and ns.SLOT_TRIPLE or ns.SLOT_TRIPLE_OLD)[a1]
         if mult >= 10 then award(S, r.a, "jackpot", r.t) end
         if a1 == 4 and S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 5)) end -- tres calaveras: se asusta
+        if a1 == 4 and Sim.EventActive(S, r.t, "inocentes") then mult = 5; res.inocente = true end
       elseif a1 == a2 or a2 == a3 or a1 == a3 then
         mult = (r.t >= ns.SLOT_V2_T) and ns.SLOT_PAIR or 1
       end
@@ -1288,6 +1381,7 @@ local EV = {
   capricho = "Me cumplisteis un capricho. Así me gusta.",
   persona = "Hoy he descubierto quién soy de verdad. Ya os iréis enterando.",
   nocasino = "Nadie ha jugado al casino en todo el día. Estoy de luto.",
+  chamuscada = "Salté la hoguera y me chamusqué. Huelo a pollo asado y no me hace gracia.",
 }
 local CLOSE = { "Mañana quiero pescado.", "Mañana, más mimos, por favor.", "Mañana os quiero ver a todos. A TODOS.", "Buenas noches, guild.",
   "Mañana prometo no morder a nadie. Casi seguro.", "Fin. Ahora, a dormir encima del cofre del banco." }
@@ -1309,6 +1403,12 @@ local function writeDiary(S, day, T)
     else mood = "contenta" end
     lines[#lines + 1] = pick(day, 1, OPEN[mood])
     if S.persona then lines[#lines + 1] = pick(day, 7, ns.PERSONAS[S.persona].diary) end
+    local ek = Sim.EventsAt(S, Sim.DayStart(day) + 12 * C.HOUR)[1]
+    if ek then lines[#lines + 1] = pick(day, 9, ns.EVENTS[ek].diary) end
+    for _, lt in ipairs(dl.letters or {}) do
+      lines[#lines + 1] = "Alguien le ha mandado una carta de amor a " .. whoS(lt.to) .. ": «" .. lt.x .. "». Qué bonito. Qué vergüenza."
+      break
+    end
     -- quien la cuido mas
     local best, who = 0, nil
     for _, a in ipairs(sortedKeys(S.today)) do
@@ -1387,7 +1487,95 @@ lastPage = function(S, T, cause, by)
   while #d > 30 do table.remove(d, 1) end
 end
 
-local function newDayLog(S) S.dlog = { q = 0, fi = 0, deaths = {}, ev = {}, exp = {}, achs = {}, boss = {} } end
+local function evLog(S, T, a, kind, text)
+  local l = S.evLog
+  l[#l + 1] = { t = T, a = a, kind = kind, x = text }
+  while #l > 20 do table.remove(l, 1) end
+  feed(S, T, text, a)
+end
+
+function Sim.ApplyEvent(S, r, T)
+  local day = Sim.DayIndex(T)
+  local ed = S.evd
+  if not ed or ed.day ~= day then ed = { day = day, u = {} }; S.evd = ed end
+  local once = r.a .. ":" .. r.ev
+  local who = whoS(r.a)
+  if r.ev == "uvas" then
+    -- campanadas: entre las 00:00 y las 00:01:30 del 1 de enero (hora de Madrid)
+    local y, m, d = ns.MadridDate(T)
+    local start = Sim.DayStart(day)
+    if not (m == 1 and d == 1 and T >= start and T <= start + 90) then return end
+    S.uvas[y] = S.uvas[y] or {}
+    if S.uvas[y][r.a] then return end
+    S.uvas[y][r.a] = r.n
+    evJoin(S, r.a, T)
+    if r.n == 12 then
+      credit(S, r.a, 50)
+      award(S, r.a, "uvas", T)
+      evLog(S, T, r.a, "uvas", "¡" .. who .. " se come las 12 uvas a tiempo! +50 fichas y un año de suerte.")
+    elseif r.n >= 6 then
+      credit(S, r.a, 10)
+      evLog(S, T, r.a, "uvas", who .. " se come " .. r.n .. " uvas de 12. +10 fichas (y un poco de mala suerte).")
+    else
+      evLog(S, T, r.a, "uvas", who .. " solo se come " .. r.n .. " uvas de 12. Este año, cuidado.")
+    end
+    return
+  end
+  if ed.u[once] then return end
+  if r.ev == "advent" then
+    if not Sim.EventActive(S, T, "invierno") then return end
+    ed.u[once] = true
+    evJoin(S, r.a, T)
+    if ns.Rand("advent" .. r.seed, 100) <= 70 then
+      local n = 10 + ns.Rand("adventn" .. r.seed, 41) - 1
+      credit(S, r.a, n)
+      evLog(S, T, r.a, "advent", who .. " abre su regalo de invierno: ¡" .. n .. " fichas!")
+    else
+      S.xp = R3(S.xp + 50)
+      S.contrib[r.a] = R3((S.contrib[r.a] or 0) + 50)
+      evLog(S, T, r.a, "advent", who .. " abre su regalo de invierno: ¡50 XP para " .. pname(S) .. "!")
+    end
+  elseif r.ev == "trato" then
+    if not Sim.EventActive(S, T, "halloween") then return end
+    ed.u[once] = true
+    evJoin(S, r.a, T)
+    if ns.Rand("trato" .. r.seed, 100) <= 70 then
+      local n = 10 + ns.Rand("caramelo" .. r.seed, 31) - 1
+      credit(S, r.a, n)
+      evLog(S, T, r.a, "trato", who .. " pide truco o trato... ¡trato! " .. n .. " fichas en caramelos.")
+    else
+      if S.stage > 0 then S.F = R3(max(0, S.F - 8)) end
+      evLog(S, T, r.a, "trato", who .. " pide truco o trato... ¡TRUCO! " .. pname(S) .. " se lleva un susto de muerte.")
+    end
+  elseif r.ev == "hoguera" then
+    if not Sim.EventActive(S, T, "solsticio") or S.stage == 0 or S.rescue then return end
+    ed.u[once] = true
+    evJoin(S, r.a, T)
+    if ns.Rand("hoguera" .. r.seed, 100) <= 85 then
+      S.xp = R3(S.xp + 40)
+      S.contrib[r.a] = R3((S.contrib[r.a] or 0) + 40)
+      credit(S, r.a, 10)
+      evLog(S, T, r.a, "hoguera", who .. " salta la hoguera con " .. pname(S) .. ". ¡Salto limpio! +40 XP y +10 fichas.")
+    else
+      S.F = R3(max(0, S.F - 15))
+      if S.dlog then S.dlog.ev[#S.dlog.ev + 1] = "chamuscada" end
+      evLog(S, T, r.a, "hoguera", who .. " salta la hoguera con " .. pname(S) .. "... y la chamusca. Huele a pollo asado.")
+    end
+  elseif r.ev == "carta" then
+    if not Sim.EventActive(S, T, "amor") then return end
+    local to = pkey(S, r.target)
+    if to == r.a then return end
+    ed.u[once] = true
+    -- sin evJoin: el aviso del logro delataria a quien manda la carta
+    local l = S.letters
+    l[#l + 1] = { to = to, x = r.text, t = T, id = r.id }
+    while #l > 15 do table.remove(l, 1) end
+    if S.dlog then S.dlog.letters[#S.dlog.letters + 1] = { to = to, x = r.text } end
+    feed(S, T, "Alguien ha mandado una carta de amor anónima a " .. whoS(to) .. ".", to)
+  end
+end
+
+local function newDayLog(S) S.dlog = { q = 0, fi = 0, deaths = {}, ev = {}, exp = {}, achs = {}, boss = {}, letters = {} } end
 
 local function checkTimers(S, T)
   checkAdventure(S, T)
@@ -1435,14 +1623,54 @@ local function checkTimers(S, T)
       S.F = R3(max(0, S.F - 10))
       if S.dlog then S.dlog.ev[#S.dlog.ev + 1] = "nocasino" end
     end
+    -- amor en el aire: se enamora de alguien que la cuido ayer
+    local crushPool = sortedKeys(S.today)
     writeDiary(S, S.day, dayT)
     newDayLog(S)
     S.day = d
+    Sim.EventDay(S, dayT, crushPool)
     S.today, S.pets = {}, {}
     for k in pairs(S.week) do
       if k < d - 6 then S.week[k] = nil end
     end
     computeEquipped(S, T)
+  end
+end
+
+function Sim.EventDay(S, dayT, crushPool)
+  local now = Sim.EventsAt(S, dayT)
+  local before = {}
+  for _, k in ipairs(Sim.EventsAt(S, dayT - 3600)) do before[k] = true end
+  for _, k in ipairs(now) do
+    if not before[k] then
+      local ev = ns.EVENTS[k]
+      album(S, dayT, "event_start", "¡Empieza " .. ev.name .. "! " .. ev.desc)
+    end
+  end
+  S.crush = nil
+  if Sim.EventActive(S, dayT, "amor") and #crushPool > 0 and S.stage > 0 then
+    S.crush = crushPool[ns.Hash("crush" .. dayT) % #crushPool + 1]
+    album(S, dayT, "event", pname(S) .. " se ha enamorado de " .. whoS(S.crush) .. ". *suspira*")
+  end
+  local _, m, dd = ns.MadridDate(dayT)
+  if m == 1 and dd == 6 then
+    yrStat(S, dayT)
+    local yl = S.yrLast
+    if yl then
+      local wd, wn = nil, 0
+      for _, a in ipairs(sortedKeys(yl.d)) do if yl.d[a] > wn then wd, wn = a, yl.d[a] end end
+      local wx, xn = nil, 0
+      for _, a in ipairs(sortedKeys(yl.xp)) do if yl.xp[a] > xn then wx, xn = a, yl.xp[a] end end
+      if wx then
+        credit(S, wx, 100)
+        award(S, wx, "reymago", dayT)
+        album(S, dayT, "event", "¡Los Reyes Magos premian a " .. whoS(wx) .. ", mejor cuidador de " .. yl.y .. " (" .. floor(xn) .. " XP): +100 fichas!")
+      end
+      if wd then
+        award(S, wd, "carbon", dayT)
+        album(S, dayT, "event", "Y a " .. whoS(wd) .. " le dejan CARBÓN: murió " .. wn .. " veces en " .. yl.y .. ".")
+      end
+    end
   end
 end
 
@@ -1505,6 +1733,11 @@ local function mergePlayer(S, old, new)
   end
   for _, t in ipairs({ S.contrib, S.today, S.pets }) do
     if t[old] then t[new] = R3((t[new] or 0) + t[old]); t[old] = nil end
+  end
+  for _, yr in ipairs({ S.yr, S.yrLast }) do
+    for _, t in ipairs({ yr.d, yr.xp }) do
+      if t[old] then t[new] = R3((t[new] or 0) + t[old]); t[old] = nil end
+    end
   end
   for _, day in ipairs(sortedKeys(S.week)) do
     local wk = S.week[day]
@@ -1601,9 +1834,20 @@ function Sim.Apply(S, r)
     local mult = 1
     if carrying(S, r.char, T) then mult = mult * 2 end
     if S.bdayUntil and T < S.bdayUntil then mult = mult * 2 end
+    local evs = Sim.EventsAt(S, T)
+    local fishX = 1
+    for _, ek in ipairs(evs) do
+      if ek == "cumple" then mult = mult * 2 end
+      if ek == "aniversario" then
+        local _, em, ed = ns.MadridDate(T)
+        if em == 11 and ed == 23 then mult = mult * 2 end
+      end
+      if ek == "solsticio" then fishX = 2 end
+    end
     local xp = 0
     for _, key in ipairs(ns.KEYS) do
       local v = counts[key] * ns.XP[key]
+      if key == "fi" then v = v * fishX end
       if key == "q" and isP(S, "glotona") then v = v * 1.1 end
       if key == "fi" and isP(S, "pescadora") then v = v * 1.25 end
       xp = xp + v
@@ -1612,6 +1856,11 @@ function Sim.Apply(S, r)
     persAdd(S, "glotona", counts.q * 5); persAdd(S, "pescadora", counts.fi * 2)
     persAdd(S, "aventurera", counts.b * 15 + counts.z * 8); persAdd(S, "mimosa", p * 6)
     S.xp = R3(S.xp + xp)
+    if xp > 0 then
+      local yr = yrStat(S, T)
+      yr.xp[r.a] = R3((yr.xp[r.a] or 0) + xp)
+      if #evs > 0 then evJoin(S, r.a, T) end
+    end
     S.chips[r.a] = S.chips[r.a] + floor(xp / C.CHIPS_PER_XP)
     S.contrib[r.a] = R3((S.contrib[r.a] or 0) + xp)
     S.today[r.a] = R3((S.today[r.a] or 0) + xp)
@@ -1647,6 +1896,7 @@ function Sim.Apply(S, r)
     checkCosmetics(S, T)
   elseif k == "D" then
     S.cnt.d = S.cnt.d + 1
+    do local yr = yrStat(S, T); yr.d[r.a] = (yr.d[r.a] or 0) + 1 end
     persAdd(S, "dramatica", 12)
     bump(S, r.a, "d", 1, T)
     if S.dlog then S.dlog.deaths[r.a] = (S.dlog.deaths[r.a] or 0) + 1 end
@@ -1848,7 +2098,7 @@ function Sim.Apply(S, r)
     end
   elseif k == "BS" then
     local def = ns.BOSSES[r.boss]
-    if S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= Sim.DayIndex(T) then
+    if (not def.event or Sim.EventActive(S, T, def.event)) and S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= Sim.DayIndex(T) then
       S.boss = { id = r.id, seed = r.seed, a = r.a, key = r.boss, t = T, state = "vote", yes = 1, no = 0,
         voters = { [r.a] = true }, part = {} }
       album(S, T, "boss_vote", whoS(r.a) .. " quiere que " .. pname(S) .. " luche contra " .. def.name .. " (" .. def.diff .. "). ¡Votad en 2 min!")
@@ -1865,6 +2115,7 @@ function Sim.Apply(S, r)
       and T >= b.start + (b.turn - 1) * C.BOSS_TURN and not b.acts[r.a] then
       b.acts[r.a] = r.act
       b.part[r.a] = true
+      evJoin(S, r.a, T)
     end
   elseif k == "TE" then
     local w = Sim.WeekIndex(T)
@@ -1910,6 +2161,13 @@ function Sim.Apply(S, r)
       for _, se in ipairs(S.seasons) do
         if se.week == r.week then se.delivered = true; se.deliveredBy = r.a end
       end
+    end
+  elseif k == "EV" then
+    Sim.ApplyEvent(S, r, T)
+  elseif k == "GB" then
+    if ns.IsOfficer(r.char) then
+      S.gbday = { m = r.m, d = r.d }
+      album(S, T, "event", "El cumpleaños de la guild será el " .. r.d .. "/" .. r.m .. ". ¡Habrá fiesta!")
     end
   elseif k == "Y" then
     if ns.IsOfficer(r.char) then
@@ -1960,8 +2218,13 @@ function Sim.Upgrade(S)
   S.bossLog = S.bossLog or {}
   S.bossWins = S.bossWins or {}
   S.tourLog = S.tourLog or {}
+  S.evUnlocked = S.evUnlocked or {}
+  S.evLog = S.evLog or {}
+  S.letters = S.letters or {}
+  S.uvas = S.uvas or {}
   if not S.dlog then S.dlog = { q = 0, fi = 0, deaths = {}, ev = {}, exp = {}, achs = {}, boss = {} } end
   S.dlog.boss = S.dlog.boss or {}
+  S.dlog.letters = S.dlog.letters or {}
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end

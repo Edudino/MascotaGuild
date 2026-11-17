@@ -81,6 +81,16 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if ok then ns.Print("Has propuesto la aventura. Los demás tienen 3 minutos para votar.") else ns.Print(err) end
   elseif cmd == "si" or cmd == "sí" or cmd == "no" then
     if ns.VoteAdventure(cmd ~= "no") then ns.Print("Voto registrado.") else ns.Print("No hay ninguna aventura en votación.") end
+  elseif cmd == "regalo" or cmd == "trato" or cmd == "hoguera" then
+    local kind = (cmd == "regalo") and "advent" or cmd
+    local ok, err = ns.EventAction(kind)
+    if not ok then ns.Print(err) end
+  elseif cmd == "uva" then
+    local ok, res = ns.UvasEat()
+    ns.Print(ok and ("¡Uva " .. res .. "!") or res)
+  elseif cmd == "cumpleguild" then
+    local ok, err = ns.SetGuildBirthday(rest)
+    ns.Print(ok and "Cumpleaños de la guild guardado." or err)
   elseif cmd == "cancelar" then
     local ok, res = ns.CancelDuel()
     ns.Print(ok and ("Reto a " .. ns.Short(res.b) .. " cancelado.") or res)

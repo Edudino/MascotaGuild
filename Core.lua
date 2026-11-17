@@ -76,6 +76,41 @@ end
 -- "1 día" / "3 días"
 function ns.Plural(n, one, many) return n .. " " .. ((n == 1) and one or many) end
 
+-- fecha de Madrid: anio, mes, dia, hora (calculo puro, igual en todos los clientes)
+local function civilFromDays(z)
+  z = z + 719468
+  local era = floor(z / 146097)
+  local doe = z - era * 146097
+  local yoe = floor((doe - floor(doe / 1460) + floor(doe / 36524) - floor(doe / 146096)) / 365)
+  local y = yoe + era * 400
+  local doy = doe - (365 * yoe + floor(yoe / 4) - floor(yoe / 100))
+  local mp = floor((5 * doy + 2) / 153)
+  local d = doy - floor((153 * mp + 2) / 5) + 1
+  local m = (mp < 10) and (mp + 3) or (mp - 9)
+  if m <= 2 then y = y + 1 end
+  return y, m, d
+end
+function ns.MadridDate(T)
+  local lt = T + ns.MadridOffset(T)
+  local y, m, d = civilFromDays(floor(lt / 86400))
+  return y, m, d, floor((lt % 86400) / 3600)
+end
+ns.DaysFromCivil = daysFromCivil
+-- domingo de Pascua (calendario gregoriano) como dia desde 1970
+function ns.EasterDay(y)
+  local a, b, c = y % 19, floor(y / 100), y % 100
+  local d, e = floor(b / 4), b % 4
+  local f = floor((b + 8) / 25)
+  local g = floor((b - f + 1) / 3)
+  local h = (19 * a + b - d - g + 15) % 30
+  local i, k = floor(c / 4), c % 4
+  local l = (32 + 2 * e + 2 * i - h - k) % 7
+  local mm = floor((a + 11 * h + 22 * l) / 451)
+  local month = floor((h + l - 7 * mm + 114) / 31)
+  local day = ((h + l - 7 * mm + 114) % 31) + 1
+  return daysFromCivil(y, month, day)
+end
+
 function ns.R3(x) return floor(x * 1000 + 0.5) / 1000 end
 
 -- numero -> texto estable (enteros sin decimales, resto con 3)

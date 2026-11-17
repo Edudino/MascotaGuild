@@ -197,8 +197,8 @@ function ns.SetReady()
   ns.MarkDirty()
 end
 
-local PUMP_KINDS = { G = true, CR = true, CO = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
-local NONCE_KINDS = { G = true, CR = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
+local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
+local NONCE_KINDS = { EV = true, G = true, CR = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
   local kind = string.match(payload, "^(%a+);")
   if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
@@ -248,19 +248,24 @@ function ns.Recompute()
   if ns.UI then ns.UI.Refresh() end
 end
 
+local LOW_ALERT = { ach = true, cosmetic = true, diary = true, event = true }
 function ns.CheckAlerts()
   local S, g = ns.S, ns.G()
   if not S or not g then return end
   local latest = g.lastSeen or 0
   local first = (latest == 0)
-  local shown = 0
-  for _, e in ipairs(S.album) do
+  -- si llegan muchos avisos a la vez, los importantes salen en grande y el resto solo en el chat
+  local list = {}
+  for i, e in ipairs(S.album) do
     if e.t > (g.lastSeen or 0) then
-      if not first and ns.ALERT_TYPES[e.k] and shown < 4 then
-        shown = shown + 1
-        if ns.UI then ns.UI.Alert(e) end
-      end
+      if not first and ns.ALERT_TYPES[e.k] then list[#list + 1] = { e = e, i = i, low = LOW_ALERT[e.k] and 1 or 0 } end
       if e.t > latest then latest = e.t end
+    end
+  end
+  table.sort(list, function(a, b) if a.low ~= b.low then return a.low < b.low end return a.i < b.i end)
+  for n, it in ipairs(list) do
+    if ns.UI then
+      if n <= 4 then ns.UI.Alert(it.e) else ns.Print(it.e.x) end
     end
   end
   if first then latest = max(latest, S.t) end
@@ -824,6 +829,86 @@ function ns.TourReady()
   return true
 end
 
+---------------------------------------------------------------------------
+-- Eventos del calendario
+---------------------------------------------------------------------------
+local EV_NEED = { advent = "invierno", trato = "halloween", hoguera = "solsticio" }
+function ns.EventAction(kind)
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me then return false, "todavía cargando" end
+  local need = EV_NEED[kind]
+  if not need then return false, "acción no válida" end
+  local now = GetServerTime()
+  if not ns.Sim.EventActive(S, now, need) then return false, "eso solo se puede durante " .. ns.EVENTS[need].name end
+  if ns.EventDoneToday(kind) then return false, "ya lo has hecho hoy; mañana más" end
+  if kind == "hoguera" and (S.stage == 0 or S.rescue) then return false, "ahora no puede saltar la hoguera" end
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
+  ns.AddOwn("EV;" .. ns.Num(now) .. ";" .. kind)
+  return true
+end
+
+function ns.EventDoneToday(kind)
+  local S, me = ns.S, ns.MyKey()
+  local ed = S and S.evd
+  return ed and ed.day == ns.Sim.DayIndex(GetServerTime()) and ed.u[me .. ":" .. kind] or false
+end
+
+function ns.SendLetter(target, text)
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me then return false, "todavía cargando" end
+  if not ns.Sim.EventActive(S, GetServerTime(), "amor") then return false, "las cartas solo se pueden mandar en Amor en el aire" end
+  if not target then return false, "elige primero a quién" end
+  if ns.PlayerOf(target) == me then return false, "no te puedes mandar una carta a ti mismo (aunque te quieras mucho)" end
+  text = ns.SanitizeText(text or "", 80)
+  if text == "" then return false, "escribe algo bonito" end
+  if ns.EventDoneToday("carta") then return false, "ya has mandado una carta hoy" end
+  ns.AddOwn("EV;" .. ns.Num(GetServerTime()) .. ";carta;" .. ns.Esc(target) .. ";" .. ns.Esc(text))
+  return true
+end
+
+-- campanadas de Nochevieja: 12 campanadas, una cada 3 s desde las 00:00 del 1 de enero
+function ns.UvasStart()
+  local now = GetServerTime()
+  local y, m, d = ns.MadridDate(now + 120)
+  if m == 1 and d == 1 then return ns.Sim.DayStart(ns.Sim.DayIndex(now + 120)) end
+end
+local uvas = {}
+function ns.UvasEat()
+  local t0 = ns.UvasStart()
+  if not t0 then return false, "las campanadas son a medianoche del 31 de diciembre" end
+  local dt = GetServerTime() - t0
+  local i = math.floor(dt / 3)
+  if dt < 0 or i > 11 then return false, "no hay campanada ahora" end
+  if dt % 3 > 1 then return false, "¡demasiado pronto! espera a la campanada" end
+  uvas[t0] = uvas[t0] or {}
+  if uvas[t0][i] then return false, "esa uva ya te la has comido" end
+  uvas[t0][i] = true
+  return true, i + 1
+end
+function ns.UvasCount()
+  local t0 = ns.UvasStart()
+  local n = 0
+  for _ in pairs(t0 and uvas[t0] or {}) do n = n + 1 end
+  return n
+end
+local uvasSent = {}
+function ns.UvasFinish()
+  local t0 = ns.UvasStart()
+  if not t0 or uvasSent[t0] then return end
+  uvasSent[t0] = true
+  ns.AddOwn("EV;" .. ns.Num(GetServerTime()) .. ";uvas;" .. ns.UvasCount())
+end
+
+function ns.SetGuildBirthday(txt)
+  local d, m = string.match(txt or "", "^%s*(%d+)%s*/%s*(%d+)%s*$")
+  d, m = tonumber(d), tonumber(m)
+  if not d or not m or m < 1 or m > 12 or d < 1 or d > 31 then return false, "escribe la fecha así: 15/3" end
+  if not ns.IsOfficer(ns.Me()) then return false, "solo los oficiales pueden poner el cumpleaños de la guild" end
+  ns.AddOwn("GB;" .. ns.Num(GetServerTime()) .. ";" .. m .. ";" .. d)
+  return true
+end
+
 -- avisos de jefe y torneo (una vez por cosa)
 local seenBT = {}
 local function onlineSet()
@@ -834,6 +919,24 @@ end
 function ns.CheckBossTour()
   local S, me = ns.S, ns.MyKey()
   if not S or not me or not ns.UI then return end
+  -- resultados de eventos y cartas de amor para mi
+  for _, e in ipairs(S.evLog or {}) do
+    local key = "ev:" .. e.t .. ":" .. e.a .. ":" .. e.kind
+    if not seenBT[key] then
+      seenBT[key] = true
+      if e.a == me and GetServerTime() - e.t < 120 then ns.UI.Notify(e.x, true) end
+    end
+  end
+  for _, l in ipairs(S.letters or {}) do
+    local key = "carta:" .. l.id
+    if not seenBT[key] then
+      seenBT[key] = true
+      if l.to == me and GetServerTime() - l.t < 3 * 86400 then
+        ns.UI.Notify("¡Has recibido una carta de amor anónima! «" .. l.x .. "»", true)
+        ns.Print("Carta de amor anónima: «" .. l.x .. "»")
+      end
+    end
+  end
   local b = S.boss
   if b and b.state == "fight" and b.log and #b.log > 0 then
     local key = b.id .. ":log" .. #b.log

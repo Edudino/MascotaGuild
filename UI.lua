@@ -424,7 +424,9 @@ function UI.Tooltip(owner)
     GameTooltip:AddLine(petName(S) .. "  ·  gen. " .. S.gen)
     GameTooltip:AddLine(stageText(S), 1, 1, 1)
     if S.padrino then GameTooltip:AddLine("Padrino/Madrina: " .. nm(S.padrino), 0.7, 0.7, 0.75) end
-    if S.equipped then GameTooltip:AddLine("Lleva: " .. ns.COSMETICS[S.equipped].name, 0.7, 0.7, 1) end
+    local evk, costume = ns.Sim.Costume(S, GetServerTime())
+    if evk then GameTooltip:AddLine(ns.EVENTS[evk].name .. ": lleva " .. costume, 1, 0.6, 0.8)
+    elseif S.equipped then GameTooltip:AddLine("Lleva: " .. ns.COSMETICS[S.equipped].name, 0.7, 0.7, 1) end
     if S.scars > 0 then GameTooltip:AddLine("Cicatrices: " .. S.scars, 1, 0.5, 0.5) end
     local who = caretakerToday(S)
     if who then GameTooltip:AddLine("Cuidador del día: " .. nm(who), 1, 0.76, 0.28) end
@@ -530,6 +532,8 @@ local function refreshPet()
       local pool = ns.PHRASES[st] or ns.PHRASES.contenta
       if S.phrases and #S.phrases > 0 and st ~= "aventura" and math.random() < 0.35 then pool = S.phrases
       elseif S.persona and ns.PERSONAS[S.persona] and st ~= "aventura" and math.random() < 0.4 then pool = ns.PERSONAS[S.persona].lines end
+      local evk = ns.Sim.Costume(S, GetServerTime())
+      if evk and st ~= "aventura" and math.random() < 0.5 then pool = ns.EVENTS[evk].lines end
       UI.Say(pool[math.random(#pool)])
     end
   end
@@ -859,6 +863,8 @@ function UI.CreateWindow()
   end)
   win:SetScript("OnHide", function() closePopup() end)
   C_Timer.NewTicker(2, UI.CheckRaid)
+  C_Timer.NewTicker(0.5, UI.UvasTick)
+  C_Timer.NewTicker(60, UI.InocentadaTick)
   C_Timer.NewTicker(5, function()
     if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
@@ -1020,7 +1026,57 @@ local function tabLogros(S, out)
   end
 end
 
-local function tabEstado(S, out)
+local loveTarget
+local function eventSection(S, out, inp)
+  local now = GetServerTime()
+  local list = ns.Sim.EventsAt(S, now)
+  if #list == 0 then return end
+  for _, key in ipairs(list) do
+    local ev = ns.EVENTS[key]
+    gap(out); header(out, ev.name)
+    add(out, c("muted", ev.desc))
+    if key == ns.Sim.EventsAt(S, now)[1] then
+      local _, costume = ns.Sim.Costume(S, now)
+      add(out, "Hoy lleva puesto: " .. c("pink", costume))
+    end
+    if key == "invierno" then
+      if ns.EventDoneToday("advent") then add(out, c("muted", "Ya has abierto el regalo de hoy. Mañana, otro."))
+      else add(out, "Calendario de adviento: tu regalo de hoy está sin abrir.", "Abrir regalo", function() local ok, e = ns.EventAction("advent"); if not ok then ns.Print(e) end end, "success") end
+    elseif key == "halloween" then
+      if ns.EventDoneToday("trato") then add(out, c("muted", "Ya has pedido truco o trato hoy."))
+      else add(out, "¿Truco o trato? (caramelos en fichas... o un susto para ella)", "Truco o trato", function() local ok, e = ns.EventAction("trato"); if not ok then ns.Print(e) end end, "primary") end
+    elseif key == "solsticio" then
+      if ns.EventDoneToday("hoguera") then add(out, c("muted", "Ya habéis saltado la hoguera hoy."))
+      elseif S.stage > 0 and not S.rescue then add(out, "Saltar la hoguera con ella: +40 XP y +10 fichas (15% de que se chamusque).", "Saltar", function() local ok, e = ns.EventAction("hoguera"); if not ok then ns.Print(e) end end, "primary") end
+    elseif key == "amor" then
+      if S.crush then add(out, "Hoy está enamorada de " .. c("pink", nm(S.crush)) .. ". *suspira*") end
+      if ns.EventDoneToday("carta") then add(out, c("muted", "Ya has mandado tu carta de hoy."))
+      elseif inp then
+        inp[#inp + 1] = { kind = "picker", label = "Carta de amor anónima: elige a quién", btn = "Elegir", placeholder = "Elige a quién...",
+          options = function()
+            local opts = {}
+            for _, p in ipairs(ns.AddonPlayers()) do opts[#opts + 1] = { value = p.a, text = p.name, online = p.online } end
+            return opts
+          end,
+          onSelect = function(o) loveTarget = o end,
+          fn = function(o) loveTarget = o; ns.Print("Ahora escribe la carta para " .. o.text .. " y pulsa Enviar.") end }
+        inp[#inp + 1] = { label = "Tu carta (anónima, máx. 80 letras; saldrá en el diario)", btn = "Enviar", fn = function(txt)
+          local ok, e = ns.SendLetter(loveTarget and loveTarget.value, txt)
+          if ok then ns.Print("Carta enviada. Nadie sabrá que has sido tú (shhh).") else ns.Print(e) end
+          return ok
+        end }
+      end
+    elseif key == "nochevieja" then
+      add(out, c("muted", "A las 00:00 sale la ventana de las campanadas. Pulsa «¡Uva!» con cada campanada (una cada 3 s)."))
+    elseif key == "reyes" then
+      add(out, c("muted", "Esta noche los Reyes han repasado el año. Mira el álbum en Historia."))
+    elseif key == "inocentes" then
+      add(out, c("muted", "Hoy no te creas ningún aviso a la primera."))
+    end
+  end
+end
+
+local function tabEstado(S, out, inp)
   local st = displayStatus(S)
   intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
   header(out, "Resumen")
@@ -1048,8 +1104,9 @@ local function tabEstado(S, out)
   end
   if S.scars > 0 then add(out, "Cicatrices de rescates: " .. S.scars) end
   if S.trauma then add(out, c("muted", "Trauma: la anterior murió de hambre, así que esta come más a menudo.")) end
-  if S.equipped then add(out, "Lleva puesto: " .. c("accent", ns.COSMETICS[S.equipped].name)) end
+  if S.equipped and not ns.Sim.Costume(S, GetServerTime()) then add(out, "Lleva puesto: " .. c("accent", ns.COSMETICS[S.equipped].name)) end
   if S.bdayUntil and S.t < S.bdayUntil then add(out, c("pink", "¡Es su cumplemés! XP doble durante " .. ns.FmtTime(S.bdayUntil - S.t))) end
+  eventSection(S, out, inp)
 
   local now = GetServerTime()
   if S.rescue then
@@ -1124,6 +1181,8 @@ local function tabAventuras(S, out, inp)
     local power = ns.Sim.PetPower(S)
     for _, key in ipairs(ns.BOSS_ORDER) do
       local def = ns.BOSSES[key]
+      if def.event and not ns.Sim.EventActive(S, now, def.event) then def = nil end
+      if def then
       local txt = c("white", def.name) .. c("muted", "   " .. def.diff .. " · +" .. def.xp .. " XP · +" .. def.chips .. " fichas a cada participante")
       if (S.bossWins or {})[key] then txt = txt .. c("green", "  ·  ganado " .. S.bossWins[key] .. "x") end
       if S.stage < def.minStage then
@@ -1131,6 +1190,7 @@ local function tabAventuras(S, out, inp)
       elseif busy then add(out, txt)
       else
         add(out, txt, "Proponer", function() local ok, err = ns.ProposeBoss(key); if not ok then ns.Print(err) end end, def.lethal > 0 and "danger" or "primary")
+      end
       end
     end
     if S.stage > 0 then add(out, c("muted", "Su fuerza ahora: " .. floor(power + 0.5) .. ". Sube al crecer y baja si tiene hambre o está triste. Contra Onyxia, si perdéis, puede morir.")) end
@@ -1490,6 +1550,8 @@ local function tabAyuda(S, out)
   add(out, "/mascota aventura facil|media|peligrosa  ·  /mascota si  ·  /mascota no")
   add(out, "/mascota jefe hogger  ·  /mascota jefe si  ·  /mascota luchar atacar|curar|defender|animar")
   add(out, "/mascota torneo  ·  /mascota torneo listo")
+  add(out, "Eventos: /mascota regalo  ·  /mascota trato  ·  /mascota hoguera  ·  /mascota uva")
+  add(out, "Oficiales: /mascota cumpleguild 15/3 (fecha del cumpleaños de la guild)")
   add(out, "/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar")
 end
 
@@ -2415,7 +2477,7 @@ function UI.RefreshWindow()
     for _, d in pairs(S.duels) do
       if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then win.tabs.jugar.dot:Show() end
     end
-    if currentTab == "inicio" then tabEstado(S, out)
+    if currentTab == "inicio" then tabEstado(S, out, inp)
     elseif currentTab == "aventuras" then tabAventuras(S, out, inp)
     elseif currentTab == "armario" then tabCosmeticos(S, out)
     elseif currentTab == "diario" then tabDiario(S, out)
@@ -2523,6 +2585,68 @@ end
 -- Avisos, resultados y funeral
 ---------------------------------------------------------------------------
 -- big = true: tambien en el centro de la pantalla (retos, tu turno)
+---------------------------------------------------------------------------
+-- Campanadas de Nochevieja: ventana con cuenta atras y boton de uva
+---------------------------------------------------------------------------
+local uvasFrame
+local function createUvas()
+  uvasFrame = CreateFrame("Frame", "MascotaGuildUvas", UIParent, "BackdropTemplate")
+  uvasFrame:SetSize(340, 170)
+  uvasFrame:SetPoint("TOP", UIParent, "TOP", 0, -140)
+  uvasFrame:SetFrameStrata("DIALOG")
+  flat(uvasFrame, T.panel, T.border)
+  uvasFrame.title = font(uvasFrame, "GameFontNormalLarge", T.accent)
+  uvasFrame.title:SetPoint("TOP", uvasFrame, "TOP", 0, -14)
+  uvasFrame.title:SetText("Campanadas de Nochevieja")
+  uvasFrame.info = font(uvasFrame, "GameFontHighlight", T.text)
+  uvasFrame.info:SetPoint("TOP", uvasFrame.title, "BOTTOM", 0, -10)
+  uvasFrame.count = font(uvasFrame, "GameFontNormalLarge", T.green)
+  uvasFrame.count:SetPoint("TOP", uvasFrame.info, "BOTTOM", 0, -8)
+  local b = button(uvasFrame, 160, 34, "¡Uva!", "primary", function()
+    local ok, res = ns.UvasEat()
+    if not ok then UI.Notify(res) end
+  end)
+  b:SetPoint("BOTTOM", uvasFrame, "BOTTOM", 0, 16)
+  local x = button(uvasFrame, 26, 22, "x", "ghost", function() uvasFrame:Hide() end)
+  x:SetPoint("TOPRIGHT", uvasFrame, "TOPRIGHT", -6, -6)
+end
+
+function UI.UvasTick()
+  local t0 = ns.UvasStart()
+  local now = GetServerTime()
+  if not t0 or now < t0 - 30 or now > t0 + 50 then
+    if uvasFrame and uvasFrame:IsShown() then uvasFrame:Hide() end
+    if t0 and now > t0 + 40 then ns.UvasFinish() end
+    return
+  end
+  if not uvasFrame then createUvas() end
+  if not uvasFrame:IsShown() and not uvasFrame.closedFor then uvasFrame:Show() end
+  local dt = now - t0
+  if dt < 0 then uvasFrame.info:SetText("Empiezan en " .. (-dt) .. " s. ¡Preparad las uvas!")
+  elseif dt <= 35 then
+    local i = math.floor(dt / 3) + 1
+    uvasFrame.info:SetText((dt % 3 <= 1) and ("¡DONG! Campanada " .. i .. " de 12") or ("Campanada " .. i .. " de 12..."))
+  else
+    uvasFrame.info:SetText("¡Feliz año nuevo!")
+    if dt > 40 then ns.UvasFinish() end
+  end
+  uvasFrame.count:SetText(ns.UvasCount() .. " / 12 uvas")
+end
+
+-- Dia de los Inocentes: un aviso falso al dia (solo en tu pantalla) y luego «¡Inocente!»
+function UI.InocentadaTick()
+  local S = ns.S
+  if not S or not ns.Sim.EventActive(S, GetServerTime(), "inocentes") then return end
+  local day = ns.Sim.DayIndex(GetServerTime())
+  ns.db.inoDay = ns.db.inoDay or 0
+  if ns.db.inoDay == day then return end
+  UI._inoWait = (UI._inoWait or (5 + math.random(0, 20))) - 1 -- minutos hasta la broma
+  if UI._inoWait > 0 then return end
+  ns.db.inoDay = day
+  UI.Notify(ns.INOCENTADAS[math.random(1, #ns.INOCENTADAS)], true)
+  C_Timer.After(8, function() UI.Notify("¡INOCENTE! Era broma. *se ríe muy fuerte*", true) end)
+end
+
 function UI.Notify(text, big)
   ns.Print("|cffffc247" .. text .. "|r")
   UI.Say(text)

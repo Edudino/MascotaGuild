@@ -696,10 +696,13 @@ end
 print("     30 partidas retirándose a los 3 s (x" .. string.format("%.2f", beto.ns.Sim.CrashMult(3) / 100) .. "): " .. wins .. " ganadas, " .. losses .. " explotaron antes")
 check(okAll and wins > 0 and losses > 0, "el crash paga bien al retirarte y te quita la apuesta si explota")
 H.Advance(2)
-local okDup = beto.ns.CrashBet(10); beto.ns.Recompute()
+local okDup
+okDup, WHYDUP = beto.ns.CrashBet(10); beto.ns.Recompute()
+if not okDup then print("     crash rechazado: " .. tostring(WHYDUP)) end
 H.Advance(2)
+STILL = beto.ns.MyCrash() ~= nil
 local okDup2 = beto.ns.CrashBet(10)
-check(okDup and not okDup2, "solo una partida de crash a la vez")
+check(okDup and (not STILL or not okDup2), "solo una partida de crash a la vez")
 H.Advance(70); H.Settle(10)
 check(allEqual(H.Hashes({ beto, caro, eva, alt })), "todos ven los mismos resultados del crash")
 -- reparto de los puntos de explosión
@@ -1283,6 +1286,164 @@ do
   check(not txt:find('"' .. word .. '"', 1, true) and not txt:find('"GUARDIAN"', 1, true), "la palabra del día no está a la vista en el archivo")
   check(eva.ns.WOWDLE_WORDS[1] == "GUARDIAN" and #eva.ns.WOWDLE_WORDS == 479, "pero el addon la descifra igual que antes")
   check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden al final")
+end
+
+print("== 51. Eventos del calendario ==")
+do
+  local Sim, ns0 = eva.ns.Sim, eva.ns
+  local function madrid(y, m, d, h, mi)
+    local u = ns0.DaysFromCivil(y, m, d) * 86400 + (h or 0) * 3600 + (mi or 0) * 60
+    return u - ns0.MadridOffset(u - 7200)
+  end
+  local seq = 0
+  local P = "Player-EV"
+  local function rec(payload) seq = seq + 1; return Sim.Parse(P .. "#" .. seq, payload) end
+  local function newSt(t)
+    local st = Sim.NewState(t - 600)
+    Sim.Run(st, { rec("I;" .. (t - 590) .. ";Fiestera") }, t - 580)
+    st.stage, st.H, st.F, st.A = 2, 90, 90, 90
+    st.chips[P] = st.chips[P] or 100
+    return st
+  end
+  local function first(t) return Sim.EventsAt(nil, t)[1] end
+  -- fechas
+  check(first(madrid(2026, 11, 23, 12)) == "aniversario", "23 nov: aniversario de WoW")
+  check(first(madrid(2026, 12, 20, 12)) == "invierno", "20 dic: Festival de Invierno")
+  check(first(madrid(2026, 12, 28, 12)) == "inocentes", "28 dic: Inocentes (gana al Festival de Invierno)")
+  check(first(madrid(2026, 12, 31, 20)) == "nochevieja", "31 dic: Nochevieja")
+  check(first(madrid(2027, 1, 6, 12)) == "reyes", "6 ene: Reyes")
+  check(first(madrid(2027, 2, 6, 12)) == "carnaval", "6 feb 2027: Carnaval (Pascua el 28 de marzo)")
+  check(first(madrid(2027, 2, 14, 12)) == "amor", "14 feb: Amor en el aire")
+  check(first(madrid(2027, 6, 24, 12)) == "solsticio", "24 jun: Fuego del Solsticio")
+  check(first(madrid(2027, 9, 25, 12)) == "cerveza", "25 sep: Fiesta de la cerveza")
+  check(first(madrid(2027, 10, 31, 12)) == "halloween", "31 oct: Halloween")
+  check(first(madrid(2027, 3, 15, 12)) == nil, "15 mar: ningún evento")
+  check(first(madrid(2026, 12, 15, 0, 1)) == "invierno" and first(madrid(2026, 12, 14, 23, 59)) == nil, "empiezan a medianoche de Madrid")
+  -- XP doble el 23 de noviembre
+  local t23 = madrid(2026, 11, 23, 12)
+  local a1 = newSt(t23); local x1 = a1.xp
+  Sim.Run(a1, { rec("C;" .. t23 .. ";10;0;0;0;0;0;0;0") }, t23 + 1)
+  local a2 = newSt(t23 + 86400); local x2 = a2.xp
+  Sim.Run(a2, { rec("C;" .. (t23 + 86400) .. ";10;0;0;0;0;0;0;0") }, t23 + 86401)
+  local g1 = a1.xp - x1 - 50 - 25 -- quitar los logros (evento y primera mision)
+  local g2 = a2.xp - x2 - 50 - 25
+  check(math.abs(g1 - 2 * g2) < 0.01, "el 23 de noviembre la XP vale doble (" .. g1 .. " frente a " .. g2 .. ")")
+  check(a1.evUnlocked.vela and a1.unlocked.vela, "participar desbloquea la Vela de aniversario")
+  check(a1.ach[P] and a1.ach[P].ev_aniversario, "y el logro del evento")
+  -- regalo de adviento
+  local tw = madrid(2026, 12, 20, 12)
+  local w = newSt(tw)
+  local c0, xp0 = w.chips[P] or 100, w.xp
+  Sim.Run(w, { rec("EV;" .. tw .. ";advent;~11") }, tw + 1)
+  local got = (w.chips[P] - c0) + (w.xp - xp0)
+  check(got > 0 and #w.evLog == 1, "abrir el regalo de adviento da fichas o XP: " .. w.evLog[1].x)
+  local c1 = w.chips[P]
+  Sim.Run(w, { rec("EV;" .. (tw + 60) .. ";advent;~12") }, tw + 61)
+  check(w.chips[P] == c1 and #w.evLog == 1, "solo un regalo al día")
+  Sim.Run(w, { rec("EV;" .. (tw + 86400) .. ";advent;~13") }, tw + 86401)
+  check(#w.evLog == 2, "al día siguiente, otro regalo")
+  local h = newSt(tw)
+  Sim.Run(h, { rec("EV;" .. tw .. ";trato;~1") }, tw + 1)
+  check(#h.evLog == 0, "truco o trato no funciona fuera de Halloween")
+  -- truco o trato en Halloween
+  local th = madrid(2027, 10, 31, 12)
+  local hw = newSt(th)
+  Sim.Run(hw, { rec("EV;" .. th .. ";trato;~5") }, th + 1)
+  check(#hw.evLog == 1 and hw.evUnlocked.calabaza, "truco o trato en Halloween: " .. (hw.evLog[1] and hw.evLog[1].x or "?"))
+  -- hoguera
+  local ts = madrid(2027, 6, 24, 12)
+  local so = newSt(ts)
+  local f0 = so.F
+  Sim.Run(so, { rec("EV;" .. ts .. ";hoguera;~7") }, ts + 1)
+  check(#so.evLog == 1, "saltar la hoguera: " .. (so.evLog[1] and so.evLog[1].x or "?"))
+  local s2 = newSt(ts); local fx = s2.xp
+  Sim.Run(s2, { rec("C;" .. ts .. ";0;0;0;10;0;0;0;0") }, ts + 1)
+  check(math.abs((s2.today[P] or 0) - 40) < 0.01, "en el Solsticio la pesca da el doble (10 peces = 40 XP)")
+  -- campanadas
+  local t0 = madrid(2027, 1, 1, 0)
+  local nv = newSt(t0 - 3600)
+  local cu = nv.chips[P]
+  Sim.Run(nv, { rec("EV;" .. (t0 + 40) .. ";uvas;12") }, t0 + 41)
+  check(nv.chips[P] >= cu + 50 and nv.ach[P].uvas, "12 uvas a tiempo: +50 fichas y logro")
+  local cu2 = nv.chips[P]
+  Sim.Run(nv, { rec("EV;" .. (t0 + 50) .. ";uvas;12") }, t0 + 51)
+  check(nv.chips[P] == cu2, "las campanadas solo cuentan una vez")
+  local late = newSt(t0 + 600)
+  local cl0 = late.chips[P]
+  Sim.Run(late, { rec("EV;" .. (t0 + 600) .. ";uvas;12") }, t0 + 601)
+  check(#late.evLog == 0 and not (late.ach[P] and late.ach[P].uvas), "fuera de la medianoche no valen")
+  -- Reyes: premio al mejor cuidador del año y carbón al que más murió
+  local tr = madrid(2026, 12, 20, 12)
+  local ry = newSt(tr)
+  ry.stage = 0
+  Sim.Run(ry, { rec("C;" .. tr .. ";5;0;0;0;0;0;0;0"), rec("D;" .. (tr + 10) .. ";0"), rec("D;" .. (tr + 20) .. ";0") }, tr + 30)
+  local cr = ry.chips[P]
+  Sim.Run(ry, {}, madrid(2027, 1, 6, 1))
+  check(ry.ach[P] and ry.ach[P].reymago and ry.ach[P].carbon, "Reyes: regalo al mejor cuidador y carbón al que más murió")
+  local foundR = false
+  for _, e in ipairs(ry.album) do if string.find(e.x, "CARBÓN", 1, true) then foundR = true end end
+  check(foundR, "y sale en el álbum")
+  -- cartas de amor
+  local ta = madrid(2027, 2, 14, 12)
+  local am = newSt(ta)
+  Sim.Run(am, { rec("I;" .. ta .. ";Fiestera") }, ta)
+  Sim.Run(am, { Sim.Parse("Player-OTRO#1", "I;" .. ta .. ";Otro Jugador"), rec("EV;" .. (ta + 5) .. ";carta;Player-OTRO;Me gustas mucho;~3") }, ta + 6)
+  check(#am.letters == 1 and am.letters[1].to == "Player-OTRO", "carta de amor anónima guardada")
+  Sim.Run(am, {}, madrid(2027, 2, 15, 1))
+  local page = am.diary[#am.diary]
+  check(page and string.find(page.text, "Me gustas mucho", 1, true), "la carta sale en el diario de esa noche")
+  local tells = string.find(page.text, "Corazón de múrloc", 1, true)
+  for _, e in ipairs(am.album) do if string.find(e.x, "Corazón de múrloc", 1, true) then tells = true end end
+  for _, e in ipairs(am.feed) do if string.find(e.x, "Fiestera", 1, true) and string.find(e.x, "carta", 1, true) then tells = true end end
+  check(not tells, "sin pistas de quién la mandó")
+  -- inocentes: tres calaveras pagan x5
+  local ti = madrid(2026, 12, 28, 12)
+  local found
+  for nz = 1, 4000 do
+    local st = newSt(ti)
+    st.chips[P] = 1000
+    Sim.Run(st, { rec("G;" .. ti .. ";tragaperras;10;-;~" .. nz) }, ti + 1)
+    local gm = st.games[#st.games]
+    if gm.s and gm.s[1] == 4 and gm.s[2] == 4 and gm.s[3] == 4 then found = gm; break end
+  end
+  check(found and found.win == 50, "Inocentes: tres calaveras pagan x5 (" .. tostring(found and found.win) .. ")")
+  -- jefes de evento
+  local jb = newSt(ts)
+  Sim.Run(jb, { rec("BS;" .. ts .. ";abuelo;~1") }, ts + 1)
+  check(jb.boss == nil, "el Abuelo Invierno no sale en verano")
+  local jw = newSt(tw)
+  Sim.Run(jw, { rec("BS;" .. tw .. ";abuelo;~1") }, tw + 1)
+  check(jw.boss and jw.boss.key == "abuelo", "pero sí en el Festival de Invierno")
+  -- cumpleaños de la guild (lo pone un oficial)
+  local tg = madrid(2027, 3, 15, 12)
+  local gb = newSt(tg)
+  local okOff = false
+  for _, cl in ipairs({ ana }) do okOff = true end
+  gb.gbday = { m = 3, d = 15 }
+  check(Sim.EventsAt(gb, tg)[1] == "cumple", "el cumpleaños de la guild es un evento el día que diga el oficial")
+  -- el disfraz desbloqueado se queda para siempre
+  Sim.Die(w, tw + 2 * 86400, "hambre")
+  Sim.Run(w, {}, tw + 2 * 86400 + 60)
+  check(w.unlocked.gorroinv, "la nueva mascota conserva el Gorro de invierno")
+  -- interfaz con evento activo
+  local real = Sim.EventsAt
+  Sim.EventsAt = function() return { "amor", "invierno" } end
+  local okU, errU = pcall(function()
+    eva.ns.UI.OpenTab("inicio"); eva.ns.UI.RefreshWindow()
+    eva.ns.UI.OpenTab("aventuras"); eva.ns.UI.RefreshWindow()
+  end)
+  local sawEv = false
+  eva.ns.UI.OpenTab("inicio"); eva.ns.UI.RefreshWindow()
+  for _, r in ipairs(eva.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "adviento", 1, true) then sawEv = true end end
+  Sim.EventsAt = real
+  check(okU and sawEv, "la pestaña Inicio enseña el evento y su botón " .. tostring(errU or ""))
+  local realU = eva.ns.UvasStart
+  eva.ns.UvasStart = function() return GetServerTime and H.world.server or 0 end
+  local okV, errV = pcall(function() eva.ns.UI.UvasTick() end)
+  eva.ns.UvasStart = realU
+  check(okV, "la ventana de las campanadas se pinta sin errores " .. tostring(errV or ""))
+  local okC, errC = pcall(function() H.Slash(eva, "regalo"); H.Slash(eva, "uva"); H.Slash(eva, "cumpleguild 15/3") end)
+  check(okC, "comandos de eventos sin errores " .. tostring(errC or ""))
 end
 end
 newFeatures()

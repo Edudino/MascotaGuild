@@ -119,6 +119,15 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.13
+- Eventos del calendario (hora de Madrid): aniversario de WoW (23 nov), Festival de Invierno
+  (15 dic - 2 ene), Inocentes (28 dic), Nochevieja (campanadas a medianoche), Reyes (6 ene),
+  Amor en el aire (7 - 21 feb), Carnaval, Fuego del Solsticio (21 jun - 5 jul), Fiesta de la
+  cerveza (20 sep - 6 oct), Halloween (18 oct - 1 nov) y el cumpleaños de la guild
+  (un oficial pone la fecha con /mascota cumpleguild 15/3).
+- Durante cada evento la mascota se disfraza y tiene frases propias. Quien participa desbloquea
+  para siempre el objeto de armario del evento y su logro.
+
 Novedades 1.12
 - Bote común: el 1 % de cada apuesta va a un bote. Se lo lleva quien saque tres Oros en la
   tragaperras apostando 50 o más.

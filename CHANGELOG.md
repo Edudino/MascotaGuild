@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.13.0
+- New: calendar events (Madrid time). WoW anniversary (double XP on 23 Nov), Winter festival (daily advent gift, event boss), April-fools style "Inocentes" (28 Dec), New Year's Eve grapes at midnight, Kings' Day (reward for the best caretaker of the year, coal for whoever died most), Love is in the air (daily crush, anonymous love letters), Carnival, Midsummer (double fishing XP, jump the bonfire), Brewfest (+10% on dice wins), Halloween (trick or treat, event boss) and the guild birthday (set by an officer).
+- Each event dresses the pet, changes its phrases and diary, and unlocks a wardrobe item forever plus an achievement.
+- Fix: when many notices arrive at once, the important ones are shown first and the rest go to chat (they were being lost).
+- Nuevo: eventos del calendario con disfraces, actividades, jefes de evento, logros y objetos de armario.
+
 ## 1.12.1
 - Text and menu pass: accented capitals in section titles, correct singular/plural, decimal comma in multipliers, unknown players shown as "alguien" instead of "?", clearer tab names ("Aventuras y jefes", "Cuidadores") and a complete "how to earn chips" list.
 - Repaso de textos y menús: títulos con tildes bien escritos, singulares y plurales, multiplicadores con coma, nombres de pestañas más claros y lista completa de cómo ganar fichas.

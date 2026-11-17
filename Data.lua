@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.12.1"
-ns.PROTO = 19
+ns.VERSION = "1.13.0"
+ns.PROTO = 20
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -143,7 +143,7 @@ ns.PERSONAS = {
 
 -- Jefes: combate en vivo de 10 turnos de 30 s. hp = vida, atk = golpe normal (el fuerte hace x2,5),
 -- heavy = % de turnos con golpe fuerte (se avisa un turno antes), lethal = % de morir si se pierde.
-ns.BOSS_ORDER = { "hogger", "vancleef", "lich", "onyxia" }
+ns.BOSS_ORDER = { "hogger", "vancleef", "lich", "onyxia", "abuelo", "jinete" }
 ns.BOSSES = {
   hogger   = { name = "Hogger", diff = "fácil", hp = 90, atk = 8, heavy = 25, lethal = 0, xp = 80, chips = 10, minStage = 1,
     icon = "Interface\\Icons\\Ability_Hunter_Pet_Hyena", hit = "un mordisco", big = "¡UN ZARPAZO DE GNOLL!" },
@@ -154,6 +154,14 @@ ns.BOSSES = {
   onyxia   = { name = "Onyxia", diff = "heroica (puede morir)", hp = 170, atk = 12, heavy = 35, lethal = 35, xp = 400, chips = 50, minStage = 3,
     icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", hit = "un coletazo", big = "¡ALIENTO PROFUNDO!" },
 }
+-- jefes de evento: solo se pueden proponer durante su evento
+ns.BOSSES.abuelo = { name = "el Abuelo Invierno de saldo", diff = "normal (solo en el Festival de Invierno)", hp = 110, atk = 10, heavy = 30, lethal = 0,
+  xp = 200, chips = 25, minStage = 1, event = "invierno",
+  icon = "Interface\\Icons\\INV_Holiday_Christmas_Present_01", hit = "una bola de nieve", big = "¡AVALANCHA DE REGALOS SIN ENVOLVER!" }
+ns.BOSSES.jinete = { name = "el Jinete Sin Cabeza de saldo", diff = "normal (solo en Halloween)", hp = 110, atk = 10, heavy = 30, lethal = 0,
+  xp = 200, chips = 25, minStage = 1, event = "halloween",
+  icon = "Interface\\Icons\\INV_Misc_Food_59", hit = "un calabazazo", big = "¡LLUVIA DE CALABAZAS EN LLAMAS!" }
+
 ns.BOSS_ACTIONS = {
   atk = { name = "Atacar", desc = "quita vida al jefe" },
   cur = { name = "Curar", desc = "cura a la mascota" },
@@ -184,7 +192,8 @@ ns.RESCUES = {
 }
 
 ns.COSMETIC_ORDER = { "fiesta", "bufanda", "gafas", "alas", "parche", "sabana", "mochila", "casco", "corona",
-  "oreja", "panuelo", "hielo", "escama" }
+  "oreja", "panuelo", "hielo", "escama",
+  "vela", "gorroinv", "nariz", "gafas2027", "coronareyes", "lazo", "antifaz", "flores", "jarra", "calabaza", "tarta" }
 ns.COSMETICS = {
   fiesta  = { name = "Sombrero de fiesta",   how = "Cumplir el primer mes",        test = function(S) return S.bdays >= 1 end },
   bufanda = { name = "Bufanda de lana",      how = "500 misiones entregadas",      test = function(S) return S.cnt.q >= 500 end },
@@ -199,6 +208,18 @@ ns.COSMETICS = {
   panuelo = { name = "Pañuelo de VanCleef",  how = "Derrotar a VanCleef",          test = function(S) return ((S.bossWins or {}).vancleef or 0) >= 1 end },
   hielo   = { name = "Corona de hielo de saldo", how = "Derrotar al Rey Lich de saldo", test = function(S) return ((S.bossWins or {}).lich or 0) >= 1 end },
   escama  = { name = "Escama de Onyxia",     how = "Derrotar a Onyxia",            test = function(S) return ((S.bossWins or {}).onyxia or 0) >= 1 end },
+  -- de evento: se consiguen participando en el evento y la guild las conserva para siempre
+  vela        = { name = "Vela de aniversario",      how = "Participar en el aniversario de WoW (23 nov)", test = function(S) return S.evUnlocked and S.evUnlocked.vela end },
+  gorroinv    = { name = "Gorro de invierno",        how = "Participar en el Festival de Invierno",        test = function(S) return S.evUnlocked and S.evUnlocked.gorroinv end },
+  nariz       = { name = "Nariz de payaso",          how = "Participar el Día de los Inocentes",           test = function(S) return S.evUnlocked and S.evUnlocked.nariz end },
+  gafas2027   = { name = "Gafas de Año Nuevo",       how = "Participar en Nochevieja",                     test = function(S) return S.evUnlocked and S.evUnlocked.gafas2027 end },
+  coronareyes = { name = "Corona de Rey Mago",       how = "Participar el Día de Reyes",                   test = function(S) return S.evUnlocked and S.evUnlocked.coronareyes end },
+  lazo        = { name = "Lazo rosa",                how = "Participar en Amor en el aire",                test = function(S) return S.evUnlocked and S.evUnlocked.lazo end },
+  antifaz     = { name = "Antifaz de carnaval",      how = "Participar en Carnaval",                       test = function(S) return S.evUnlocked and S.evUnlocked.antifaz end },
+  flores      = { name = "Corona de flores",         how = "Participar en el Fuego del Solsticio",         test = function(S) return S.evUnlocked and S.evUnlocked.flores end },
+  jarra       = { name = "Sombrero de cervecero",    how = "Participar en la Fiesta de la cerveza",        test = function(S) return S.evUnlocked and S.evUnlocked.jarra end },
+  calabaza    = { name = "Cabeza de calabaza",       how = "Participar en Halloween",                      test = function(S) return S.evUnlocked and S.evUnlocked.calabaza end },
+  tarta       = { name = "Gorro de cumpleaños",      how = "Participar en el cumpleaños de la guild",      test = function(S) return S.evUnlocked and S.evUnlocked.tarta end },
 }
 
 ns.DEFAULT_NAMES = { "Murlocín", "Pelusa", "Grrgl", "Bigotes", "Chispa", "Garbanzo", "Pancho", "Mordisquitos", "Trufa", "Fideo" }
@@ -284,6 +305,7 @@ ns.ACH_CATS = {
   { key = "casino", name = "Casino" },
   { key = "wowdle", name = "Wowdle" },
   { key = "jefes", name = "Jefes" },
+  { key = "eventos", name = "Eventos" },
   { key = "guild", name = "Guild y de broma" },
 }
 ns.ACHIEVEMENTS = {
@@ -330,6 +352,22 @@ ns.ACHIEVEMENTS = {
   { key = "jlich",      cat = "jefes",  name = "Frío, frío",         desc = "Ganar al Rey Lich de saldo",               xp = 150 },
   { key = "jonyxia",    cat = "jefes",  name = "Más escupitajos",    desc = "Ganar a Onyxia",                           xp = 250 },
   { key = "jefes10",    cat = "jefes",  name = "Rompejefes",         desc = "Ganar 10 combates contra jefes",           xp = 150, stat = "boss", goal = 10 },
+  { key = "ev_aniversario", cat = "eventos", name = "Veterano de Azeroth",  desc = "Participar en el aniversario de WoW",     xp = 50 },
+  { key = "ev_invierno",  cat = "eventos", name = "Espíritu invernal",     desc = "Participar en el Festival de Invierno",   xp = 50 },
+  { key = "ev_inocentes", cat = "eventos", name = "Inocente, inocente",    desc = "Participar el Día de los Inocentes",      xp = 50 },
+  { key = "ev_nochevieja", cat = "eventos", name = "Fin de año",           desc = "Participar en Nochevieja",                xp = 50 },
+  { key = "ev_reyes",     cat = "eventos", name = "Me he portado bien",    desc = "Participar el Día de Reyes",              xp = 50 },
+  { key = "ev_amor",      cat = "eventos", name = "Corazón de múrloc",     desc = "Participar en Amor en el aire",           xp = 50 },
+  { key = "ev_carnaval",  cat = "eventos", name = "Disfrazado",            desc = "Participar en Carnaval",                  xp = 50 },
+  { key = "ev_solsticio", cat = "eventos", name = "Saltahogueras",         desc = "Participar en el Fuego del Solsticio",    xp = 50 },
+  { key = "ev_cerveza",   cat = "eventos", name = "Hip",                   desc = "Participar en la Fiesta de la cerveza",   xp = 50 },
+  { key = "ev_halloween", cat = "eventos", name = "Truco o trato",         desc = "Participar en Halloween",                 xp = 50 },
+  { key = "ev_cumple",    cat = "eventos", name = "Fiestero",              desc = "Participar en el cumpleaños de la guild", xp = 50 },
+  { key = "uvas",         cat = "eventos", name = "Uvas de la suerte",     desc = "Comerte las 12 uvas en las campanadas",   xp = 100 },
+  { key = "carbon",       cat = "eventos", name = "Carbón",                desc = "Ser quien más murió en el año (Reyes)",   xp = 10 },
+  { key = "reymago",      cat = "eventos", name = "Regalo de Reyes",       desc = "Ser el mejor cuidador del año (Reyes)",   xp = 150 },
+  { key = "jabuelo",      cat = "jefes",  name = "Adiós, abuelito",        desc = "Ganar al Abuelo Invierno de saldo",       xp = 100 },
+  { key = "jjinete",      cat = "jefes",  name = "Sin cabeza y sin suerte", desc = "Ganar al Jinete Sin Cabeza de saldo",    xp = 100 },
   { key = "campeon",    cat = "casino", name = "Campeón",            desc = "Ganar el torneo semanal de deathroll",     xp = 200 },
 }
 ns.ACH = {}
@@ -342,7 +380,7 @@ ns.ALERT_TYPES = {
   capricho = true, bday = true, cosmetic = true,
   exp_vote = true, exp_start = true, exp_back = true, exp_reject = true,
   season = true, season_last = true, prize = true, ach = true, diary = true,
-  pot = true, persona = true, boss_vote = true, boss_start = true, boss_fight = true, boss_win = true, boss_lose = true, boss_reject = true,
+  pot = true, event_start = true, event = true, persona = true, boss_vote = true, boss_start = true, boss_fight = true, boss_win = true, boss_lose = true, boss_reject = true,
   tour_open = true, tour_draw = true, tour_win = true, tour_cancel = true,
 }
 
@@ -846,3 +884,60 @@ function ns.WordleEncode(w) return wshift(w, 1) end
 ns.WOWDLE_WORDS = {}
 for i, w in ipairs(ns.WOWDLE_CODED) do ns.WOWDLE_WORDS[i] = wshift(w, -1) end
 
+---------------------------------------------------------------------------
+-- Eventos del calendario (fechas en hora de Madrid, ambas incluidas).
+-- costume: lo que lleva puesto durante el evento (y se desbloquea para siempre al participar)
+---------------------------------------------------------------------------
+ns.EVENT_ORDER = { "aniversario", "invierno", "inocentes", "nochevieja", "reyes", "amor", "carnaval", "solsticio", "cerveza", "halloween", "cumple" }
+ns.EVENTS = {
+  aniversario = { name = "Aniversario de WoW", from = { 11, 23 }, to = { 11, 30 }, costume = "vela",
+    desc = "El 23 de noviembre toda la XP vale doble. Quien participe desbloquea la Vela de aniversario.",
+    lines = { "¡Feliz cumpleaños, World of Warcraft! ¿Hay tarta?", "Dicen que antes esto era todo campo. Y múrlocs.", "*sopla una vela imaginaria*", "¡Cuántos años, y Hogger sigue ahí!" },
+    diary = { "Hoy es el aniversario de WoW. Me he puesto mi vela y nadie me ha cantado. Lo apunto.", "Aniversario de WoW: he pedido un deseo. No os lo digo, que no se cumple (es comida).", "Llevamos años en Azeroth y seguimos muriendo igual. Qué bonita tradición." } },
+  invierno = { name = "Festival de Invierno", from = { 12, 15 }, to = { 1, 2 }, costume = "gorroinv",
+    desc = "Calendario de adviento: abre un regalo al día. Además, se puede retar al Abuelo Invierno de saldo.",
+    lines = { "¡Jo, jo, jo! Bueno, solo «jo».", "¿Me habéis traído algo? ¿Algo de comer?", "*hace un muñeco de nieve con forma de múrloc*", "Huele a turrón. O a jabalí asado. Me valen los dos." },
+    diary = { "Hoy he abierto un regalo y era un calcetín. Uno. Sin pareja.", "Me he puesto el gorro de invierno. Estoy guapísima, no hace falta que lo digáis.", "Alguien ha dejado nieve en la posada. He sido yo. Perdón." } },
+  inocentes = { name = "Día de los Inocentes", from = { 12, 28 }, to = { 12, 28 }, costume = "nariz",
+    desc = "Hoy la mascota gasta bromas. Y en la tragaperras, tres calaveras pagan x5. ¡Inocente!",
+    lines = { "¡Me he muerto! ...¡Inocente!", "Os he cambiado las fichas por botones. ...Que no, que es broma.", "*te pega un monigote en la espalda*", "Hoy no me creáis nada. Ni esto." },
+    diary = { "Hoy he gastado 14 bromas. Me han pillado en 2. Soy un genio.", "Le he dicho a toda la guild que me había muerto. Nadie lloró. Lo apunto también.", "Día de los Inocentes: lo mejor del año, con diferencia." } },
+  nochevieja = { name = "Nochevieja", from = { 12, 31 }, to = { 1, 1 }, costume = "gafas2027",
+    desc = "A medianoche, campanadas: cómete las 12 uvas a tiempo (una cada 3 segundos) y gana fichas.",
+    lines = { "¿Tenéis las uvas preparadas?", "Este año prometo no morirme. Bueno, intentarlo.", "*se pone las gafas de Año Nuevo al revés*", "¡Feliz año! (por si acaso, ya lo digo)" },
+    diary = { "Mis propósitos para el año nuevo: comer, comer y que no me matéis.", "Último día del año. Gracias por cuidarme (a los que me cuidasteis). Al resto: tomo nota.", "Las campanadas me ponen nerviosa. ¿Y si me atraganto con una uva?" } },
+  reyes = { name = "Día de Reyes", from = { 1, 6 }, to = { 1, 6 }, costume = "coronareyes",
+    desc = "Los Reyes premian al mejor cuidador del año y dejan carbón a quien más murió.",
+    lines = { "¿Os habéis portado bien? Yo sí. Casi siempre.", "Yo pedí un pez. Uno grande.", "*se pone la corona torcida*", "El roscón, ¿para cuándo?" },
+    diary = { "Hoy han venido los Reyes. A mí me han traído una piedra. Brilla un poco. La quiero.", "Ya sé quién se ha llevado el carbón. No digo nada, pero me río.", "Me ha tocado la sorpresa del roscón. Era una figurita de Hogger. Inquietante." } },
+  amor = { name = "Amor en el aire", from = { 2, 7 }, to = { 2, 21 }, costume = "lazo",
+    desc = "Cada día la mascota se enamora de alguien. Puedes mandar una carta de amor anónima (una al día).",
+    lines = { "*suspira mirando al infinito*", "¿Tú crees en el amor a primera vista? Yo sí, con el pescado.", "Me late el corazón muy fuerte. Puede que sea hambre.", "Hoy todo huele a rosas. Y a múrloc." },
+    diary = { "Estoy enamorada. No sé de quién todavía, pero estoy enamorada.", "Alguien me ha mirado raro hoy. Creo que es amor. O que tengo algo en la cara.", "El amor está en el aire. También el olor de la pescadería." } },
+  carnaval = { name = "Carnaval", costume = "antifaz", carnaval = true,
+    desc = "Cada día, un disfraz distinto. Quien participe desbloquea el Antifaz de carnaval.",
+    lines = { "¿A que no sabes quién soy?", "Hoy voy de incógnito. Shhh.", "*da vueltas para lucir el disfraz*", "Mi disfraz es mejor que el tuyo. Es un hecho." },
+    diary = { "Hoy me he disfrazado y nadie me ha reconocido. O no se han fijado. Prefiero lo primero.", "Carnaval: el único día en que mis pintas son normales.", "Me he comido el confeti. No lo recomiendo." },
+    disguises = { "de múrloc", "de Hogger en miniatura", "de esqueleto", "de gnomo ingeniero", "de dragón de papel", "de fantasma de sábana" } },
+  solsticio = { name = "Fuego del Solsticio", from = { 6, 21 }, to = { 7, 5 }, costume = "flores",
+    desc = "La pesca da el doble de XP. Y una vez al día podéis saltar la hoguera con ella (con cuidado).",
+    lines = { "¡Qué calor! ¿Vamos a la playa?", "*mira la hoguera con ganas de saltar*", "Huele a sardinas asadas. Me encanta el verano.", "Este año salto más alto. O me chamusco. Una de dos." },
+    diary = { "Hoy he saltado la hoguera. Tengo menos pelo que ayer, pero más gloria.", "Noche de hogueras: he quemado mis malos recuerdos. Y una bota de alguien.", "Verano: pesca doble, calor doble, siestas dobles." } },
+  cerveza = { name = "Fiesta de la cerveza", from = { 9, 20 }, to = { 10, 6 }, costume = "jarra",
+    desc = "La mascota está muy «contenta». Las apuestas ganadoras en los dados pagan un 10% más.",
+    lines = { "Hip. ¿Quién ha movido el suelo?", "Os quiero mucho a todos. ¡A TODOS! Hip.", "*canta una canción enana desafinando*", "Una más y me voy. Lo prometo. Hip." },
+    diary = { "Hoy he bebido zumo de manzana. Mucho. Bueno, creo que era zumo.", "Ayer canté encima de una mesa. Hoy me duele la cabeza y la dignidad.", "Fiesta de la cerveza: he hecho amigos enanos. No me acuerdo de sus nombres." } },
+  halloween = { name = "Halloween", from = { 10, 18 }, to = { 11, 1 }, costume = "calabaza",
+    desc = "Una vez al día: truco o trato (caramelos en fichas... o un susto). Y se puede retar al Jinete Sin Cabeza de saldo.",
+    lines = { "¡Buuu! ¿Te he asustado? Di que sí.", "¿Truco o trato? Mejor trato. Con chocolate.", "*se esconde dentro de la calabaza*", "Hoy los fantasmas me dan menos miedo que vuestras muertes." },
+    diary = { "Hoy me he disfrazado de calabaza. Muy realista: alguien ha intentado hacerme sopa.", "He pedido caramelos por toda la posada. Botín: 3 caramelos y un pelo de gnomo.", "En Halloween todo da miedo. Excepto mi disfraz, que da envidia." } },
+  cumple = { name = "Cumpleaños de la guild", costume = "tarta", guild = true,
+    desc = "¡Feliz cumpleaños, guild! Toda la XP vale doble hoy.",
+    lines = { "¡Felicidades a todos! ¿Quién trae la tarta?", "Otro año juntos. Qué bonito. Qué peligroso.", "*se pone el gorro de cumpleaños*", "¡Que hable el jefe de guild! ¡Que hable!" },
+    diary = { "Hoy es el cumpleaños de la guild. Os quiero a todos (hoy sí).", "Un año más aguantándoos. Y vosotros a mí, que también tiene mérito.", "He soplado las velas de la guild. Ahora toca un año de buena suerte. O eso dicen." } },
+}
+-- mensajes de las inocentadas (solo en pantalla, no cambian nada)
+ns.INOCENTADAS = {
+  "¡La mascota ha muerto!", "¡Has ganado el bote común: 99.999 fichas!", "Un oficial te ha quitado todas las fichas.",
+  "¡La mascota se ha escapado con el banco de la guild!", "¡Nuevo jefe: Hogger, versión 60 élite!",
+}

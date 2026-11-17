@@ -560,6 +560,7 @@ local TABS = {
   { section = "GUILD" },
   { key = "votos", label = "Votaciones" },
   { key = "ranking", label = "Cuidadores" },
+  { key = "roster", label = "Roster" },
   { key = "historia", label = "Historia" },
   { section = "CASINO" },
   { key = "jugar", label = "Jugar" },
@@ -1084,6 +1085,132 @@ local function eventSection(S, out, inp)
   end
 end
 
+---------------------------------------------------------------------------
+-- Roster de la guild
+---------------------------------------------------------------------------
+local function charName(S, c)
+  local n = (S.names and S.names[c]) or ns.names[c]
+  if (not n or n == "") and ns.rosterInfo and ns.rosterInfo[c] then n = ns.rosterInfo[c].name end
+  return n or "?"
+end
+local function className(cls)
+  local d = ns.CLASSES[cls or ""]
+  return d and d.name or "Clase desconocida"
+end
+local function classColor(cls, txt)
+  local d = ns.CLASSES[cls or ""]
+  return d and ("|c" .. d.color .. txt .. "|r") or txt
+end
+
+local function tabRoster(S, out)
+  local roster = S.roster or {}
+  local me = ns.Me()
+  local mine = roster[me]
+  local cls, lvl = ns.MyClassLevel()
+  intro(out, "Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos.")
+  header(out, "Este personaje")
+  add(out, classColor(cls, ns.MyName() or "?") .. c("muted", "  ·  " .. className(cls) .. "  ·  nivel " .. lvl) ..
+    (mine and ("  ·  " .. c("accent", ns.ROLES[mine.role].name) .. c("muted", mine.main and "  ·  main" or "  ·  alter")) or c("muted", "  ·  sin apuntar")))
+  local function setRole(role) return function() local ok, e = ns.SetRoster(role); if not ok then ns.Print(e) end end end
+  local function kindFor(role) return (mine and mine.role == role) and "primary" or "ghost" end
+  -- solo los roles que puede hacer su clase
+  local roles = {}
+  for _, r in ipairs(ns.ROLE_ORDER) do if ns.ClassCanRole(cls, r) then roles[#roles + 1] = r end end
+  if #roles == 1 then
+    local r = roles[1]
+    if mine then add(out, "Rol: " .. c("accent", ns.ROLES[r].name) .. c("muted", "  (el único de " .. className(cls) .. ")"))
+    else add(out, "Rol: " .. ns.ROLES[r].name .. c("muted", "  (el único de " .. className(cls) .. ")"), "Apuntarme", setRole(r), "primary") end
+  else
+    for i = 1, #roles, 2 do
+      local r1, r2 = roles[i], roles[i + 1]
+      add(out, (i == 1) and "Rol:" or "",
+        ns.ROLES[r1].name, setRole(r1), kindFor(r1),
+        r2 and ns.ROLES[r2].name or nil, r2 and setRole(r2) or nil, r2 and kindFor(r2) or nil)
+    end
+  end
+  if mine then
+    add(out, mine.main and "Es tu main." or "Es un alter.",
+      mine.main and "Hacer alter" or "Hacer main", function() ns.SetRoster(mine.role, not mine.main) end, "ghost",
+      "Quitarme", function() ns.LeaveRoster() end, "danger")
+  end
+
+  -- personajes apuntados
+  local list = {}
+  for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do t[#t + 1] = k end table.sort(t) return t end)()) do
+    local e = roster[c2]
+    local online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me
+    list[#list + 1] = { c = c2, e = e, name = charName(S, c2), online = online }
+  end
+  local byRole, mainsByRole, byClass = {}, {}, {}
+  for _, it in ipairs(list) do
+    byRole[it.e.role] = (byRole[it.e.role] or 0) + 1
+    if it.e.main then mainsByRole[it.e.role] = (mainsByRole[it.e.role] or 0) + 1 end
+    byClass[it.e.class] = (byClass[it.e.class] or 0) + 1
+  end
+  gap(out); header(out, "Resumen de la guild (" .. plural(#list, "personaje apuntado", "personajes apuntados") .. ")")
+  if #list == 0 then
+    add(out, c("muted", "Todavía no se ha apuntado nadie. ¡Empieza tú!"))
+  else
+    local parts, mparts = {}, {}
+    for _, r in ipairs(ns.ROLE_ORDER) do
+      parts[#parts + 1] = c("white", (byRole[r] or 0)) .. " " .. ns.ROLES[r].plural
+      mparts[#mparts + 1] = (mainsByRole[r] or 0) .. " " .. string.lower(ns.ROLES[r].plural)
+    end
+    add(out, table.concat(parts, c("muted", "   ·   ")))
+    add(out, c("muted", "Solo mains: " .. table.concat(mparts, " · ")))
+    local cparts = {}
+    local order = {}
+    for _, k in ipairs(ns.CLASS_ORDER) do order[#order + 1] = k end
+    for k in pairs(byClass) do if not ns.CLASSES[k] then order[#order + 1] = k end end
+    for _, k in ipairs(order) do
+      if byClass[k] then cparts[#cparts + 1] = classColor(k, className(k)) .. " " .. byClass[k] end
+    end
+    para(out, table.concat(cparts, c("muted", "  ·  ")))
+  end
+  -- por rol y clase
+  for _, r in ipairs(ns.ROLE_ORDER) do
+    if (byRole[r] or 0) > 0 then
+      gap(out); header(out, ns.ROLES[r].plural .. " (" .. byRole[r] .. ")")
+      local order = {}
+      for _, k in ipairs(ns.CLASS_ORDER) do order[#order + 1] = k end
+      local extra = {}
+      for _, it in ipairs(list) do if not ns.CLASSES[it.e.class] and not extra[it.e.class] then extra[it.e.class] = true; order[#order + 1] = it.e.class end end
+      for _, k in ipairs(order) do
+        local here = {}
+        for _, it in ipairs(list) do if it.e.role == r and it.e.class == k then here[#here + 1] = it end end
+        if #here > 0 then
+          table.sort(here, function(x, y)
+            if x.e.main ~= y.e.main then return x.e.main end
+            if x.e.lvl ~= y.e.lvl then return x.e.lvl > y.e.lvl end
+            return x.name < y.name
+          end)
+          local names = {}
+          for _, it in ipairs(here) do
+            names[#names + 1] = (it.online and c("green", "* ") or "") .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. (it.e.main and "" or " (alter)"))
+          end
+          para(out, classColor(k, className(k)) .. c("muted", " (" .. #here .. "):  ") .. table.concat(names, c("muted", ",  ")))
+        end
+      end
+    end
+  end
+  -- miembros de la guild que aun no se han apuntado (segun la lista de la guild del juego)
+  local missing = {}
+  for guid, inf in pairs(ns.rosterInfo or {}) do
+    if not roster[guid] then missing[#missing + 1] = inf end
+  end
+  if #missing > 0 then
+    table.sort(missing, function(x, y) if (x.level or 0) ~= (y.level or 0) then return (x.level or 0) > (y.level or 0) end return (x.name or "") < (y.name or "") end)
+    gap(out); header(out, "Sin apuntar (" .. #missing .. ")")
+    local names = {}
+    for i = 1, math.min(40, #missing) do
+      local inf = missing[i]
+      names[i] = classColor(inf.class, inf.name or "?") .. c("muted", " " .. (inf.level or "?"))
+    end
+    para(out, table.concat(names, c("muted", ",  ")) .. ((#missing > 40) and c("muted", "  y " .. (#missing - 40) .. " más") or ""))
+    add(out, c("muted", "Solo pueden apuntarse quienes tengan el addon. Un * verde = conectado."))
+  end
+end
+
 local function tabEstado(S, out, inp)
   local st = displayStatus(S)
   intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
@@ -1581,6 +1708,7 @@ local function tabAyuda(S, out)
   add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
   add(out, c("white", "Cuidadores") .. "   quién la cuida más")
   add(out, c("white", "Historia") .. "   cementerio y álbum de recuerdos")
+  add(out, c("white", "Roster") .. "   rol de cada personaje (main o alter) y resumen de la guild por roles y clases")
   header(out, "Casino")
   add(out, c("white", "Jugar") .. "   tragaperras, dados, crash y deathroll")
   add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
@@ -2541,6 +2669,7 @@ function UI.RefreshWindow()
     elseif currentTab == "logros" then tabLogros(S, out)
     elseif currentTab == "votos" then tabVotos(S, out, inp)
     elseif currentTab == "ranking" then tabRanking(S, out)
+    elseif currentTab == "roster" then tabRoster(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)

@@ -858,6 +858,59 @@ end
 -- Eventos del calendario
 ---------------------------------------------------------------------------
 local EV_NEED = { advent = "invierno", trato = "halloween", hoguera = "solsticio" }
+---------------------------------------------------------------------------
+-- Roster
+---------------------------------------------------------------------------
+function ns.MyClassLevel()
+  local cls
+  if UnitClass then
+    local ok, _, token = pcall(UnitClass, "player")
+    if ok and type(token) == "string" then cls = token end
+  end
+  return cls or "?", UnitLevel("player") or 0
+end
+
+function ns.MyRosterEntry()
+  local S = ns.S
+  return S and S.roster and S.roster[ns.Me()]
+end
+
+-- rol: tank/heal/dps; main: true/false (nil = lo que ya tuviera; si es el primero de la cuenta, main)
+function ns.SetRoster(role, main)
+  if not ns.ROLES[role or ""] then return false, "rol no válido (tanque, sanador o dps)" end
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me then return false, "todavía cargando" end
+  local cur = ns.MyRosterEntry()
+  if main == nil then
+    if cur then main = cur.main
+    else
+      main = true
+      for c, e in pairs(S.roster) do if e.main and ns.PlayerOf(c) == me then main = false end end
+    end
+  end
+  local cls, lvl = ns.MyClassLevel()
+  if not ns.ClassCanRole(cls, role) then
+    local d = ns.CLASSES[cls]
+    return false, (d and d.name or "tu clase") .. " no puede ser " .. string.lower(ns.ROLES[role].name)
+  end
+  ns.AddOwn("RO;" .. ns.Num(GetServerTime()) .. ";" .. role .. ";" .. (main and "1" or "0") .. ";" .. cls .. ";" .. lvl)
+  return true
+end
+
+function ns.LeaveRoster()
+  if not ns.MyRosterEntry() then return false, "este personaje no está en el roster" end
+  ns.AddOwn("RO;" .. ns.Num(GetServerTime()) .. ";-")
+  return true
+end
+
+-- si cambia el nivel o la clase de un personaje apuntado, se actualiza solo
+function ns.RosterAutoUpdate()
+  local e = ns.MyRosterEntry()
+  if not e or not ns.ready then return end
+  local cls, lvl = ns.MyClassLevel()
+  if lvl ~= e.lvl or (cls ~= "?" and cls ~= e.class) then ns.SetRoster(e.role, e.main) end
+end
+
 function ns.EventAction(kind)
   local S, me = ns.S, ns.MyKey()
   if not S or not me then return false, "todavía cargando" end
@@ -1148,6 +1201,7 @@ local function startup()
   end)
   C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
   C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
+  C_Timer.After(120, ns.RosterAutoUpdate)
   C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
   C_Timer.NewTicker(600, function()
     ns.Comm.CleanBuffers()
@@ -1192,6 +1246,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.AddPending("q", 1)
   elseif event == "PLAYER_LEVEL_UP" then
     ns.AddPending("l", 1)
+    C_Timer.After(3, ns.RosterAutoUpdate)
     C_Timer.After(1, ns.Flush)
     if ns.UI then ns.UI.Say(string.format(ns.LEVEL_COMMENTS[1], ns.MyName() or "?", tonumber(a1) or 0)) end
   elseif event == "PLAYER_DEAD" then

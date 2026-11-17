@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.14.3"
-ns.PROTO = 25
+ns.VERSION = "1.15.0"
+ns.PROTO = 26
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -942,4 +942,38 @@ ns.EVENTS = {
 ns.INOCENTADAS = {
   "¡La mascota ha muerto!", "¡Has ganado el bote común: 99.999 fichas!", "Un oficial te ha quitado todas las fichas.",
   "¡La mascota se ha escapado con el banco de la guild!", "¡Nuevo jefe: Hogger, versión 60 élite!",
+}
+
+---------------------------------------------------------------------------
+-- Roster de la guild: rol de cada personaje y si es main o alter
+---------------------------------------------------------------------------
+ns.ROLE_ORDER = { "tank", "heal", "dps" }
+ns.ROLES = {
+  tank = { name = "Tanque", plural = "Tanques" },
+  heal = { name = "Sanador", plural = "Sanadores" },
+  dps  = { name = "DPS", plural = "DPS" },
+}
+ns.CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+  "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }
+-- roles que puede hacer cada clase (los botones del roster solo ofrecen estos)
+function ns.ClassCanRole(cls, role)
+  local d = ns.CLASSES[cls or ""]
+  if not d then return ns.ROLES[role or ""] ~= nil end -- clase desconocida: cualquiera
+  for _, r in ipairs(d.roles) do if r == role then return true end end
+  return false
+end
+ns.CLASSES = {
+  WARRIOR = { name = "Guerrero", color = "ffc69b6d", roles = { "tank", "dps" } },
+  PALADIN = { name = "Paladín", color = "fff48cba", roles = { "tank", "heal", "dps" } },
+  HUNTER = { name = "Cazador", color = "ffaad372", roles = { "dps" } },
+  ROGUE = { name = "Pícaro", color = "fffff468", roles = { "dps" } },
+  PRIEST = { name = "Sacerdote", color = "ffffffff", roles = { "heal", "dps" } },
+  SHAMAN = { name = "Chamán", color = "ff0070dd", roles = { "heal", "dps" } },
+  MAGE = { name = "Mago", color = "ff3fc7eb", roles = { "dps" } },
+  WARLOCK = { name = "Brujo", color = "ff8788ee", roles = { "dps" } },
+  DRUID = { name = "Druida", color = "ffff7c0a", roles = { "tank", "heal", "dps" } },
+  DEATHKNIGHT = { name = "Caballero de la Muerte", color = "ffc41e3a", roles = { "tank", "dps" } },
+  MONK = { name = "Monje", color = "ff00ff98", roles = { "tank", "heal", "dps" } },
+  DEMONHUNTER = { name = "Cazador de demonios", color = "ffa330c9", roles = { "tank", "dps" } },
+  EVOKER = { name = "Evocador", color = "ff33937f", roles = { "heal", "dps" } },
 }

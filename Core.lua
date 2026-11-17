@@ -345,7 +345,7 @@ end
 ns.roster, ns.rosterByName = {}, {}
 function ns.UpdateRoster()
   if not IsInGuild() then ns.roster, ns.rosterByName = {}, {}; return end
-  local byGuid, byName, online = {}, {}, {}
+  local byGuid, byName, online, info2 = {}, {}, {}, {}
   local n = GetNumGuildMembers() or 0
   for i = 1, n do
     local info = { GetGuildRosterInfo(i) }
@@ -355,11 +355,12 @@ function ns.UpdateRoster()
       if type(guid) == "string" and guid ~= "" then
         byGuid[guid] = rankIndex
         if info[9] == true then online[guid] = true end
+        info2[guid] = { name = name, level = info[4], class = info[11], online = info[9] == true }
         ns.names[guid] = ns.names[guid] or name
       end
     end
   end
-  ns.roster, ns.rosterByName, ns.rosterOnline = byGuid, byName, online
+  ns.roster, ns.rosterByName, ns.rosterOnline, ns.rosterInfo = byGuid, byName, online, info2
 end
 
 -- mi rango en la guild (0 = jefe de guild, 1 = oficial), sacado del juego, no de la lista

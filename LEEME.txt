@@ -119,6 +119,11 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.15
+- Pestaña Roster (sección Guild): cada uno apunta sus personajes con su rol (tanque, sanador o
+  DPS, solo los que puede hacer su clase) y si es su main o un alter. La clase y el nivel se
+  ponen solos. Resumen de la guild por roles y clases y lista de quién falta por apuntarse.
+
 Novedades 1.13
 - Eventos del calendario (hora de Madrid): aniversario de WoW (23 nov), Festival de Invierno
   (15 dic - 2 ene), Inocentes (28 dic), Nochevieja (campanadas a medianoche), Reyes (6 ene),

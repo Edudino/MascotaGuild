@@ -145,6 +145,19 @@ function Sim.Parse(id, payload)
     elseif r.ev ~= "advent" and r.ev ~= "trato" and r.ev ~= "hoguera" then
       return nil
     end
+  elseif k == "RO" then
+    -- roster: RO;t;rol;main;clase;nivel  (rol "-" = quitarse del roster)
+    r.role = f[3]
+    if r.role == "-" then
+      r.remove = true
+    else
+      if not ns.ROLES[r.role or ""] then return nil end
+      r.main = (f[4] == "1")
+      r.class = f[5]
+      if type(r.class) ~= "string" or not string.find(r.class, "^%u+$") or #r.class > 20 then r.class = "?" end
+      r.lvl = floor(tonumber(f[6]) or 0)
+      if r.lvl < 0 or r.lvl > 200 then r.lvl = 0 end
+    end
   elseif k == "GB" then
     r.m, r.d = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
     if r.m < 1 or r.m > 12 or r.d < 1 or r.d > 31 then return nil end
@@ -2176,6 +2189,20 @@ function Sim.Apply(S, r)
         if se.week == r.week then se.delivered = true; se.deliveredBy = r.a end
       end
     end
+  elseif k == "RO" then
+    if r.remove then
+      S.roster[r.char] = nil
+    elseif not ns.ClassCanRole(r.class, r.role) then
+      -- un mago no puede ser tanque: se ignora
+    else
+      S.roster[r.char] = { role = r.role, main = r.main, class = r.class, lvl = r.lvl, t = T }
+      if r.main then
+        -- un solo main por jugador: los demas personajes de su cuenta pasan a alter
+        for _, c in ipairs(sortedKeys(S.roster)) do
+          if c ~= r.char and pkey(S, c) == r.a then S.roster[c].main = false end
+        end
+      end
+    end
   elseif k == "EV" then
     Sim.ApplyEvent(S, r, T)
   elseif k == "GB" then
@@ -2233,6 +2260,7 @@ function Sim.Upgrade(S)
   S.bossWins = S.bossWins or {}
   S.tourLog = S.tourLog or {}
   S.evUnlocked = S.evUnlocked or {}
+  S.roster = S.roster or {}
   S.evLog = S.evLog or {}
   S.letters = S.letters or {}
   S.uvas = S.uvas or {}

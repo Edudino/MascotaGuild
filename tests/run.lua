@@ -1602,6 +1602,75 @@ do
   H.Settle(300)
   check(allEqual(H.Hashes({ eva, dani, beto })), "y todos siguen coincidiendo")
 end
+
+print("== 58. Roster de la guild ==")
+do
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(30)
+  caro.class = "PRIEST"
+  eva.class = "PALADIN"
+  local ok1 = beto.ns.SetRoster("tank")
+  local ok2 = caro.ns.SetRoster("heal")
+  local ok3 = eva.ns.SetRoster("dps")
+  H.Settle(10)
+  local ro = S(eva).roster
+  check(ok1 and ok2 and ok3 and ro[beto.guid] and ro[caro.guid] and ro[eva.guid], "cada uno apunta su personaje")
+  check(ro[beto.guid].role == "tank" and ro[caro.guid].class == "PRIEST" and ro[caro.guid].lvl == caro.level, "con su rol, su clase y su nivel")
+  check(ro[beto.guid].main, "el primer personaje de cada uno queda como main")
+  check(not beto.ns.SetRoster("bardo"), "un rol que no existe no se acepta")
+  local okW, errW = beto.ns.SetRoster("heal")
+  check(not okW and errW:find("Guerrero", 1, true), "un guerrero no puede ser sanador: " .. tostring(errW))
+  local stM = eva.ns.Sim.NewState(1000)
+  eva.ns.Sim.Run(stM, { eva.ns.Sim.Parse("Player-X#1", "RO;1001;heal;1;MAGE;60") }, 1002)
+  check(stM.roster["Player-X"] == nil, "y si alguien lo manda igualmente (mago sanador), no cuenta")
+  eva.ns.UI.OpenTab("roster"); eva.ns.UI.RefreshWindow()
+  local labels = {}
+  for _, r in ipairs(eva.ns.UI._rows) do if r._shown then
+    if r.btn._shown then labels[#labels + 1] = r.btn.label._text end
+    if r.btn2._shown then labels[#labels + 1] = r.btn2.label._text end
+  end end
+  local lt = table.concat(labels, ",")
+  check(lt:find("Tanque", 1, true) and lt:find("Sanador", 1, true) and lt:find("DPS", 1, true), "un paladín ve los tres roles: " .. lt)
+  beto.ns.UI.OpenTab("roster"); beto.ns.UI.RefreshWindow()
+  labels = {}
+  for _, r in ipairs(beto.ns.UI._rows) do if r._shown then
+    if r.btn._shown then labels[#labels + 1] = r.btn.label._text end
+    if r.btn2._shown then labels[#labels + 1] = r.btn2.label._text end
+  end end
+  lt = table.concat(labels, ",")
+  check(not lt:find("Sanador", 1, true) and lt:find("Tanque", 1, true), "un guerrero solo ve tanque y DPS: " .. lt)
+  -- cambiar de rol y de main/alter
+  eva.ns.SetRoster("heal", false); H.Settle(5)
+  check(S(beto).roster[eva.guid].role == "heal" and not S(beto).roster[eva.guid].main, "se puede cambiar de rol y marcarlo como alter")
+  -- un solo main por jugador: Anabel es otro personaje de la cuenta de Ana
+  if not alt.online then H.Login(alt) end
+  if not ana.online then H.Login(ana) end
+  H.Settle(30)
+  ana.ns.SetRoster("dps", true); H.Settle(5)
+  alt.class = "DRUID"
+  alt.ns.SetRoster("heal", true); H.Settle(5)
+  local r2 = S(beto).roster
+  if K(ana) == K(alt) then
+    check(r2[alt.guid].main and not r2[ana.guid].main, "al marcar otro personaje como main, el anterior pasa a alter")
+  else
+    check(r2[alt.guid].main and r2[ana.guid].main, "(personajes de cuentas distintas: cada uno su main)")
+  end
+  -- sube de nivel: se actualiza solo
+  caro.level = caro.level + 1
+  H.Fire(caro, "PLAYER_LEVEL_UP", caro.level); H.Settle(10)
+  check(S(eva).roster[caro.guid].lvl == caro.level, "al subir de nivel se actualiza solo (" .. tostring(S(eva).roster[caro.guid].lvl) .. ")")
+  -- pestaña
+  local okU, errU = pcall(function() eva.ns.UI.OpenTab("roster"); eva.ns.UI.RefreshWindow() end)
+  local txt = {}
+  for _, r in ipairs(eva.ns.UI._rows) do if r._shown then txt[#txt + 1] = r.text._text or "" end end
+  local all = table.concat(txt, "\n")
+  check(okU and all:find("TANQUES", 1, true) and all:find("SANADORES", 1, true) and all:find("Sacerdote", 1, true), "la pestaña Roster agrupa por roles y clases " .. tostring(errU or ""))
+  check(all:find("RESUMEN DE LA GUILD", 1, true) and all:find("Solo mains", 1, true), "con el resumen de la guild")
+  -- quitarse
+  beto.ns.LeaveRoster(); H.Settle(5)
+  check(S(eva).roster[beto.guid] == nil, "se puede quitar del roster")
+  check(allEqual(H.Hashes({ beto, caro, eva })), "todos ven el mismo roster")
+end
 end
 newFeatures()
 

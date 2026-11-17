@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.15.0
+- New "Roster" tab (Guild section): each player registers their characters with their role (tank, healer, DPS; only the roles their class can do) and whether it's their main or an alt. Class and level are filled in automatically and the level updates on level up. Summary of the guild by roles and classes, mains-only counts, and the guild members who haven't registered yet.
+- Nueva pestaña Roster: rol de cada personaje, main o alter, y resumen de la guild por roles y clases.
+
 ## 1.14.3
 - New "Resincronizar" button (My profile > Sincronización) and /mascota resincronizar: deletes this PC's guild data (keeping your own records) and fetches everything again. For whoever carries data from an old version and never quite matches.
 - While there's no data yet, the window says "Sincronizando con la guild" instead of "there's no pet yet".

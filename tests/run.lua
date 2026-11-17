@@ -1845,7 +1845,8 @@ do
   local g0 = eva.ns.MyCrash()
   local due = g0 and ((g0.at and g0.at < g0.ct) and (g0.t + g0.at) or (g0.t + g0.ct))
   if g0 then H.Settle(math.max(0, due - eva.env.GetServerTime()) + 2) end
-  check(g0 and eva.ns.MyCrash() == nil, "y la partida termina sola en el segundo justo, sin pulsar nada")
+  -- (si explota en el primer segundo ya no esta en vuelo: tambien vale)
+  check(eva.ns.MyCrash() == nil and eva.ns.LastCrash() ~= nil, "y la partida termina sola en el segundo justo, sin pulsar nada (" .. tostring(g0 and (due - g0.t)) .. ")")
   local lc = eva.ns.LastCrash()
   check(lc and (lc.state == "boom" or lc.m == 200), "si se retira, es en x2,00 justos (" .. tostring(lc and lc.m) .. ")")
   eva.ns.db.crashAuto = 0

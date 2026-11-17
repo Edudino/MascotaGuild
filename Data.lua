@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.9.0"
-ns.PROTO = 12
+ns.VERSION = "1.10.0"
+ns.PROTO = 13
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -204,13 +204,64 @@ ns.SLOT_ICONS = {
 }
 ns.SLOT_TRIPLE = { 10, 15, 8, 0, 50, 25 } -- premio por tres iguales (x apuesta); dos iguales = recuperas la apuesta
 
+-- Logros: por jugador (cuenta) y para siempre. Dan XP a la mascota (y por tanto fichas).
+-- stat/goal: contador de por vida que se muestra como progreso.
+ns.ACH_CATS = {
+  { key = "cuidar", name = "Cuidar a la mascota" },
+  { key = "mundo", name = "Pesca, exploración, mazmorras y niveles" },
+  { key = "aventura", name = "Aventuras y heroicidades" },
+  { key = "casino", name = "Casino" },
+  { key = "wowdle", name = "Wowdle" },
+  { key = "guild", name = "Guild y de broma" },
+}
+ns.ACHIEVEMENTS = {
+  { key = "pasos",      cat = "cuidar", name = "Primeros pasos",     desc = "Tu primera misión con el addon",           xp = 25,  stat = "q",    goal = 1 },
+  { key = "recadero",   cat = "cuidar", name = "Recadero",           desc = "100 misiones",                             xp = 100, stat = "q",    goal = 100 },
+  { key = "incansable", cat = "cuidar", name = "Incansable",         desc = "500 misiones",                             xp = 250, stat = "q",    goal = 500 },
+  { key = "milhist",    cat = "cuidar", name = "Mil historias",      desc = "1.000 misiones",                           xp = 500, stat = "q",    goal = 1000 },
+  { key = "achuchador", cat = "cuidar", name = "Achuchador",         desc = "50 caricias",                              xp = 50,  stat = "p",    goal = 50 },
+  { key = "mejoramigo", cat = "cuidar", name = "Mejor amigo",        desc = "Ser cuidador del día 7 veces",             xp = 150, stat = "care", goal = 7 },
+  { key = "primerpez",  cat = "mundo",  name = "Primer pez",         desc = "Tu primera captura",                       xp = 25,  stat = "fi",   goal = 1 },
+  { key = "pescador",   cat = "mundo",  name = "Pescador",           desc = "100 capturas",                             xp = 100, stat = "fi",   goal = 100 },
+  { key = "lobodemar",  cat = "mundo",  name = "Lobo de mar",        desc = "500 capturas",                             xp = 250, stat = "fi",   goal = 500 },
+  { key = "turista",    cat = "mundo",  name = "Turista",            desc = "25 lugares descubiertos",                  xp = 50,  stat = "z",    goal = 25 },
+  { key = "cartografo", cat = "mundo",  name = "Cartógrafo",         desc = "100 lugares descubiertos",                 xp = 150, stat = "z",    goal = 100 },
+  { key = "matajefes",  cat = "mundo",  name = "Matajefes",          desc = "10 jefes",                                 xp = 75,  stat = "b",    goal = 10 },
+  { key = "azote",      cat = "mundo",  name = "Azote de mazmorras", desc = "50 jefes",                                 xp = 200, stat = "b",    goal = 50 },
+  { key = "nivel20",    cat = "mundo",  name = "Veinteañero",        desc = "Llegar a nivel 20",                        xp = 50,  stat = "lvl",  goal = 20 },
+  { key = "nivel40",    cat = "mundo",  name = "Cuarentón",          desc = "Llegar a nivel 40",                        xp = 100, stat = "lvl",  goal = 40 },
+  { key = "nivel60",    cat = "mundo",  name = "Leyenda",            desc = "Llegar a nivel 60",                        xp = 300, stat = "lvl",  goal = 60 },
+  { key = "agente",     cat = "aventura", name = "Agente de viajes", desc = "Proponer una aventura que vuelva bien",    xp = 50 },
+  { key = "sinmiedo",   cat = "aventura", name = "Sin miedo",        desc = "Proponer una peligrosa y que vuelva bien", xp = 150 },
+  { key = "losiento",   cat = "aventura", name = "Lo siento mucho",  desc = "Proponer una aventura de la que no vuelve", xp = 10 },
+  { key = "heroe",      cat = "aventura", name = "Héroe",            desc = "Participar en un rescate que salga bien",  xp = 150 },
+  { key = "consentidor", cat = "aventura", name = "Consentidor",     desc = "Ayudar a cumplir 10 caprichos",            xp = 100, stat = "cap",  goal = 10 },
+  { key = "guardaesp",  cat = "aventura", name = "Guardaespaldas",   desc = "Llevarla 1 h entera en modo valiente sin que muera", xp = 75 },
+  { key = "jackpot",    cat = "casino", name = "¡Jackpot!",          desc = "Tres iguales de x10 o más en la tragaperras", xp = 100 },
+  { key = "nervios",    cat = "casino", name = "Nervios de acero",   desc = "Retirarte del crash en x5 o más",          xp = 100 },
+  { key = "duelista",   cat = "casino", name = "Duelista",           desc = "Ganar 5 deathrolls",                       xp = 75,  stat = "drw",  goal = 5 },
+  { key = "gafe",       cat = "casino", name = "Gafe",               desc = "Perder 5 deathrolls seguidos",             xp = 25,  stat = "drl",  goal = 5 },
+  { key = "profeta",    cat = "casino", name = "Profeta",            desc = "Acertar una apuesta de \"no vuelve\"",    xp = 100 },
+  { key = "magnate",    cat = "casino", name = "Magnate",            desc = "Ganar una semana del casino",              xp = 300 },
+  { key = "alaprimera", cat = "wowdle", name = "¡A la primera!",     desc = "Acertar el Wowdle en 1 intento",           xp = 150 },
+  { key = "constante",  cat = "wowdle", name = "Constante",          desc = "7 días seguidos acertando el Wowdle",      xp = 200, stat = "wst",  goal = 7 },
+  { key = "linguista",  cat = "wowdle", name = "Lingüista",          desc = "30 Wowdles resueltos",                     xp = 300, stat = "wdl",  goal = 30 },
+  { key = "padrino",    cat = "guild",  name = "Padrino",            desc = "Proponer el nombre que gana",              xp = 100 },
+  { key = "poeta",      cat = "guild",  name = "Poeta",              desc = "Escribir el epitafio ganador",             xp = 75 },
+  { key = "iman",       cat = "guild",  name = "Imán de suelo",      desc = "Morir 10 veces",                           xp = 25,  stat = "d",    goal = 10 },
+  { key = "inmortalno", cat = "guild",  name = "Inmortal no soy",    desc = "Morir 100 veces",                          xp = 50,  stat = "d",    goal = 100 },
+  { key = "leyendaviva", cat = "guild", name = "Leyenda viva",       desc = "Haber ayudado cuando la mascota llega a legendaria", xp = 500 },
+}
+ns.ACH = {}
+for _, a in ipairs(ns.ACHIEVEMENTS) do ns.ACH[a.key] = a end
+
 -- tipos de entradas del album que muestran aviso en pantalla
 ns.ALERT_TYPES = {
   hatch = true, stage = true, branch = true, legend = true, named = true,
   sick = true, rescue_start = true, rescued = true, death = true,
   capricho = true, bday = true, cosmetic = true,
   exp_vote = true, exp_start = true, exp_back = true, exp_reject = true,
-  season = true, season_last = true, prize = true,
+  season = true, season_last = true, prize = true, ach = true, diary = true,
 }
 
 -- Wowdle: una palabra de WoW al dia, la misma para toda la guild.

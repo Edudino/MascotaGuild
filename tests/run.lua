@@ -13,6 +13,13 @@ local function allEqual(t)
 end
 local function S(cl) cl.ns.Recompute(); return cl.ns.S end
 local function K(cl) return cl.ns.MyKey() end -- jugador (cuenta)
+local function ns_ach_xp(st) -- XP que han dado los logros a esta generacion
+  local n = 0
+  for _, e in ipairs(st.album) do
+    if e.k == "ach" and e.g == st.gen then n = n + tonumber(string.match(e.x, "%+(%d+) XP")) end
+  end
+  return n
+end
 local function lastChat(cl, pat)
   for i = #cl.chat, 1, -1 do if string.find(cl.chat[i], pat, 1, true) then return true end end
   return false
@@ -65,7 +72,9 @@ flushAll({ ana, beto })
 H.Settle(20)
 local hs = H.Hashes({ ana, beto, caro })
 check(allEqual(hs) and hs[1] ~= "nil", "los tres clientes calculan la misma mascota")
-check(S(ana).xp == 10 * 5 + 5 * 2 + 25, "XP correcta (85): " .. S(ana).xp)
+check(S(ana).xp == 10 * 5 + 5 * 2 + 25 + 25 + 25, "XP correcta (85 + logros Primeros pasos y Primer pez): " .. S(ana).xp)
+check(S(ana).ach[K(ana)] and S(ana).ach[K(ana)].pasos, "logro Primeros pasos")
+check(lastChat(ana, "consigue"), "aviso de logro en el chat")
 check(S(ana).stage == 0, "sigue siendo un huevo")
 
 print("== 2. Propuestas de nombres ==")
@@ -168,7 +177,7 @@ local s2 = S(ana)
 check(s2.gen == 2, "la mascota muere y empieza la generación 2")
 check(s2.epi and s2.epi.tomb.name == "Paquito" and s2.epi.tomb.cause == "hambre", "lápida de Paquito, causa hambre")
 check(s2.trauma == true, "la nueva hereda el trauma")
-check(s2.stage == 0 and s2.xp == 0, "reinicio total a huevo con 0 XP")
+check(s2.stage == 0 and s2.xp == ns_ach_xp(s2), "reinicio total a huevo (solo XP de logros nuevos): " .. s2.xp)
 local hasFideos = false
 H.Settle(0)
 for _, p in ipairs(s2.elec.props) do if p.name == "Fideos" then hasFideos = true end end
@@ -765,6 +774,52 @@ check(okNext, "al día siguiente hay palabra nueva")
 local okUIw, errUIw = pcall(function() beto.ns.UI.OpenTab("wowdle"); H.Slash(beto, "wowdle"); H.Slash(caro, "wowdle " .. string.rep("A", 5)) end)
 check(okUIw, "pestaña y comando del Wowdle sin errores " .. tostring(errUIw or ""))
 check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden")
+
+print("== 35. Logros ==")
+local xb, cb = S(caro).xp, caro.ns.Chips()
+for _ = 1, 5 do quests(caro, 20); caro.ns.Flush(); H.Settle(10) end
+local sc = S(eva)
+check(sc.ach[K(caro)] and sc.ach[K(caro)].recadero, "Caro consigue Recadero con 100 misiones (lo ve Eva)")
+check(sc.ps[K(caro)].q >= 100, "las misiones de por vida se cuentan: " .. sc.ps[K(caro)].q)
+check(lastChat(eva, "Recadero"), "aviso del logro para toda la guild")
+local got = false
+for _, f in ipairs(S(caro).album) do if f.k == "ach" and string.find(f.x, "Recadero", 1, true) and string.find(f.x, "+100 XP", 1, true) then got = true end end
+check(got, "el logro da +100 XP a la mascota")
+check(caro.ns.Chips() >= cb + 20, "y fichas (" .. cb .. " -> " .. caro.ns.Chips() .. ")")
+local before = 0
+for _, f in ipairs(S(caro).album) do if f.k == "ach" and string.find(f.x, "Recadero", 1, true) then before = before + 1 end end
+quests(caro, 5); caro.ns.Flush(); H.Settle(10)
+local after = 0
+for _, f in ipairs(S(caro).album) do if f.k == "ach" and string.find(f.x, "Recadero", 1, true) then after = after + 1 end end
+check(before == 1 and after == 1, "cada logro se consigue una sola vez")
+for i = 1, 3 do H.Fire(eva, "BOSS_KILL", 900 + i, "Jefe") end
+eva.ns.Flush(); H.Settle(10)
+check((S(beto).ps[K(eva)].b or 0) >= 3, "cuenta jefes para Matajefes")
+local okL, errL = pcall(function() caro.ns.UI.OpenTab("logros"); caro.ns.UI.RefreshWindow() end)
+check(okL, "pestaña Logros sin errores " .. tostring(errL or ""))
+local foundRow = false
+for _, r in ipairs(caro.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "Recadero", 1, true) then foundRow = true end end
+check(foundRow, "la pestaña muestra los logros")
+check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden tras los logros")
+
+print("== 36. Diario ==")
+local d0n = #S(caro).diary
+for _ = 1, 3 do H.Fire(beto, "PLAYER_DEAD") end
+quests(caro, 25); caro.ns.Flush(); beto.ns.Flush(); H.Settle(10)
+H.Wait(26 * 3600, 3600)
+local sd = S(eva)
+check(#sd.diary > d0n, "escribe una página al cambiar el día")
+local page = sd.diary[#sd.diary]
+print("     " .. page.text)
+check(page.text:find("Querido diario", 1, true) or page.text:find("huevo", 1, true), "empieza como un diario")
+local okD, errD = pcall(function() eva.ns.UI.OpenTab("diario"); eva.ns.UI.RefreshWindow() end)
+check(okD, "pestaña Diario sin errores " .. tostring(errD or ""))
+local bad = nil
+for _, e in ipairs(sd.diary) do
+  for ch in e.text:gmatch("[\xE2\xF0][\x80-\xBF]+") do bad = ch end
+end
+check(not bad, "el diario solo usa caracteres que tiene la fuente de WoW")
+check(S(beto).diary[#S(beto).diary].text == page.text and allEqual(H.Hashes({ beto, caro, eva })), "todos leen el mismo diario")
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

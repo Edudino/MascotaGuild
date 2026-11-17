@@ -130,10 +130,66 @@ local feed -- se define mas abajo (seccion de fichas)
 local CUR -- estado que se esta simulando (para whoS)
 local function whoS(a) return who(CUR, a) end
 
+local DIARY_EV = { hatch = true, stage = true, branch = true, legend = true, named = true, rescued = true,
+  sick = true, rescue_start = true, death = true, bday = true, capricho = true }
+
 local function album(S, t, k, x)
   local a = S.album
   a[#a + 1] = { t = t, k = k, x = x, g = S.gen }
   while #a > C.ALBUM_MAX do table.remove(a, 1) end
+  if DIARY_EV[k] and S.dlog then
+    local ev = S.dlog.ev
+    if #ev < 12 then ev[#ev + 1] = k end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Logros (por jugador y para siempre)
+---------------------------------------------------------------------------
+local lastPage -- se define en la seccion del diario
+
+local function pstat(S, P)
+  local ps = S.ps[P]
+  if not ps then ps = {}; S.ps[P] = ps end
+  return ps
+end
+
+local function award(S, P, key, T)
+  if not P then return end
+  local got = S.ach[P]
+  if not got then got = {}; S.ach[P] = got end
+  if got[key] then return end
+  local def = ns.ACH[key]
+  if not def then return end
+  got[key] = T
+  S.xp = S.xp + def.xp
+  S.contrib[P] = (S.contrib[P] or 0) + def.xp
+  Sim.Credit(S, P, floor(def.xp / C.CHIPS_PER_XP))
+  album(S, T, "ach", "¡" .. whoS(P) .. " consigue «" .. def.name .. "»! +" .. def.xp .. " XP para " .. pname(S) .. ".")
+  local dl = S.dlog
+  if dl and #dl.achs < 6 then dl.achs[#dl.achs + 1] = { a = P, name = def.name } end
+end
+Sim.Award = award
+
+local function statAch(S, P, stat, T)
+  local v = pstat(S, P)[stat] or 0
+  for _, a in ipairs(ns.ACHIEVEMENTS) do
+    if a.stat == stat and v >= a.goal then award(S, P, a.key, T) end
+  end
+end
+
+local function bump(S, P, stat, n, T)
+  if not n or n <= 0 then return end
+  local ps = pstat(S, P)
+  ps[stat] = (ps[stat] or 0) + n
+  statAch(S, P, stat, T)
+end
+
+local function sortedKeys(t)
+  local k = {}
+  for a in pairs(t or {}) do k[#k + 1] = a end
+  table.sort(k)
+  return k
 end
 
 local function isDeadName(S, key)
@@ -226,6 +282,7 @@ local function checkStage(S, T)
     elseif s2 == 4 then
       S.legendSince = T
       album(S, T, "legend", "¡" .. pname(S) .. " es LEGENDARIA!")
+      for _, a in ipairs(sortedKeys(S.contrib)) do award(S, a, "leyendaviva", T) end
     end
   end
 end
@@ -252,8 +309,9 @@ local function capProgress(S, T, counts, P)
   if cap.prog >= def.n then
     cap.done = true
     local n = 0
-    for a in pairs(cap.by or {}) do
+    for _, a in ipairs(sortedKeys(cap.by)) do
       Sim.Credit(S, a, C.CAP_CHIPS)
+      bump(S, a, "cap", 1, T)
       n = n + 1
     end
     if n > 0 then feed(S, T, "Capricho cumplido: " .. n .. (n == 1 and " persona gana " or " personas ganan ") .. C.CAP_CHIPS .. " fichas por ayudar.") end
@@ -299,6 +357,7 @@ local function finalizeElection(S, T)
     reason = (#tied > 1) and "tie" or "votes"
   end
   S.name, S.nameKey, S.padrino = winner.name, winner.key, winner.a
+  if winner.a then award(S, winner.a, "padrino", T) end
   local txt = "La guild ha elegido el nombre: " .. winner.name
   if winner.a then txt = txt .. " (propuesto por " .. whoS(winner.a) .. ")" end
   if reason == "tie" then txt = txt .. ", tras un empate decidido por los dados"
@@ -317,9 +376,11 @@ local function finalizeEpitaph(S)
   if not win and #epi.props > 0 then win = epi.props[1] end
   epi.tomb.epitaph = win and win.text or ("Descansa en paz, " .. epi.tomb.name .. ".")
   epi.tomb.epiBy = win and win.a
+  if win and win.a then award(S, win.a, "poeta", win.t or epi.deadline) end
   local c = S.cemetery
   c[#c + 1] = epi.tomb
   while #c > C.CEMETERY_MAX do table.remove(c, 1) end
+  for i = 1, #c - 3 do c[i].diary = nil end -- solo las 3 ultimas lapidas guardan paginas del diario
   S.epi = nil
 end
 
@@ -363,6 +424,11 @@ function Sim.Die(S, T, cause, by)
     stage = S.stage, branch = S.branch, xp = floor(S.xp), scars = S.scars,
     caretaker = care, equipped = S.equipped,
   }
+  if S.stage > 0 and lastPage then lastPage(S, T, cause, by) end
+  local pages = {}
+  for _, e in ipairs(S.diary or {}) do if e.gen == S.gen then pages[#pages + 1] = e end end
+  while #pages > 3 do table.remove(pages, 1) end
+  tomb.diary = pages
   S.epi = { tomb = tomb, deadline = T + C.EPITAPH_WINDOW, props = {}, votes = {}, voted = {}, authors = {} }
   S.trauma = (cause == "hambre")
   if cause == "vejez" then S.heir = S.equipped or "corona" else S.heir = nil end
@@ -424,6 +490,7 @@ local function playGame(S, r)
       res.s = { a1, a2, a3 }
       if a1 == a2 and a2 == a3 then
         mult = ns.SLOT_TRIPLE[a1]
+        if mult >= 10 then award(S, r.a, "jackpot", r.t) end
         if a1 == 4 and S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 5)) end -- tres calaveras: se asusta
       elseif a1 == a2 or a2 == a3 or a1 == a3 then
         mult = 1
@@ -431,6 +498,10 @@ local function playGame(S, r)
     end
     res.win = r.bet * mult
     S.chips[r.a] = bal - r.bet + res.win
+    local dl = S.dlog
+    if dl and res.win > r.bet and (not dl.casino or res.win > dl.casino.win) then
+      dl.casino = { a = r.a, win = res.win, what = (r.game == "dados") and "los dados" or "la tragaperras" }
+    end
     local who = whoS(r.a)
     local what = (r.game == "dados") and ("los dados (" .. ns.DICE[r.choice].name .. ")") or "la tragaperras"
     if res.win > r.bet then
@@ -454,6 +525,9 @@ local function endDuel(S, id, T, winner, reason)
   if winner then
     credit(S, winner, d.bet * 2)
     local loser = (winner == d.a) and d.b or d.a
+    bump(S, winner, "drw", 1, T)
+    pstat(S, winner).drl = 0
+    bump(S, loser, "drl", 1, T)
     feed(S, T, whoS(winner) .. " gana el deathroll a " .. whoS(loser) .. " y se lleva " .. (d.bet * 2) .. " fichas.", d.a, d.b)
   elseif d.accepted then
     credit(S, d.a, d.bet)
@@ -511,6 +585,7 @@ local function endSeason(S, T)
     feed(S, T, txt)
   end
   S.chips, S.paid = {}, {}
+  if #list > 0 then for _, a in ipairs(winners) do award(S, a, "magnate", T) end end
   S.casinoWeek = Sim.WeekIndex(T)
   S.lastDayWarned = nil
 end
@@ -562,6 +637,9 @@ local function crashEnd(S, id, T, state, m)
   if state == "cash" then
     g.win = floor(g.bet * m / 100)
     credit(S, g.a, g.win)
+    if m >= 500 then award(S, g.a, "nervios", T) end
+    local dl = S.dlog
+    if dl and (not dl.crash or m > dl.crash.m) then dl.crash = { a = g.a, m = m } end
     feed(S, T, whoS(g.a) .. " se retira en x" .. string.format("%.2f", m / 100) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
   else
     feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en x" .. string.format("%.2f", g.cp / 100) .. ").", g.a)
@@ -629,6 +707,7 @@ local function payBets(S, x, T, result)
     if b.o == result then
       local win = floor(b.amt * b.mult)
       credit(S, a, win)
+      if result == "muerta" then award(S, a, "profeta", T) end
       winners = winners + 1
       total = total + win
     end
@@ -653,7 +732,10 @@ local function resolveAdventure(S, T)
   payBets(S, x, T, (r < death) and "muerta" or (r < death + hurt) and "herida" or "bien")
   S.exp = nil
   S.cnt.exp = (S.cnt.exp or 0) + 1
+  local dl = S.dlog
+  if dl and #dl.exp < 4 then dl.exp[#dl.exp + 1] = { a = x.a, dest = x.dest, res = (r < death) and "muerta" or (r < death + hurt) and "herida" or "bien" } end
   if r < death then
+    award(S, x.a, "losiento", T)
     entry.result = "muerta"
     S.expLog[#S.expLog + 1] = entry
     album(S, T, "exp_back", pname(S) .. " no ha vuelto de " .. x.dest .. "...")
@@ -670,6 +752,8 @@ local function resolveAdventure(S, T)
       txt = pname(S) .. " vuelve HERIDA de " .. x.dest .. ". Gana " .. xp .. " XP, pero necesita comer y mimos."
     else
       entry.result = "bien"
+      award(S, x.a, "agente", T)
+      if x.tier == "peligrosa" then award(S, x.a, "sinmiedo", T) end
       xp = tier.xp
       S.A = R3(min(100, S.A + 40))
       S.F = R3(min(100, S.F + 10))
@@ -747,8 +831,9 @@ local function rescueProgress(S, T, counts, P)
     if def.goal[k] and (r.prog[k] or 0) < def.goal[k] then return end
   end
   local n = 0
-  for a in pairs(r.by or {}) do
+  for _, a in ipairs(sortedKeys(r.by)) do
     credit(S, a, C.RESCUE_CHIPS)
+    award(S, a, "heroe", T)
     n = n + 1
   end
   S.rescue, S.zeroSince, S.sickAnnounced = nil, nil, nil
@@ -782,6 +867,132 @@ local function checkHealth(S, T)
   end
 end
 
+---------------------------------------------------------------------------
+-- Diario de la mascota (en tono de broma), escrito al cambiar el dia
+---------------------------------------------------------------------------
+local function pick(day, i, list) return list[ns.Hash("diario" .. day .. ":" .. i) % #list + 1] end
+
+local OPEN = {
+  euforica = { "¡Querido diario: hoy ha sido un día GENIAL!", "Querido diario: estoy que no quepo en mí de felicidad.", "Querido diario: si fuera más feliz, brillaría." },
+  contenta = { "Querido diario: hoy ha sido un buen día.", "Querido diario: no me puedo quejar (aunque lo intentaré).", "Querido diario: día tranquilo en la guild." },
+  hambre = { "Querido diario: tengo un hambre que me comería un múrloc crudo.", "Querido diario: me suenan las tripas tan fuerte que me oyen en Forjaz.", "Querido diario: sigo esperando mi comida. Sigo esperando." },
+  triste = { "Querido diario: me siento un poco abandonada.", "Querido diario: hoy nadie me ha hecho caso. Nadie.", "Querido diario: estoy aburrida como un ogro en una biblioteca." },
+  mala = { "Querido diario: me encuentro fatal. Si lees esto, tráeme sopa.", "Querido diario: escribo esto con mis últimas fuerzas. Exagero un poco. O no." },
+}
+local CARE = { "Hoy %s me ha cuidado como nadie (%d XP). Le quiero un poquito más que al resto.",
+  "Mención especial para %s, que me ha dado %d XP. Los demás, tomad nota.",
+  "%s ha sido mi persona favorita hoy (%d XP). Que no se entere nadie." }
+local NOBODY = { "Nadie se ha acordado de mí en todo el día. Nadie.", "Hoy no ha venido nadie. He contado las baldosas de la posada: 412.",
+  "He esperado todo el día junto a la puerta. Spoiler: no vino nadie." }
+local DEATHS = { "%s ha muerto %d veces. Yo no digo nada, pero me he reído.", "%s ha besado el suelo %d veces hoy. Récord personal, supongo.",
+  "Atención: %s ha muerto %d veces. ¿Alguien le explica qué es la barra de vida?" }
+local FISH = { "Habéis pescado %d peces y ninguno era para mí. Lo apunto.", "Hoy ha habido %d capturas de pesca. Huele a lonja desde aquí." }
+local QUESTS = { "Entre todos habéis entregado %d misiones. Qué trabajadores, para variar.", "%d misiones entregadas. Ni los kobolds trabajan tanto." }
+local EV = {
+  hatch = "¡HOY HE NACIDO! Todo es muy grande y brillante, y alguien huele a pescado.",
+  stage = "¡Hoy me he hecho mayor! Ya no me caben los zapatos.",
+  branch = "He evolucionado. Sí, mírame bien. Eso es estilo.",
+  legend = "Soy LEGENDARIA. A partir de hoy, tratamiento de usted.",
+  named = "Ya tengo nombre. Me gusta, aunque no me preguntasteis.",
+  rescued = "Casi no lo cuento: me rescatasteis por los pelos. Os debo una (o dos).",
+  sick = "Me puse malita de tanta hambre. Que conste en acta.",
+  rescue_start = "Estuve agonizando. Sí, AGONIZANDO. Que lo sepáis.",
+  death = "Hoy se fue mi antecesora... y aquí estoy yo, recién salida del huevo. Qué presión.",
+  bday = "¡Era mi cumplemés! Nadie me trajo tarta, pero lo dejo pasar.",
+  capricho = "Me cumplisteis un capricho. Así me gusta.",
+}
+local CLOSE = { "Mañana quiero pescado.", "Mañana, más mimos, por favor.", "Mañana os quiero ver a todos. A TODOS.", "Buenas noches, guild.",
+  "Mañana prometo no morder a nadie. Casi seguro.", "Fin. Ahora, a dormir encima del cofre del banco." }
+
+local function writeDiary(S, day, T)
+  local dl = S.dlog
+  if not dl then return end
+  local lines = {}
+  if S.stage == 0 then
+    lines[1] = pick(day, 1, { "*El huevo ha pasado el día calentito.*", "*El huevo se ha movido dos veces. Alguien dice que tres.*", "*Desde dentro del huevo se oye: «¿ya?»*" })
+    local hatched = false
+    for _, k in ipairs(dl.ev) do if k == "death" then lines[#lines + 1] = "*Ha aparecido después de un día triste para la guild.*" end end
+  else
+    local mood
+    if S.rescue or (S.H <= 0) then mood = "mala"
+    elseif S.H < 30 then mood = "hambre"
+    elseif S.F < 30 then mood = "triste"
+    elseif S.H > 70 and S.F > 70 and S.A > 70 then mood = "euforica"
+    else mood = "contenta" end
+    lines[#lines + 1] = pick(day, 1, OPEN[mood])
+    -- quien la cuido mas
+    local best, who = 0, nil
+    for _, a in ipairs(sortedKeys(S.today)) do
+      local v = S.today[a]
+      if v > best then best, who = v, a end
+    end
+    if who then lines[#lines + 1] = string.format(pick(day, 2, CARE), whoS(who), floor(best))
+    else lines[#lines + 1] = pick(day, 2, NOBODY) end
+    -- momentos del dia
+    local seen = {}
+    for _, k in ipairs(dl.ev) do
+      if EV[k] and not seen[k] then seen[k] = true; lines[#lines + 1] = EV[k] end
+    end
+    for _, e in ipairs(dl.exp) do
+      if e.res == "bien" then lines[#lines + 1] = "Me mandaron a " .. e.dest .. " y volví con un recuerdo precioso. Gracias, " .. whoS(e.a) .. "."
+      elseif e.res == "herida" then lines[#lines + 1] = "Me mandaron a " .. e.dest .. " y volví hecha un cristo. Gracias, " .. whoS(e.a) .. ". GRACIAS."
+      else lines[#lines + 1] = "Mi antecesora se fue a " .. e.dest .. " y no volvió. Que lo sepa " .. whoS(e.a) .. "." end
+    end
+  end
+  -- muertes de la guild
+  local dmax, dwho, dtot = 0, nil, 0
+  for _, a in ipairs(sortedKeys(dl.deaths)) do
+    local n = dl.deaths[a]
+    dtot = dtot + n
+    if n > dmax then dmax, dwho = n, a end
+  end
+  if dwho and dmax >= 2 then lines[#lines + 1] = string.format(pick(day, 3, DEATHS), whoS(dwho), dmax) end
+  if dtot >= 10 then lines[#lines + 1] = "Entre todos habéis muerto " .. dtot .. " veces. Un respeto al cementerio." end
+  if dl.q >= 20 then lines[#lines + 1] = string.format(pick(day, 4, QUESTS), dl.q) end
+  if dl.fi >= 5 then lines[#lines + 1] = string.format(pick(day, 5, FISH), dl.fi) end
+  if dl.casino and dl.casino.win >= 100 then
+    lines[#lines + 1] = whoS(dl.casino.a) .. " ganó " .. dl.casino.win .. " fichas en " .. dl.casino.what .. " y no invitó a nadie."
+  end
+  if dl.crash and dl.crash.m >= 300 then
+    lines[#lines + 1] = whoS(dl.crash.a) .. " se retiró del crash en x" .. string.format("%.2f", dl.crash.m / 100) .. ". Nervios de acero o pura suerte."
+  end
+  if dl.wdl then
+    if dl.wdl.att == 1 then lines[#lines + 1] = whoS(dl.wdl.a) .. " acertó el Wowdle a la primera. Sospechoso."
+    else lines[#lines + 1] = "El mejor del Wowdle fue " .. whoS(dl.wdl.a) .. " (" .. dl.wdl.att .. " intentos)." end
+  end
+  if #dl.achs > 0 then
+    local parts = {}
+    for i = 1, min(3, #dl.achs) do parts[i] = whoS(dl.achs[i].a) .. " («" .. dl.achs[i].name .. "»)" end
+    lines[#lines + 1] = "Logros del día: " .. table.concat(parts, ", ") .. "."
+  end
+  if S.stage > 0 then lines[#lines + 1] = pick(day, 6, CLOSE) end
+  local d = S.diary
+  d[#d + 1] = { day = day, t = T, gen = S.gen, pet = pname(S), text = table.concat(lines, " ") }
+  while #d > 30 do table.remove(d, 1) end
+  album(S, T, "diary", pname(S) .. " ha escrito en su diario.")
+end
+
+local LAST = {
+  hambre = "Querido diario: llevo días sin comer. Si alguien encuentra esto: era culpa vuestra. Os quiero igual. Un poco.",
+  aventura = "Querido diario: me han mandado a %s. Tengo un mal presentimiento. Si no vuelvo, mi colección de piedras es para %s.",
+  valiente = "Querido diario: %s me ha llevado a una mazmorra y la cosa pinta fatal. Si no vuelvo, que conste que fue idea suya.",
+  vejez = "Querido diario: ya estoy muy mayor. Ha sido una vida legendaria. Cuidad bien de la siguiente, ¿vale? Y dadle de comer.",
+}
+lastPage = function(S, T, cause, by)
+  local txt = LAST[cause] or "Querido diario: hoy no me encuentro muy bien..."
+  if cause == "aventura" then
+    local x = S.expLog[#S.expLog]
+    txt = string.format(txt, (x and x.dest) or "un sitio feo", by and whoS(by) or "nadie")
+  elseif cause == "valiente" then
+    txt = string.format(txt, by and whoS(by) or "Alguien")
+  end
+  local d = S.diary
+  d[#d + 1] = { day = floor(T / C.DAY), t = T, gen = S.gen, pet = pname(S), text = txt, last = true }
+  while #d > 30 do table.remove(d, 1) end
+end
+
+local function newDayLog(S) S.dlog = { q = 0, fi = 0, deaths = {}, ev = {}, exp = {}, achs = {} } end
+
 local function checkTimers(S, T)
   checkAdventure(S, T)
   checkDuels(S, T)
@@ -806,8 +1017,23 @@ local function checkTimers(S, T)
   if S.legendSince and T >= S.legendSince + C.OLD_AGE then
     Sim.Die(S, S.legendSince + C.OLD_AGE, "vejez")
   end
+  for _, ch in ipairs(sortedKeys(S.carry)) do
+    local u = S.carry[ch]
+    if u <= T then
+      S.carry[ch] = nil
+      award(S, pkey(S, ch), "guardaesp", u)
+    end
+  end
   local d = floor(T / C.DAY)
   if d ~= S.day then
+    -- cuidador del dia (logro) y pagina del diario del dia que acaba
+    local best, who = 0, nil
+    for _, a in ipairs(sortedKeys(S.today)) do
+      if S.today[a] > best then best, who = S.today[a], a end
+    end
+    if who then bump(S, who, "care", 1, d * C.DAY) end
+    writeDiary(S, S.day, d * C.DAY)
+    newDayLog(S)
     S.day = d
     S.today, S.pets = {}, {}
     for k in pairs(S.week) do
@@ -824,6 +1050,7 @@ local function stepTo(S, T)
     S.t = nt
     checkHealth(S, nt)
     checkTimers(S, nt)
+    checkStage(S, nt)
   end
 end
 
@@ -891,6 +1118,13 @@ function Sim.Apply(S, r)
     wk[r.a] = (wk[r.a] or 0) + xp
     for _, key in ipairs(ns.KEYS) do S.cnt[key] = S.cnt[key] + counts[key] end
     if r.mx >= 60 then S.has60 = true end
+    -- estadisticas de por vida del jugador (logros) y del dia (diario)
+    bump(S, r.a, "q", counts.q, T); bump(S, r.a, "fi", counts.fi, T); bump(S, r.a, "z", counts.z, T)
+    bump(S, r.a, "b", counts.b, T); bump(S, r.a, "p", counts.p, T)
+    local ps = pstat(S, r.a)
+    if r.mx > (ps.lvl or 0) then ps.lvl = r.mx; statAch(S, r.a, "lvl", T) end
+    local dl = S.dlog
+    if dl then dl.q = dl.q + counts.q; dl.fi = dl.fi + counts.fi end
     if S.stage > 0 then
       if S.rescue then
         rescueProgress(S, T, counts, r.a)
@@ -911,6 +1145,8 @@ function Sim.Apply(S, r)
     checkCosmetics(S, T)
   elseif k == "D" then
     S.cnt.d = S.cnt.d + 1
+    bump(S, r.a, "d", 1, T)
+    if S.dlog then S.dlog.deaths[r.a] = (S.dlog.deaths[r.a] or 0) + 1 end
     if S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 3)) end
     if r.inst and S.stage > 0 and carrying(S, r.char, T) then
       if ns.Rand("brave" .. r.id, 100) - 1 < C.BRAVE_DEATH_PCT then
@@ -1013,11 +1249,20 @@ function Sim.Apply(S, r)
       if d[r.a] == nil then
         d[r.a] = r.att
         local n = ns.WordleNumber(r.day)
+        local ps = pstat(S, r.a)
         if r.att > 0 then
+          if r.att == 1 then award(S, r.a, "alaprimera", T) end
+          bump(S, r.a, "wdl", 1, T)
+          ps.wst = (ps.wlast == r.day - 1) and ((ps.wst or 0) + 1) or 1
+          ps.wlast = r.day
+          statAch(S, r.a, "wst", T)
+          local dl = S.dlog
+          if dl and (not dl.wdl or r.att < dl.wdl.att) then dl.wdl = { a = r.a, att = r.att } end
           local win = ns.WOWDLE_CHIPS * (7 - r.att)
           credit(S, r.a, win)
           feed(S, T, whoS(r.a) .. " resuelve el Wowdle #" .. n .. " en " .. r.att .. "/" .. ns.WOWDLE_TRIES .. " (+" .. win .. " fichas).", r.a)
         else
+          ps.wst, ps.wlast = 0, r.day
           feed(S, T, whoS(r.a) .. " no ha sacado el Wowdle #" .. n .. ".", r.a)
         end
       end
@@ -1088,6 +1333,7 @@ function Sim.Apply(S, r)
       while #S.phrases > C.PHRASES_MAX do table.remove(S.phrases, 1) end
     end
   end
+  checkStage(S, T)
 end
 
 ---------------------------------------------------------------------------
@@ -1123,6 +1369,10 @@ function Sim.Upgrade(S)
   S.crashes = S.crashes or {}
   S.crashLog = S.crashLog or {}
   S.wdl = S.wdl or {}
+  S.ps = S.ps or {}
+  S.ach = S.ach or {}
+  S.diary = S.diary or {}
+  if not S.dlog then S.dlog = { q = 0, fi = 0, deaths = {}, ev = {}, exp = {}, achs = {} } end
   if not S.casinoWeek then S.casinoWeek = Sim.WeekIndex(S.t) end
   return S
 end

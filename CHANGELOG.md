@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.10.0
+- New: 36 achievements per player (all your characters), forever. Each one gives XP to the pet and chips. New "Logros" tab with progress.
+- New: the pet's diary. Every night it writes a (funny) page about the guild's day: who cared for it, who died the most, casino wins, adventures, Wowdle... New "Diario" tab; the last pages go to the grave when it dies.
+- Nuevo: 36 logros por jugador que dan XP a la mascota y fichas (pestaña Logros).
+- Nuevo: el diario de la mascota, en tono de broma, una página cada noche (pestaña Diario).
+
 ## 1.9.0
 - New: Wowdle, a daily WoW word (4-8 letters) for the whole guild, with colored grid, on-screen keyboard, chips (30 to 5) and daily/weekly ranking. 479 words: over a year without repeats.
 - Nuevo: Wowdle, una palabra de WoW al día para toda la guild, con teclado en pantalla, fichas y ranking.

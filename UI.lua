@@ -530,6 +530,7 @@ local TABS = {
   { key = "inicio", label = "Inicio" },
   { key = "aventuras", label = "Aventuras" },
   { key = "armario", label = "Armario" },
+  { key = "diario", label = "Diario" },
   { section = "GUILD" },
   { key = "votos", label = "Votaciones" },
   { key = "ranking", label = "Ranking" },
@@ -540,6 +541,7 @@ local TABS = {
   { key = "fichas", label = "Fichas y premio" },
   { section = "TÚ" },
   { key = "perfil", label = "Mi perfil" },
+  { key = "logros", label = "Logros" },
   { key = "ayuda", label = "Ayuda" },
 }
 local ROW_H = 24
@@ -905,6 +907,83 @@ local function gap(out) out[#out + 1] = { text = "", gap = true } end
 local function pct(v) return floor(v + 0.5) end
 local casinoBet = 10 -- apuesta elegida (casino y apuestas de aventura)
 local function intro(out, text) out[#out + 1] = { text = c("muted", text) } end
+local function para(out, text) out[#out + 1] = { text = text, wrap = true } end -- texto de varias lineas
+
+local function dayLabel(day)
+  local t = day * 86400
+  if date then
+    local ok, v = pcall(date, "%d/%m", t)
+    if ok and v then return v end
+  end
+  return "día " .. day
+end
+
+local function tabDiario(S, out)
+  intro(out, petName(S) .. " escribe cada noche lo que ha pasado en la guild. Sin filtro.")
+  local pages = {}
+  for _, e in ipairs(S.diary or {}) do if e.gen == S.gen then pages[#pages + 1] = e end end
+  header(out, "Diario de " .. petName(S))
+  if #pages == 0 then
+    add(out, c("muted", "Todavía no ha escrito nada. La primera página llega esta noche (al cambiar el día)."))
+  end
+  for i = #pages, max(1, #pages - 29), -1 do
+    local e = pages[i]
+    add(out, c("accent", dayLabel(e.day)) .. c("muted", "  ·  " .. e.pet))
+    para(out, e.text)
+  end
+  -- diarios de las anteriores
+  local tb = S.cemetery and S.cemetery[#S.cemetery]
+  if S.epi then tb = S.epi.tomb end
+  if tb and tb.diary and #tb.diary > 0 then
+    gap(out); header(out, "Últimas páginas de " .. tb.name .. " (q.e.p.d.)")
+    for i = #tb.diary, max(1, #tb.diary - 2), -1 do
+      local e = tb.diary[i]
+      add(out, c("muted", dayLabel(e.day)))
+      para(out, c("muted", e.text))
+    end
+  end
+end
+
+local function tabLogros(S, out)
+  local me = ns.MyKey()
+  local got = (S.ach and S.ach[me]) or {}
+  local ps = (S.ps and S.ps[me]) or {}
+  local n, xp = 0, 0
+  for _, a in ipairs(ns.ACHIEVEMENTS) do if got[a.key] then n = n + 1; xp = xp + a.xp end end
+  intro(out, "Son tuyos para siempre (de todos tus personajes). Cada logro da XP a la mascota y, con la XP, fichas.")
+  add(out, "Conseguidos: " .. c("white", n .. "/" .. #ns.ACHIEVEMENTS) .. c("muted", "   ·   " .. xp .. " XP regalada a la mascota"))
+  for _, cat in ipairs(ns.ACH_CATS) do
+    gap(out); header(out, cat.name)
+    for _, a in ipairs(ns.ACHIEVEMENTS) do
+      if a.cat == cat.key then
+        local left
+        if got[a.key] then
+          left = c("green", "[OK] " .. a.name)
+        else
+          left = c("white", a.name)
+        end
+        local prog = ""
+        if not got[a.key] and a.stat then
+          local v = min(a.goal, ps[a.stat] or 0)
+          prog = "   " .. c("accent", v .. "/" .. a.goal)
+        end
+        add(out, left .. c("muted", "  -  " .. a.desc) .. prog .. "   " .. c("purple", "+" .. a.xp .. " XP"))
+      end
+    end
+  end
+  -- quien tiene mas logros
+  local list = {}
+  for _, k in ipairs((function() local t = {} for a in pairs(S.ach or {}) do t[#t + 1] = a end table.sort(t) return t end)()) do
+    local cnt = 0
+    for _ in pairs(S.ach[k]) do cnt = cnt + 1 end
+    list[#list + 1] = { a = k, n = cnt }
+  end
+  table.sort(list, function(x, y) if x.n ~= y.n then return x.n > y.n end return x.a < y.a end)
+  if #list > 0 then
+    gap(out); header(out, "Cazadores de logros")
+    for i = 1, min(5, #list) do add(out, i .. ". " .. ns.Short(list[i].a) .. c("muted", "  " .. list[i].n .. " logros")) end
+  end
+end
 
 local function tabEstado(S, out)
   local st = displayStatus(S)
@@ -2017,6 +2096,8 @@ function UI.RefreshWindow()
     if currentTab == "inicio" then tabEstado(S, out)
     elseif currentTab == "aventuras" then tabAventuras(S, out, inp)
     elseif currentTab == "armario" then tabCosmeticos(S, out)
+    elseif currentTab == "diario" then tabDiario(S, out)
+    elseif currentTab == "logros" then tabLogros(S, out)
     elseif currentTab == "votos" then tabVotos(S, out, inp)
     elseif currentTab == "ranking" then tabRanking(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
@@ -2068,9 +2149,8 @@ function UI.RefreshWindow()
     local r = getRow(i)
     r:ClearAllPoints()
     local h = def.gap and 10 or (def.header and 26 or ROW_H)
-    r:SetHeight(h)
     r:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, -y)
-    y = y + h
+    r.text:SetWordWrap(def.wrap and true or false)
     r.text:SetText(def.text)
     r.accent:Hide()
     if def.header then
@@ -2090,6 +2170,13 @@ function UI.RefreshWindow()
     end
     local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0)
     r.text:SetWidth(CONTENT_W - 20 - nb * 94)
+    if def.wrap then
+      local sh = r.text.GetStringHeight and r.text:GetStringHeight()
+      if not sh or sh <= 0 then sh = 12 * math.ceil(#(def.text or "") / max(20, floor((CONTENT_W - 20) / 6))) end
+      h = max(ROW_H, sh + 10)
+    end
+    r:SetHeight(h)
+    y = y + h
     if def.btn then r.btn:SetLabel(def.btn); r.btn:SetKind(def.kind or "ghost"); r.btn.fn = def.fn; r.btn:Show()
     else r.btn:Hide(); r.btn.fn = nil end
     if def.btn2 then
@@ -2169,6 +2256,7 @@ end
 function UI.Alert(e)
   ns.Print(e.x)
   if e.k == "death" then showFuneral(); return end
+  if e.k == "diary" then UI.Say("He escrito en mi diario. Leedlo (pestaña Diario), que salís vosotros."); return end
   if RaidNotice_AddMessage and RaidWarningFrame then
     pcall(RaidNotice_AddMessage, RaidWarningFrame, "Mascota: " .. e.x, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
   end
@@ -2179,6 +2267,7 @@ function UI.Alert(e)
     pcall(PlaySound, 8959)
   end
   if e.k == "exp_vote" then UI.Say("¿Me mandáis de aventura? ¡Votad en la pestaña Aventuras!") end
+  if e.k == "ach" then pcall(PlaySound, 888); UI.Bounce() end
 end
 
 function UI.Refresh()

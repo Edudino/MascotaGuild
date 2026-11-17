@@ -30,8 +30,9 @@ CÓMO FUNCIONA
   huevo. Si nadie propone nada en 48 h, se elige un nombre al azar.
   Con la mascota ya nombrada, puedes dejar nombres en el banco para la próxima.
 - Caprichos dos veces al día, cosméticos desbloqueables (votados por la guild),
-  cumplemeses con XP doble y modo valiente (llevarla a una mazmorra: XP doble,
-  pero un 10 % de que muera si mueres dentro). Cada jugador puede llevársela
+  cumplemeses con XP doble y modo valiente (llevarla contigo: XP doble, pero con
+  cada muerte tuya, en cualquier sitio, un 10 % de que muera y pierdas 200 fichas,
+  aunque te quedes en negativo). Cada jugador puede llevársela
   como máximo 1 hora, y solo una vez cada 4 horas.
 
 AVENTURAS (pestaña Aventuras)
@@ -117,6 +118,14 @@ NOTAS TÉCNICAS
   partir de cada jugada, así que nadie puede "tirar otra vez" sin que se vea.
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
+
+Novedades 1.12
+- Bote común: el 1 % de cada apuesta va a un bote. Se lo lleva quien saque tres Oros en la
+  tragaperras apostando 50 o más.
+- Modo valiente en cualquier sitio: cualquier muerte tuya puede matarla (10 %) y te cuesta 200 fichas.
+- Antitrampas: los resultados ya no se pueden calcular por adelantado, las apuestas de aventura
+  usan el riesgo del momento de proponerla (cuota máxima x25), la lista del Wowdle va cifrada y
+  solo se puede jugar si hay alguien conectado de verdad.
 
 Novedades 1.11.2
 - Topes por hora y jugador (todos sus personajes): 40 misiones, 8 niveles, 300 peces, 40 lugares

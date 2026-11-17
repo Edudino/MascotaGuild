@@ -445,7 +445,9 @@ check(se and se.week == week0, "se cierra la semana")
 check(se and se.winners[1] == lw and se.chips == lb, "gana quien más fichas tenía: " .. tostring(se and se.winners[1]) .. " con " .. tostring(se and se.chips))
 check(se and se.prize == "500 de oro y una montura", "la semana guarda el premio")
 check(lastChat(ana, "Fin de la semana del casino"), "aviso del ganador a todos")
-check(next(S(ana).chips) == nil and ana.ns.Chips() == 100, "todos vuelven a empezar con 100 fichas")
+restOk = true
+for k, v in pairs(S(ana).chips) do if not (S(ana).ach[k] and S(ana).ach[k].magnate and v == 160) then restOk = false end end
+check(restOk and (ana.ns.Chips() == 100 or ana.ns.Chips() == 160), "todos vuelven a empezar con 100 fichas (el ganador, +60 por el logro Magnate)")
 H.Slash(caro, "entregado"); H.Settle(5)
 check(not S(ana).seasons[#S(ana).seasons].delivered, "un no-oficial no puede marcar entregado")
 H.Slash(beto, "entregado"); H.Settle(5)
@@ -770,7 +772,7 @@ check(not okBad, "rechaza palabras con otro número de letras")
 local wrong = string.rep("Z", #word)
 if wrong == word then wrong = string.rep("Q", #word) end
 local c0 = beto.ns.Chips()
-beto.ns.WordleGuess(wrong)
+beto.ns.WordleGuess(wrong); H.Settle(3)
 local okW, solved = beto.ns.WordleGuess(string.lower(word))
 H.Settle(10)
 check(okW and solved, "acierta a la segunda (las minúsculas cuentan igual)")
@@ -1169,6 +1171,113 @@ do
   local gained = S(eva).xp - fakeXp
   check(gained <= 300 * 2 * 1.25 * 4 + 1000, "20 registros falsos de 100 peces no dan XP sin límite (+" .. math.floor(gained) .. ")")
   check(allEqual(H.Hashes({ beto, caro, eva })), "todos aplican los mismos topes")
+end
+
+print("== 46. Resultados que no se pueden calcular por adelantado ==")
+do
+  local g = eva.ns.G()
+  eva.ns.PlaySlots(2); H.Settle(3)
+  local lastId, lastSeq = nil, -1
+  for id in pairs(g.recs) do
+    local a, sq = id:match("^(.+)#(%d+)$")
+    if a == eva.guid and tonumber(sq) > lastSeq and g.recs[id]:find("^G;") then lastId, lastSeq = id, tonumber(sq) end
+  end
+  check(lastId and g.recs[lastId]:find(";~%d+$"), "cada jugada lleva una semilla al azar")
+  local Sim = eva.ns.Sim
+  local diff = false
+  local base
+  for nz = 1, 6 do
+    local st = Sim.NewState(1000)
+    Sim.Apply(st, Sim.Parse("Player-X#1", "I;1000;Probador"))
+    Sim.Apply(st, Sim.Parse("Player-X#7", "G;1001;tragaperras;10;-;~" .. nz))
+    local roll = st.games[1].roll
+    if base and roll ~= base then diff = true end
+    base = base or roll
+  end
+  check(diff, "con el mismo número de registro, el resultado cambia según la semilla")
+end
+
+print("== 47. Apuestas de aventura: riesgo fijo y cuota máxima ==")
+do
+  local Sim = eva.ns.Sim
+  local st = Sim.NewState(1000)
+  st.stage, st.H, st.F, st.A = 2, 80, 31, 80
+  Sim.Apply(st, Sim.Parse("Player-X#1", "A;1001;facil;~5"))
+  local d0 = st.exp.death
+  local odds = Sim.BetOdds(st, st.exp)
+  check(odds.muerta == nil or odds.muerta <= 25, "la cuota máxima es x25 (" .. tostring(odds.muerta) .. ")")
+  st.F = 5 -- se pone triste después de proponer
+  local d1 = Sim.AdventureRisk(st, st.exp)
+  check(d0 == d1, "el riesgo no cambia después de proponer (" .. d0 .. "% -> " .. d1 .. "%)")
+end
+
+print("== 48. Modo valiente en cualquier sitio ==")
+do
+  local Sim = eva.ns.Sim
+  local died, fine
+  for nz = 1, 200 do
+    local st = Sim.NewState(1000)
+    st.stage, st.H, st.F, st.A = 2, 80, 80, 80
+    Sim.Apply(st, Sim.Parse("Player-X#1", "K;1001;1"))
+    Sim.Apply(st, Sim.Parse("Player-X#2", "G;1002;tragaperras;100;-;~" .. nz)) -- gasta fichas
+    local before = st.chips["Player-X"]
+    Sim.Apply(st, Sim.Parse("Player-X#3", "D;1003;0;~" .. nz)) -- muere FUERA de mazmorra
+    if st.gen == 2 then
+      died = true
+      fine = before - st.chips["Player-X"]
+      local st2 = Sim.NewState(1000)
+      st2.stage = 2
+      Sim.Apply(st2, Sim.Parse("Player-X#1", "K;1001;1"))
+      st2.chips["Player-X"] = 30
+      Sim.Apply(st2, Sim.Parse("Player-X#3", "D;1003;0;~" .. nz))
+      check(st2.chips["Player-X"] == 30 - 200, "si no tienes fichas, te quedas en negativo (" .. st2.chips["Player-X"] .. ")")
+      check(st2.cemetery and st2.epi and st2.epi.tomb.cause == "valiente", "la lápida dice que murió a tu cargo")
+      break
+    end
+  end
+  check(died, "una muerte fuera de mazmorra también puede matarla")
+  check(fine == 200, "quien la llevaba pierde 200 fichas (" .. tostring(fine) .. ")")
+  local okNeg = pcall(function() eva.ns.UI.OpenTab("fichas"); eva.ns.UI.RefreshWindow() end)
+  check(okNeg, "la interfaz aguanta saldos negativos")
+end
+
+print("== 49. Bote común ==")
+do
+  local Sim = eva.ns.Sim
+  local st = Sim.NewState(1000)
+  Sim.Apply(st, Sim.Parse("Player-X#1", "I;1000;Probador"))
+  local p0 = Sim.Pot(st)
+  st.chips["Player-X"] = 1000000
+  Sim.Apply(st, Sim.Parse("Player-X#2", "G;1001;dados;500;alto;~1"))
+  check(Sim.Pot(st) == p0 + 5, "el 1% de cada apuesta va al bote (" .. p0 .. " -> " .. Sim.Pot(st) .. ")")
+  local won, small
+  for nz = 1, 3000 do
+    local potBefore, chipsBefore = Sim.Pot(st), st.chips["Player-X"]
+    Sim.Apply(st, Sim.Parse("Player-X#" .. (nz + 10), "G;" .. (1001 + nz) .. ";tragaperras;" .. ((nz % 2 == 0) and 50 or 10) .. ";-;~" .. nz))
+    local gme = st.games[#st.games]
+    if gme.s[1] == 5 and gme.s[2] == 5 and gme.s[3] == 5 then
+      if gme.bet >= 50 and not won then
+        won = (gme.pot == potBefore and Sim.Pot(st) == 100 and st.chips["Player-X"] == chipsBefore - 50 + gme.win + gme.pot)
+      elseif gme.bet < 50 then
+        small = (gme.pot == nil)
+      end
+    end
+    if won ~= nil and small ~= nil then break end
+  end
+  check(won, "tres Oros con apuesta de 50 se llevan el bote y vuelve a 100")
+  check(small ~= false, "con apuesta menor de 50 no se gana el bote")
+  local okPot = pcall(function() eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow() end)
+  check(okPot and Sim.Pot(S(eva)) >= 100, "el bote se ve en el casino (" .. Sim.Pot(S(eva)) .. " fichas)")
+end
+
+print("== 50. Wowdle cifrado ==")
+do
+  local f = io.open("../Data.lua", "r")
+  local txt = f:read("*a"); f:close()
+  local word = eva.ns.Sim.WordleWord(eva.ns.Sim.WordleDay(H.world.server))
+  check(not txt:find('"' .. word .. '"', 1, true) and not txt:find('"GUARDIAN"', 1, true), "la palabra del día no está a la vista en el archivo")
+  check(eva.ns.WOWDLE_WORDS[1] == "GUARDIAN" and #eva.ns.WOWDLE_WORDS == 479, "pero el addon la descifra igual que antes")
+  check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden al final")
 end
 end
 newFeatures()

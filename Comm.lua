@@ -405,4 +405,9 @@ function Comm.Init()
   C_Timer.NewTicker(0.25, Comm.Pump)
 end
 
+-- cierto si un mensaje nuevo saldria ahora mismo (cola vacia y sin limite de envio)
+function Comm.Idle()
+  return #highQ == 0 and tokens >= 1 and canSend()
+end
+
 function Comm.QueueSizes() return #highQ, #lowQ, pushCount, #whisperQ end

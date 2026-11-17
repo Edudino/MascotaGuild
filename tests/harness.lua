@@ -4,7 +4,7 @@ local ROOT = arg[1] or "../MascotaGuild"
 local FILES = { "Data.lua", "Core.lua", "Sim.lua", "Comm.lua", "Events.lua", "UI.lua", "Commands.lua" }
 
 local H = {}
-local world = { server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }
+local world = { rng = 20261117, server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }
 H.world = world
 
 ---------------------------------------------------------------------------
@@ -65,9 +65,19 @@ local function makeEnv(cl)
   env.GetNumGuildMembers = function() return #world.roster end
   env.GetGuildRosterInfo = function(i)
     local m = world.roster[i]
-    return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", true, 0, "WARRIOR", 0, 0, false, false, 0, m.guid
+    local on = false
+    for _, c2 in pairs(world.clients) do if c2.guid == m.guid and c2.online then on = true end end
+    return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", on, 0, "WARRIOR", 0, 0, false, false, 0, m.guid
   end
   env.C_GuildInfo = { GuildRoster = function() end }
+  -- azar reproducible (igual en Lua 5.1 y 5.3) para que las pruebas no dependan de la suerte
+  env.math = setmetatable({ random = function(a, b)
+    world.rng = (world.rng * 48271) % 2147483647
+    local u = world.rng / 2147483647
+    if not a then return u end
+    if not b then a, b = 1, a end
+    return a + math.floor(u * (b - a + 1))
+  end }, { __index = math })
   env.InCombatLockdown = function() return cl.combat or false end
   env.IsInGroup = function() return cl.group ~= nil end
   env.GetNumSubgroupMembers = function() return cl.group and #cl.group or 0 end

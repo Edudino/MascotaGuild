@@ -22,6 +22,11 @@ function Sim.Parse(id, payload)
   local k, t = f[1], tonumber(f[2])
   if not k or not t then return nil end
   local r = { id = id, a = a, s = tonumber(s), k = k, t = floor(t) }
+  -- ultimo campo "~numero": semilla al azar que pone el cliente al enviar. Los resultados dependen
+  -- de ella, asi nadie puede calcularlos por adelantado conociendo su numero de registro.
+  local nz = f[#f] and string.match(f[#f], "^~(%d+)$")
+  if nz and #f > 2 then r.nz = nz; f[#f] = nil end
+  r.seed = id .. (nz and ("~" .. nz) or "")
   if k == "C" then
     for i, nm in ipairs(C_FIELDS) do
       local v = floor(tonumber(f[i + 2]) or 0)
@@ -534,6 +539,10 @@ end
 
 local function roll(seed, n, i) return ns.Rand(seed, n, i) end
 
+-- Bote comun: el 1% de cada apuesta (lo pone la banca). Se guarda en centesimas de ficha.
+local function potAdd(S, bet) S.potc = (S.potc or C.POT_START * 100) + bet end
+function Sim.Pot(S) return floor((S.potc or C.POT_START * 100) / 100) end
+
 local function playGame(S, r)
   local bal = S.chips[r.a]
   local res = { id = r.id, a = r.a, t = r.t, game = r.game, bet = r.bet, choice = r.choice, win = 0 }
@@ -542,7 +551,7 @@ local function playGame(S, r)
   else
     local mult = 0
     if r.game == "dados" then
-      local d1, d2 = roll("dados" .. r.id, 6, 1), roll("dados" .. r.id, 6, 2)
+      local d1, d2 = roll("dados" .. r.seed, 6, 1), roll("dados" .. r.seed, 6, 2)
       local sum = d1 + d2
       res.roll = d1 .. " + " .. d2 .. " = " .. sum
       res.d = { d1, d2 }
@@ -550,7 +559,7 @@ local function playGame(S, r)
         mult = ns.DICE[r.choice].mult
       end
     else
-      local a1, a2, a3 = roll("slot" .. r.id, 6, 1), roll("slot" .. r.id, 6, 2), roll("slot" .. r.id, 6, 3)
+      local a1, a2, a3 = roll("slot" .. r.seed, 6, 1), roll("slot" .. r.seed, 6, 2), roll("slot" .. r.seed, 6, 3)
       local sy = ns.SLOT_SYMBOLS
       res.roll = sy[a1] .. " | " .. sy[a2] .. " | " .. sy[a3]
       res.s = { a1, a2, a3 }
@@ -563,11 +572,18 @@ local function playGame(S, r)
       end
     end
     res.win = floor(r.bet * mult)
+    potAdd(S, r.bet)
+    -- tres Oros con una apuesta de 50 o mas: se lleva el bote
+    if r.game == "tragaperras" and res.s[1] == 5 and res.s[2] == 5 and res.s[3] == 5 and r.bet >= C.POT_MIN_BET then
+      res.pot = Sim.Pot(S)
+      S.potc = C.POT_START * 100
+      album(S, r.t, "pot", "¡¡BOTE!! " .. whoS(r.a) .. " saca tres Oros y se lleva el bote: " .. res.pot .. " fichas.")
+    end
     if res.win > r.bet and isP(S, "ludopata") then
       res.bonus = max(1, floor(res.win * 3 / 100))
       res.win = res.win + res.bonus
     end
-    S.chips[r.a] = bal - r.bet + res.win
+    S.chips[r.a] = bal - r.bet + res.win + (res.pot or 0)
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
     local dl = S.dlog
@@ -576,7 +592,9 @@ local function playGame(S, r)
     end
     local who = whoS(r.a)
     local what = (r.game == "dados") and ("los dados (" .. ns.DICE[r.choice].name .. ")") or "la tragaperras"
-    if res.win > r.bet then
+    if res.pot then
+      feed(S, r.t, who .. " apuesta " .. r.bet .. " a " .. what .. ": " .. res.roll .. ". ¡Gana " .. res.win .. " y el BOTE de " .. res.pot .. "!", r.a)
+    elseif res.win > r.bet then
       feed(S, r.t, who .. " apuesta " .. r.bet .. " a " .. what .. ": " .. res.roll .. ". ¡Gana " .. res.win .. "!", r.a)
     elseif res.win == r.bet then
       feed(S, r.t, who .. " apuesta " .. r.bet .. " a " .. what .. ": " .. res.roll .. ". Recupera la apuesta.", r.a)
@@ -776,13 +794,14 @@ local function checkDuels(S, T)
     else
       -- si quien tiene el turno no tira en 10 min, el addon tira por el
       while S.duels[id] == d and d.state == "playing" and T >= d.last + C.DR_IDLE do
-        Sim.DuelRoll(S, d, d.turn, d.last + C.DR_IDLE, "drauto" .. d.id .. ":" .. #d.rolls, true)
+        Sim.DuelRoll(S, d, d.turn, d.last + C.DR_IDLE, "drauto" .. (d.seed or d.id) .. ":" .. #d.rolls, true)
       end
     end
   end
 end
 
 local function adventureDeath(S, x)
+  if x.death then return x.death, x.hurt end -- fijado al proponer: la cuota y el resultado usan lo mismo
   local tier = ns.ADVENTURES[x.tier]
   local death = tier.death - 2 * max(0, S.stage - 1) - (isP(S, "aventurera") and 3 or 0)
   if S.H < 30 or S.F < 30 then death = death + 5 end
@@ -796,7 +815,7 @@ function Sim.BetOdds(S, x)
   local p = { bien = 100 - death - hurt, herida = hurt, muerta = death }
   local odds = {}
   for _, o in ipairs({ "bien", "herida", "muerta" }) do
-    if p[o] > 0 then odds[o] = max(1.1, floor(90 / p[o] * 10) / 10) end
+    if p[o] > 0 then odds[o] = min(C.BET_MAX_ODDS, max(1.1, floor(90 / p[o] * 10) / 10)) end
   end
   return odds, p
 end
@@ -804,8 +823,8 @@ end
 local function refundBets(S, x, T, why)
   if not x or not x.bets then return end
   local n = 0
-  for a, b in pairs(x.bets) do
-    credit(S, a, b.amt)
+  for _, a in ipairs(sortedKeys(x.bets)) do
+    credit(S, a, x.bets[a].amt)
     n = n + 1
   end
   if n > 0 then feed(S, T, "Apuestas de la aventura devueltas (" .. why .. ").") end
@@ -815,7 +834,8 @@ Sim.RefundBets = refundBets
 local function payBets(S, x, T, result)
   if not x.bets then return end
   local winners, total = 0, 0
-  for a, b in pairs(x.bets) do
+  for _, a in ipairs(sortedKeys(x.bets)) do
+    local b = x.bets[a]
     if b.o == result then
       local win = floor(b.amt * b.mult)
       credit(S, a, win)
@@ -838,8 +858,8 @@ local function resolveAdventure(S, T)
   local x = S.exp
   local tier = ns.ADVENTURES[x.tier]
   local death, hurt = adventureDeath(S, x)
-  local r = ns.Rand("exp" .. x.id, 100) - 1
-  local loot = ns.LOOT[roll("loot" .. x.id, #ns.LOOT)]
+  local r = ns.Rand("exp" .. (x.seed or x.id), 100) - 1
+  local loot = ns.LOOT[roll("loot" .. (x.seed or x.id), #ns.LOOT)]
   local entry = { id = x.id, a = x.a, tier = x.tier, dest = x.dest, t = T }
   payBets(S, x, T, (r < death) and "muerta" or (r < death + hurt) and "herida" or "bien")
   S.exp = nil
@@ -871,7 +891,7 @@ local function resolveAdventure(S, T)
       S.F = R3(min(100, S.F + 10))
       if x.tier == "peligrosa" then S.cnt.exph = (S.cnt.exph or 0) + 1 end
       txt = "¡" .. pname(S) .. " vuelve de " .. x.dest .. " con " .. loot .. "! Gana " .. xp .. " XP."
-      for a in pairs(x.voters) do
+      for _, a in ipairs(sortedKeys(x.voters)) do
         if x.votes[a] then credit(S, a, tier.chips) end
       end
       txt = txt .. " Quienes votaron sí ganan " .. tier.chips .. " fichas."
@@ -922,7 +942,7 @@ function Sim.PetPower(S)
 end
 
 local function bossHeavy(b, turn)
-  return ns.Rand("bheavy" .. b.id .. ":" .. turn, 100) <= ns.BOSSES[b.key].heavy
+  return ns.Rand("bheavy" .. (b.seed or b.id) .. ":" .. turn, 100) <= ns.BOSSES[b.key].heavy
 end
 
 local function endBoss(S, T, won)
@@ -958,7 +978,7 @@ local function endBoss(S, T, won)
     S.F = R3(max(0, S.F - 25))
     if S.H <= 0 and not S.zeroSince then S.zeroSince = T end
     local txt = def.name .. " ha ganado. " .. pname(S) .. " vuelve hecha polvo (menos hambre y felicidad)."
-    if def.lethal > 0 and ns.Rand("blethal" .. b.id, 100) <= def.lethal then
+    if def.lethal > 0 and ns.Rand("blethal" .. (b.seed or b.id), 100) <= def.lethal then
       album(S, T, "boss_lose", def.name .. " ha ganado... y " .. pname(S) .. " no se levanta.")
       feed(S, T, pname(S) .. " cayó luchando contra " .. def.name .. ".")
       Sim.Die(S, T, "jefe", b.a)
@@ -980,8 +1000,8 @@ local function bossTurn(S, Te)
   local fa, fc, fd, fn
   if n == 0 then fa, fc, fd, fn = 0.35, 0, 0, 0 -- nadie hace nada: pega sola y flojito
   else fa, fc, fd, fn = cnt.atk / n, cnt.cur / n, cnt.def / n, cnt.ani / n end
-  local v1 = 0.8 + (ns.Rand("bdmg" .. b.id .. ":" .. b.turn, 41) - 1) / 100
-  local v2 = 0.8 + (ns.Rand("bhit" .. b.id .. ":" .. b.turn, 41) - 1) / 100
+  local v1 = 0.8 + (ns.Rand("bdmg" .. (b.seed or b.id) .. ":" .. b.turn, 41) - 1) / 100
+  local v2 = 0.8 + (ns.Rand("bhit" .. (b.seed or b.id) .. ":" .. b.turn, 41) - 1) / 100
   local group = 1 + 0.05 * min(6, max(0, n - 1))
   local dmg = Sim.PetPower(S) * (fa + 0.25 * (n > 0 and 1 or 0)) * (1 + 2 * fn) * v1 * group
   local pct = R3(dmg * 100 / def.hp)
@@ -1082,7 +1102,7 @@ local function tourAuto(S, m, T)
   local cur, turn = C.DR_START, m.a
   if d then cur, turn = d.cur, d.turn; S.duels[m.id] = nil end
   for i = 1, 400 do
-    local v = roll("tauto" .. m.id .. ":" .. i, cur)
+    local v = roll("tauto" .. (S.tour.seed or "") .. m.id .. ":" .. i, cur)
     if v == 1 or i == 400 then
       tourMatchDone(S, m.id, (turn == m.a) and m.b or m.a, T, true)
       return
@@ -1118,7 +1138,7 @@ local function tourDraw(S, T)
     return
   end
   table.sort(list, function(x, y)
-    local hx, hy = ns.Hash("tour" .. t.week .. ":" .. x), ns.Hash("tour" .. t.week .. ":" .. y)
+    local hx, hy = ns.Hash("tour" .. (t.seed or "") .. t.week .. ":" .. x), ns.Hash("tour" .. (t.seed or "") .. t.week .. ":" .. y)
     if hx ~= hy then return hx < hy end
     return x < y
   end)
@@ -1463,7 +1483,7 @@ local function mergePlayer(S, old, new)
   S.alias[old] = new
   for _, c in ipairs(sortedKeys(S.acct)) do if S.acct[c] == old then S.acct[c] = new end end
   if S.chips[old] then
-    if S.chips[new] then S.chips[new] = S.chips[new] + max(0, S.chips[old] - C.CHIPS_START)
+    if S.chips[new] then S.chips[new] = S.chips[new] + ((S.chips[old] < 0) and S.chips[old] or max(0, S.chips[old] - C.CHIPS_START))
     else S.chips[new] = S.chips[old] end
     S.chips[old] = nil
   end
@@ -1631,9 +1651,12 @@ function Sim.Apply(S, r)
     bump(S, r.a, "d", 1, T)
     if S.dlog then S.dlog.deaths[r.a] = (S.dlog.deaths[r.a] or 0) + 1 end
     if S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 3)) end
-    if r.inst and S.stage > 0 and carrying(S, r.char, T) then
-      if ns.Rand("brave" .. r.id, 100) - 1 < C.BRAVE_DEATH_PCT then
+    if S.stage > 0 and carrying(S, r.char, T) then
+      if ns.Rand("brave" .. r.seed, 100) - 1 < C.BRAVE_DEATH_PCT then
+        local petName = pname(S)
         Sim.Die(S, T, "valiente", r.a)
+        S.chips[r.a] = S.chips[r.a] - C.BRAVE_FINE -- puede quedar en negativo
+        feed(S, T, whoS(r.a) .. " pierde " .. C.BRAVE_FINE .. " fichas: " .. petName .. " murió estando a su cargo.", r.a)
         return
       end
     end
@@ -1697,8 +1720,9 @@ function Sim.Apply(S, r)
   elseif k == "A" then
     if S.stage > 0 and not S.rescue and not S.exp and not S.boss then
       local tier = ns.ADVENTURES[r.tier]
-      local dest = tier.dest[roll("dest" .. r.id, #tier.dest)]
-      S.exp = { id = r.id, a = r.a, t = T, tier = r.tier, dest = dest, state = "vote",
+      local dest = tier.dest[roll("dest" .. r.seed, #tier.dest)]
+      local death, hurt = Sim.AdventureRisk(S, { tier = r.tier })
+      S.exp = { id = r.id, seed = r.seed, a = r.a, t = T, tier = r.tier, dest = dest, state = "vote", death = death, hurt = hurt,
         yes = 1, no = 0, voters = { [r.a] = true }, votes = { [r.a] = true } }
       album(S, T, "exp_vote", whoS(r.a) .. " propone mandar a " .. pname(S) .. " a " .. dest ..
         " (aventura " .. tier.name .. "). ¡Votad en 3 min!")
@@ -1718,6 +1742,7 @@ function Sim.Apply(S, r)
       local odds = Sim.BetOdds(S, x)
       if not x.bets[r.a] and odds[r.outcome] then
         S.chips[r.a] = S.chips[r.a] - r.bet
+        potAdd(S, r.bet)
         x.bets[r.a] = { o = r.outcome, amt = r.bet, mult = odds[r.outcome], t = T }
       end
     end
@@ -1772,7 +1797,8 @@ function Sim.Apply(S, r)
     for _, g in pairs(S.crashes) do if g.a == r.a then busy = true end end
     if not busy and S.chips[r.a] >= r.bet then
       S.chips[r.a] = S.chips[r.a] - r.bet
-      local u = ns.Rand("crash" .. r.id, 10000) - 1
+      potAdd(S, r.bet)
+      local u = ns.Rand("crash" .. r.seed, 10000) - 1
       local cp = floor(C.CRASH_EDGE * 10000 / (10000 - u))
       if cp > CRASH[C.CRASH_MAX_T] then cp = CRASH[C.CRASH_MAX_T] end
       local ct = 0
@@ -1796,7 +1822,7 @@ function Sim.Apply(S, r)
       if d2.state == "pending" and d2.a == r.a and d2.b == target then dup = true end
     end
     if target ~= r.a and not dup and S.chips[r.a] >= r.bet then
-      S.duels[r.id] = { id = r.id, a = r.a, b = target, bet = r.bet, t = T, state = "pending", rolls = {} }
+      S.duels[r.id] = { id = r.id, seed = r.seed, a = r.a, b = target, bet = r.bet, t = T, state = "pending", rolls = {} }
       feed(S, T, whoS(r.a) .. " reta a " .. whoS(target) .. " a un deathroll por " .. r.bet .. " fichas.", r.a, target)
     end
   elseif k == "HC" then
@@ -1812,17 +1838,18 @@ function Sim.Apply(S, r)
       S.chips[d.a] = S.chips[d.a] - d.bet
       S.chips[r.a] = S.chips[r.a] - d.bet
       d.b = r.a -- nombre exacto de quien acepta
+      d.seed = (d.seed or d.id) .. "/" .. r.seed -- la semilla del duelo mezcla la de los dos
       d.state, d.accepted, d.cur, d.turn, d.last = "playing", true, C.DR_START, d.a, T
     end
   elseif k == "L" then
     local d = S.duels[r.target]
     if d and d.state == "playing" and d.turn == r.a and T < d.last + C.DR_IDLE then
-      Sim.DuelRoll(S, d, r.a, T, "dr" .. r.id .. ":" .. d.id, false)
+      Sim.DuelRoll(S, d, r.a, T, "dr" .. r.seed .. ":" .. d.id, false)
     end
   elseif k == "BS" then
     local def = ns.BOSSES[r.boss]
     if S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= Sim.DayIndex(T) then
-      S.boss = { id = r.id, a = r.a, key = r.boss, t = T, state = "vote", yes = 1, no = 0,
+      S.boss = { id = r.id, seed = r.seed, a = r.a, key = r.boss, t = T, state = "vote", yes = 1, no = 0,
         voters = { [r.a] = true }, part = {} }
       album(S, T, "boss_vote", whoS(r.a) .. " quiere que " .. pname(S) .. " luche contra " .. def.name .. " (" .. def.diff .. "). ¡Votad en 2 min!")
     end
@@ -1854,6 +1881,7 @@ function Sim.Apply(S, r)
     if t and t.state == "signup" and not t.inscr[r.a] and #t.players < C.TOUR_MAX and S.chips[r.a] >= C.TOUR_FEE then
       S.chips[r.a] = S.chips[r.a] - C.TOUR_FEE
       t.inscr[r.a] = true
+      t.seed = tostring(ns.Hash((t.seed or "") .. r.seed))
       t.players[#t.players + 1] = r.a
       t.pot = t.pot + C.TOUR_FEE
       persAdd(S, "ludopata", 8)
@@ -1867,7 +1895,7 @@ function Sim.Apply(S, r)
         m.ready[r.a] = true
         if m.ready[m.a] and m.ready[m.b] and not S.duels[m.id] then
           S.duels[m.id] = { id = m.id, a = m.a, b = m.b, bet = 0, t = T, state = "playing", accepted = true,
-            cur = C.DR_START, turn = m.a, last = T, rolls = {}, tour = true }
+            cur = C.DR_START, turn = m.a, last = T, rolls = {}, tour = true, seed = (t.seed or "") .. m.id }
           persAdd(S, "ludopata", 4)
         end
       end

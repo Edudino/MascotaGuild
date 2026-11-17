@@ -301,7 +301,7 @@ end
 ns.roster, ns.rosterByName = {}, {}
 function ns.UpdateRoster()
   if not IsInGuild() then ns.roster, ns.rosterByName = {}, {}; return end
-  local byGuid, byName = {}, {}
+  local byGuid, byName, online = {}, {}, {}
   local n = GetNumGuildMembers() or 0
   for i = 1, n do
     local info = { GetGuildRosterInfo(i) }
@@ -310,11 +310,12 @@ function ns.UpdateRoster()
       byName[string.lower(name)] = rankIndex
       if type(guid) == "string" and guid ~= "" then
         byGuid[guid] = rankIndex
+        if info[9] == true then online[guid] = true end
         ns.names[guid] = ns.names[guid] or name
       end
     end
   end
-  ns.roster, ns.rosterByName = byGuid, byName
+  ns.roster, ns.rosterByName, ns.rosterOnline = byGuid, byName, online
 end
 
 -- rango 0 = jefe de guild, 1 = oficial

@@ -75,6 +75,8 @@ local function addRaw(g, me, payload)
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then
     ns.Comm.BroadcastRecord(id, payload)
+    -- las jugadas salen en el acto: el resultado no se ve antes de que el mensaje haya salido
+    if kind and PUMP_KINDS[kind] then ns.Comm.Pump() end
     return true
   end
   return false
@@ -195,7 +197,13 @@ function ns.SetReady()
   ns.MarkDirty()
 end
 
+local PUMP_KINDS = { G = true, CR = true, CO = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
+local NONCE_KINDS = { G = true, CR = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
+  local kind = string.match(payload, "^(%a+);")
+  if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
+    payload = payload .. ";~" .. math.random(1, 2147483646)
+  end
   if not ns.ready then
     if #ownQueue < 200 then ownQueue[#ownQueue + 1] = payload end
     return true
@@ -409,12 +417,15 @@ function ns.CanPlay()
   if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
     return false, "el juego está bloqueando los mensajes ahora mismo; prueba en un momento"
   end
-  local h = ns.Comm.QueueSizes()
-  if h and h > 20 then return false, "espera un momento: todavía se están enviando datos a la guild" end
+  if not ns.ready then return false, "espera unos segundos: todavía se están cargando los datos de la guild" end
+  ns.UpdateRoster()
+  local someone = false
   for _, e in ipairs(ns.AddonPlayers(false)) do
-    if e.online then return true end
+    if e.online then someone = true; break end
   end
-  return false, "no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores"
+  if not someone then return false, "no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores" end
+  if not ns.Comm.Idle() then return false, "espera un momento: todavía se están enviando datos a la guild" end
+  return true
 end
 
 local function betOk(bet)
@@ -627,7 +638,11 @@ function ns.AddonPlayers(includeMe)
     local p = ns.PlayerOf(c)
     local t = ns.seen[c]
     local e = players[p] or { online = false }
-    if t and now - t < 900 then e.online = true end
+    local ro = ns.rosterOnline
+    if ro and next(ns.roster or {}) then
+      -- la lista de la guild del juego dice quien esta conectado ahora mismo
+      if ro[c] and t and now - t < 1500 then e.online = true end
+    elseif t and now - t < 900 then e.online = true end
     players[p] = e
   end
   if g then for c in pairs(g.maxSeq) do addChar(c) end end
@@ -992,6 +1007,10 @@ local function startup()
     if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
   end)
   C_Timer.NewTicker(2, function() if dirty then ns.Recompute() end end)
+  -- pedir la lista de la guild cada 30 s: asi se sabe quien esta conectado de verdad
+  C_Timer.NewTicker(30, function()
+    if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+  end)
   C_Timer.NewTicker(1, function()
     local b = ns.S and ns.S.boss
     if not b or b.state == "vote" and GetServerTime() < b.t + C.BOSS_VOTE then return end

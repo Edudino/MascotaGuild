@@ -1065,12 +1065,12 @@ local function tabEstado(S, out)
     local carrying, untilT = ns.Carrying()
     local wait = ns.CarryWait()
     if carrying then
-      add(out, c("ffff9940", "La llevas contigo (modo valiente) " .. ns.FmtTime(untilT - GetServerTime()) .. " más: XP doble, pero puede morir si mueres en una mazmorra."),
+      add(out, c("ffff9940", "La llevas contigo (modo valiente) " .. ns.FmtTime(untilT - GetServerTime()) .. " más: XP doble. Si mueres (donde sea), 10% de que muera contigo y pierdes " .. C.BRAVE_FINE .. " fichas."),
         "Soltarla", function() ns.Carry(false) end, "ghost")
     elseif wait > 0 then
       add(out, c("muted", "Modo valiente: podrás llevártela otra vez en " .. ns.FmtTime(wait) .. " (máx. 1 h, una vez cada 4 h)."))
     else
-      add(out, "Modo valiente: llévala 1 h a una mazmorra (XP doble, 10% de morir si mueres). Una vez cada 4 h.", "Llevármela", function()
+      add(out, "Modo valiente: llévala contigo 1 h (XP doble). Cada muerte tuya: 10% de que muera y pierdas " .. C.BRAVE_FINE .. " fichas. Una vez cada 4 h.", "Llevármela", function()
         local ok, err = ns.Carry(true); if not ok then ns.Print(err) end
       end, "danger")
     end
@@ -1328,6 +1328,7 @@ end
 local function tabJugar(S, out, inp)
   local me = ns.MyKey()
   if (ns.db.ui.game or "slot") ~= "dr" then
+    add(out, c("accent", "Bote común: " .. ns.Sim.Pot(S) .. " fichas") .. c("muted", "   se lo lleva quien saque tres Oros en la tragaperras apostando " .. C.POT_MIN_BET .. " o más (crece con el 1% de cada apuesta)"))
     header(out, "Lo último en el casino")
     if #S.feed == 0 then add(out, c("muted", "Aún nadie ha jugado.")) end
     for i = #S.feed, max(1, #S.feed - 9), -1 do
@@ -1351,6 +1352,7 @@ local function tabJugar(S, out, inp)
     end }
   header(out, "Deathroll")
   duelRows(S, out, me)
+  add(out, c("accent", "Bote común: " .. ns.Sim.Pot(S) .. " fichas") .. c("muted", "   tres Oros en la tragaperras apostando " .. C.POT_MIN_BET .. " o más"))
   gap(out); header(out, "Lo último en el casino")
   if #S.feed == 0 then add(out, c("muted", "Aún nadie ha jugado.")) end
   for i = #S.feed, max(1, #S.feed - 9), -1 do
@@ -1567,7 +1569,8 @@ local function buildSlot(card)
   local pay = font(card, "GameFontHighlightSmall", T.muted)
   pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
   pay:SetJustifyH("CENTER")
-  pay:SetText("3 iguales: x8 a x20   ·   2 iguales: x1,5")
+  pay:SetText("3 iguales: x8 a x20   ·   2 iguales: x1,5   ·   3 Oros (apuesta 50+): BOTE")
+  stage.slotPay = pay
 end
 
 local function finishSlot(card, r)
@@ -2572,7 +2575,7 @@ function UI.Alert(e)
   elseif e.k == "sick" or e.k == "rescue_start" or e.k == "exp_vote" or e.k == "boss_vote" or e.k == "boss_fight" or e.k == "tour_draw" then
     pcall(PlaySound, 8959)
   end
-  if e.k == "boss_win" or e.k == "tour_win" or e.k == "persona" then pcall(PlaySound, 888); UI.Bounce() end
+  if e.k == "boss_win" or e.k == "tour_win" or e.k == "persona" or e.k == "pot" then pcall(PlaySound, 888); UI.Bounce() end
   if e.k == "boss_vote" then UI.Say("¿Peleamos? ¡Votad en la pestaña Aventuras!") end
   if e.k == "boss_fight" then UI.Say("¡A por él! Elegid qué hago en cada turno.") end
   if e.k == "exp_vote" then UI.Say("¿Me mandáis de aventura? ¡Votad en la pestaña Aventuras!") end

@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.12.0
+- New: shared jackpot. 1% of every bet feeds a pot; three Gold symbols on the slot machine with a bet of 50+ wins it.
+- Brave mode now works anywhere: any death of yours while carrying the pet has a 10% chance to kill it, and if it dies you lose 200 chips (your balance can go negative).
+- Anti-cheat: game results can no longer be computed in advance (each play carries a random seed), adventure bets use the risk fixed when the adventure is proposed (max odds x25), the Wowdle word list is encoded, plays are sent before the result shows, and "someone online" now uses the live guild roster.
+- Nuevo: bote común. Modo valiente en cualquier sitio con multa de 200 fichas. Antitrampas en resultados, apuestas de aventura y Wowdle.
+
 ## 1.11.2
 - Anti-cheat: hourly limits per player (all characters) on what counts for the pet: 40 quests, 8 levels, 300 fish, 40 new places, 40 bosses and 6 group bonuses per hour. Far above normal play; protects against modified addons inventing activity.
 - Antitrampas: topes por hora por jugador (40 misiones, 8 niveles, 300 peces, 40 lugares, 40 jefes).

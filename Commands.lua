@@ -71,7 +71,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Pet()
   elseif cmd == "llevar" then
     local ok, err = ns.Carry(true)
-    if ok then ns.Print("Te llevas a la mascota durante 1 hora. ¡Cuidado en las mazmorras!") else ns.Print(err) end
+    if ok then ns.Print("Te llevas a la mascota durante 1 hora (XP doble). Si mueres, 10% de que muera contigo y pierdas " .. ns.C.BRAVE_FINE .. " fichas.") else ns.Print(err) end
   elseif cmd == "soltar" then
     ns.Carry(false); ns.Print("Has dejado a la mascota a salvo.")
   elseif cmd == "aventura" then

@@ -1600,6 +1600,11 @@ do
   for _, r in ipairs(dani.ns.UI._rows) do if r._shown and string.find(r.text._text or "", "SINCRONIZANDO", 1, true) then saysSync = true end end
   check(okS and saysSync, "mientras se resincroniza la ventana dice «Sincronizando»")
   H.Settle(300)
+  if not allEqual(H.Hashes({ eva, dani, beto })) then
+    local gd, ge = dani.ns.G(), eva.ns.G()
+    print("     DIAG syncing", dani.ns.Comm.Syncing(), "missing", dani.ns.Comm.SyncMissing(), "snapD", gd.snap and gd.snap.hash, "snapE", ge.snap and ge.snap.hash,
+      "recsD", dani.ns.Comm.RecCount(), "recsE", eva.ns.Comm.RecCount(), "beto=eva", H.StateHash(beto) == H.StateHash(eva))
+  end
   check(allEqual(H.Hashes({ eva, dani, beto })), "y todos siguen coincidiendo")
 end
 

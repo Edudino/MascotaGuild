@@ -427,7 +427,7 @@ local function onCatchupRequest(sender, f, viaGuild)
   if not g then return end
   if viaGuild and f[3] ~= ns.Me() then return end
   local t = now()
-  if serving[sender] and t - serving[sender] < 90 then return end
+  if serving[sender] and t - serving[sender] < 20 then return end
   serving[sender] = t
   local theirDay = tonumber(f[2]) or 0
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
@@ -527,7 +527,7 @@ function onQuery(sender, f, viaGuild)
   if day ~= g.snap.day then return end
   local t = now()
   local key = viaGuild and "GUILD" or sender
-  if sendingSnap[key] and t - sendingSnap[key] < (viaGuild and 300 or 120) then return end
+  if sendingSnap[key] and t - sendingSnap[key] < (viaGuild and 120 or 30) then return end
   sendingSnap[key] = t
   local str = snapPayload(g.snap)
   local size = 215

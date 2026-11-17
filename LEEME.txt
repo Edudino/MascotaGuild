@@ -119,6 +119,12 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.20
+- Gemas (Juegos > Gemas): junta 3 o más iguales. 20 movimientos por partida, tableros al azar y
+  todas las partidas que quieras. 1 ficha por cada 500 puntos (hasta 40 fichas al día).
+- Blackjack en el casino: la banca se planta en 17, el blackjack paga 3 a 2 y puedes doblar.
+- El casino abre en el deathroll.
+
 Novedades 1.19
 - Menú nuevo: a la izquierda las secciones (Mascota, Guild, Juegos, Tú) y arriba sus pestañas.
 - Guild: Roster, Personajes (con la ficha de equipo de cada uno), Profesiones (con buscador),

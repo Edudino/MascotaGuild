@@ -1935,6 +1935,113 @@ do
   U.OpenTab("personajes"); U.OpenTab("inicio")
   check(eva.ns.db.ui.sub.guild == "personajes" and eva.ns.db.ui.sub.mascota == "inicio", "recuerda la última pestaña de cada sección")
 end
+
+print("== 66. Gemas y blackjack ==")
+do
+  local Sim = eva.ns.Sim
+  local C = eva.ns.C
+  -- motor de gemas: mismo tablero y mismos puntos con la misma semilla
+  local g1, g2 = Sim.GemNew(12345), Sim.GemNew(12345)
+  local same = true
+  for i = 1, 64 do if g1.b[i] ~= g2.b[i] then same = false end end
+  check(same and Sim.GemHint(g1.b), "misma semilla, mismo tablero (y siempre hay alguna jugada)")
+  local noLines = true
+  for i = 1, 64 do
+    local x = (i - 1) % 8
+    if x <= 5 and g1.b[i] == g1.b[i + 1] and g1.b[i] == g1.b[i + 2] then noLines = false end
+    if i + 16 <= 64 and g1.b[i] == g1.b[i + 8] and g1.b[i] == g1.b[i + 16] then noLines = false end
+  end
+  check(noLines, "el tablero nuevo no trae líneas hechas")
+  local bad = Sim.GemMove(g1, 1, "x")
+  check(not bad and g1.left == C.GEM_MOVES, "un cambio que no junta nada no cuenta")
+  local moves = 0
+  while g1.left > 0 do
+    local i, j = Sim.GemHint(g1.b)
+    if not i then break end
+    Sim.GemMove(g1, i, (j == i + 1) and "r" or "d")
+    moves = moves + 1
+  end
+  check(moves == C.GEM_MOVES and g1.score > 0, "se juegan los " .. C.GEM_MOVES .. " movimientos (" .. g1.score .. " puntos)")
+  check(Sim.GemScore(12345, table.concat(g1.moves)) == g1.score, "rehacer la partida con sus movimientos da los mismos puntos")
+  -- partida de verdad: la ve toda la guild y da fichas
+  local c0 = eva.ns.Chips()
+  local gg = eva.ns.GemStartSeed(777)
+  while gg.left > 0 do
+    local i, j = Sim.GemHint(gg.b)
+    eva.ns.GemMove(i, (j == i + 1) and "r" or "d")
+  end
+  eva.ns.Flush(); H.Settle(5)
+  local st = S(eva)
+  local want = math.min(Sim.GemChips(gg.score), C.GEM_DAY_CAP)
+  check(eva.ns.Chips() == c0 + want, "al acabar da 1 ficha por cada " .. C.GEM_PTS .. " puntos (" .. gg.score .. " -> +" .. want .. ")")
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven la misma partida de gemas")
+  -- tope diario
+  for k = 1, 8 do
+    local g3 = eva.ns.GemStartSeed(900 + k)
+    while g3.left > 0 do local i, j = Sim.GemHint(g3.b); eva.ns.GemMove(i, (j == i + 1) and "r" or "d") end
+  end
+  eva.ns.Flush(); H.Settle(5)
+  check(eva.ns.GemChipsToday() <= C.GEM_DAY_CAP and eva.ns.GemChipsToday() > 0, "como mucho " .. C.GEM_DAY_CAP .. " fichas al día (" .. eva.ns.GemChipsToday() .. ")")
+  -- un registro con movimientos raros no rompe nada
+  check(Sim.Parse("Player-X#1", "GM;1000;12z;~5") == nil and Sim.Parse("Player-X#1", "GM;1000;12r") == nil, "registros de gemas mal hechos se descartan")
+
+  -- blackjack: reglas
+  local function total(c) return Sim.BJVal(c) end
+  check(total({ 1, 13 }) == 21 and total({ 1, 1, 9 }) == 21 and total({ 10, 9, 5 }) == 24, "valor de las manos (ases 1 u 11)")
+  local outs = {}
+  for k = 1, 300 do
+    local r = Sim.BJPlay("t" .. k, "s", false)
+    outs[r.out] = (outs[r.out] or 0) + 1
+    if r.out ~= "bj" and r.out ~= "dbj" and r.out ~= "push" and r.dv and r.dv < 17 then outs.badDealer = true end
+  end
+  check(not outs.badDealer and (outs.win or 0) > 0 and (outs.lose or 0) > 0, "la banca pide hasta 17 y unas veces gana y otras no")
+  -- mano completa entre clientes
+  if eva.ns.Chips() < 50 then st = S(eva); st.chips[K(eva)] = 500 end
+  H.Advance(2)
+  local okB, errB = eva.ns.BJStart(20)
+  eva.ns.Recompute()
+  local g = eva.ns.MyBJ()
+  check(okB, "se reparte una mano " .. tostring(errB or ""))
+  if g then
+    local guard = 0
+    while eva.ns.MyBJ() and not eva.ns.BJSent(g.id) and guard < 10 do
+      local v = Sim.BJPlay(g.seed, eva.ns.BJActs(g.id), false)
+      eva.ns.BJAct(v.pv < 17 and "h" or "s")
+      guard = guard + 1
+    end
+    eva.ns.Flush(); H.Settle(5)
+    check(eva.ns.MyBJ() == nil and eva.ns.LastBJ() and eva.ns.LastBJ().id == g.id, "al plantarse o pasarse, la mano se cierra")
+  else
+    check(eva.ns.LastBJ() ~= nil, "la mano se cerró al repartir (blackjack)")
+  end
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven el mismo resultado del blackjack")
+  -- si no juegas, a los 5 min te plantas solo
+  H.Advance(2)
+  local okB2 = eva.ns.BJStart(10)
+  eva.ns.Recompute()
+  local g2b = eva.ns.MyBJ()
+  if okB2 and g2b then
+    H.Settle(C.BJ_IDLE + 5, 5)
+    eva.ns.Recompute()
+    check(eva.ns.MyBJ() == nil, "si no juegas la mano en 5 min, te plantas solo")
+  end
+  -- interfaz
+  local okU, errU = pcall(function()
+    eva.ns.UI.OpenTab("gemas"); eva.ns.UI.RefreshWindow()
+    eva.ns.GemStartSeed(55); eva.ns.UI.PaintGems()
+    local i, j = Sim.GemHint(eva.ns.GemGame().b)
+    eva.ns.UI.GemClick(i); eva.ns.UI.GemClick(j)
+    eva.ns.UI.GemClick(1); eva.ns.UI.GemClick(64)
+    eva.ns.db.ui.game = nil
+    eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow()
+    eva.ns.db.ui.game = "bj"; eva.ns.UI.RefreshWindow()
+  end)
+  check(okU, "pestaña de gemas y mesa de blackjack sin errores " .. tostring(errU or ""))
+  check(eva.ns.GemGame().left == C.GEM_MOVES - 1, "en la pantalla, dos clics en gemas vecinas hacen un movimiento")
+  check(eva.ns.UI.SelectedGame() == "bj", "se puede elegir el blackjack")
+  eva.ns.db.ui.game = nil
+  check(eva.ns.UI.SelectedGame() == "dr", "el casino abre por defecto en el deathroll")
+end
 end
 newFeatures()
 

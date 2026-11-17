@@ -558,13 +558,13 @@ end
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
-  { key = "juegos", label = "Juegos", tabs = { "jugar", "torneo", "fichas", "wowdle" } },
+  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "torneo", "fichas", "wowdle" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
-  jugar = "Casino", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
+  jugar = "Casino", gemas = "Gemas", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
@@ -1825,7 +1825,7 @@ end
 
 local function tabJugar(S, out, inp)
   local me = ns.MyKey()
-  if (ns.db.ui.game or "slot") ~= "dr" then
+  if (ns.db.ui.game or "dr") ~= "dr" then
     add(out, c("accent", "Bote común: " .. ns.Sim.Pot(S) .. " fichas") .. c("muted", "   para quien saque tres Oros en la tragaperras apostando " .. C.POT_MIN_BET .. " o más"))
     header(out, "Actividad reciente")
     if #S.feed == 0 then add(out, c("muted", "Aún nadie ha jugado.")) end
@@ -2002,7 +2002,8 @@ local function tabAyuda(S, out)
   add(out, c("white", "Ranking") .. "   XP a la mascota, fichas, logros, misiones, pesca, deathroll, equipo...")
   add(out, c("white", "Reclutar") .. "   anuncio de reclutamiento cada cierto tiempo (con un clic)")
   header(out, "Juegos")
-  add(out, c("white", "Casino") .. "   tragaperras, dados, crash y deathroll")
+  add(out, c("white", "Casino") .. "   deathroll, blackjack, crash, tragaperras y dados")
+  add(out, c("white", "Gemas") .. "   junta 3 o más iguales; fichas según los puntos")
   add(out, c("white", "Torneo") .. "   torneo semanal de deathroll (inscripción de lunes a miércoles)")
   add(out, c("white", "Fichas y premio") .. "   premio semanal, ganadores y cómo ganar fichas")
   add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
@@ -2031,10 +2032,11 @@ local drAnim -- animacion del deathroll: { id, t0, v, max, roller, final }
 local drShown = {} -- tiradas ya animadas por duelo
 local BETS = { 10, 50, 100, 250, 500 }
 local GAMES = {
+  { key = "dr", label = "DEATHROLL" },
+  { key = "bj", label = "BLACKJACK" },
+  { key = "crash", label = "CRASH" },
   { key = "slot", label = "TRAGAPERRAS" },
   { key = "dice", label = "DADOS" },
-  { key = "crash", label = "CRASH" },
-  { key = "dr", label = "DEATHROLL" },
 }
 local PIPS = {
   [1] = { "c" }, [2] = { "tl", "br" }, [3] = { "tl", "c", "br" }, [4] = { "tl", "tr", "bl", "br" },
@@ -2042,7 +2044,7 @@ local PIPS = {
 }
 local PIP_POS = { tl = { -16, 16 }, tr = { 16, 16 }, ml = { -16, 0 }, mr = { 16, 0 }, bl = { -16, -16 }, br = { 16, -16 }, c = { 0, 0 } }
 
-local function selGame() return (ns.db and ns.db.ui.game) or "slot" end
+local function selGame() return (ns.db and ns.db.ui.game) or "dr" end
 function UI.Animating() return anim ~= nil or drAnim ~= nil end
 
 local function makeDie(parent)
@@ -2421,6 +2423,126 @@ local function updateDR(card)
   end
 end
 
+-- ---------- blackjack ----------
+local updateBJ
+local CARD_TXT = { [1] = "A", [11] = "J", [12] = "Q", [13] = "K" }
+local function makeCardRow(card, y, label)
+  local row = { cards = {} }
+  row.label = font(card, "GameFontHighlightSmall", T.muted)
+  row.label:SetPoint("TOPLEFT", card, "TOPLEFT", 16, y)
+  row.label:SetText(label)
+  row.total = font(card, "GameFontNormalLarge", T.text)
+  row.total:SetPoint("TOPLEFT", card, "TOPLEFT", 16, y - 18)
+  for i = 1, 8 do
+    local f = CreateFrame("Frame", nil, card, "BackdropTemplate")
+    f:SetSize(34, 46)
+    f:SetPoint("TOPLEFT", card, "TOPLEFT", 80 + (i - 1) * 40, y + 4)
+    flat(f, { 0.95, 0.94, 0.9, 1 }, { 0.55, 0.5, 0.42, 1 })
+    f.txt = font(f, "GameFontNormalLarge", { 0.12, 0.1, 0.1 })
+    f.txt:SetPoint("CENTER", f, "CENTER", 0, 0)
+    f.txt:SetJustifyH("CENTER")
+    f:Hide()
+    row.cards[i] = f
+  end
+  return row
+end
+local function paintCards(row, cards, hideSecond)
+  for i = 1, 8 do
+    local f, c2 = row.cards[i], cards and cards[i]
+    if c2 then
+      if hideSecond and i == 2 then
+        f:SetBackdropColor(0.25, 0.18, 0.35, 1)
+        f.txt:SetText("?")
+        f.txt:SetTextColor(0.9, 0.85, 1)
+      else
+        f:SetBackdropColor(0.95, 0.94, 0.9, 1)
+        f.txt:SetText(CARD_TXT[c2] or tostring(c2))
+        if i % 2 == 0 then f.txt:SetTextColor(0.7, 0.12, 0.12) else f.txt:SetTextColor(0.12, 0.1, 0.1) end
+      end
+      f:Show()
+    else
+      f:Hide()
+    end
+  end
+end
+
+local function buildBJ(card)
+  card.dealer = makeCardRow(card, -14, "BANCA")
+  card.player = makeCardRow(card, -78, "TÚ")
+  card.info = font(card, "GameFontHighlight", T.muted)
+  card.info:SetPoint("TOP", card, "TOP", 0, -136)
+  card.info:SetJustifyH("CENTER")
+  card.info:SetText("")
+  local function act(a)
+    return function()
+      local ok, err = ns.BJAct(a)
+      if not ok and err then card.info:SetText(err) end
+      ns.Recompute()
+      updateBJ(card)
+    end
+  end
+  card.deal = button(card, 240, 36, "REPARTIR", "primary", function()
+    local ok, err = ns.BJStart(casinoBet)
+    if not ok then card.info:SetText(err or "No se puede") end
+    ns.Recompute()
+    updateBJ(card)
+  end)
+  card.deal:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
+  card.deal.label:SetFontObject(GameFontNormalLarge)
+  card.hit = button(card, 110, 32, "PEDIR", "primary", act("h"))
+  card.hit:SetPoint("BOTTOM", card, "BOTTOM", -116, 16)
+  card.stand = button(card, 110, 32, "PLANTARSE", "ghost", act("s"))
+  card.stand:SetPoint("BOTTOM", card, "BOTTOM", 0, 16)
+  card.double = button(card, 110, 32, "DOBLAR", "ghost", act("d"))
+  card.double:SetPoint("BOTTOM", card, "BOTTOM", 116, 16)
+end
+
+local BJ_OUT = { bj = "¡BLACKJACK!", win = "¡Ganas!", push = "Empate", lose = "Pierdes", bust = "Te has pasado", dbj = "Blackjack de la banca" }
+updateBJ = function(card)
+  local g = ns.MyBJ()
+  local playing = false
+  if g then
+    local acts = ns.BJActs(g.id)
+    local v = ns.Sim.BJPlay(g.seed, acts, false)
+    paintCards(card.player, v.p)
+    if v.done then
+      paintCards(card.dealer, v.d)
+      card.player.total:SetText(tostring(v.pv))
+      card.dealer.total:SetText(tostring(v.dv or ""))
+      card.info:SetText(c(v.m2 > 2 and "green" or (v.m2 == 2 and "white" or "red"), BJ_OUT[v.out] or "") .. c("muted", "   (la banca lo confirma en un momento)"))
+    else
+      playing = true
+      paintCards(card.dealer, v.d, true)
+      card.player.total:SetText(tostring(v.pv))
+      card.dealer.total:SetText(tostring(ns.Sim.BJVal({ v.d[1] })))
+      card.info:SetText("Apuesta " .. g.bet .. ". ¿Pides carta o te plantas?" .. c("muted", "  (si no juegas en 5 min, te plantas solo)"))
+      if #acts == 0 and ns.Chips() >= g.bet then card.double:Show() else card.double:Hide() end
+    end
+  else
+    local last = ns.LastBJ()
+    if last and GetServerTime() - (last.ended or 0) < 20 then
+      local v = ns.Sim.BJPlay(last.seed, last.acts or "", true)
+      paintCards(card.player, v.p)
+      paintCards(card.dealer, v.d)
+      card.player.total:SetText(tostring(v.pv))
+      card.dealer.total:SetText(tostring(v.dv or ""))
+      local stake = last.bet * (last.doubled and 2 or 1)
+      local col = (last.win > stake) and "green" or ((last.win == stake) and "white" or "red")
+      card.info:SetText(c(col, (BJ_OUT[last.out] or "") .. ((last.win > stake) and ("  +" .. last.win) or ((last.win < stake) and ("  -" .. stake) or ""))))
+    else
+      paintCards(card.player, nil); paintCards(card.dealer, nil)
+      card.player.total:SetText(""); card.dealer.total:SetText("")
+      card.info:SetText("Llega a 21 sin pasarte. La banca se planta en 17. Blackjack paga 3 a 2.")
+    end
+  end
+  if playing then
+    card.deal:Hide(); card.hit:Show(); card.stand:Show()
+  else
+    card.deal:Show(); card.hit:Hide(); card.stand:Hide(); card.double:Hide()
+    card.deal:SetLabel("REPARTIR  (" .. casinoBet .. ")")
+  end
+end
+
 -- ---------- bucle de animacion ----------
 local function stageUpdate()
   if not stage or not stage:IsShown() then return end
@@ -2454,6 +2576,7 @@ local function stageUpdate()
   stage.tick = (stage.tick or 0) + 1
   if g == "crash" and stage.tick % 6 == 0 then updateCrash(stage.games.crash); refreshBets() end
   if g == "dr" then updateDR(stage.games.dr) end
+  if g == "bj" and stage.tick % 6 == 0 then updateBJ(stage.games.bj); refreshBets() end
 end
 
 local function createStage()
@@ -2463,18 +2586,18 @@ local function createStage()
   -- selector de juego
   stage.sel = {}
   for i, gdef in ipairs(GAMES) do
-    local b = button(stage, 112, 30, gdef.label, "ghost", function()
+    local b = button(stage, 94, 30, gdef.label, "ghost", function()
       ns.db.ui.game = gdef.key
       showGame()
       UI.RefreshWindow()
     end)
     b.key = gdef.key
-    b:SetPoint("TOPLEFT", stage, "TOPLEFT", (i - 1) * 118, 0)
+    b:SetPoint("TOPLEFT", stage, "TOPLEFT", (i - 1) * 98, 0)
     stage.sel[i] = b
   end
   -- tarjeta del juego
   stage.games = {}
-  local builders = { slot = buildSlot, dice = buildDice, crash = buildCrash, dr = buildDR }
+  local builders = { slot = buildSlot, dice = buildDice, crash = buildCrash, dr = buildDR, bj = buildBJ }
   for _, gdef in ipairs(GAMES) do
     local card = CreateFrame("Frame", nil, stage, "BackdropTemplate")
     card:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, -40)
@@ -2534,6 +2657,7 @@ function UI.ShowStage(top)
   refreshBets()
   if selGame() == "crash" then updateCrash(stage.games.crash) end
   if selGame() == "dr" then updateDR(stage.games.dr) end
+  if selGame() == "bj" then updateBJ(stage.games.bj) end
   stage:Show()
 end
 
@@ -2571,6 +2695,8 @@ local RANKS = {
   { key = "boss", label = "Jefes de la mascota", stat = "boss", unit = "victorias", intro = "Combates ganados contra los jefes de la mascota." },
   { key = "drw", label = "Deathroll", stat = "drw", unit = "ganados", intro = "Deathrolls ganados (también los del torneo)." },
   { key = "wdl", label = "Wowdle", stat = "wdl", unit = "resueltos", intro = "Wowdles del día resueltos." },
+  { key = "gmax", label = "Gemas", stat = "gmax", unit = "puntos", intro = "La mejor partida de gemas de cada uno." },
+  { key = "bjw", label = "Blackjack", stat = "bjw", unit = "manos ganadas", intro = "Manos de blackjack ganadas a la banca." },
   { key = "z", label = "Exploración", stat = "z", unit = "lugares", intro = "Lugares descubiertos." },
   { key = "equipo", label = "Equipo" },
   { key = "d", label = "Muertes", stat = "d", unit = "muertes", intro = "Quién besa más el suelo. Un honor dudoso." },
@@ -3201,6 +3327,139 @@ function UI.HideWordle()
   if wpanel then wpanel:Hide() end
 end
 
+---------------------------------------------------------------------------
+-- Gemas: juntar 3 o mas iguales (tableros al azar, se puede repetir)
+---------------------------------------------------------------------------
+UI.GEMS_H = 8 * 34 + 44
+local GEM_ICONS = {
+  "Interface\\Icons\\INV_Misc_Gem_Ruby_01", "Interface\\Icons\\INV_Misc_Gem_Sapphire_01", "Interface\\Icons\\INV_Misc_Gem_Emerald_01",
+  "Interface\\Icons\\INV_Misc_Gem_Topaz_01", "Interface\\Icons\\INV_Misc_Gem_Amethyst_01", "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
+}
+local GEM_COL = { { 0.9, 0.2, 0.2 }, { 0.25, 0.45, 0.95 }, { 0.2, 0.8, 0.3 }, { 0.95, 0.75, 0.2 }, { 0.7, 0.3, 0.9 }, { 0.9, 0.9, 0.95 } }
+local gpanel, gemSel, gemHint, gemMsg
+local function paintGems()
+  if not gpanel then return end
+  local g = ns.GemGame()
+  for i = 1, 64 do
+    local cell = gpanel.cells[i]
+    local v = g and g.b[i]
+    if v and v > 0 then
+      cell.icon:SetTexture(GEM_ICONS[v])
+      cell.icon:Show()
+      local col = GEM_COL[v]
+      if gemSel == i then cell:SetBackdropBorderColor(1, 1, 1, 1)
+      elseif gemHint == i then cell:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+      else cell:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
+    else
+      cell.icon:Hide()
+      cell:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1)
+    end
+  end
+  if not g then
+    gpanel.status:SetText(c("muted", "Pulsa Nueva partida para empezar."))
+  elseif g.left <= 0 then
+    gpanel.status:SetText("Fin: " .. c("accent", g.score .. " puntos") .. "  ·  " .. c("green", "+" .. ns.Sim.GemChips(g.score) .. " fichas") .. c("muted", " (si no has llegado al tope del día)"))
+  else
+    gpanel.status:SetText("Puntos: " .. c("accent", g.score) .. "   ·   Movimientos: " .. c("white", g.left) .. "   " .. (gemMsg or ""))
+  end
+  gpanel.hint:SetShown(g ~= nil and g.left > 0)
+  gpanel.new:SetKind((not g or g.left <= 0) and "primary" or "ghost")
+end
+UI.PaintGems = paintGems
+
+local function gemClick(i)
+  local g = ns.GemGame()
+  if not g or g.left <= 0 then return end
+  gemHint = nil
+  if not gemSel then gemSel = i; paintGems(); return end
+  local a, b = math.min(gemSel, i), math.max(gemSel, i)
+  local dir
+  if b == a + 1 and (a - 1) % 8 < 7 then dir = "r" elseif b == a + 8 then dir = "d" end
+  if not dir then gemSel = i; paintGems(); return end
+  gemSel = nil
+  local ok, pts, level = ns.GemMove(a, dir)
+  if not ok then
+    gemMsg = c("red", "ese cambio no junta 3")
+  else
+    gemMsg = c("green", "+" .. pts) .. ((level and level > 1) and c("accent", "  ¡cadena x" .. level .. "!") or "")
+    if g.shuffled then gemMsg = gemMsg .. c("muted", "  (sin jugadas: tablero nuevo)") end
+    if g.left <= 0 then
+      pcall(PlaySound, 888)
+      ns.Print("Gemas: " .. g.score .. " puntos.")
+      C_Timer.After(0.5, function() ns.Recompute(); UI.RefreshWindow() end)
+    end
+  end
+  paintGems()
+end
+UI.GemClick = gemClick
+
+local function createGems()
+  gpanel = CreateFrame("Frame", nil, win.content)
+  gpanel:SetHeight(UI.GEMS_H)
+  gpanel.status = font(gpanel, "GameFontHighlight", T.text)
+  gpanel.status:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 2, -8)
+  gpanel.new = button(gpanel, 110, 24, "Nueva partida", "primary", function()
+    local ok, err = ns.GemStart()
+    if not ok then ns.Print(err); return end
+    gemSel, gemHint, gemMsg = nil, nil, nil
+    paintGems()
+  end)
+  gpanel.new:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", 0, -2)
+  gpanel.hint = button(gpanel, 60, 24, "Pista", "ghost", function()
+    local g = ns.GemGame()
+    if g then gemHint = ns.Sim.GemHint(g.b); gemSel = nil; paintGems() end
+  end)
+  gpanel.hint:SetPoint("RIGHT", gpanel.new, "LEFT", -6, 0)
+  gpanel.cells = {}
+  for i = 1, 64 do
+    local x, y = (i - 1) % 8, math.floor((i - 1) / 8)
+    local cell = CreateFrame("Button", nil, gpanel, "BackdropTemplate")
+    cell:SetSize(32, 32)
+    cell:SetPoint("TOP", gpanel, "TOP", -4 * 34 + 17 + x * 34, -36 - y * 34)
+    cell:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 2 })
+    cell:SetBackdropColor(T.bg[1], T.bg[2], T.bg[3], 1)
+    cell.icon = cell:CreateTexture(nil, "ARTWORK")
+    cell.icon:SetPoint("TOPLEFT", cell, "TOPLEFT", 3, -3)
+    cell.icon:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -3, 3)
+    local idx = i
+    cell:SetScript("OnClick", function() gemClick(idx) end)
+    gpanel.cells[i] = cell
+  end
+end
+
+function UI.ShowGems(top)
+  if not gpanel then createGems() end
+  gpanel:ClearAllPoints()
+  gpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  gpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  paintGems()
+  gpanel:Show()
+end
+function UI.HideGems() if gpanel then gpanel:Hide() end end
+
+local function tabGemas(S, out)
+  local me = ns.MyKey()
+  local today = ns.GemChipsToday()
+  intro(out, "Cambia dos gemas vecinas para juntar 3 o más iguales. 20 movimientos por partida; las cadenas y las líneas largas dan más puntos.")
+  header(out, "Fichas")
+  add(out, "1 ficha por cada " .. c("white", C.GEM_PTS .. " puntos") .. ". Hoy llevas " .. c("accent", today .. "/" .. C.GEM_DAY_CAP) ..
+    c("muted", today >= C.GEM_DAY_CAP and "  (tope del día: puedes seguir jugando por puntos)" or ""))
+  local ps = S.ps and S.ps[me]
+  if ps and ps.gmax then add(out, "Tu mejor partida: " .. c("accent", ps.gmax .. " puntos") .. c("muted", "  ·  " .. (ps.gms or 0) .. " partidas")) end
+  -- mejores de hoy (la mejor de cada uno)
+  local day = ns.Sim.DayIndex(GetServerTime())
+  local best = {}
+  for _, e in ipairs(S.gemLog or {}) do
+    if ns.Sim.DayIndex(e.t) == day and e.score > (best[e.a] or -1) then best[e.a] = e.score end
+  end
+  local list = {}
+  for a, v in pairs(best) do list[#list + 1] = { a = a, v = v } end
+  table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
+  gap(out); header(out, "Mejores de hoy")
+  if #list == 0 then add(out, c("muted", "Hoy nadie ha jugado todavía.")) end
+  for i = 1, math.min(5, #list) do add(out, i .. ".  " .. nm(list[i].a) .. c("muted", "   " .. list[i].v .. " puntos")) end
+end
+
 local function tabWowdle(S, out, inp)
   local w, word = ns.WordleState()
   if not w then return end
@@ -3348,6 +3607,7 @@ function UI.RefreshWindow()
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
+    elseif currentTab == "gemas" then tabGemas(S, out)
     elseif currentTab == "torneo" then tabTorneo(S, out)
     elseif currentTab == "fichas" then tabFichas(S, out, inp)
     elseif currentTab == "perfil" then tabPerfil(S, out, inp)
@@ -3411,6 +3671,12 @@ function UI.RefreshWindow()
     top = top - h - 10
   elseif rankBar then
     rankBar:Hide()
+  end
+  if currentTab == "gemas" and S then
+    UI.ShowGems(top)
+    top = top - UI.GEMS_H - 10
+  else
+    UI.HideGems()
   end
   if currentTab == "wowdle" and S then
     UI.ShowWordle(top)

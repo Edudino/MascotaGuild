@@ -114,6 +114,18 @@ function Sim.Parse(id, payload)
   elseif k == "CO" then
     r.target = ns.Unesc(f[3] or "")
     if r.target == "" then return nil end
+  elseif k == "GM" then
+    -- gemas: GM;t;movimientos;~semilla (la semilla elige el tablero; la partida se rehace aqui)
+    r.moves = f[3] or ""
+    if not r.nz or #r.moves % 3 ~= 0 or #r.moves > 3 * C.GEM_MOVES or string.find(r.moves, "[^0-9rd]") then return nil end
+  elseif k == "BJ" then
+    r.bet = floor(tonumber(f[3]) or 0)
+    if r.bet < 1 or r.bet > C.MAX_BET then return nil end
+  elseif k == "BK" then
+    -- blackjack: BK;t;mano;acciones (h pedir, s plantarse, d doblar)
+    r.target = ns.Unesc(f[3] or "")
+    r.acts = f[4] or ""
+    if r.target == "" or #r.acts > 12 or string.find(r.acts, "[^hsd]") then return nil end
   elseif k == "WG" then
     r.day, r.n = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
     if r.n < 1 or r.n > ns.WOWDLE_TRIES then return nil end
@@ -694,6 +706,203 @@ local function roll(seed, n, i) return ns.Rand(seed, n, i) end
 local function potAdd(S, bet) S.potc = (S.potc or C.POT_START * 100) + bet end
 function Sim.Pot(S) return floor((S.potc or C.POT_START * 100) / 100) end
 
+---------------------------------------------------------------------------
+-- Gemas (juntar 3 o mas): motor puro y determinista. Lo usan la interfaz (para jugar) y la
+-- simulacion (para rehacer la partida con los movimientos y dar las fichas).
+---------------------------------------------------------------------------
+local GW, GK, GP = 8, 6, 2147483647
+Sim.GEM_W, Sim.GEM_K = GW, GK
+local function gemRng(g) g.x = (g.x * 16807) % GP; return g.x % GK + 1 end
+-- hay 3 o mas iguales en linea pasando por la casilla i?
+local function gemLineAt(b, i)
+  local c = b[i]
+  if not c or c == 0 then return false end
+  local x, y = (i - 1) % GW + 1, floor((i - 1) / GW) + 1
+  local n = 1
+  local k = x - 1
+  while k >= 1 and b[(y - 1) * GW + k] == c do n = n + 1; k = k - 1 end
+  k = x + 1
+  while k <= GW and b[(y - 1) * GW + k] == c do n = n + 1; k = k + 1 end
+  if n >= 3 then return true end
+  n = 1
+  k = y - 1
+  while k >= 1 and b[(k - 1) * GW + x] == c do n = n + 1; k = k - 1 end
+  k = y + 1
+  while k <= GW and b[(k - 1) * GW + x] == c do n = n + 1; k = k + 1 end
+  return n >= 3
+end
+local function gemPartner(i, dir)
+  if dir == "r" then if (i - 1) % GW < GW - 1 then return i + 1 end
+  elseif dir == "d" then if i + GW <= GW * GW then return i + GW end end
+  return nil
+end
+local function gemSwapOk(b, i, j)
+  b[i], b[j] = b[j], b[i]
+  local ok = gemLineAt(b, i) or gemLineAt(b, j)
+  b[i], b[j] = b[j], b[i]
+  return ok
+end
+function Sim.GemHint(b)
+  for i = 1, GW * GW do
+    for _, dir in ipairs({ "r", "d" }) do
+      local j = gemPartner(i, dir)
+      if j and gemSwapOk(b, i, j) then return i, j end
+    end
+  end
+  return nil
+end
+-- tablero nuevo sin lineas hechas y con al menos un movimiento
+local function gemFresh(g)
+  for _ = 1, 10 do
+    for i = 1, GW * GW do
+      local x, y = (i - 1) % GW + 1, floor((i - 1) / GW) + 1
+      local c
+      for _ = 1, 12 do
+        c = gemRng(g)
+        local h = x >= 3 and g.b[i - 1] == c and g.b[i - 2] == c
+        local v = y >= 3 and g.b[i - GW] == c and g.b[i - 2 * GW] == c
+        if not h and not v then break end
+      end
+      g.b[i] = c
+    end
+    if Sim.GemHint(g.b) then return end
+  end
+end
+function Sim.GemNew(seed)
+  local x = ns.Hash("gem" .. tostring(seed)) % (GP - 1) + 1
+  local g = { x = x, b = {}, score = 0, moves = {}, left = C.GEM_MOVES, combo = 0, last = 0 }
+  gemFresh(g)
+  return g
+end
+-- quita todas las lineas, deja caer y rellena; repite mientras haya lineas. Devuelve puntos y cadenas.
+local function gemResolve(g)
+  local b, total, level = g.b, 0, 0
+  while true do
+    local kill, n, bonus = {}, 0, 0
+    for i = 1, GW * GW do
+      if b[i] > 0 and gemLineAt(b, i) then kill[i] = true; n = n + 1 end
+    end
+    if n == 0 then break end
+    level = level + 1
+    -- lineas largas: puntos extra
+    for y = 1, GW do
+      local x = 1
+      while x <= GW do
+        local c, e = b[(y - 1) * GW + x], x
+        while e < GW and b[(y - 1) * GW + e + 1] == c do e = e + 1 end
+        if c > 0 and e - x + 1 >= 4 then bonus = bonus + (e - x + 1 - 3) * 20 end
+        x = e + 1
+      end
+    end
+    for x = 1, GW do
+      local y = 1
+      while y <= GW do
+        local c, e = b[(y - 1) * GW + x], y
+        while e < GW and b[e * GW + x] == c do e = e + 1 end
+        if c > 0 and e - y + 1 >= 4 then bonus = bonus + (e - y + 1 - 3) * 20 end
+        y = e + 1
+      end
+    end
+    total = total + (n * 10 + bonus) * level
+    for i in pairs(kill) do b[i] = 0 end
+    -- caen las de arriba y entran nuevas por arriba (columna a columna)
+    for x = 1, GW do
+      local w = GW
+      for y = GW, 1, -1 do
+        local c = b[(y - 1) * GW + x]
+        if c > 0 then b[(w - 1) * GW + x] = c; w = w - 1 end
+      end
+      for y = w, 1, -1 do b[(y - 1) * GW + x] = gemRng(g) end
+    end
+  end
+  return total, level
+end
+-- un movimiento: casilla i (1-64) con su vecina de la derecha ("r") o de abajo ("d")
+function Sim.GemMove(g, i, dir)
+  if g.left <= 0 then return false end
+  local j = gemPartner(i, dir)
+  if not j or not gemSwapOk(g.b, i, j) then return false end
+  g.b[i], g.b[j] = g.b[j], g.b[i]
+  local pts, level = gemResolve(g)
+  g.score = g.score + pts
+  g.last, g.combo = pts, level
+  g.left = g.left - 1
+  g.moves[#g.moves + 1] = string.format("%02d", i - 1) .. dir
+  g.shuffled = nil
+  if not Sim.GemHint(g.b) then gemFresh(g); g.shuffled = true end
+  return true, pts, level
+end
+local gemCache = {}
+function Sim.GemScore(seed, moves)
+  local key = tostring(seed) .. "|" .. moves
+  if gemCache[key] then return gemCache[key] end
+  local g = Sim.GemNew(seed)
+  for k = 1, #moves - 2, 3 do
+    local i = tonumber(string.sub(moves, k, k + 1))
+    if i then Sim.GemMove(g, i + 1, string.sub(moves, k + 2, k + 2)) end
+  end
+  gemCache[key] = g.score
+  return g.score
+end
+function Sim.GemChips(score) return floor(score / C.GEM_PTS) end
+
+---------------------------------------------------------------------------
+-- Blackjack contra la banca: cartas sacadas de la semilla (baraja infinita). La banca se planta
+-- en 17. Blackjack paga 3 a 2. Doblar solo con las dos primeras cartas. Sin dividir.
+-- m2 = lo que se cobra en mitades de apuesta (4 = el doble, 5 = blackjack, 2 = empate).
+---------------------------------------------------------------------------
+local function bjVal(cards)
+  local t, aces = 0, 0
+  for _, c in ipairs(cards) do
+    if c == 1 then aces = aces + 1; t = t + 11 elseif c >= 10 then t = t + 10 else t = t + c end
+  end
+  while t > 21 and aces > 0 do t = t - 10; aces = aces - 1 end
+  return t
+end
+Sim.BJVal = bjVal
+function Sim.BJPlay(seed, acts, final)
+  local n = 0
+  local function draw() n = n + 1; return ns.Rand("bj" .. seed, 13, n) end
+  local p, d = {}, {}
+  p[1] = draw(); d[1] = draw(); p[2] = draw(); d[2] = draw()
+  local res = { p = p, d = d, doubled = false }
+  local pv, dv = bjVal(p), bjVal(d)
+  if pv == 21 or dv == 21 then
+    res.done, res.pv, res.dv = true, pv, dv
+    if pv == 21 and dv == 21 then res.out, res.m2 = "push", 2
+    elseif pv == 21 then res.out, res.m2 = "bj", 5
+    else res.out, res.m2 = "dbj", 0 end
+    return res
+  end
+  local stood = false
+  for k = 1, #(acts or "") do
+    if stood then break end
+    local a = string.sub(acts, k, k)
+    if a == "h" then
+      p[#p + 1] = draw()
+      if bjVal(p) >= 21 then stood = true end
+    elseif a == "d" and k == 1 then
+      res.doubled = true
+      p[#p + 1] = draw()
+      stood = true
+    elseif a == "s" then
+      stood = true
+    end
+  end
+  pv = bjVal(p)
+  res.pv = pv
+  if pv > 21 then res.done, res.out, res.m2, res.dv = true, "bust", 0, dv; return res end
+  if not stood and not final then res.dv = nil; return res end
+  while bjVal(d) < 17 do d[#d + 1] = draw() end
+  dv = bjVal(d)
+  res.done, res.dv = true, dv
+  if dv > 21 or pv > dv then res.out, res.m2 = "win", 4
+  elseif pv == dv then res.out, res.m2 = "push", 2
+  else res.out, res.m2 = "lose", 0 end
+  if res.doubled then res.m2 = res.m2 * 2 end
+  return res
+end
+
 local function playGame(S, r)
   local bal = S.chips[r.a]
   local res = { id = r.id, a = r.a, t = r.t, game = r.game, bet = r.bet, choice = r.choice, win = 0 }
@@ -910,6 +1119,44 @@ local function crashEnd(S, id, T, state, m)
     feed(S, T, whoS(g.a) .. " se retira en " .. ns.Mult(m / 100, 2) .. " y gana " .. g.win .. " fichas en el crash.", g.a)
   else
     feed(S, T, "¡CRASH! " .. whoS(g.a) .. " pierde " .. g.bet .. " fichas (explotó en " .. ns.Mult(g.cp / 100, 2) .. ").", g.a)
+  end
+end
+
+-- blackjack: se cierra la mano con las acciones del jugador
+local function bjEnd(S, id, T, acts)
+  local g = S.bjs[id]
+  if not g then return end
+  S.bjs[id] = nil
+  if string.sub(acts, 1, 1) == "d" and (S.chips[g.a] or 0) < g.bet then acts = "h" .. string.sub(acts, 2) end
+  local res = Sim.BJPlay(g.seed, acts, true)
+  if res.doubled then
+    S.chips[g.a] = S.chips[g.a] - g.bet
+    potAdd(S, g.bet)
+  end
+  g.acts, g.ended, g.out, g.pv, g.dv, g.doubled = acts, T, res.out, res.pv, res.dv, res.doubled
+  g.win = floor(g.bet * res.m2 / 2)
+  if g.win > 0 then credit(S, g.a, g.win) end
+  local log = S.bjLog
+  log[#log + 1] = g
+  while #log > 20 do table.remove(log, 1) end
+  local stake = g.bet * (res.doubled and 2 or 1)
+  if g.win > stake then bump(S, g.a, "bjw", 1, T) end
+  local who = whoS(g.a)
+  local hand = " (" .. (res.pv or "?") .. " contra " .. (res.dv or "?") .. ")"
+  if res.out == "bj" then feed(S, T, "¡BLACKJACK! " .. who .. " gana " .. g.win .. " fichas.", g.a)
+  elseif g.win > stake then feed(S, T, who .. " gana " .. g.win .. " fichas al blackjack" .. hand .. ".", g.a)
+  elseif g.win == stake then feed(S, T, who .. " empata al blackjack" .. hand .. ".", g.a)
+  elseif res.out == "bust" then feed(S, T, who .. " se pasa al blackjack (" .. res.pv .. ") y pierde " .. stake .. " fichas.", g.a)
+  else feed(S, T, who .. " pierde " .. stake .. " fichas al blackjack" .. hand .. ".", g.a) end
+end
+
+local function checkBJ(S, T)
+  local ids = {}
+  for id in pairs(S.bjs) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local g = S.bjs[id]
+    if T >= g.t + C.BJ_IDLE then bjEnd(S, id, g.t + C.BJ_IDLE, "") end
   end
 end
 
@@ -1646,6 +1893,7 @@ local function checkTimers(S, T)
   checkTour(S, T)
   checkDuels(S, T)
   checkCrashes(S, T)
+  checkBJ(S, T)
   checkSeason(S, T)
   local e = S.elec
   if e and not e.done then
@@ -2127,6 +2375,41 @@ function Sim.Apply(S, r)
       end
       if ct == 0 then crashEnd(S, r.id, T, "boom") end
     end
+  elseif k == "GM" then
+    local score = Sim.GemScore(r.nz, r.moves)
+    local day = Sim.DayIndex(T)
+    local gc = S.gemc
+    if not gc or gc.d ~= day then gc = { d = day, u = {}, best = 0 }; S.gemc = gc end
+    local chips = Sim.GemChips(score)
+    local used = gc.u[r.a] or 0
+    if used + chips > C.GEM_DAY_CAP then chips = max(0, C.GEM_DAY_CAP - used) end
+    gc.u[r.a] = used + chips
+    if chips > 0 then credit(S, r.a, chips) end
+    local ps = pstat(S, r.a)
+    ps.gms = (ps.gms or 0) + 1
+    if score > (ps.gmax or 0) then ps.gmax = score end
+    local log = S.gemLog
+    log[#log + 1] = { id = r.id, a = r.a, t = T, score = score, chips = chips }
+    while #log > 20 do table.remove(log, 1) end
+    if score > gc.best then
+      gc.best, gc.top = score, r.a
+      if score >= 2000 then feed(S, T, whoS(r.a) .. " hace " .. score .. " puntos en las gemas: el mejor del día.", r.a) end
+    end
+  elseif k == "BJ" then
+    persAdd(S, "ludopata", 4)
+    if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
+    local busy = false
+    for _, g in pairs(S.bjs) do if g.a == r.a then busy = true end end
+    if not busy and (S.chips[r.a] or 0) >= r.bet then
+      S.chips[r.a] = S.chips[r.a] - r.bet
+      potAdd(S, r.bet)
+      S.bjs[r.id] = { id = r.id, a = r.a, bet = r.bet, t = T, seed = r.seed }
+      local res = Sim.BJPlay(r.seed, "", false)
+      if res.done then bjEnd(S, r.id, T, "") end
+    end
+  elseif k == "BK" then
+    local g = S.bjs[r.target]
+    if g and g.a == r.a and T < g.t + C.BJ_IDLE then bjEnd(S, g.id, T, r.acts) end
   elseif k == "CO" then
     local g = S.crashes[r.target]
     if g and g.a == r.a and g.state == "fly" then
@@ -2298,6 +2581,9 @@ function Sim.Upgrade(S)
   S.nick = S.nick or {}
   S.nickT = S.nickT or {}
   S.crashes = S.crashes or {}
+  S.bjs = S.bjs or {}
+  S.bjLog = S.bjLog or {}
+  S.gemLog = S.gemLog or {}
   S.crashLog = S.crashLog or {}
   S.wdl = S.wdl or {}
   S.wtry = S.wtry or {}

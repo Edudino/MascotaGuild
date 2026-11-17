@@ -1,5 +1,12 @@
 # Guild Helper
 
+## 1.20.0
+- New Gemas tab (Juegos): match-3 on random boards, 20 moves per game, replay as much as you want. Chains and long lines score more. 1 chip per 500 points, up to 40 chips a day. The whole guild replays your moves to verify the score. "Pista" button shows a valid move.
+- Blackjack at the casino: dealer stands on 17, blackjack pays 3:2, double on the first two cards (no splits). If you don't play your hand in 5 minutes, you stand automatically.
+- The casino now opens on Deathroll, which is first in the game list.
+- New rankings: best gems game and blackjack hands won.
+- Gemas, blackjack y el deathroll primero en el casino.
+
 ## 1.19.1
 - Crash auto cash-out fixed: it now cashes out at exactly the target you set (before it paid the next whole-second value, e.g. x2.10 for x2.00) and the game ends at that very second (before it could keep climbing on screen for up to 30 s until the next refresh). While flying, the card shows the target.
 - Retirada automática del crash: cobra justo el objetivo y para en el momento.

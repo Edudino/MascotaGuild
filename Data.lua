@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.19.1"
-ns.PROTO = 29
+ns.VERSION = "1.20.0"
+ns.PROTO = 30
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -56,6 +56,10 @@ ns.C = {
   WEEK_OFFSET = 4 * DAY - HOUR,
   CHIPS_PER_XP = 5,               -- 1 ficha por cada 5 XP que das a la mascota
   MAX_BET = 1000,
+  GEM_MOVES = 20,                 -- gemas: movimientos por partida
+  GEM_PTS = 500,                  -- gemas: 1 ficha por cada tantos puntos
+  GEM_DAY_CAP = 40,               -- gemas: como mucho estas fichas al dia
+  BJ_IDLE = 300,                  -- blackjack: si no juegas la mano en 5 min, te plantas solo
   CAP_CHIPS = 15,                 -- fichas a cada jugador que ayuda a cumplir un capricho
   RESCUE_CHIPS = 40,              -- fichas a cada jugador que ayuda en un rescate
   BET_CLOSE = 60,                 -- las apuestas a la aventura cierran 1 min antes de que vuelva

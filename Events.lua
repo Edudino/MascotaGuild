@@ -216,8 +216,8 @@ function ns.SetReady()
   ns.MarkDirty()
 end
 
-local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
-local NONCE_KINDS = { EV = true, G = true, CR = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
+local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
+local NONCE_KINDS = { EV = true, G = true, CR = true, GM = true, BJ = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
   local kind = string.match(payload, "^(%a+);")
   if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
@@ -622,6 +622,93 @@ function ns.CrashBet(bet)
   if not b then return false, err end
   local auto = ns.db.crashAuto
   return ns.AddOwn("CR;" .. ns.Num(GetServerTime()) .. ";" .. b .. ((auto and auto > 0) and (";" .. auto) or ""))
+end
+
+-- ---------- blackjack ----------
+function ns.MyBJ()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not S.bjs then return nil end
+  for _, g in pairs(S.bjs) do if g.a == me then return g end end
+  return nil
+end
+
+function ns.LastBJ()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not S.bjLog then return nil end
+  for i = #S.bjLog, 1, -1 do if S.bjLog[i].a == me then return S.bjLog[i] end end
+  return nil
+end
+
+local bjSent = {}
+function ns.BJActs(id)
+  ns.db.bjActs = ns.db.bjActs or {}
+  return ns.db.bjActs[id] or ""
+end
+function ns.BJSent(id) return bjSent[id] end
+
+function ns.BJStart(bet)
+  do local can, why = ns.CanPlay(); if not can then return false, why end end
+  if ns.MyBJ() then return false, "ya tienes una mano en juego" end
+  local b, err = betOk(bet)
+  if not b then return false, err end
+  if ns.Chips() < b then return false, "no tienes fichas suficientes" end
+  ns.db.bjActs = {}
+  return ns.AddOwn("BJ;" .. ns.Num(GetServerTime()) .. ";" .. b)
+end
+
+-- h = pedir carta, s = plantarse, d = doblar. La mano se juega aqui con las cartas de la semilla
+-- y, cuando acaba, se manda todo de una vez.
+function ns.BJAct(a)
+  local g = ns.MyBJ()
+  if not g then return false, "no tienes ninguna mano en juego" end
+  if bjSent[g.id] then return false, "esperando a la banca..." end
+  local acts = ns.BJActs(g.id)
+  if a == "d" and (#acts > 0 or ns.Chips() < g.bet) then
+    return false, (#acts > 0) and "solo se puede doblar con las dos primeras cartas" or "no tienes fichas para doblar"
+  end
+  acts = acts .. a
+  ns.db.bjActs[g.id] = acts
+  local v = ns.Sim.BJPlay(g.seed, acts, false)
+  if v.done then
+    bjSent[g.id] = true
+    ns.AddOwn("BK;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(g.id) .. ";" .. acts)
+  end
+  return true
+end
+
+-- ---------- gemas ----------
+local gemGame
+function ns.GemGame() return gemGame end
+function ns.GemStart()
+  local can, why = ns.CanPlay()
+  if not can then return false, why end
+  local nz = math.random(1, 2147483646)
+  gemGame = ns.Sim.GemNew(nz)
+  gemGame.nz = nz -- la semilla con la que se ha creado (va en el registro)
+  return true
+end
+-- crea la partida con una semilla concreta (pruebas)
+function ns.GemStartSeed(nz)
+  gemGame = ns.Sim.GemNew(nz)
+  gemGame.nz = nz
+  return gemGame
+end
+function ns.GemMove(i, dir)
+  local g = gemGame
+  if not g or g.left <= 0 then return false end
+  local ok, pts, level = ns.Sim.GemMove(g, i, dir)
+  if not ok then return false end
+  if g.left <= 0 then
+    g.sent = true
+    ns.AddOwn("GM;" .. ns.Num(GetServerTime()) .. ";" .. table.concat(g.moves) .. ";~" .. g.nz)
+  end
+  return true, pts, level
+end
+function ns.GemChipsToday()
+  local S, me = ns.S, ns.MyKey()
+  local gc = S and S.gemc
+  if not gc or gc.d ~= ns.Sim.DayIndex(GetServerTime()) then return 0 end
+  return gc.u[me] or 0
 end
 
 function ns.CrashCashOut()

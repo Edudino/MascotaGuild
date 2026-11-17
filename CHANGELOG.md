@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.15.1
+- Roster: the role buttons now fit in one row and in order (Tanque, Sanador, DPS); before, classes with three roles got two rows and the order was reversed.
+- Roster: los botones de rol salen en una fila y en orden.
+
 ## 1.15.0
 - New "Roster" tab (Guild section): each player registers their characters with their role (tank, healer, DPS; only the roles their class can do) and whether it's their main or an alt. Class and level are filled in automatically and the level updates on level up. Summary of the guild by roles and classes, mains-only counts, and the guild members who haven't registered yet.
 - Nueva pestaña Roster: rol de cada personaje, main o alter, y resumen de la guild por roles y clases.

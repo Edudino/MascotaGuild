@@ -1633,14 +1633,21 @@ do
   for _, r in ipairs(eva.ns.UI._rows) do if r._shown then
     if r.btn._shown then labels[#labels + 1] = r.btn.label._text end
     if r.btn2._shown then labels[#labels + 1] = r.btn2.label._text end
+    if r.btn3._shown then labels[#labels + 1] = r.btn3.label._text end
   end end
   local lt = table.concat(labels, ",")
   check(lt:find("Tanque", 1, true) and lt:find("Sanador", 1, true) and lt:find("DPS", 1, true), "un paladín ve los tres roles: " .. lt)
+  local oneRow = false
+  for _, r in ipairs(eva.ns.UI._rows) do
+    if r._shown and r.btn3._shown and r.btn3.label._text == "Tanque" and r.btn2.label._text == "Sanador" and r.btn.label._text == "DPS" then oneRow = true end
+  end
+  check(oneRow, "en una sola fila y en orden: Tanque, Sanador, DPS")
   beto.ns.UI.OpenTab("roster"); beto.ns.UI.RefreshWindow()
   labels = {}
   for _, r in ipairs(beto.ns.UI._rows) do if r._shown then
     if r.btn._shown then labels[#labels + 1] = r.btn.label._text end
     if r.btn2._shown then labels[#labels + 1] = r.btn2.label._text end
+    if r.btn3._shown then labels[#labels + 1] = r.btn3.label._text end
   end end
   lt = table.concat(labels, ",")
   check(not lt:find("Sanador", 1, true) and lt:find("Tanque", 1, true), "un guerrero solo ve tanque y DPS: " .. lt)

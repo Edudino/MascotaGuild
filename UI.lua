@@ -597,6 +597,9 @@ local function getRow(i)
   r.btn:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   r.btn2 = button(r, 88, 18, "", "ghost")
   r.btn2:SetPoint("RIGHT", r.btn, "LEFT", -6, 0)
+  r.btn3 = button(r, 88, 18, "", "ghost")
+  r.btn3:SetPoint("RIGHT", r.btn2, "LEFT", -6, 0)
+  r.btn3:Hide()
   rows[i] = r
   return r
 end
@@ -1121,12 +1124,15 @@ local function tabRoster(S, out)
     if mine then add(out, "Rol: " .. c("accent", ns.ROLES[r].name) .. c("muted", "  (el único de " .. className(cls) .. ")"))
     else add(out, "Rol: " .. ns.ROLES[r].name .. c("muted", "  (el único de " .. className(cls) .. ")"), "Apuntarme", setRole(r), "primary") end
   else
-    for i = 1, #roles, 2 do
-      local r1, r2 = roles[i], roles[i + 1]
-      add(out, (i == 1) and "Rol:" or "",
-        ns.ROLES[r1].name, setRole(r1), kindFor(r1),
-        r2 and ns.ROLES[r2].name or nil, r2 and setRole(r2) or nil, r2 and kindFor(r2) or nil)
+    -- los botones se colocan de derecha a izquierda: el ultimo rol va en el primer boton
+    local def = { text = "Rol:" }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, #roles do
+      local r = roles[#roles + 1 - i]
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = ns.ROLES[r].name, setRole(r), kindFor(r)
     end
+    out[#out + 1] = def
   end
   if mine then
     add(out, mine.main and "Es tu main." or "Es un alter.",
@@ -2745,7 +2751,7 @@ function UI.RefreshWindow()
       r.text:SetTextColor(T.text[1], T.text[2], T.text[3])
       r.text:ClearAllPoints(); r.text:SetPoint("LEFT", r, "LEFT", 10, 0)
     end
-    local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0)
+    local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0) + (def.btn3 and 1 or 0)
     r.text:SetWidth(CONTENT_W - 20 - nb * 94)
     if def.wrap then
       local sh = r.text.GetStringHeight and r.text:GetStringHeight()
@@ -2761,6 +2767,9 @@ function UI.RefreshWindow()
       if def.btn then r.btn2:SetPoint("RIGHT", r.btn, "LEFT", -6, 0) else r.btn2:SetPoint("RIGHT", r, "RIGHT", -6, 0) end
       r.btn2:SetLabel(def.btn2); r.btn2:SetKind(def.kind2 or "ghost"); r.btn2.fn = def.fn2; r.btn2:Show()
     else r.btn2:Hide(); r.btn2.fn = nil end
+    if def.btn3 and def.btn2 then
+      r.btn3:SetLabel(def.btn3); r.btn3:SetKind(def.kind3 or "ghost"); r.btn3.fn = def.fn3; r.btn3:Show()
+    else r.btn3:Hide(); r.btn3.fn = nil end
     r:Show()
   end
   for i = #out + 1, #rows do rows[i]:Hide() end

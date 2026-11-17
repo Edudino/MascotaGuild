@@ -1709,31 +1709,34 @@ do
   caro.gear[10] = 16949
   H.Fire(caro, "PLAYER_EQUIPMENT_CHANGED"); H.Settle(20)
   check(S(eva).gear[caro.guid].s ~= gr.s, "al cambiarse de equipo se actualiza solo")
-  -- pestaña
-  eva.ns.UI.OpenTab("roster"); eva.ns.UI.RefreshWindow()
-  local all = {}
-  for _, r in ipairs(eva.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
-  local txt = table.concat(all, "\n")
-  check(txt:find("PROFESIONES DE LA GUILD", 1, true) and txt:find("Herrería", 1, true), "el Roster enseña las profesiones de la guild")
-  -- buscar
-  local searchInp, picker
+  -- pestañas Profesiones y Personajes
+  local function shown(cl)
+    local all = {}
+    for _, r in ipairs(cl.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
+    return table.concat(all, "\n")
+  end
+  eva.ns.UI.OpenTab("profesiones"); eva.ns.UI.RefreshWindow()
+  local txt = shown(eva)
+  check(txt:find("PROFESIONES DE LA GUILD", 1, true) and txt:find("Herrería", 1, true), "la pestaña Profesiones enseña las de la guild")
+  local searchInp
   for _, w in ipairs(eva.ns.UI._inputs) do
     if w.def and w.def.label and w.def.label:find("Buscar profesión", 1, true) then searchInp = w end
-    if w.def and w.def.kind == "picker" and w.def.label:find("ficha", 1, true) then picker = w end
   end
-  check(searchInp and picker, "con buscador de profesiones y selector de ficha")
+  check(searchInp, "con buscador de profesiones")
   if searchInp then
     searchInp.def.fn("miner")
-    all = {}
-    for _, r in ipairs(eva.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
-    txt = table.concat(all, "\n")
+    txt = shown(eva)
     check(txt:find("Minería", 1, true) and not txt:find("Herrería (", 1, true), "buscar «miner» deja solo Minería")
     searchInp.def.fn("")
   end
-  if picker then
-    local opts = picker.def.options()
-    check(#opts >= 1, "el selector lista los personajes con equipo")
-    local okF, errF = pcall(function() picker.def.fn({ value = caro.guid, text = "Caro Paz" }) end)
+  eva.ns.UI.OpenTab("personajes"); eva.ns.UI.RefreshWindow()
+  local fichaBtn
+  for _, r in ipairs(eva.ns.UI._rows) do
+    if r._shown and (r.text._text or ""):find("Caro", 1, true) and r.btn and r.btn.fn then fichaBtn = r.btn end
+  end
+  check(fichaBtn, "Personajes lista a Caro con botón de ficha")
+  if fichaBtn then
+    local okF, errF = pcall(function() fichaBtn.fn() end)
     check(okF and eva.ns.UI.FichaChar() == caro.guid, "se abre la ficha de Caro sin errores " .. tostring(errF or ""))
   end
 end
@@ -1898,6 +1901,34 @@ do
   check(okR, "con todo cambiado, la pestaña sigue bien")
   eva.ns.db.notif = nil
   check(eva.ns.Notif().screenAll and eva.ns.NotifOn("logros", "screen"), "«Restablecer» lo deja todo como al principio")
+end
+
+print("== 65. Menú en dos niveles y rankings ==")
+do
+  local U = eva.ns.UI
+  local okAll, errAll = pcall(function()
+    for _, sec in ipairs(U.SECTIONS) do
+      for _, t in ipairs(sec.tabs) do U.OpenTab(t); U.RefreshWindow() end
+    end
+  end)
+  check(okAll, "todas las pestañas de todas las secciones se abren sin errores " .. tostring(errAll or ""))
+  local n = 0
+  for _, sec in ipairs(U.SECTIONS) do n = n + #sec.tabs end
+  check(#U.SECTIONS == 4 and n >= 19, "4 secciones a la izquierda con todas las pestañas dentro (" .. n .. ")")
+  U.OpenTab("ranking")
+  local okR, errR = pcall(function()
+    for _, rk in ipairs(U.RANKS) do U.SetRankKind(rk.key); U.RefreshWindow() end
+  end)
+  check(okR, "todos los rankings se pintan sin errores " .. tostring(errR or ""))
+  U.SetRankKind("q"); U.RefreshWindow()
+  local txt = {}
+  for _, r in ipairs(U._rows) do if r._shown then txt[#txt + 1] = r.text._text or "" end end
+  txt = table.concat(txt, "\n")
+  check(txt:find("misiones", 1, true) and txt:find("1.", 1, true), "el ranking de misiones lista jugadores")
+  U.SetRankKind("xp")
+  -- al volver a una sección se abre la última pestaña que usaste
+  U.OpenTab("personajes"); U.OpenTab("inicio")
+  check(eva.ns.db.ui.sub.guild == "personajes" and eva.ns.db.ui.sub.mascota == "inicio", "recuerda la última pestaña de cada sección")
 end
 end
 newFeatures()

@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.19.0
+- New two-level menu: four sections on the left (Mascota, Guild, Juegos, Tú) and the tabs of the open section in a bar on top. Each section remembers the last tab you used, and red dots show where something is waiting for you.
+- Guild: Roster (sign up your character and the guild summary), new Personajes (every character with the addon and a gear sheet button) and new Profesiones (with search) tabs.
+- "Cuidadores" becomes "Ranking" with several leaderboards: pet XP, chips, achievements, quests, fishing, dungeon bosses, pet bosses, deathroll, Wowdle, exploration, gear and deaths.
+- Menú en dos niveles, Personajes y Profesiones aparte, y Ranking con varias clasificaciones.
+
 ## 1.18.0
 - The addon is now called "Guild Helper" (title in the AddOns list, window, chat messages and alerts). Saved data, the /mascota command and the addon folder stay the same; /guildhelper also works.
 - El addon pasa a llamarse Guild Helper; tus datos y /mascota siguen igual.

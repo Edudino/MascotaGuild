@@ -119,6 +119,11 @@ NOTAS TÉCNICAS
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
 
+Novedades 1.19
+- Menú nuevo: a la izquierda las secciones (Mascota, Guild, Juegos, Tú) y arriba sus pestañas.
+- Guild: Roster, Personajes (con la ficha de equipo de cada uno), Profesiones (con buscador),
+  Ranking (XP, fichas, logros, misiones, pesca, jefes, deathroll, Wowdle, equipo, muertes...) y Reclutar.
+
 Novedades 1.17
 - Deathroll: si quien tiene el turno no tira en 5 minutos, tira el addon.
 - Crash: retirada automática en el multiplicador que elijas (botones - y +, y On/Off).

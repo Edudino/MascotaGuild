@@ -554,30 +554,59 @@ end
 ---------------------------------------------------------------------------
 -- Ventana principal
 ---------------------------------------------------------------------------
--- menu lateral agrupado por secciones
-local TABS = {
-  { section = "MASCOTA" },
-  { key = "inicio", label = "Inicio" },
-  { key = "aventuras", label = "Aventuras y jefes" },
-  { key = "armario", label = "Armario" },
-  { key = "diario", label = "Diario" },
-  { section = "GUILD" },
-  { key = "votos", label = "Votaciones" },
-  { key = "ranking", label = "Cuidadores" },
-  { key = "roster", label = "Roster" },
-  { key = "reclutar", label = "Reclutar" },
-  { key = "historia", label = "Historia" },
-  { section = "CASINO" },
-  { key = "jugar", label = "Jugar" },
-  { key = "wowdle", label = "Wowdle" },
-  { key = "torneo", label = "Torneo" },
-  { key = "fichas", label = "Fichas y premio" },
-  { section = "TÚ" },
-  { key = "perfil", label = "Mi perfil" },
-  { key = "logros", label = "Logros" },
-  { key = "ajustes", label = "Ajustes" },
-  { key = "ayuda", label = "Ayuda" },
+-- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
+local SECTIONS = {
+  { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
+  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
+  { key = "juegos", label = "Juegos", tabs = { "jugar", "torneo", "fichas", "wowdle" } },
+  { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
+local TAB_LABEL = {
+  inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
+  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
+  jugar = "Casino", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
+  perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
+}
+local SEC_OF = {}
+for _, sec in ipairs(SECTIONS) do for _, t in ipairs(sec.tabs) do SEC_OF[t] = sec end end
+UI.SECTIONS, UI.SEC_OF = SECTIONS, SEC_OF
+
+-- fila de botones (pestanas de la barra de arriba, tipos de ranking...): se reparte en varias lineas si no cabe
+local function segBar(parent, onPick)
+  local sb = CreateFrame("Frame", nil, parent)
+  sb:SetHeight(24)
+  sb.btns = {}
+  function sb:Set(opts, active, maxW)
+    local x, y, rowH = 0, 0, 24
+    for i, o in ipairs(opts) do
+      local b = self.btns[i]
+      if not b then
+        b = button(self, 80, rowH, "", "ghost", nil)
+        b.dot = b:CreateTexture(nil, "OVERLAY")
+        b.dot:SetSize(6, 6)
+        b.dot:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3, -3)
+        b.dot:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
+        self.btns[i] = b
+      end
+      local key = o.key
+      b.fn = function() onPick(key) end
+      b:SetLabel(o.label)
+      b:SetKind(o.key == active and "primary" or "ghost")
+      local w = floor((b.label:GetStringWidth() or (#o.label * 6)) + 24)
+      if maxW and x > 0 and x + w > maxW then x = 0; y = y + rowH + 4 end
+      b:SetWidth(w)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
+      x = x + w + 4
+      if o.dot then b.dot:Show() else b.dot:Hide() end
+      b:Show()
+    end
+    for i = #opts + 1, #self.btns do self.btns[i]:Hide() end
+    self:SetHeight(y + rowH)
+    return y + rowH
+  end
+  return sb
+end
 local ROW_H = 24
 local CONTENT_W = 590 -- se recalcula al cambiar el tamano de la ventana
 local MIN_W, MIN_H, MAX_W, MAX_H = 700, 500, 1400, 1000
@@ -831,39 +860,38 @@ function UI.CreateWindow()
   side:EnableMouseWheel(true)
   side:SetScript("OnMouseWheel", wheel)
   side = sinner
-  win.tabs = {}
-  local y = -8
-  for _, tab in ipairs(TABS) do
-    if tab.section then
-      local h = font(side, "GameFontNormalSmall", T.muted)
-      h:SetPoint("TOPLEFT", side, "TOPLEFT", 18, y - 8)
-      h:SetText(tab.section)
-      y = y - 24
-    else
+  win.secs = {}
+  local y = -10
+  for _, sec in ipairs(SECTIONS) do
     local b = CreateFrame("Button", nil, side, "BackdropTemplate")
-    b:SetSize(150, 30)
+    b:SetSize(150, 36)
     b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, y)
-    y = y - 30
+    y = y - 38
     b:SetBackdrop({ bgFile = WHITE })
     b:SetBackdropColor(0, 0, 0, 0)
     b.mark = b:CreateTexture(nil, "ARTWORK")
-    b.mark:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -6)
-    b.mark:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 6)
+    b.mark:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -7)
+    b.mark:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 7)
     b.mark:SetWidth(3)
     b.mark:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
-    b.label = font(b, "GameFontHighlight", T.muted)
-    b.label:SetPoint("LEFT", b, "LEFT", 26, 0)
-    b.label:SetText(tab.label)
+    b.label = font(b, "GameFontNormal", T.muted)
+    b.label:SetPoint("LEFT", b, "LEFT", 22, 0)
+    b.label:SetText(sec.label)
     b.dot = b:CreateTexture(nil, "OVERLAY")
-    b.dot:SetSize(6, 6)
-    b.dot:SetPoint("RIGHT", b, "RIGHT", -14, 0)
+    b.dot:SetSize(7, 7)
+    b.dot:SetPoint("RIGHT", b, "RIGHT", -16, 0)
     b.dot:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
     b.dot:Hide()
-    b:SetScript("OnEnter", function(self) if currentTab ~= tab.key then self:SetBackdropColor(1, 1, 1, 0.04) end end)
-    b:SetScript("OnLeave", function(self) if currentTab ~= tab.key then self:SetBackdropColor(0, 0, 0, 0) end end)
-    b:SetScript("OnClick", function() closePopup(); currentTab = tab.key; win.scroll:SetVerticalScroll(0); UI.RefreshWindow() end)
-    win.tabs[tab.key] = b
-    end
+    b:SetScript("OnEnter", function(self) if SEC_OF[currentTab] ~= sec then self:SetBackdropColor(1, 1, 1, 0.04) end end)
+    b:SetScript("OnLeave", function(self) if SEC_OF[currentTab] ~= sec then self:SetBackdropColor(0, 0, 0, 0) end end)
+    b:SetScript("OnClick", function()
+      closePopup()
+      local last = ns.db.ui.sub and ns.db.ui.sub[sec.key]
+      currentTab = (last and SEC_OF[last] == sec) and last or sec.tabs[1]
+      win.scroll:SetVerticalScroll(0)
+      UI.RefreshWindow()
+    end)
+    win.secs[sec.key] = b
   end
   sinner:SetHeight(-y + 8)
   win.sideH = -y + 8
@@ -873,8 +901,14 @@ function UI.CreateWindow()
   ver:SetText("v" .. ns.VERSION .. "  ·  /mascota ayuda")
 
   -- contenido
+  local subbar = segBar(win, function(key)
+    closePopup(); currentTab = key; win.scroll:SetVerticalScroll(0); UI.RefreshWindow()
+  end)
+  subbar:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -10)
+  subbar:SetPoint("RIGHT", win, "RIGHT", -18, 0)
+  win.subbar = subbar
   local content = CreateFrame("Frame", nil, win)
-  content:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -14)
+  content:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -44)
   content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
   win.content = content
   makeInput(1); makeInput(2); makeInput(3)
@@ -1183,41 +1217,13 @@ local function tabRoster(S, out, inp)
   local me = ns.Me()
   local mine = roster[me]
   local cls, lvl = ns.MyClassLevel()
-  -- ficha de un personaje (se ve arriba, con los iconos de su equipo)
-  if inp then
-    inp[#inp + 1] = { kind = "picker", label = "Ver la ficha de un personaje (su equipo)", btn = "Ver ficha", placeholder = "Elige un personaje...",
-      options = function()
-        local opts = {}
-        for c, e in pairs(S.gear or {}) do
-          opts[#opts + 1] = { value = c, text = charName(S, c), right = (ns.GearAvg(e.s) and ("equipo " .. ns.GearAvg(e.s)) or "") }
-        end
-        table.sort(opts, function(x, y) return x.text < y.text end)
-        return opts
-      end,
-      fn = function(o) fichaChar = o.value; UI.RefreshWindow() end }
-    inp[#inp + 1] = { label = "Buscar profesión (p. ej. herrería; vacío = todas)", btn = "Buscar", fn = function(txt)
-      profFilter = (txt and txt ~= "") and string.lower(txt) or nil
-      UI.RefreshWindow()
-      return true
-    end }
-  end
-  if fichaChar then
-    add(out, "Ficha de " .. c("white", charName(S, fichaChar)) .. c("muted", "  (pasa el ratón por los objetos para verlos)"),
-      "Cerrar ficha", function() fichaChar = nil; UI.RefreshWindow() end, "ghost")
-  end
   intro(out, "Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos.")
   header(out, "Este personaje")
   add(out, classColor(cls, ns.MyName() or "?") .. c("muted", "  ·  " .. className(cls) .. "  ·  nivel " .. lvl) ..
     (mine and ("  ·  " .. c("accent", ns.ROLES[mine.role].name) .. c("muted", mine.main and "  ·  main" or "  ·  alter")) or c("muted", "  ·  sin apuntar")))
-  local myProf = S.prof and S.prof[me]
-  if myProf then
-    local parts = {}
-    for _, p in ipairs(ns.ParseProf(myProf.s)) do parts[#parts + 1] = p.name .. " " .. p.lv .. "/" .. p.mx end
-    add(out, "Profesiones: " .. c("white", table.concat(parts, "  ·  ")))
-  end
   local myAvg = ns.GearAvg(gearOf(S, me))
   if gearOf(S, me) then
-    add(out, "Nivel medio de equipo: " .. c("white", myAvg or "?"), "Mi ficha", function() fichaChar = me; UI.RefreshWindow() end, "ghost")
+    add(out, "Nivel medio de equipo: " .. c("white", myAvg or "?"), "Mi ficha", function() fichaChar = me; UI.OpenTab("personajes") end, "ghost")
   else
     add(out, c("muted", "Tus profesiones y tu equipo se comparten solos al rato de entrar (y cuando cambian)."))
   end
@@ -1306,29 +1312,6 @@ local function tabRoster(S, out, inp)
       end
     end
   end
-  -- profesiones de la guild
-  local byProf, profNames = {}, {}
-  for c2, e in pairs(S.prof or {}) do
-    for _, p in ipairs(ns.ParseProf(e.s)) do
-      if not profFilter or string.find(string.lower(p.name), profFilter, 1, true) then
-        if not byProf[p.name] then byProf[p.name] = {}; profNames[#profNames + 1] = p.name end
-        local list2 = byProf[p.name]
-        list2[#list2 + 1] = { c = c2, name = charName(S, c2), lv = p.lv, mx = p.mx }
-      end
-    end
-  end
-  table.sort(profNames)
-  if #profNames > 0 or profFilter then
-    gap(out); header(out, profFilter and ("Profesiones: «" .. profFilter .. "»") or "Profesiones de la guild")
-    if #profNames == 0 then add(out, c("muted", "Nadie tiene esa profesión (de quienes tienen el addon).")) end
-    for _, pn in ipairs(profNames) do
-      local l2 = byProf[pn]
-      table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
-      local parts = {}
-      for _, it in ipairs(l2) do parts[#parts + 1] = c("white", it.name) .. c("muted", " " .. it.lv) end
-      para(out, c("accent", pn) .. c("muted", " (" .. #l2 .. "):  ") .. table.concat(parts, c("muted", ",  ")))
-    end
-  end
   -- miembros de la guild que aun no se han apuntado (segun la lista de la guild del juego)
   local missing = {}
   for guid, inf in pairs(ns.rosterInfo or {}) do
@@ -1344,6 +1327,99 @@ local function tabRoster(S, out, inp)
     end
     para(out, table.concat(names, c("muted", ",  ")) .. ((#missing > 40) and c("muted", "  y " .. (#missing - 40) .. " más") or ""))
     add(out, c("muted", "Solo pueden apuntarse quienes tengan el addon. Un * verde = conectado."))
+  end
+end
+
+-- Personajes: todos los que tienen el addon, con su ficha de equipo
+local function tabPersonajes(S, out)
+  local roster = S.roster or {}
+  local me = ns.Me()
+  if fichaChar and S.gear and S.gear[fichaChar] then
+    add(out, "Ficha de " .. c("white", charName(S, fichaChar)) .. c("muted", "  (pasa el ratón por los objetos para verlos)"),
+      "Cerrar ficha", function() fichaChar = nil; UI.RefreshWindow() end, "ghost")
+    gap(out)
+  end
+  intro(out, "Los personajes de la guild que tienen el addon. Pulsa Ficha para ver su equipo arriba.")
+  local seen, list = {}, {}
+  local function addChar(c2)
+    if seen[c2] then return end
+    seen[c2] = true
+    local e = roster[c2]
+    local inf = ns.rosterInfo and ns.rosterInfo[c2]
+    list[#list + 1] = {
+      c = c2, e = e, name = charName(S, c2),
+      class = (e and e.class) or (inf and inf.class), lvl = (e and e.lvl) or (inf and inf.level),
+      online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me,
+    }
+  end
+  for c2 in pairs(roster) do addChar(c2) end
+  for c2 in pairs(S.gear or {}) do addChar(c2) end
+  for c2 in pairs(S.prof or {}) do addChar(c2) end
+  table.sort(list, function(x, y)
+    if x.online ~= y.online then return x.online and true or false end
+    return x.name < y.name
+  end)
+  header(out, "Personajes (" .. #list .. ")")
+  if #list == 0 then add(out, c("muted", "Aún no hay ninguno. Se añaden solos al rato de entrar con el addon.")) end
+  for _, it in ipairs(list) do
+    local txt = (it.online and c("green", "* ") or "") .. classColor(it.class, it.name) ..
+      c("muted", "  " .. (it.lvl or "?") .. (it.e and ("  ·  " .. ns.ROLES[it.e.role].name .. (it.e.main and "  ·  main" or "  ·  alter")) or "  ·  sin apuntar") .. ilvlTxt(S, it.c))
+    if gearOf(S, it.c) then
+      local cc = it.c
+      add(out, txt, (fichaChar == cc) and "Cerrar" or "Ficha", function()
+        fichaChar = (fichaChar ~= cc) and cc or nil
+        win.scroll:SetVerticalScroll(0)
+        UI.RefreshWindow()
+      end, (fichaChar == cc) and "primary" or "ghost")
+    else
+      add(out, txt)
+    end
+  end
+  add(out, c("muted", "Un * verde = conectado. El equipo y las profesiones se comparten solos."))
+end
+
+-- Profesiones: las de cada uno, leidas del juego
+local function tabProfesiones(S, out, inp)
+  local me = ns.Me()
+  if inp then
+    inp[#inp + 1] = { label = "Buscar profesión (p. ej. herrería; vacío = todas)", btn = "Buscar", fn = function(txt)
+      profFilter = (txt and txt ~= "") and string.lower(txt) or nil
+      UI.RefreshWindow()
+      return true
+    end }
+  end
+  intro(out, "Se leen solas del juego. Busca quién tiene una profesión para pedirle algo.")
+  local myProf = S.prof and S.prof[me]
+  header(out, "Las tuyas")
+  if myProf then
+    local parts = {}
+    for _, p in ipairs(ns.ParseProf(myProf.s)) do parts[#parts + 1] = p.name .. " " .. p.lv .. "/" .. p.mx end
+    add(out, #parts > 0 and c("white", table.concat(parts, "  ·  ")) or c("muted", "Este personaje no tiene profesiones."))
+  else
+    add(out, c("muted", "Se comparten solas al rato de entrar (y cuando suben)."))
+  end
+  -- profesiones de la guild
+  local byProf, profNames = {}, {}
+  for c2, e in pairs(S.prof or {}) do
+    for _, p in ipairs(ns.ParseProf(e.s)) do
+      if not profFilter or string.find(string.lower(p.name), profFilter, 1, true) then
+        if not byProf[p.name] then byProf[p.name] = {}; profNames[#profNames + 1] = p.name end
+        local list2 = byProf[p.name]
+        list2[#list2 + 1] = { c = c2, name = charName(S, c2), lv = p.lv, mx = p.mx }
+      end
+    end
+  end
+  table.sort(profNames)
+  do
+    gap(out); header(out, profFilter and ("Profesiones: «" .. profFilter .. "»") or "Profesiones de la guild")
+    if #profNames == 0 then add(out, c("muted", profFilter and "Nadie tiene esa profesión (de quienes tienen el addon)." or "Todavía no ha compartido nadie sus profesiones.")) end
+    for _, pn in ipairs(profNames) do
+      local l2 = byProf[pn]
+      table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
+      local parts = {}
+      for _, it in ipairs(l2) do parts[#parts + 1] = c("white", it.name) .. c("muted", " " .. it.lv) end
+      para(out, c("accent", pn) .. c("muted", " (" .. #l2 .. "):  ") .. table.concat(parts, c("muted", ",  ")))
+    end
   end
 end
 
@@ -1914,20 +1990,22 @@ local function tabAyuda(S, out)
   intro(out, "Resumen rápido de cada sección. Todo también se puede hacer con /mascota.")
   header(out, "Mascota")
   add(out, c("white", "Inicio") .. "   cómo está, su personalidad, su capricho, rescates y modo valiente")
+  add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
   add(out, c("white", "Aventuras y jefes") .. "   aventuras (se votan), apuestas y combates en directo contra jefes")
   add(out, c("white", "Armario") .. "   votar qué lleva puesto")
   add(out, c("white", "Diario") .. "   lo que escribe cada noche (sin filtro)")
-  header(out, "Guild")
-  add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
-  add(out, c("white", "Cuidadores") .. "   quién la cuida más")
   add(out, c("white", "Historia") .. "   cementerio y álbum de recuerdos")
-  add(out, c("white", "Roster") .. "   rol, profesiones y equipo de cada personaje, y resumen de la guild")
+  header(out, "Guild")
+  add(out, c("white", "Roster") .. "   apunta tu personaje (rol, main o alter) y resumen por roles y clases")
+  add(out, c("white", "Personajes") .. "   todos los personajes con el addon y su ficha de equipo")
+  add(out, c("white", "Profesiones") .. "   quién tiene cada profesión y a qué nivel, con buscador")
+  add(out, c("white", "Ranking") .. "   XP a la mascota, fichas, logros, misiones, pesca, deathroll, equipo...")
   add(out, c("white", "Reclutar") .. "   anuncio de reclutamiento cada cierto tiempo (con un clic)")
-  header(out, "Casino")
-  add(out, c("white", "Jugar") .. "   tragaperras, dados, crash y deathroll")
-  add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
+  header(out, "Juegos")
+  add(out, c("white", "Casino") .. "   tragaperras, dados, crash y deathroll")
   add(out, c("white", "Torneo") .. "   torneo semanal de deathroll (inscripción de lunes a miércoles)")
-  add(out, c("white", "Fichas y premio") .. "   premio semanal, ranking y cómo ganar fichas")
+  add(out, c("white", "Fichas y premio") .. "   premio semanal, ganadores y cómo ganar fichas")
+  add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
   header(out, "Tú")
   add(out, c("white", "Mi perfil") .. "   tu apodo, tus personajes y tus números")
   add(out, c("white", "Logros") .. "   lo que has conseguido y lo que te falta")
@@ -2473,20 +2551,101 @@ local function topList(tbl, n)
   return res
 end
 
+local RANKS = {
+  { key = "xp", label = "XP a la mascota" },
+  { key = "fichas", label = "Fichas" },
+  { key = "logros", label = "Logros" },
+  { key = "q", label = "Misiones", stat = "q", unit = "misiones", intro = "Misiones entregadas con el addon puesto." },
+  { key = "fi", label = "Pesca", stat = "fi", unit = "capturas", intro = "Peces y cosas sacadas del agua." },
+  { key = "b", label = "Mazmorras", stat = "b", unit = "jefes", intro = "Jefes de mazmorra y banda derrotados." },
+  { key = "boss", label = "Jefes de la mascota", stat = "boss", unit = "victorias", intro = "Combates ganados contra los jefes de la mascota." },
+  { key = "drw", label = "Deathroll", stat = "drw", unit = "ganados", intro = "Deathrolls ganados (también los del torneo)." },
+  { key = "wdl", label = "Wowdle", stat = "wdl", unit = "resueltos", intro = "Wowdles del día resueltos." },
+  { key = "z", label = "Exploración", stat = "z", unit = "lugares", intro = "Lugares descubiertos." },
+  { key = "equipo", label = "Equipo" },
+  { key = "d", label = "Muertes", stat = "d", unit = "muertes", intro = "Quién besa más el suelo. Un honor dudoso." },
+}
+local rankKind = "xp"
+local rankBar
+UI.RANKS = RANKS
+function UI.SetRankKind(k) rankKind = k end
+
+local function rankList(out, list, unit, me)
+  if #list == 0 then add(out, c("muted", "Todavía no hay nadie en este ranking.")); return end
+  local medal = { "accent", "ffd9d9e6", "ffd99a59" }
+  local mine
+  for i, e in ipairs(list) do if e.me then mine = i end end
+  for i = 1, min(15, #list) do
+    local e = list[i]
+    add(out, c(medal[i] or "white", i .. ".  " .. e.name .. (e.me and " (tú)" or "")) .. "   " .. c("muted", e.v .. " " .. unit))
+  end
+  if mine and mine > 15 then add(out, c("muted", "...  ") .. c("white", mine .. ".  " .. list[mine].name .. " (tú)") .. "   " .. c("muted", list[mine].v .. " " .. unit)) end
+end
+
+local function sortedFrom(tbl, me, nameFn, valFn)
+  local list = {}
+  for a, v in pairs(tbl or {}) do
+    local val
+    if valFn then val = valFn(v) else val = v end
+    if type(val) == "number" and val > 0 then list[#list + 1] = { a = a, v = floor(val), name = nameFn(a), me = ns.SamePlayer and ns.SamePlayer(a, me) or a == me } end
+  end
+  table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.name < y.name end)
+  return list
+end
+
 local function tabRanking(S, out)
-  intro(out, "Quién cuida más a la mascota (XP que le da). El primero del día lleva corona.")
-  local who, xp = caretakerToday(S)
-  header(out, "Cuidador del día")
-  if who then add(out, c("accent", nm(who)) .. c("muted", "  ·  " .. floor(xp) .. " XP hoy"))
-  else add(out, c("muted", "Hoy nadie ha cuidado aún de la mascota.")) end
-  gap(out); header(out, "Hoy")
-  for i, e in ipairs(topList(S.today, 10)) do add(out, i .. ".  " .. nm(e.a) .. c("muted", "   " .. floor(e.v) .. " XP")) end
-  local week = {}
-  for _, day in pairs(S.week or {}) do for a, v in pairs(day) do week[a] = (week[a] or 0) + v end end
-  gap(out); header(out, "Últimos 7 días")
-  for i, e in ipairs(topList(week, 10)) do add(out, i .. ".  " .. nm(e.a) .. c("muted", "   " .. floor(e.v) .. " XP")) end
-  gap(out); header(out, "Desde que nació")
-  for i, e in ipairs(topList(S.contrib, 10)) do add(out, i .. ".  " .. nm(e.a) .. c("muted", "   " .. floor(e.v) .. " XP")) end
+  local me = ns.MyKey()
+  local def
+  for _, rk in ipairs(RANKS) do if rk.key == rankKind then def = rk end end
+  def = def or RANKS[1]
+  if def.key == "xp" then
+    intro(out, "Quién cuida más a la mascota (XP que le da). El primero del día lleva corona.")
+    local who, xp = caretakerToday(S)
+    header(out, "Cuidador del día")
+    if who then add(out, c("accent", nm(who)) .. c("muted", "  ·  " .. floor(xp) .. " XP hoy"))
+    else add(out, c("muted", "Hoy nadie ha cuidado aún de la mascota.")) end
+    gap(out); header(out, "Hoy")
+    rankList(out, sortedFrom(S.today, me, nm), "XP", me)
+    local week = {}
+    for _, day in pairs(S.week or {}) do for a, v in pairs(day) do week[a] = (week[a] or 0) + v end end
+    gap(out); header(out, "Últimos 7 días")
+    rankList(out, sortedFrom(week, me, nm), "XP", me)
+    gap(out); header(out, "Desde que nació")
+    rankList(out, sortedFrom(S.contrib, me, nm), "XP", me)
+  elseif def.key == "fichas" then
+    intro(out, "Fichas de esta semana. El lunes todos vuelven a " .. C.CHIPS_START .. " (el premio está en Juegos > Fichas y premio).")
+    header(out, "Esta semana")
+    local list = {}
+    for a, v in pairs(S.chips or {}) do list[#list + 1] = { a = a, v = v, name = nm(a), me = ns.SamePlayer(a, me) } end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.name < y.name end)
+    rankList(out, list, "fichas", me)
+  elseif def.key == "logros" then
+    intro(out, "Logros conseguidos por cada jugador (y la XP que han dado a las mascotas).")
+    header(out, "Logros")
+    local list = {}
+    for a, got in pairs(S.ach or {}) do
+      local n, pts = 0, 0
+      for k in pairs(got) do n = n + 1; pts = pts + ((ns.ACH[k] and ns.ACH[k].xp) or 0) end
+      if n > 0 then list[#list + 1] = { a = a, v = n, pts = pts, name = nm(a), me = ns.SamePlayer(a, me) } end
+    end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end if x.pts ~= y.pts then return x.pts > y.pts end return x.name < y.name end)
+    for _, e in ipairs(list) do e.v = e.v .. c("muted", " logros  ·  " .. e.pts .. " XP") end
+    rankList(out, list, "", me)
+  elseif def.key == "equipo" then
+    intro(out, "Nivel medio del equipo de cada personaje (de quienes tienen el addon).")
+    header(out, "Equipo")
+    local list = {}
+    for ch, e in pairs(S.gear or {}) do
+      local avg = tonumber(ns.GearAvg(e.s))
+      if avg and avg > 0 then list[#list + 1] = { v = avg, name = classColor(S.roster and S.roster[ch] and S.roster[ch].class, charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
+    end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.sort < y.sort end)
+    rankList(out, list, "de nivel medio", me)
+  else
+    intro(out, def.intro .. " Cuenta desde que tienes el addon.")
+    header(out, def.label)
+    rankList(out, sortedFrom(S.ps, me, nm, function(ps) return ps[def.stat] end), def.unit, me)
+  end
 end
 
 local function tabVotos(S, out, inp)
@@ -3103,13 +3262,7 @@ function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
   local S = ns.S
   local me = ns.MyKey()
-  for key, b in pairs(win.tabs) do
-    local active = (key == currentTab)
-    b:SetBackdropColor(1, 1, 1, active and 0.07 or 0)
-    if active then b.mark:Show(); b.label:SetTextColor(T.text[1], T.text[2], T.text[3])
-    else b.mark:Hide(); b.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end
-    b.dot:Hide()
-  end
+  local need = {} -- pestanas con algo pendiente (punto rojo)
   local out, inp = {}, {}
   local syncing = ns.Comm.Syncing()
   if syncing and S then
@@ -3135,17 +3288,41 @@ function UI.RefreshWindow()
     win.chips:SetText(ns.Chips() .. " fichas")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
     -- puntos rojos: cosas que requieren tu atencion
-    if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then win.tabs.aventuras.dot:Show() end
-    if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then win.tabs.aventuras.dot:Show() end
+    if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then need.aventuras = true end
+    if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then need.aventuras = true end
     local tm = ns.MyTourMatch()
-    if tm and not tm.w and tm.b and (not tm.ready[me] or (S.duels[tm.id] and S.duels[tm.id].turn == me)) then win.tabs.torneo.dot:Show() end
-    if (S.elec and not S.elec.done and S.elec.first) or (S.epi and not S.epi.voted[me]) then win.tabs.votos.dot:Show() end
+    if tm and not tm.w and tm.b and (not tm.ready[me] or (S.duels[tm.id] and S.duels[tm.id].turn == me)) then need.torneo = true end
+    if (S.elec and not S.elec.done and S.elec.first) or (S.epi and not S.epi.voted[me]) then need.votos = true end
     if ns.AmOfficer() then
-      for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then win.tabs.fichas.dot:Show() end end
+      for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then need.fichas = true end end
     end
     for _, d in pairs(S.duels) do
-      if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then win.tabs.jugar.dot:Show() end
+      if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then need.jugar = true end
     end
+  end
+  -- secciones de la izquierda y pestanas de la seccion abierta
+  local secNow = SEC_OF[currentTab]
+  if secNow then
+    ns.db.ui.sub = ns.db.ui.sub or {}
+    ns.db.ui.sub[secNow.key] = currentTab
+  end
+  for _, sec in ipairs(SECTIONS) do
+    local b = win.secs[sec.key]
+    local active = (sec == secNow)
+    b:SetBackdropColor(1, 1, 1, active and 0.07 or 0)
+    if active then b.mark:Show(); b.label:SetTextColor(T.text[1], T.text[2], T.text[3])
+    else b.mark:Hide(); b.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end
+    local any = false
+    for _, t in ipairs(sec.tabs) do if need[t] then any = true end end
+    if any and not active then b.dot:Show() else b.dot:Hide() end
+  end
+  local opts = {}
+  for _, t in ipairs(secNow and secNow.tabs or {}) do opts[#opts + 1] = { key = t, label = TAB_LABEL[t], dot = need[t] and t ~= currentTab } end
+  local subH = win.subbar:Set(opts, currentTab, CONTENT_W + 22)
+  win.content:ClearAllPoints()
+  win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
+  win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
+  if S then
     if currentTab == "inicio" then tabEstado(S, out, inp)
     elseif currentTab == "aventuras" then tabAventuras(S, out, inp)
     elseif currentTab == "armario" then tabCosmeticos(S, out)
@@ -3154,6 +3331,8 @@ function UI.RefreshWindow()
     elseif currentTab == "votos" then tabVotos(S, out, inp)
     elseif currentTab == "ranking" then tabRanking(S, out)
     elseif currentTab == "roster" then tabRoster(S, out, inp)
+    elseif currentTab == "personajes" then tabPersonajes(S, out)
+    elseif currentTab == "profesiones" then tabProfesiones(S, out, inp)
     elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then tabAjustes(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
@@ -3198,7 +3377,7 @@ function UI.RefreshWindow()
   else
     UI.HideRecruitSlider()
   end
-  if currentTab == "roster" and S and fichaChar and S.gear and S.gear[fichaChar] then
+  if currentTab == "personajes" and S and fichaChar and S.gear and S.gear[fichaChar] then
     UI.ShowFicha(top, fichaChar)
     top = top - UI.FICHA_H - 10
   else
@@ -3209,6 +3388,19 @@ function UI.RefreshWindow()
     top = top - UI.BOSS_H - 10
   else
     UI.HideBoss()
+  end
+  if currentTab == "ranking" and S then
+    rankBar = rankBar or segBar(win.content, function(k) rankKind = k; UI.RefreshWindow() end)
+    local opts2 = {}
+    for _, rk in ipairs(RANKS) do opts2[#opts2 + 1] = { key = rk.key, label = rk.label } end
+    rankBar:ClearAllPoints()
+    rankBar:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+    rankBar:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+    local h = rankBar:Set(opts2, rankKind, CONTENT_W)
+    rankBar:Show()
+    top = top - h - 10
+  elseif rankBar then
+    rankBar:Hide()
   end
   if currentTab == "wowdle" and S then
     UI.ShowWordle(top)

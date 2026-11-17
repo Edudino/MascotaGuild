@@ -1533,9 +1533,10 @@ local function tabPerfil(S, out, inp)
   else add(out, "Modo valiente disponible (pestaña Inicio).") end
   -- con quien coincides: version, registros y como ve la mascota cada uno
   gap(out); header(out, "Sincronización con la guild")
-  local myRecs, myPet = ns.Comm.RecCount(), string.match(ns.Comm.MyPrint(), "^%d+:(.+)$")
+  local myAt, myRecs, myPet = string.match(ns.Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
+  myAt, myRecs = tonumber(myAt), tonumber(myRecs)
   local syncing = ns.Comm.Syncing()
-  add(out, c("muted", "Tú: versión " .. ns.VERSION .. " · " .. myRecs .. " registros" .. (syncing and " · sincronizando..." or "")))
+  add(out, c("muted", "Tú: versión " .. ns.VERSION .. " · " .. ns.Comm.RecCount() .. " registros" .. (syncing and " · sincronizando..." or "")))
   local rows = {}
   local now = GetTime()
   for guid, p in pairs(ns.Comm.peers) do
@@ -1549,7 +1550,7 @@ local function tabPerfil(S, out, inp)
       st = c("red", "tiene la versión " .. tostring(p.ver) .. ": tiene que actualizar")
     elseif p.ver ~= ns.VERSION then
       st = c("accent", "versión " .. tostring(p.ver) .. " (conviene actualizar)")
-    elseif not p.recs then st = c("muted", "comprobando...")
+    elseif not p.recs or p.at ~= myAt then st = c("muted", "comprobando...")
     elseif p.recs == myRecs and p.pet == myPet then st = c("green", "coincide contigo")
     elseif p.recs < myRecs then st = c("muted", "le faltan " .. (myRecs - p.recs) .. " registros (se está poniendo al día)")
     elseif p.recs > myRecs then st = c("muted", "te faltan " .. (p.recs - myRecs) .. " registros (te estás poniendo al día)")

@@ -1526,6 +1526,31 @@ do
   for _, r in ipairs(dani.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "coincide contigo", 1, true) then coincide = true end end
   check(coincide, "y al rato dice que coincide con los demás")
 end
+
+print("== 55. Desde cero o desde la copia compactada, la misma mascota ==")
+do
+  local ns0, Sim = eva.ns, eva.ns.Sim
+  local g = ns0.G()
+  local list = ns0.SortedRecords(g, 0)
+  local base = g.snap and g.snap.state
+  local T = H.world.server
+  local function fresh() return base and ns0.DeepCopy(base) or Sim.NewState(list[1].t) end
+  local function strip(S) local c = ns0.Deserialize(ns0.Serialize(S)); c.t = nil; return ns0.Hash(ns0.Serialize(c)) end
+  local hf = strip(Sim.Run(fresh(), list, T))
+  local bad, tried = 0, 0
+  for k = 1, 10 do
+    local D = list[1].t + math.floor((T - list[1].t) * k / 11)
+    D = math.floor(D / 600) * 600 -- las copias compactadas empiezan en una hora exacta
+    if D > (base and base.t or 0) and D < T then
+      tried = tried + 1
+      local before, after = {}, {}
+      for _, r in ipairs(list) do if r.t < D then before[#before + 1] = r else after[#after + 1] = r end end
+      local snap = ns0.Deserialize(ns0.Serialize(Sim.Run(fresh(), before, D)))
+      if strip(Sim.Run(snap, after, T)) ~= hf then bad = bad + 1 end
+    end
+  end
+  check(tried > 3 and bad == 0, "da exactamente lo mismo partir de cero que de una copia compactada (" .. bad .. " de " .. tried .. " distintos)")
+end
 end
 newFeatures()
 

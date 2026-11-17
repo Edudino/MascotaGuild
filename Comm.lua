@@ -174,9 +174,31 @@ function Comm.PetPrint(S)
   if not S then return "-" end
   return tostring(ns.Hash((S.gen or 0) .. ":" .. (S.name or "") .. ":" .. floor(S.xp or 0) .. ":" .. (S.stage or 0)) % 100000)
 end
+-- Huella para comprobar que todos vemos lo mismo: la mascota calculada en un mismo instante
+-- (la ultima hora "en punto de 10 min" de hace al menos 10 min) con los registros hasta entonces.
+-- Formato: instante:registros:huella. Solo se comparan huellas del mismo instante y con los mismos registros.
+local printCache = {}
 function Comm.MyPrint()
   local g = ns.G()
-  return Comm.RecCount() .. ":" .. ((g and g.snap and g.snap.hash or 0) % 1000) .. "-" .. Comm.PetPrint(ns.S)
+  if not g then return "0:0:0" end
+  local G = floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
+  local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
+  local upto = {}
+  for _, r in ipairs(list) do if r.t <= G then upto[#upto + 1] = r end end
+  local count = (g.snap and g.snap.count or 0) + #upto
+  local key = G .. ":" .. count .. ":" .. (g.snap and g.snap.hash or 0)
+  if printCache.key ~= key then
+    local S
+    if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
+    local h = 0
+    if S and S.t <= G then
+      ns.Sim.Run(S, upto, G)
+      S.t = nil
+      h = ns.Hash(ns.Serialize(S)) % 1000000
+    end
+    printCache = { key = key, value = G .. ":" .. count .. ":" .. h }
+  end
+  return printCache.value
 end
 
 function Comm.SendSummary()
@@ -251,7 +273,8 @@ local function onSummary(sender, f)
   Comm.gotSummary = true
   local day, count, hash = tonumber(f[4]) or 0, tonumber(f[5]) or 0, tonumber(f[6]) or 0
   local lo, hi, print_, list = f[9] or "", f[10] or "", f[11] or "", f[12] or ""
-  Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), recs = tonumber(string.match(print_, "^(%d+)")), pet = string.match(print_, "^%d+:(.+)$") }
+  local pG, pN, pH = string.match(print_, "^(%d+):(%d+):(%d+)$")
+  Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH }
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day)

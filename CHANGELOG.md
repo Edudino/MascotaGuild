@@ -1,5 +1,10 @@
 # Mascota de Guild
 
+## 1.14.1
+- Fix: players with the same data could see a slightly different pet. Computing from the compacted copy or from scratch rounded hunger, happiness and adventure at different instants, and the tiny differences grew (illness, thresholds...). Time steps are now aligned to the clock, so every path gives exactly the same result. New test that checks it.
+- The sync panel now compares everyone's pet at the same instant with the same records, so it no longer warns by mistake when someone just got XP.
+- Arreglado: con los mismos datos se podía ver una mascota un poco distinta.
+
 ## 1.14.0
 - Faster sync: records are sent packed (several per message) by whisper and by guild channel. A newcomer with 3,000 records to fetch: about 2 minutes by whisper, about 14 minutes if whispers don't work (was over 2 hours).
 - Everyone checks what they're missing every 3 minutes (was 10), so differences between players last much less.

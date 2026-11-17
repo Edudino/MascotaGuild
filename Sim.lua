@@ -1688,7 +1688,9 @@ end
 
 local function stepTo(S, T)
   while S.t < T do
-    local nt = min(T, S.t + C.STEP)
+    -- pasos alineados al reloj (xx:00, xx:10, ...): asi da lo mismo empezar desde cero que desde
+    -- una copia compactada, y todos redondean en los mismos instantes
+    local nt = min(T, (floor(S.t / C.STEP) + 1) * C.STEP)
     decay(S, S.t, nt)
     S.t = nt
     checkHealth(S, nt)

@@ -1,4 +1,8 @@
-# Mascota de Guild
+# Guild Helper
+
+## 1.18.0
+- The addon is now called "Guild Helper" (title in the AddOns list, window, chat messages and alerts). Saved data, the /mascota command and the addon folder stay the same; /guildhelper also works.
+- El addon pasa a llamarse Guild Helper; tus datos y /mascota siguen igual.
 
 ## 1.17.1
 - Crash: the explanation line no longer overlaps the auto cash-out controls.

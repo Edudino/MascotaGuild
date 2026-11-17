@@ -1,4 +1,4 @@
-MASCOTA DE GUILD 1.9.0  ·  addon para World of Warcraft: Forever (interfaz 16001)
+GUILD HELPER  ·  addon para World of Warcraft: Forever (interfaz 16001)
 ==========================================================================
 
 INSTALACIÓN
@@ -6,7 +6,7 @@ INSTALACIÓN
    World of Warcraft\_forever_\Interface\AddOns\MascotaGuild\MascotaGuild.toc
    (la carpeta del juego de Forever puede llamarse algo distinto; es la que
    tiene su propia carpeta Interface\AddOns)
-2. En la pantalla de personajes, botón "AddOns": activa "Mascota de Guild".
+2. En la pantalla de personajes, botón "AddOns": activa "Guild Helper".
 3. TODOS los de la guild tienen que instalarlo, y con la misma versión.
 
 Si sale como "desactualizado" tras un parche, marca "Cargar AddOns desactualizados"

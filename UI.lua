@@ -1,4 +1,4 @@
--- Mascota de Guild - interfaz (estilo plano y oscuro)
+-- Guild Helper - interfaz (estilo plano y oscuro)
 local ADDON, ns = ...
 local C = ns.C
 local floor, min, max = math.floor, math.min, math.max
@@ -422,7 +422,7 @@ function UI.Tooltip(owner)
   local S = ns.S
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   if not S then
-    GameTooltip:AddLine("Mascota de Guild")
+    GameTooltip:AddLine("Guild Helper")
     GameTooltip:AddLine("Esperando datos de la guild...", 1, 1, 1)
   else
     GameTooltip:AddLine(petName(S) .. "  ·  gen. " .. S.gen)
@@ -488,7 +488,7 @@ local function refreshPet()
   if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
-    pet.name:SetText("Mascota de Guild")
+    pet.name:SetText("Guild Helper")
     if syncing then
       local pc = ns.Comm.SyncPct()
       pet.sub:SetText("Sincronizando con la guild..." .. (pc and (" " .. pc .. "%") or ""))
@@ -3119,7 +3119,7 @@ function UI.RefreshWindow()
     gap(out)
   end
   if not S then
-    win.title:SetText("Mascota de Guild")
+    win.title:SetText("Guild Helper")
     win.subtitle:SetText(IsInGuild() and "Esperando datos de la guild..." or "Tienes que estar en una guild")
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
@@ -3130,7 +3130,7 @@ function UI.RefreshWindow()
       add(out, c("muted", "Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo."))
     end
   else
-    win.title:SetText(syncing and "Mascota de Guild" or petName(S))
+    win.title:SetText(syncing and "Guild Helper" or petName(S))
     win.subtitle:SetText(syncing and "Sincronizando con la guild..." or (stageText(S) .. "  ·  generación " .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. " fichas")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
@@ -3406,7 +3406,7 @@ function UI.Alert(e)
   if e.k == "death" then showFuneral(); return end
   if e.k == "diary" then UI.Say("He escrito en mi diario. Leedlo (pestaña Diario), que salís vosotros."); return end
   if RaidNotice_AddMessage and RaidWarningFrame then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, "Mascota: " .. e.x, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, "Guild Helper: " .. e.x, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
   end
   local PlaySound = function(id) if ns.Notif().sound then return realPlaySound(id) end end
   if e.k == "hatch" or e.k == "stage" or e.k == "branch" or e.k == "legend" or e.k == "rescued" or e.k == "exp_back" then

@@ -1,4 +1,4 @@
--- Mascota de Guild - eventos del juego, registros y recalculo del estado
+-- Guild Helper - eventos del juego, registros y recalculo del estado
 local ADDON, ns = ...
 local C = ns.C
 local floor, max = math.floor, math.max

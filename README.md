@@ -1,4 +1,4 @@
-# Mascota de Guild (Guild Pet) · WoW Forever
+# Guild Helper · WoW Forever
 
 A shared guild pet that grows, evolves, goes on adventures and can die — fed by everything your guild does, with name votes, funerals and a weekly chip casino.
 

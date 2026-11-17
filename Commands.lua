@@ -1,4 +1,4 @@
--- Mascota de Guild - comandos
+-- Guild Helper - comandos
 local ADDON, ns = ...
 
 local HELP = {
@@ -42,6 +42,7 @@ end
 
 SLASH_MASCOTAGUILD1 = "/mascota"
 SLASH_MASCOTAGUILD2 = "/mguild"
+SLASH_MASCOTAGUILD3 = "/guildhelper"
 SlashCmdList["MASCOTAGUILD"] = function(msg)
   msg = ns.Trim(msg or "")
   local cmd, rest = string.match(msg, "^(%S+)%s*(.*)$")

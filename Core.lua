@@ -1,10 +1,10 @@
--- Mascota de Guild - utilidades y base de datos
+-- Guild Helper - utilidades y base de datos
 local ADDON, ns = ...
 local floor = math.floor
 
 function ns.Print(msg)
   if DEFAULT_CHAT_FRAME then
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00[Mascota]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00[Guild Helper]|r " .. tostring(msg))
   end
 end
 

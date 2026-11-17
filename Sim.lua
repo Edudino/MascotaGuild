@@ -1,4 +1,4 @@
--- Mascota de Guild - simulacion determinista
+-- Guild Helper - simulacion determinista
 -- El estado de la mascota NO se envia: cada cliente lo calcula a partir de las
 -- mismas aportaciones (registros) y la hora del servidor, asi que todos ven lo mismo.
 local ADDON, ns = ...

@@ -216,6 +216,7 @@ function ns.Recompute()
   ns.S = S
   ns.CheckAlerts()
   ns.CheckCasino()
+  ns.CheckBossTour()
   if ns.UI then ns.UI.Refresh() end
 end
 
@@ -356,6 +357,7 @@ function ns.ProposeAdventure(tier)
   if not S or S.stage == 0 then return false, "un huevo no puede ir de aventura" end
   if S.rescue then return false, "está agonizando, no puede ir de aventura" end
   if S.exp then return false, "ya hay una aventura en marcha" end
+  if S.boss then return false, "está luchando contra un jefe" end
   ns.AddOwn("A;" .. ns.Num(GetServerTime()) .. ";" .. tier)
   return true
 end
@@ -630,6 +632,147 @@ function ns.RollDuel(id)
   return true
 end
 
+---------------------------------------------------------------------------
+-- Jefes
+---------------------------------------------------------------------------
+function ns.ProposeBoss(key)
+  local def = ns.BOSSES[key or ""]
+  if not def then return false, "jefe no válido (hogger, vancleef, lich u onyxia)" end
+  local S = ns.S
+  if not S or S.stage < def.minStage then
+    return false, def.name .. " es demasiado para ella: hace falta que sea " .. string.lower(ns.STAGES[def.minStage] or "mayor")
+  end
+  if S.rescue then return false, "está agonizando, no puede luchar" end
+  if S.exp then return false, "está de aventura" end
+  if S.boss then return false, "ya hay un combate en marcha" end
+  if S.bossDay == math.floor(GetServerTime() / C.DAY) then return false, "ya ha luchado hoy contra un jefe; mañana más" end
+  ns.AddOwn("BS;" .. ns.Num(GetServerTime()) .. ";" .. key)
+  return true
+end
+
+function ns.VoteBoss(yes)
+  local S = ns.S
+  if not S or not S.boss or S.boss.state ~= "vote" then return false, "no hay ninguna votación de jefe" end
+  ns.AddOwn("BV;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(S.boss.id) .. ";" .. (yes and "1" or "0"))
+  return true
+end
+
+-- turno actual segun el reloj (el estado puede ir un poco por detras)
+function ns.BossTurnNow()
+  local S = ns.S
+  local b = S and S.boss
+  if not b or not b.start then return nil end
+  local now = GetServerTime()
+  if now < b.start then return 0, b.start - now end
+  local turn = math.floor((now - b.start) / C.BOSS_TURN) + 1
+  return turn, b.start + turn * C.BOSS_TURN - now
+end
+
+local myBossActs = {} -- id:turno -> accion elegida (para pintar el boton)
+function ns.MyBossAct()
+  local S = ns.S
+  local b = S and S.boss
+  if not b then return nil end
+  local turn = ns.BossTurnNow()
+  return myBossActs[b.id .. ":" .. tostring(turn)] or (b.state == "fight" and b.turn == turn and b.acts and b.acts[ns.MyKey()])
+end
+
+function ns.BossAction(act)
+  local S = ns.S
+  local b = S and S.boss
+  if not ns.BOSS_ACTIONS[act or ""] then return false, "acción no válida (atacar, curar, defender o animar)" end
+  if not b or b.state == "vote" then return false, "no hay ningún combate en marcha" end
+  local turn = ns.BossTurnNow()
+  if not turn or turn < 1 then return false, "el combate aún no ha empezado" end
+  if turn > C.BOSS_TURNS then return false, "el combate ya ha terminado" end
+  local key = b.id .. ":" .. turn
+  if myBossActs[key] then return false, "ya has elegido en este turno" end
+  myBossActs[key] = act
+  ns.AddOwn("BA;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(b.id) .. ";" .. act)
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Torneo de deathroll
+---------------------------------------------------------------------------
+function ns.TourSignup()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me then return false, "todavía no hay datos de la guild" end
+  local now = GetServerTime()
+  local w = ns.Sim.WeekIndex(now)
+  if now >= ns.Sim.WeekStart(w) + C.TOUR_DRAW then return false, "las inscripciones cierran el miércoles a medianoche; la semana que viene" end
+  local t = S.tour
+  if t and t.week == w then
+    if t.inscr[me] then return false, "ya estás apuntado" end
+    if #t.players >= C.TOUR_MAX then return false, "el torneo está completo (" .. C.TOUR_MAX .. ")" end
+  end
+  if ns.Chips() < C.TOUR_FEE then return false, "necesitas " .. C.TOUR_FEE .. " fichas" end
+  ns.AddOwn("TE;" .. ns.Num(now))
+  return true
+end
+
+function ns.MyTourMatch()
+  local S, me = ns.S, ns.MyKey()
+  local t = S and S.tour
+  if not t or t.state ~= "running" or not me then return nil end
+  local round = t.rounds[t.open or 0]
+  if not round then return nil end
+  for _, m in ipairs(round) do
+    if (m.a == me or m.b == me) then return m, t end
+  end
+end
+
+function ns.TourReady()
+  local m, t = ns.MyTourMatch()
+  if not m then return false, "no tienes ningún combate del torneo hoy" end
+  if m.w then return false, "tu combate de hoy ya ha terminado" end
+  if m.ready[ns.MyKey()] then return false, "ya estás listo; falta tu rival" end
+  ns.AddOwn("TJ;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(m.id))
+  return true
+end
+
+-- avisos de jefe y torneo (una vez por cosa)
+local seenBT = {}
+local function onlineSet()
+  local on = {}
+  for _, e in ipairs(ns.AddonPlayers(false)) do if e.online then on[e.a] = true end end
+  return on
+end
+function ns.CheckBossTour()
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me or not ns.UI then return end
+  local b = S.boss
+  if b and b.state == "fight" and b.log and #b.log > 0 then
+    local key = b.id .. ":log" .. #b.log
+    if not seenBT[key] then
+      seenBT[key] = true
+      local l = b.log[#b.log]
+      if b.part[me] then
+        ns.Print(string.format("Turno %d: %s pega %d%% · el jefe hace %d de daño%s · vida %d%% / jefe %d%%",
+          l.turn, ns.S.name or "La mascota", math.floor(l.dmg + 0.5), math.floor(l.hit + 0.5), l.heavy and " (¡golpe fuerte!)" or "",
+          math.floor(b.php + 0.5), math.floor(b.bhp + 0.5)))
+      end
+      if b.heavy and b.part[me] then ns.UI.Notify(ns.BOSSES[b.key].name .. " prepara " .. ns.BOSSES[b.key].big .. " ¡Defended!", true) end
+    end
+  end
+  local m, t = ns.MyTourMatch()
+  if m and not m.w and m.b then
+    local key = m.id .. ":open"
+    if not seenBT[key] then
+      seenBT[key] = true
+      local rival = (m.a == me) and m.b or m.a
+      ns.UI.Notify("Torneo: hoy juegas contra " .. ns.Short(rival) .. ". Entra en Casino > Torneo y pulsa «Estoy listo».", true)
+    end
+    local rival = (m.a == me) and m.b or m.a
+    local on = onlineSet()
+    local key2 = m.id .. ":online"
+    if on[rival] and not seenBT[key2] and not S.duels[m.id] then
+      seenBT[key2] = true
+      ns.UI.Notify("Tu combate del torneo contra " .. ns.Short(rival) .. " está listo: está conectado.", true)
+    end
+  end
+end
+
 -- avisos de casino que te afectan (resultados, retos, tu turno)
 local seenCasino
 function ns.CheckCasino()
@@ -679,7 +822,8 @@ function ns.CheckCasino()
       elseif not first and (d.a == me or ns.SamePlayer(d.b, me)) and d.winner then
         local last = d.rolls[#d.rolls]
         ns.UI.Notify((last and (ns.Short(last.a) .. " saca un 1. ") or "") ..
-          (d.winner == me and ("¡Ganas el deathroll! +" .. d.bet * 2 .. " fichas.") or "Has perdido el deathroll."))
+          (d.tour and (d.winner == me and "¡Ganas tu combate del torneo! Pasas de ronda." or "Has caído en el torneo de deathroll.")
+            or (d.winner == me and ("¡Ganas el deathroll! +" .. d.bet * 2 .. " fichas.") or "Has perdido el deathroll.")))
       end
     end
   end
@@ -770,6 +914,13 @@ local function startup()
     if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
   end)
   C_Timer.NewTicker(2, function() if dirty then ns.Recompute() end end)
+  C_Timer.NewTicker(1, function()
+    local b = ns.S and ns.S.boss
+    if not b or b.state == "vote" and GetServerTime() < b.t + C.BOSS_VOTE then return end
+    local now = GetServerTime()
+    local due = (b.state == "vote" and b.t + C.BOSS_VOTE) or (b.state == "prep" and b.start) or (b.start + b.turn * C.BOSS_TURN)
+    if now >= due then ns.Recompute() end
+  end)
   C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
   C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
   C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)

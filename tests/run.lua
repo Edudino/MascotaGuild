@@ -834,6 +834,186 @@ end
 check(not bad, "el diario solo usa caracteres que tiene la fuente de WoW")
 check(S(beto).diary[#S(beto).diary].text == page.text and allEqual(H.Hashes({ beto, caro, eva })), "todos leen el mismo diario")
 
+local function newFeatures()
+print("== 37. Personalidad ==")
+do
+  local Sim, ns0 = beto.ns.Sim, beto.ns
+  local t0 = H.world.server
+  local st = Sim.NewState(t0)
+  local recs = {}
+  local seq = 0
+  local function rec(payload, dt)
+    seq = seq + 1
+    local r = Sim.Parse("Player-1-PRUEBA#" .. seq, payload)
+    recs[#recs + 1] = r
+    return r
+  end
+  -- mucha pesca: la mascota tiene que salir pescadora al llegar a joven
+  for i = 1, 40 do rec("C;" .. (t0 + i * 60) .. ";0;0;10;100;0;0;0;0") end
+  Sim.Run(st, recs, t0 + 41 * 60)
+  check(st.stage >= 2, "la mascota de prueba llega a joven (fase " .. st.stage .. ", " .. math.floor(st.xp) .. " XP)")
+  check(st.persona == "pescadora", "con tanta pesca sale pescadora: " .. tostring(st.persona))
+  local found = false
+  for _, e in ipairs(st.album) do if e.k == "persona" and string.find(e.x, "PESCADORA", 1, true) then found = true end end
+  check(found, "aviso de personalidad para toda la guild")
+  -- la personalidad no cambia despues
+  for i = 1, 40 do rec("D;" .. (t0 + 3000 + i * 60) .. ";0") end
+  Sim.Run(st, {}, t0 + 6000)
+  check(st.persona == "pescadora", "la personalidad queda fija aunque luego mueran mucho")
+  -- efecto: la pesca da +25% de XP
+  local st2 = Sim.NewState(t0)
+  st2.stage, st2.persona = 2, "pescadora"
+  local x0 = st2.xp
+  Sim.Apply(st2, Sim.Parse("Player-1-PRUEBA#999", "C;" .. (t0 + 10) .. ";0;0;10;10;0;0;0;0"))
+  local st3 = Sim.NewState(t0)
+  st3.stage = 2
+  Sim.Apply(st3, Sim.Parse("Player-1-PRUEBA#999", "C;" .. (t0 + 10) .. ";0;0;10;10;0;0;0;0"))
+  check(math.abs((st2.xp - x0) - (st3.xp - x0) - 5) < 0.01, "pescadora: 10 peces dan 25 XP en vez de 20 (diferencia " .. (st2.xp - st3.xp) .. ")")
+  check(ns0.PERSONAS.dramatica and #ns0.PERSONA_ORDER == 6, "hay 6 personalidades")
+end
+local okP, errP = pcall(function() caro.ns.UI.OpenTab("inicio"); caro.ns.UI.RefreshWindow() end)
+check(okP, "la pestaña Inicio muestra la personalidad sin errores " .. tostring(errP or ""))
+
+print("== 38. Jefe ==")
+do
+local function bossOf(cl) return S(cl).boss end
+if S(beto).stage == 0 then for _ = 1, 4 do quests(beto, 40); beto.ns.Flush(); H.Settle(5) end end
+check(S(beto).stage >= 1, "la mascota ya ha nacido (fase " .. S(beto).stage .. ")")
+local fighters = { beto, caro, eva }
+local okB, errB = beto.ns.ProposeBoss("hogger")
+check(okB, "Beto propone luchar contra Hogger " .. tostring(errB or ""))
+H.Settle(5)
+check(bossOf(eva) and bossOf(eva).state == "vote", "todos ven la votación")
+caro.ns.VoteBoss(true); eva.ns.VoteBoss(true)
+H.Settle(5)
+local okDup = beto.ns.ProposeBoss("vancleef")
+check(not okDup, "no se puede proponer otro jefe a la vez")
+H.Settle(C_BOSS_WAIT or 120)
+check(bossOf(beto) and bossOf(beto).state == "prep", "votación aprobada: el combate empieza en 2 min")
+H.Settle(122)
+check(bossOf(beto) and bossOf(beto).state == "fight", "empieza el combate")
+local okT1 = beto.ns.BossAction("atk")
+local okT2 = beto.ns.BossAction("cur")
+check(okT1 and not okT2, "una sola acción por turno")
+local turns = 0
+local chips0 = caro.ns.Chips()
+while bossOf(beto) and turns < 12 do
+  local b = bossOf(beto)
+  for i, cl in ipairs(fighters) do
+    if not (cl == beto and turns == 0) then
+      local act = (b.heavy and i <= 2) and "def" or (b.php < 40 and i == 1) and "cur" or (i == 3) and "ani" or "atk"
+      cl.ns.BossAction(act)
+    end
+  end
+  if turns == 1 then
+    local okPan, errPan = pcall(function() caro.ns.UI.OpenTab("aventuras"); caro.ns.UI.RefreshWindow(); caro.ns.UI.PaintBoss() end)
+    check(okPan, "el escenario del combate se pinta sin errores " .. tostring(errPan or ""))
+  end
+  H.Settle(31, 1)
+  turns = turns + 1
+end
+local logB = S(eva).bossLog[#S(eva).bossLog]
+check(bossOf(beto) == nil and logB and logB.key == "hogger", "el combate termina (" .. (logB and (logB.won and "ganado" or "perdido") or "?") .. " en " .. turns .. " turnos)")
+check(logB and logB.won, "con 3 jugadores y buena táctica se gana a Hogger")
+check(logB and logB.n == 3, "cuenta a los 3 participantes")
+check(caro.ns.Chips() >= chips0 + 10, "los participantes ganan fichas (" .. chips0 .. " -> " .. caro.ns.Chips() .. ")")
+check(S(caro).ach[K(caro)] and S(caro).ach[K(caro)].jhogger, "logro ¡Hogger al suelo!")
+check(S(caro).unlocked.oreja, "desbloquea la Oreja de Hogger para el armario")
+local okAgainB, errAgainB = beto.ns.ProposeBoss("vancleef")
+check(not okAgainB, "solo un jefe al día: " .. tostring(errAgainB))
+local okUB, errUB = pcall(function() beto.ns.UI.OpenTab("aventuras"); beto.ns.UI.RefreshWindow(); H.Slash(beto, "jefe"); H.Slash(beto, "luchar atacar") end)
+check(okUB, "pestaña de aventuras y comandos de jefe sin errores " .. tostring(errUB or ""))
+check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden tras el combate")
+-- al dia siguiente, combate sin nadie: pierde y vuelve hecha polvo
+H.Wait(26 * 3600, 3600)
+local h0 = S(beto).H
+if S(beto).stage == 0 then for _ = 1, 4 do quests(beto, 40); beto.ns.Flush(); H.Settle(5) end end
+local okV, errV = beto.ns.ProposeBoss("vancleef"); H.Settle(3)
+check(okV, "se puede proponer otro jefe al día siguiente " .. tostring(errV or ""))
+caro.ns.VoteBoss(true); H.Settle(125); H.Settle(125)
+check(bossOf(beto) and bossOf(beto).state == "fight", "otro día, otro jefe")
+for _ = 1, 11 do H.Settle(31, 2) end
+local logB2 = S(eva).bossLog[#S(eva).bossLog]
+check(logB2 and logB2.key == "vancleef" and not logB2.won, "si nadie hace nada, pierde contra VanCleef")
+check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden tras la derrota")
+
+end
+
+print("== 39. Torneo de deathroll ==")
+do
+local nowT = H.world.server
+local wk = beto.ns.Sim.WeekIndex(nowT)
+local nextMon = beto.ns.Sim.WeekStart(wk + 1) + 3600
+H.Wait(nextMon - nowT, 3600)
+local tplayers = { beto, caro, eva, fran, alt }
+for _, cl in ipairs(tplayers) do
+  if not cl.online then H.Login(cl); H.Settle(30) end
+end
+for _, cl in ipairs(tplayers) do
+  local ok, err = cl.ns.TourSignup()
+  check(ok, "se apunta " .. cl.name .. " " .. tostring(err or ""))
+  H.Settle(3)
+end
+local okDupT = beto.ns.TourSignup()
+check(not okDupT, "no te puedes apuntar dos veces")
+local tt = S(eva).tour
+check(tt and #tt.players == 5 and tt.pot == 5 * 20, "5 inscritos y 100 fichas de bote")
+-- hasta el jueves: sorteo
+local ws = beto.ns.Sim.WeekStart(beto.ns.Sim.WeekIndex(H.world.server))
+H.Wait(ws + 3 * 86400 + 600 - H.world.server, 3600)
+tt = S(eva).tour
+check(tt.state == "running" and tt.size == 8 and tt.R == 3, "sorteo: cuadro de 8 con 3 rondas (" .. tostring(tt.size) .. ")")
+local byes = 0
+for _, m in ipairs(tt.rounds[1]) do if not m.b then byes = byes + 1 end end
+check(byes == 3, "3 jugadores pasan sin jugar la primera ronda")
+-- viernes: la primera ronda; uno se juega a mano y el resto se tira solo
+H.Wait(ws + 4 * 86400 + 600 - H.world.server, 3600)
+local played = false
+for _, cl in ipairs(tplayers) do
+  local m = cl.ns.MyTourMatch()
+  if m and m.b and not m.w and not played then
+    local rivalKey = (m.a == K(cl)) and m.b or m.a
+    local rival
+    for _, c2 in ipairs(tplayers) do if K(c2) == rivalKey then rival = c2 end end
+    cl.ns.TourReady(); rival.ns.TourReady(); H.Settle(5)
+    check(S(cl).duels[m.id] ~= nil, "cuando los dos están listos empieza el deathroll del torneo")
+    for _ = 1, 60 do
+      if not S(cl).duels[m.id] then break end
+      local d = S(cl).duels[m.id]
+      if d.turn == K(cl) then cl.ns.RollDuel(m.id) else rival.ns.RollDuel(m.id) end
+      H.Settle(2)
+    end
+    local mm = beto.ns.Sim.TourFind(S(eva).tour, m.id)
+    check(mm and mm.w and not mm.auto, "el combate jugado a mano decide quién pasa")
+    played = true
+  end
+end
+check(played, "había un combate que jugar")
+-- hasta el domingo por la noche: las demás se tiran solas
+local chipsBefore = {}
+for _, cl in ipairs(tplayers) do chipsBefore[cl] = cl.ns.Chips() end
+H.Wait(ws + 7 * 86400 - 1800 - H.world.server, 3600)
+tt = S(eva).tour
+check(tt.state == "done" and tt.champ and tt.second, "el domingo a las 23:00 hay campeón")
+local champCl
+for _, cl in ipairs(tplayers) do if K(cl) == tt.champ then champCl = cl end end
+check(champCl and champCl.ns.Chips() >= chipsBefore[champCl] + 70, "el campeón se lleva el 70% del bote (+" .. (champCl and (champCl.ns.Chips() - chipsBefore[champCl]) or 0) .. ")")
+check(S(eva).ach[tt.champ] and S(eva).ach[tt.champ].campeon, "logro Campeón")
+local okUT, errUT = pcall(function() eva.ns.UI.OpenTab("torneo"); eva.ns.UI.RefreshWindow(); H.Slash(eva, "torneo") end)
+check(okUT, "pestaña Torneo sin errores " .. tostring(errUT or ""))
+check(allEqual(H.Hashes(tplayers)), "todos coinciden tras el torneo")
+-- semana con pocos inscritos: se cancela y se devuelve
+H.Wait(beto.ns.Sim.WeekStart(beto.ns.Sim.WeekIndex(H.world.server) + 1) + 3600 - H.world.server, 3600)
+beto.ns.TourSignup(); H.Settle(5)
+local c0b = beto.ns.Chips()
+check(S(eva).tour.inscr[K(beto)] and S(eva).tour.pot == 20, "la entrada (20 fichas) va al bote")
+H.Wait(3 * 86400, 3600)
+check(S(beto).tour.state == "cancel" and beto.ns.Chips() >= c0b, "con 1 inscrito se cancela y se devuelve la entrada")
+end
+
+end
+newFeatures()
+
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1,5 +1,11 @@
 # Mascota de Guild
 
+## 1.11.0
+- New: pet personality. When it grows up (joven) it becomes glutton, fisher, adventurer, gambler, drama queen or cuddly, depending on what the guild did most. Changes its phrases and diary, with a small gameplay effect.
+- New: live boss fights (Adventures tab). Vote a boss, then a 10-turn fight (30 s per turn): each player picks attack, heal, defend or cheer. Hogger, VanCleef, a bargain Lich King and Onyxia (which can kill it). Rewards: XP, chips, trophies for the wardrobe and achievements.
+- New: weekly deathroll tournament (Casino > Tournament). Sign up Monday to Wednesday, bracket on Thursday, one round a day, final on Sunday. Unplayed matches roll automatically.
+- Nuevo: personalidad de la mascota, combates en vivo contra jefes y torneo semanal de deathroll.
+
 ## 1.10.1
 - Slot machine rebalanced: two of a kind now pays x1.5 (was: bet back), three of a kind x8 to x20 (was x8 to x50). Average return 93%, and you win something on 44% of spins instead of 2%. Games played before this version keep their old result.
 - Tragaperras reequilibrada: dos iguales pagan x1,5 y tres iguales de x8 a x20. Ganas algo en el 44% de las tiradas.

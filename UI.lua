@@ -35,12 +35,12 @@ local function c(name, txt) return "|c" .. (HEX[name] or name) .. txt .. "|r" en
 local STATUS_TXT = {
   huevo = "Huevo", contenta = "Contenta", euforica = "Eufórica", hambrienta = "Hambrienta",
   aburrida = "Aburrida", descuidada = "Descuidada", enferma = "Enferma", agonizando = "Agonizando",
-  dormida = "Dormida", aventura = "De aventura",
+  dormida = "Dormida", aventura = "De aventura", luchando = "¡Luchando!",
 }
 local STATUS_COL = {
   huevo = T.muted, contenta = T.green, euforica = { 0.3, 1, 0.85 }, hambrienta = T.hunger,
   aburrida = T.joy, descuidada = T.hunger, enferma = T.red, agonizando = T.red,
-  dormida = T.purple, aventura = T.blue,
+  dormida = T.purple, aventura = T.blue, luchando = T.red,
 }
 
 local function flat(f, bg, border)
@@ -515,7 +515,8 @@ local function refreshPet()
     lastPhraseWindow = w
     if not first and not inCombat then
       local pool = ns.PHRASES[st] or ns.PHRASES.contenta
-      if S.phrases and #S.phrases > 0 and st ~= "aventura" and math.random() < 0.35 then pool = S.phrases end
+      if S.phrases and #S.phrases > 0 and st ~= "aventura" and math.random() < 0.35 then pool = S.phrases
+      elseif S.persona and ns.PERSONAS[S.persona] and st ~= "aventura" and math.random() < 0.4 then pool = ns.PERSONAS[S.persona].lines end
       UI.Say(pool[math.random(#pool)])
     end
   end
@@ -538,6 +539,7 @@ local TABS = {
   { section = "CASINO" },
   { key = "jugar", label = "Jugar" },
   { key = "wowdle", label = "Wowdle" },
+  { key = "torneo", label = "Torneo" },
   { key = "fichas", label = "Fichas y premio" },
   { section = "TÚ" },
   { key = "perfil", label = "Mi perfil" },
@@ -841,7 +843,7 @@ function UI.CreateWindow()
   win:SetScript("OnShow", function() UI.RefreshWindow() end)
   win:SetScript("OnHide", function() closePopup() end)
   C_Timer.NewTicker(5, function()
-    if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas") and not UI.Animating() then UI.RefreshWindow() end
+    if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
 end
 
@@ -1000,6 +1002,17 @@ local function tabEstado(S, out)
   else
     add(out, c("muted", "Es un huevo: no necesita comer. Ganad XP para que se abra."))
   end
+  if S.persona then
+    local pd = ns.PERSONAS[S.persona]
+    add(out, "Personalidad: " .. c("pink", pd.name) .. c("muted", "  -  " .. pd.effect))
+  elseif S.stage < 2 then
+    local best, key = -1, nil
+    for _, k in ipairs(ns.PERSONA_ORDER) do
+      local v = (S.pers and S.pers[k]) or 0
+      if v > best then best, key = v, k end
+    end
+    add(out, "Personalidad: " .. c("muted", "se decide cuando sea joven" .. ((best and best > 0) and (" (ahora va ganando: " .. ns.PERSONAS[key].name .. ")") or "")))
+  end
   if S.scars > 0 then add(out, "Cicatrices de rescates: " .. S.scars) end
   if S.trauma then add(out, c("muted", "Trauma: la anterior murió de hambre, así que esta come más a menudo.")) end
   if S.equipped then add(out, "Lleva puesto: " .. c("accent", ns.COSMETICS[S.equipped].name)) end
@@ -1055,7 +1068,48 @@ local function tabAventuras(S, out, inp)
   local now = GetServerTime()
   local x = S.exp
   local me = ns.MyKey()
-  intro(out, "Se propone, se vota 3 minutos y, si sale, se va. Puede volver con XP, herida... o no volver.")
+  intro(out, "Aventuras: se propone, se vota 3 minutos y, si sale, se va. Jefes: combate en directo con quien esté conectado.")
+  local b = S.boss
+  header(out, "Jefes")
+  if b and b.state == "vote" then
+    local def = ns.BOSSES[b.key]
+    add(out, c("accent", ns.Short(b.a) .. " quiere luchar contra " .. def.name .. " (" .. def.diff .. ")") ..
+      c("muted", "   ·   " .. b.yes .. " sí · " .. b.no .. " no · quedan " .. ns.FmtTime(b.t + C.BOSS_VOTE - now)))
+    if not b.voters[me] then
+      add(out, "¿Luchamos? Empieza 2 min después de la votación.", "Sí", function() ns.VoteBoss(true); UI.RefreshWindow() end, "success",
+        "No", function() ns.VoteBoss(false); UI.RefreshWindow() end, "danger")
+    else add(out, c("muted", "Ya has votado.")) end
+  elseif b then
+    add(out, c("muted", "Cada turno (30 s) elige una acción. El jefe avisa un turno antes de su golpe fuerte: ¡defended!"))
+    add(out, c("muted", "Atacar quita vida · Curar la cura · Defender para el golpe · Animar multiplica el daño de quienes atacan."))
+  else
+    local today = floor(now / C.DAY)
+    local busy = (S.stage == 0 and "Un huevo no puede luchar.") or (S.rescue and "Está agonizando.") or (x and "Está de aventura.")
+      or (S.bossDay == today and "Ya ha luchado hoy. Mañana más.")
+    if busy then add(out, c("muted", busy)) end
+    local power = ns.Sim.PetPower(S)
+    for _, key in ipairs(ns.BOSS_ORDER) do
+      local def = ns.BOSSES[key]
+      local txt = c("white", def.name) .. c("muted", "   " .. def.diff .. " · +" .. def.xp .. " XP · +" .. def.chips .. " fichas a cada participante")
+      if (S.bossWins or {})[key] then txt = txt .. c("green", "  ·  ganado " .. S.bossWins[key] .. "x") end
+      if S.stage < def.minStage then
+        add(out, txt .. c("red", "  ·  necesita ser " .. string.lower(ns.STAGES[def.minStage])))
+      elseif busy then add(out, txt)
+      else
+        add(out, txt, "Retar", function() local ok, err = ns.ProposeBoss(key); if not ok then ns.Print(err) end end, def.lethal > 0 and "danger" or "primary")
+      end
+    end
+    if S.stage > 0 then add(out, c("muted", "Fuerza de " .. petName(S) .. ": " .. floor(power + 0.5) .. " (sube con la fase; baja con hambre o tristeza). Onyxia puede matarla si perdéis.")) end
+  end
+  if S.bossLog and #S.bossLog > 0 then
+    local parts = {}
+    for i = #S.bossLog, max(1, #S.bossLog - 3), -1 do
+      local l = S.bossLog[i]
+      parts[#parts + 1] = ns.BOSSES[l.key].name .. (l.won and c("green", " ganado") or c("red", " perdido"))
+    end
+    add(out, c("muted", "Últimos: ") .. table.concat(parts, c("muted", " · ")))
+  end
+  gap(out)
   header(out, "Aventura actual")
   if x and x.state == "away" then
     local tier = ns.ADVENTURES[x.tier]
@@ -1109,7 +1163,7 @@ local function tabAventuras(S, out, inp)
   end
 
   gap(out); header(out, "Mandarla de aventura")
-  local can = S.stage > 0 and not S.rescue and not x
+  local can = S.stage > 0 and not S.rescue and not x and not S.boss
   if S.stage == 0 then add(out, c("muted", "Un huevo no puede ir de aventura."))
   elseif S.rescue then add(out, c("red", "Está agonizando: primero hay que rescatarla."))
   elseif x then add(out, c("muted", "Espera a que termine la aventura actual.")) end
@@ -1166,6 +1220,89 @@ local function duelRows(S, out, me)
   if not any then add(out, c("muted", "Sin duelos ahora. Elige a alguien arriba y pulsa Retar.")) end
 end
 
+local DAYNAME = { [0] = "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" }
+local function tabTorneo(S, out)
+  local me, now = ns.MyKey(), GetServerTime()
+  local w = ns.Sim.WeekIndex(now)
+  local ws = ns.Sim.WeekStart(w)
+  local t = S.tour
+  if t and t.week ~= w then t = nil end
+  intro(out, "Inscripción de lunes a miércoles (" .. C.TOUR_FEE .. " fichas al bote). El jueves se sortea el cuadro. Una ronda al día y la final el domingo. Si un combate no se juega, se tira solo a medianoche.")
+  header(out, "Torneo de esta semana")
+  if not t or t.state == "signup" then
+    local n = t and #t.players or 0
+    local pot = t and t.pot or 0
+    add(out, "Inscritos: " .. c("white", n .. "/" .. C.TOUR_MAX) .. "   ·   bote: " .. c("accent", pot .. " fichas") ..
+      c("muted", "   ·   sorteo el jueves (" .. ns.FmtTime(max(0, ws + C.TOUR_DRAW - now)) .. ")"))
+    add(out, c("muted", "Premios: " .. "campeón 70% del bote, finalista 30%. Hacen falta " .. C.TOUR_MIN .. " jugadores."))
+    if now < ws + C.TOUR_DRAW then
+      if t and t.inscr[me] then add(out, c("green", "Estás apuntado. ¡Suerte!"))
+      else add(out, "¿Te apuntas?", "Apuntarme", function() local ok, err = ns.TourSignup(); if not ok then ns.Print(err) end end, "primary") end
+    end
+    if t and n > 0 then
+      local names = {}
+      for _, a in ipairs(t.players) do names[#names + 1] = ns.Short(a) end
+      add(out, c("muted", table.concat(names, ", ")))
+    end
+  elseif t.state == "cancel" then
+    add(out, c("muted", "Esta semana no hubo jugadores suficientes. Se devolvieron las entradas."))
+  else
+    add(out, c("white", #t.players .. " jugadores") .. "   ·   bote: " .. c("accent", t.pot .. " fichas"))
+    if t.state == "done" then
+      add(out, c("accent", "Campeón: " .. ns.Short(t.champ)) .. c("muted", " (+" .. (t.prize1 or 0) .. ")") ..
+        (t.second and c("muted", "   ·   finalista: " .. ns.Short(t.second) .. " (+" .. (t.prize2 or 0) .. ")") or ""))
+    end
+    local m = ns.MyTourMatch()
+    if m and t.state == "running" then
+      gap(out); header(out, "Tu combate de hoy")
+      local rival = (m.a == me) and m.b or m.a
+      local d = S.duels[m.id]
+      if m.w then
+        add(out, (m.w == me) and c("green", "Ganaste: pasas de ronda.") or c("red", "Te eliminaron. Para la semana que viene."))
+      elseif not rival then
+        add(out, c("green", "Pasas sin jugar (no tienes rival)."))
+      elseif d then
+        local last = d.rolls[#d.rolls]
+        local txt = "Contra " .. c("white", ns.Short(rival)) .. c("muted", "  ·  ") .. (last and (ns.Short(last.a) .. " sacó " .. c("accent", last.v) .. "  ·  ") or "") ..
+          "tira " .. c("accent", ns.Short(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
+        if d.turn == me then add(out, c("green", "¡TU TURNO!  ") .. txt, "¡TIRAR!", function() ns.RollDuel(m.id) end, "primary")
+        else add(out, txt) end
+      else
+        local on = false
+        for _, e in ipairs(ns.AddonPlayers(false)) do if e.a == rival and e.online then on = true end end
+        local txt = "Contra " .. c("white", ns.Short(rival)) .. (on and c("green", "  (conectado)") or c("muted", "  (desconectado)")) ..
+          c("muted", "  ·  se tira solo en " .. ns.FmtTime(ns.Sim.TourRoundEnd(t, t.open) - now))
+        if m.ready[me] then add(out, txt .. c("muted", "  ·  esperando a tu rival"))
+        else add(out, txt, "Estoy listo", function() local ok, err = ns.TourReady(); if not ok then ns.Print(err) end; UI.RefreshWindow() end, "success") end
+      end
+    end
+    for r = 1, t.R do
+      local label = (r == t.R) and "Final" or (r == t.R - 1) and "Semifinales" or ("Ronda " .. r)
+      gap(out); header(out, label .. " (" .. DAYNAME[ns.Sim.TourRoundDay(t, r)] .. ")")
+      local round = t.rounds[r]
+      if #round == 0 then add(out, c("muted", "Por decidir.")) end
+      for _, m2 in ipairs(round) do
+        local A = ns.Short(m2.a)
+        local B = m2.b and ns.Short(m2.b) or c("muted", "(libre)")
+        local res
+        if m2.w then res = c("green", ns.Short(m2.w)) .. (m2.auto and c("muted", " (automático)") or "") .. (m2.bye and c("muted", " (pasa sin jugar)") or "")
+        elseif S.duels[m2.id] then res = c("accent", "jugando...")
+        else res = c("muted", "pendiente") end
+        local mine = (m2.a == me or m2.b == me)
+        add(out, (mine and c("accent", "> ") or "") .. A .. c("muted", " vs ") .. B .. c("muted", "   ->   ") .. res)
+      end
+    end
+  end
+  if S.tourLog and #S.tourLog > 0 then
+    gap(out); header(out, "Campeones")
+    for i = #S.tourLog, max(1, #S.tourLog - 5), -1 do
+      local l = S.tourLog[i]
+      add(out, c("muted", date("%d/%m", ns.Sim.WeekStart(l.week) + 6 * C.DAY)) .. "   " .. c("accent", ns.Short(l.champ)) ..
+        c("muted", "   ganó " .. l.pot .. " fichas en juego con " .. l.n .. " jugadores"))
+    end
+  end
+end
+
 local function tabJugar(S, out, inp)
   local me = ns.MyKey()
   if (ns.db.ui.game or "slot") ~= "dr" then
@@ -1210,6 +1347,10 @@ local function tabFichas(S, out, inp)
   add(out, S.prize and c("accent", S.prize) or c("muted", "Aún sin premio" .. (officer and ": ponlo en el cuadro de arriba." or ".")))
   add(out, "Acaba el " .. c("white", date("%d/%m a las %H:%M", endT)) .. c("muted", "   (quedan " .. ns.FmtTime(endT - GetServerTime()) .. ")"))
   add(out, "Tienes " .. c("accent", ns.Chips() .. " fichas") .. " y vas " .. c("white", pos .. "º") .. c("muted", " de " .. n))
+  local lastT = S.tourLog and S.tourLog[#S.tourLog]
+  if lastT and lastT.week >= S.casinoWeek - 1 then
+    add(out, c("accent", "Campeón del deathroll: ") .. c("white", ns.Short(lastT.champ)) .. c("muted", lastT.week == S.casinoWeek and "  (esta semana)" or "  (la semana pasada)"))
+  end
   gap(out); header(out, "Cómo ganar fichas")
   add(out, c("white", "+" .. C.CHIPS_DAILY) .. "   cada día que juegas")
   add(out, c("white", "+1") .. "   por cada " .. C.CHIPS_PER_XP .. " XP que das a la mascota (misiones, niveles, pesca, jefes...)")
@@ -1286,20 +1427,25 @@ end
 local function tabAyuda(S, out)
   intro(out, "Resumen rápido de cada sección. Todo también se puede hacer con /mascota.")
   header(out, "Mascota")
-  add(out, c("white", "Inicio") .. "   cómo está, su capricho, rescates y modo valiente")
-  add(out, c("white", "Aventuras") .. "   mandarla de aventura (se vota) y apostar a cómo vuelve")
+  add(out, c("white", "Inicio") .. "   cómo está, su personalidad, su capricho, rescates y modo valiente")
+  add(out, c("white", "Aventuras") .. "   aventuras (se votan), apuestas y combates en vivo contra jefes")
   add(out, c("white", "Armario") .. "   votar qué lleva puesto")
+  add(out, c("white", "Diario") .. "   lo que escribe cada noche (sin filtro)")
   header(out, "Guild")
   add(out, c("white", "Votaciones") .. "   nombre de la mascota (10 min) y epitafios")
   add(out, c("white", "Ranking") .. "   quién la cuida más")
   add(out, c("white", "Historia") .. "   cementerio y álbum de recuerdos")
   header(out, "Casino")
-  add(out, c("white", "Jugar") .. "   tragaperras, dados y deathroll")
+  add(out, c("white", "Jugar") .. "   tragaperras, dados, crash y deathroll")
+  add(out, c("white", "Wowdle") .. "   la palabra de WoW del día")
+  add(out, c("white", "Torneo") .. "   torneo semanal de deathroll (inscripción de lunes a miércoles)")
   add(out, c("white", "Fichas y premio") .. "   premio semanal, ranking y cómo ganar fichas")
   header(out, "Comandos")
   add(out, "/mascota  ·  /mascota estado  ·  /mascota fichas  ·  /mascota acariciar")
   add(out, "/mascota apodo Nombre  ·  /mascota reto Nombre Apellido 50  ·  /mascota aceptar  ·  /mascota tirar")
   add(out, "/mascota aventura facil|media|peligrosa  ·  /mascota si  ·  /mascota no")
+  add(out, "/mascota jefe hogger  ·  /mascota jefe si  ·  /mascota luchar atacar|curar|defender|animar")
+  add(out, "/mascota torneo  ·  /mascota torneo listo")
   add(out, "/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar")
 end
 
@@ -1857,6 +2003,7 @@ local function tombRows(out, tb, pending)
   add(out, c("muted", date("%d/%m/%Y", tb.born) .. " - " .. date("%d/%m/%Y", tb.died) ..
     (tb.caretaker and (" · cuidador: " .. ns.Short(tb.caretaker)) or "") ..
     (tb.scars and tb.scars > 0 and (" · " .. tb.scars .. " cicatrices") or "")))
+  if tb.persona and ns.PERSONAS[tb.persona] then add(out, c("muted", "Fue " .. ns.PERSONAS[tb.persona].name .. " hasta el final.")) end
   if pending then add(out, c("purple", "Epitafio en votación..."))
   else add(out, c("purple", "\"" .. (tb.epitaph or "") .. "\"")) end
   gap(out)
@@ -1982,6 +2129,133 @@ local function createWordle()
   end
 end
 
+---------------------------------------------------------------------------
+-- Combate contra un jefe: escenario con barras y botones de accion
+---------------------------------------------------------------------------
+UI.BOSS_H = 196
+local bpanel
+
+local function setIcon(tex, path)
+  local ok = pcall(tex.SetTexture, tex, path)
+  if not ok or (tex.GetTexture and not tex:GetTexture()) then tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
+end
+
+local function paintBoss()
+  if not bpanel then return end
+  local S = ns.S
+  local b = S and S.boss
+  if not b or b.state == "vote" then return end
+  local def = ns.BOSSES[b.key]
+  local turn, left = ns.BossTurnNow()
+  bpanel.petName:SetText(petName(S))
+  bpanel.bossName:SetText(def.name)
+  pcall(bpanel.petIcon.SetTexture, bpanel.petIcon, ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+  setIcon(bpanel.bossIcon, def.icon)
+  local php = (b.state == "fight") and b.php or 100
+  local bhp = (b.state == "fight") and b.bhp or 100
+  bpanel.petBar:SetValue(php); bpanel.petHp:SetText(floor(php + 0.5) .. "%")
+  bpanel.bossBar:SetValue(bhp); bpanel.bossHp:SetText(floor(bhp + 0.5) .. "%")
+  if b.state == "prep" then
+    bpanel.turn:SetText("Empieza en " .. ns.FmtTime(max(0, b.start - GetServerTime())))
+    bpanel.warn:SetText(c("muted", "Avisad a la guild: cuantos más, más fácil."))
+  else
+    local tshow = min(C.BOSS_TURNS, turn or 1)
+    bpanel.turn:SetText("Turno " .. tshow .. "/" .. C.BOSS_TURNS .. "   ·   " .. max(0, floor(left or 0)) .. " s")
+    if b.heavy then bpanel.warn:SetText(c("red", def.name .. " prepara " .. def.big .. " ¡Defended!"))
+    else bpanel.warn:SetText(c("muted", def.name .. " prepara " .. def.hit .. ".")) end
+  end
+  local mine = ns.MyBossAct()
+  for _, key in ipairs(ns.BOSS_ACTION_ORDER) do
+    local btn = bpanel.btns[key]
+    btn:SetKind(mine == key and "primary" or (key == "def" and b.heavy) and "danger" or "ghost")
+  end
+  local l = b.log and b.log[#b.log]
+  if l then
+    bpanel.last:SetText(c("muted", "Turno " .. l.turn .. ": ") .. l.n .. (l.n == 1 and " persona" or " personas") ..
+      c("muted", " (" .. l.atk .. " atacan, " .. l.cur .. " curan, " .. l.def .. " defienden, " .. l.ani .. " animan)") ..
+      "  ·  " .. c("green", "-" .. floor(l.dmg + 0.5) .. "% al jefe") .. "  ·  " .. c("red", "-" .. floor(l.hit + 0.5) .. " a " .. petName(S)) ..
+      (l.heal > 0 and ("  ·  " .. c("green", "+" .. floor(l.heal + 0.5) .. " curación")) or ""))
+  else
+    bpanel.last:SetText(c("muted", "Elige una acción por turno. Si nadie hace nada, ella pega sola (y flojito)."))
+  end
+  bpanel.paintedTurn = turn
+end
+UI.PaintBoss = paintBoss
+
+local function createBoss()
+  bpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  bpanel:SetHeight(UI.BOSS_H)
+  flat(bpanel, T.panel2, T.border)
+  local function side(isBoss)
+    local icon = roundIcon(bpanel, 56)
+    if isBoss then icon:SetPoint("TOPRIGHT", bpanel, "TOPRIGHT", -16, -14) else icon:SetPoint("TOPLEFT", bpanel, "TOPLEFT", 16, -14) end
+    local name = font(bpanel, "GameFontNormal", isBoss and T.red or T.green)
+    local barW = 170
+    local sb = bar(bpanel, barW, 12, isBoss and T.red or T.green)
+    local hp = font(bpanel, "GameFontHighlightSmall", T.text)
+    if isBoss then
+      name:SetPoint("TOPRIGHT", icon, "TOPLEFT", -10, -6); name:SetJustifyH("RIGHT")
+      sb:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -8)
+      hp:SetPoint("RIGHT", sb, "LEFT", -6, 0)
+    else
+      name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -6)
+      sb:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -8)
+      hp:SetPoint("LEFT", sb, "RIGHT", 6, 0)
+    end
+    return icon, name, sb, hp
+  end
+  bpanel.petIcon, bpanel.petName, bpanel.petBar, bpanel.petHp = side(false)
+  bpanel.bossIcon, bpanel.bossName, bpanel.bossBar, bpanel.bossHp = side(true)
+  bpanel.vs = font(bpanel, "GameFontNormalLarge", T.accent)
+  bpanel.vs:SetPoint("TOP", bpanel, "TOP", 0, -18); bpanel.vs:SetText("VS"); bpanel.vs:SetJustifyH("CENTER")
+  bpanel.turn = font(bpanel, "GameFontHighlight", T.text)
+  bpanel.turn:SetPoint("TOP", bpanel.vs, "BOTTOM", 0, -6); bpanel.turn:SetJustifyH("CENTER")
+  bpanel.warn = font(bpanel, "GameFontHighlight", T.text)
+  bpanel.warn:SetPoint("TOP", bpanel, "TOP", 0, -88); bpanel.warn:SetJustifyH("CENTER")
+  bpanel.btns = {}
+  local bw, gapx = 104, 8
+  local x0 = -((4 * bw + 3 * gapx) / 2)
+  for i, key in ipairs(ns.BOSS_ACTION_ORDER) do
+    local a = ns.BOSS_ACTIONS[key]
+    local btn = button(bpanel, bw, 30, a.name, "ghost", function()
+      local ok, err = ns.BossAction(key)
+      if not ok then ns.Print(err) end
+      paintBoss()
+    end)
+    btn:SetPoint("TOPLEFT", bpanel, "TOP", x0 + (i - 1) * (bw + gapx), -112)
+    btn:SetScript("OnEnter", function(self)
+      local k = self.kind; self:SetBackdropColor(k.hover[1], k.hover[2], k.hover[3], 1)
+      if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(a.name); GameTooltip:AddLine(a.desc, 1, 1, 1); GameTooltip:Show() end
+    end)
+    btn:SetScript("OnLeave", function(self) local k = self.kind; self:SetBackdropColor(k.bg[1], k.bg[2], k.bg[3], 1); if GameTooltip then GameTooltip:Hide() end end)
+    bpanel.btns[key] = btn
+  end
+  bpanel.last = font(bpanel, "GameFontHighlightSmall", T.text)
+  bpanel.last:SetPoint("BOTTOMLEFT", bpanel, "BOTTOMLEFT", 14, 14)
+  bpanel.last:SetPoint("BOTTOMRIGHT", bpanel, "BOTTOMRIGHT", -14, 14)
+  bpanel.last:SetWordWrap(true)
+  local acc = 0
+  bpanel:SetScript("OnUpdate", function(_, dt)
+    acc = acc + (dt or 0)
+    if acc < 0.25 then return end
+    acc = 0
+    paintBoss()
+  end)
+end
+
+function UI.ShowBoss(top)
+  if not bpanel then createBoss() end
+  bpanel:ClearAllPoints()
+  bpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  bpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  paintBoss()
+  bpanel:Show()
+end
+
+function UI.HideBoss()
+  if bpanel then bpanel:Hide() end
+end
+
 function UI.ShowWordle(top)
   if not wpanel then createWordle() end
   wpanel:ClearAllPoints()
@@ -2086,6 +2360,9 @@ function UI.RefreshWindow()
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
     -- puntos rojos: cosas que requieren tu atencion
     if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then win.tabs.aventuras.dot:Show() end
+    if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then win.tabs.aventuras.dot:Show() end
+    local tm = ns.MyTourMatch()
+    if tm and not tm.w and tm.b and (not tm.ready[me] or (S.duels[tm.id] and S.duels[tm.id].turn == me)) then win.tabs.torneo.dot:Show() end
     if (S.elec and not S.elec.done and S.elec.first) or (S.epi and not S.epi.voted[me]) then win.tabs.votos.dot:Show() end
     if ns.IsOfficer(me) then
       for _, se in ipairs(S.seasons) do if se.prize and not se.delivered then win.tabs.fichas.dot:Show() end end
@@ -2103,6 +2380,7 @@ function UI.RefreshWindow()
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
+    elseif currentTab == "torneo" then tabTorneo(S, out)
     elseif currentTab == "fichas" then tabFichas(S, out, inp)
     elseif currentTab == "perfil" then tabPerfil(S, out, inp)
     elseif currentTab == "ayuda" then tabAyuda(S, out) end
@@ -2134,6 +2412,12 @@ function UI.RefreshWindow()
     top = top - UI.STAGE_H - 10
   else
     UI.HideStage()
+  end
+  if currentTab == "aventuras" and S and S.boss and S.boss.state ~= "vote" then
+    UI.ShowBoss(top)
+    top = top - UI.BOSS_H - 10
+  else
+    UI.HideBoss()
   end
   if currentTab == "wowdle" and S then
     UI.ShowWordle(top)
@@ -2263,9 +2547,12 @@ function UI.Alert(e)
   if e.k == "hatch" or e.k == "stage" or e.k == "branch" or e.k == "legend" or e.k == "rescued" or e.k == "exp_back" then
     pcall(PlaySound, 888)
     UI.Bounce()
-  elseif e.k == "sick" or e.k == "rescue_start" or e.k == "exp_vote" then
+  elseif e.k == "sick" or e.k == "rescue_start" or e.k == "exp_vote" or e.k == "boss_vote" or e.k == "boss_fight" or e.k == "tour_draw" then
     pcall(PlaySound, 8959)
   end
+  if e.k == "boss_win" or e.k == "tour_win" or e.k == "persona" then pcall(PlaySound, 888); UI.Bounce() end
+  if e.k == "boss_vote" then UI.Say("¿Peleamos? ¡Votad en la pestaña Aventuras!") end
+  if e.k == "boss_fight" then UI.Say("¡A por él! Elegid qué hago en cada turno.") end
   if e.k == "exp_vote" then UI.Say("¿Me mandáis de aventura? ¡Votad en la pestaña Aventuras!") end
   if e.k == "ach" then pcall(PlaySound, 888); UI.Bounce() end
 end

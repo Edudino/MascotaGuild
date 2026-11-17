@@ -1,8 +1,8 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.10.1"
-ns.PROTO = 14
+ns.VERSION = "1.11.0"
+ns.PROTO = 15
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -62,6 +62,14 @@ ns.C = {
   CRASH_EDGE = 96,                -- la banca se queda de media un 4%                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
   DR_IDLE = 600,                  -- 10 min sin tirar = se anula y se devuelven las fichas
+  -- jefes
+  BOSS_VOTE = 120,                -- 2 min de votacion
+  BOSS_PREP = 120,                -- y 2 min para reunirse antes del combate
+  BOSS_TURN = 30,                 -- cada turno dura 30 s
+  BOSS_TURNS = 10,
+  -- torneo semanal de deathroll
+  TOUR_FEE = 20, TOUR_MAX = 16, TOUR_MIN = 4,
+  TOUR_DRAW = 3 * DAY,            -- el cuadro se sortea el jueves a las 00:00 (inscripcion lunes a miercoles)
 
   FLUSH_EVERY = 300,              -- envia tus aportaciones cada 5 min
   SUMMARY_EVERY = 600,
@@ -100,7 +108,52 @@ ns.CAUSES = {
   aventura = "no volvió de una aventura",
   valiente = "cayó en combate",
   vejez = "murió de vieja, rodeada de su guild",
+  jefe = "cayó luchando contra un jefe",
 }
+
+-- Personalidad: se decide al pasar a joven segun lo que mas haya hecho la guild con ella
+ns.PERSONA_ORDER = { "glotona", "pescadora", "aventurera", "ludopata", "dramatica", "mimosa" }
+ns.PERSONAS = {
+  glotona = { up = "GLOTONA", name = "glotona", why = "la guild no para de hacer misiones", effect = "+10% XP de misiones, pero pasa hambre antes",
+    lines = { "¿Eso que llevas es comida?", "Tengo hambre. Bueno, siempre tengo hambre.", "Una misión más y me como un jabalí entero.", "*mira tu mochila fijamente*" },
+    diary = { "Hoy he pensado en comida unas 400 veces. Récord.", "He soñado con un pastel de carne de jabalí. Despertar ha sido durísimo.", "Si me queréis, traedme queso. Mucho queso." } },
+  pescadora = { up = "PESCADORA", name = "pescadora", why = "la guild vive con la caña en la mano", effect = "+25% XP de pesca",
+    lines = { "Huele a lonja. Me encanta.", "¿Vamos a pescar? ¿Sí? ¿SÍ?", "*se relame pensando en un pez*", "Ese charco tiene peces, lo sé." },
+    diary = { "Hoy olía todo a pescado. Día perfecto.", "He decidido que mi color favorito es el de las escamas.", "Me he hecho amiga de una trucha. Luego me la he comido. Así es la vida." } },
+  aventurera = { up = "AVENTURERA", name = "aventurera", why = "la guild mata jefes y explora sin parar", effect = "Un poco menos de riesgo en aventuras y +10% de fuerza contra jefes",
+    lines = { "¿A quién vamos a pegar hoy?", "¡Mandadme de aventura, cobardes!", "Yo sola me cargo a Onyxia. Bueno, casi.", "*hace como que da puñetazos*" },
+    diary = { "Hoy he ganado una pelea imaginaria contra un dragón. Dos, en realidad.", "Me aburro si no rompo algo. Mañana, aventura.", "He practicado mi cara de miedo. Da miedo." } },
+  ludopata = { up = "LUDÓPATA", name = "ludópata", why = "la guild se pasa el día en el casino", effect = "+3% en los premios del casino; se pone triste si nadie juega en todo el día",
+    lines = { "La próxima es la buena, lo noto.", "¿Una tiradita? Solo una.", "Tres oros. Lo he visto en un sueño.", "*hace ruido de tragaperras*" },
+    diary = { "Hoy he calculado que si apostáis todo al siete, ganamos. Hacedme caso.", "He contado las fichas de todos. Alguien hace trampa. Yo no digo quién.", "La banca siempre gana. Por eso quiero ser la banca." } },
+  dramatica = { up = "DRAMÁTICA", name = "dramática", why = "la guild muere... muchísimo", effect = "Aguanta 6 h más antes de agonizar (vive del drama)",
+    lines = { "¡Nadie me quiere! (bueno, un poco sí)", "*se desmaya teatralmente*", "¿Otra muerte? Lo apunto en mi lista.", "Esto es una tragedia. Una TRAGEDIA." },
+    diary = { "Hoy ha sido el peor día de mi vida. Como ayer. Y anteayer.", "Llevo la cuenta de vuestras muertes en un cuaderno. Está casi lleno.", "Si muero, que sea con música triste de fondo." } },
+  mimosa = { up = "MIMOSA", name = "mimosa", why = "la guild la acaricia y la lleva a todas partes", effect = "Las caricias dan el doble de felicidad",
+    lines = { "¿Me acaricias? ¿Y ahora? ¿Y ahora?", "*se frota contra tu pierna*", "Hoy no me has hecho ni caso. Lo he notado.", "Abrazo. Ya. Venga." },
+    diary = { "Hoy me han acariciado poco. Lo tengo apuntado (con nombres).", "He decidido que mi persona favorita es quien me acaricie mañana.", "Necesito mimos como un múrloc necesita agua." } },
+}
+
+-- Jefes: combate en vivo de 10 turnos de 30 s. hp = vida, atk = golpe normal (el fuerte hace x2,5),
+-- heavy = % de turnos con golpe fuerte (se avisa un turno antes), lethal = % de morir si se pierde.
+ns.BOSS_ORDER = { "hogger", "vancleef", "lich", "onyxia" }
+ns.BOSSES = {
+  hogger   = { name = "Hogger", diff = "fácil", hp = 90, atk = 8, heavy = 25, lethal = 0, xp = 80, chips = 10, minStage = 1,
+    icon = "Interface\\Icons\\Ability_Hunter_Pet_Hyena", hit = "un mordisco", big = "¡UN ZARPAZO DE GNOLL!" },
+  vancleef = { name = "VanCleef", diff = "normal", hp = 120, atk = 10, heavy = 30, lethal = 0, xp = 150, chips = 20, minStage = 1,
+    icon = "Interface\\Icons\\INV_Misc_Bandana_03", hit = "una puñalada", big = "¡LA BOMBA DE LAS MINAS!" },
+  lich     = { name = "el Rey Lich de saldo", diff = "difícil", hp = 150, atk = 12, heavy = 30, lethal = 0, xp = 250, chips = 30, minStage = 2,
+    icon = "Interface\\Icons\\Spell_Frost_FrostArmor02", hit = "un toque de escarcha", big = "¡AGONÍA DE ESCARCHA (de imitación)!" },
+  onyxia   = { name = "Onyxia", diff = "heroica (puede morir)", hp = 170, atk = 12, heavy = 35, lethal = 35, xp = 400, chips = 50, minStage = 3,
+    icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", hit = "un coletazo", big = "¡ALIENTO PROFUNDO!" },
+}
+ns.BOSS_ACTIONS = {
+  atk = { name = "Atacar", desc = "quita vida al jefe" },
+  cur = { name = "Curar", desc = "cura a la mascota" },
+  def = { name = "Defender", desc = "reduce el próximo golpe" },
+  ani = { name = "Animar", desc = "la mascota pega críticos" },
+}
+ns.BOSS_ACTION_ORDER = { "atk", "cur", "def", "ani" }
 
 -- caprichos: dos al dia (uno cada 12 h)
 ns.CAPRICHOS = {
@@ -123,7 +176,8 @@ ns.RESCUES = {
   { goal = { l = 2, q = 5 },   txt = "subid 2 niveles y entregad 5 misiones" },
 }
 
-ns.COSMETIC_ORDER = { "fiesta", "bufanda", "gafas", "alas", "parche", "sabana", "mochila", "casco", "corona" }
+ns.COSMETIC_ORDER = { "fiesta", "bufanda", "gafas", "alas", "parche", "sabana", "mochila", "casco", "corona",
+  "oreja", "panuelo", "hielo", "escama" }
 ns.COSMETICS = {
   fiesta  = { name = "Sombrero de fiesta",   how = "Cumplir el primer mes",        test = function(S) return S.bdays >= 1 end },
   bufanda = { name = "Bufanda de lana",      how = "500 misiones entregadas",      test = function(S) return S.cnt.q >= 500 end },
@@ -134,6 +188,10 @@ ns.COSMETICS = {
   mochila = { name = "Mochila de explorador", how = "60 lugares descubiertos",     test = function(S) return S.cnt.z >= 60 end },
   casco   = { name = "Casco abollado",       how = "Volver viva de una aventura peligrosa", test = function(S) return (S.cnt.exph or 0) >= 1 end },
   corona  = { name = "Corona",               how = "Llegar a legendaria",          test = function(S) return S.stage >= 4 end },
+  oreja   = { name = "Oreja de Hogger",      how = "Derrotar a Hogger",            test = function(S) return ((S.bossWins or {}).hogger or 0) >= 1 end },
+  panuelo = { name = "Pañuelo de VanCleef",  how = "Derrotar a VanCleef",          test = function(S) return ((S.bossWins or {}).vancleef or 0) >= 1 end },
+  hielo   = { name = "Corona de hielo de saldo", how = "Derrotar al Rey Lich de saldo", test = function(S) return ((S.bossWins or {}).lich or 0) >= 1 end },
+  escama  = { name = "Escama de Onyxia",     how = "Derrotar a Onyxia",            test = function(S) return ((S.bossWins or {}).onyxia or 0) >= 1 end },
 }
 
 ns.DEFAULT_NAMES = { "Murlocín", "Pelusa", "Grrgl", "Bigotes", "Chispa", "Garbanzo", "Pancho", "Mordisquitos", "Trufa", "Fideo" }
@@ -150,6 +208,7 @@ ns.PHRASES = {
   agonizando = { "...ayuda...", "*respira muy débil*", "¡Completad el rescate, por favor!" },
   dormida    = { "Zzz...", "*ronca*", "Zzz... pescado... Zzz..." },
   aventura   = { "*la mascota está de aventura*", "*se oye a lo lejos un rugido... ¿será ella?*" },
+  luchando   = { "¡Toma! ¡Y toma!", "¡Ayudadme, que este pega fuerte!", "*esquiva con estilo*", "¡Curadme, curadme!" },
 }
 
 ns.DEATH_COMMENTS = {
@@ -217,6 +276,7 @@ ns.ACH_CATS = {
   { key = "aventura", name = "Aventuras y heroicidades" },
   { key = "casino", name = "Casino" },
   { key = "wowdle", name = "Wowdle" },
+  { key = "jefes", name = "Jefes" },
   { key = "guild", name = "Guild y de broma" },
 }
 ns.ACHIEVEMENTS = {
@@ -256,6 +316,14 @@ ns.ACHIEVEMENTS = {
   { key = "iman",       cat = "guild",  name = "Imán de suelo",      desc = "Morir 10 veces",                           xp = 25,  stat = "d",    goal = 10 },
   { key = "inmortalno", cat = "guild",  name = "Inmortal no soy",    desc = "Morir 100 veces",                          xp = 50,  stat = "d",    goal = 100 },
   { key = "leyendaviva", cat = "guild", name = "Leyenda viva",       desc = "Haber ayudado cuando la mascota llega a legendaria", xp = 500 },
+  { key = "psicologo",  cat = "guild",  name = "Psicólogo de mascotas", desc = "Criar mascotas de 3 personalidades distintas", xp = 75, stat = "pers", goal = 3 },
+  { key = "lohevisto",  cat = "guild",  name = "Lo he visto todo",   desc = "Criar mascotas de las 6 personalidades",   xp = 300, stat = "pers", goal = 6 },
+  { key = "jhogger",    cat = "jefes",  name = "¡Hogger al suelo!",  desc = "Ganar a Hogger",                           xp = 50 },
+  { key = "jvancleef",  cat = "jefes",  name = "Justicia minera",    desc = "Ganar a VanCleef",                         xp = 100 },
+  { key = "jlich",      cat = "jefes",  name = "Frío, frío",         desc = "Ganar al Rey Lich de saldo",               xp = 150 },
+  { key = "jonyxia",    cat = "jefes",  name = "Más escupitajos",    desc = "Ganar a Onyxia",                           xp = 250 },
+  { key = "jefes10",    cat = "jefes",  name = "Rompejefes",         desc = "Ganar 10 combates contra jefes",           xp = 150, stat = "boss", goal = 10 },
+  { key = "campeon",    cat = "casino", name = "Campeón",            desc = "Ganar el torneo semanal de deathroll",     xp = 200 },
 }
 ns.ACH = {}
 for _, a in ipairs(ns.ACHIEVEMENTS) do ns.ACH[a.key] = a end
@@ -267,6 +335,8 @@ ns.ALERT_TYPES = {
   capricho = true, bday = true, cosmetic = true,
   exp_vote = true, exp_start = true, exp_back = true, exp_reject = true,
   season = true, season_last = true, prize = true, ach = true, diary = true,
+  persona = true, boss_vote = true, boss_start = true, boss_fight = true, boss_win = true, boss_lose = true, boss_reject = true,
+  tour_open = true, tour_draw = true, tour_win = true, tour_cancel = true,
 }
 
 -- Wowdle: una palabra de WoW al dia, la misma para toda la guild.

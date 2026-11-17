@@ -117,3 +117,15 @@ NOTAS TÉCNICAS
   partir de cada jugada, así que nadie puede "tirar otra vez" sin que se vea.
   Es para divertirse: alguien que modifique el addon podría hacer trampas.
 - Los datos de hace más de 2 días se compactan para que no crezcan sin fin.
+
+Novedades 1.11
+- Personalidad: al hacerse joven, la mascota se vuelve glotona, pescadora, aventurera, ludópata,
+  dramática o mimosa según lo que más haya hecho la guild con ella. Cambia sus frases, su diario y
+  tiene un pequeño efecto.
+- Jefes (pestaña Aventuras): se propone un jefe y se vota 2 minutos. 2 minutos después empieza un
+  combate de 10 turnos de 30 s. Cada jugador elige en cada turno: atacar, curar, defender o animar.
+  El jefe avisa un turno antes de su golpe fuerte. Hogger, VanCleef, el Rey Lich de saldo y Onyxia
+  (si se pierde contra Onyxia, puede morir). Un combate al día.
+- Torneo de deathroll (Casino > Torneo): inscripción de lunes a miércoles (20 fichas al bote), cuadro
+  el jueves, una ronda al día y la final el domingo. Si un combate no se juega, se tira solo.
+  El campeón se lleva el 70% del bote y el finalista el 30%.

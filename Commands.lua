@@ -12,6 +12,9 @@ local HELP = {
   "|cffffcc00/mascota si|r / |cffffcc00no|r - vota la aventura propuesta",
   "|cffffcc00/mascota dados <apuesta> alto|bajo|siete|r · |cffffcc00/mascota tragaperras <apuesta>|r",
   "|cffffcc00/mascota reto <Nombre Apellido> <apuesta>|r · |cffffcc00aceptar|r · |cffffcc00tirar|r - deathroll",
+  "|cffffcc00/mascota jefe hogger|vancleef|lich|onyxia|r - propone un combate · |cffffcc00/mascota jefe si|no|r - vota",
+  "|cffffcc00/mascota luchar atacar|curar|defender|animar|r - tu acción en el turno",
+  "|cffffcc00/mascota torneo|r - te apunta al torneo semanal de deathroll · |cffffcc00/mascota torneo listo|r - tu combate de hoy",
   "|cffffcc00/mascota wowdle <palabra>|r - juega al Wowdle del día (o ábrelo sin palabra)",
   "|cffffcc00/mascota fichas|r - tus fichas",
   "|cffffcc00/mascota apodo <nombre>|r - tu nombre visible (una vez al día)",
@@ -78,6 +81,27 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if ok then ns.Print("Has propuesto la aventura. Los demás tienen 3 minutos para votar.") else ns.Print(err) end
   elseif cmd == "si" or cmd == "sí" or cmd == "no" then
     if ns.VoteAdventure(cmd ~= "no") then ns.Print("Voto registrado.") else ns.Print("No hay ninguna aventura en votación.") end
+  elseif cmd == "jefe" then
+    local arg = string.lower(rest or "")
+    if arg == "si" or arg == "sí" or arg == "no" then
+      local ok, err = ns.VoteBoss(arg ~= "no")
+      ns.Print(ok and "Voto registrado." or err)
+    elseif arg == "" then
+      ns.UI.OpenTab("aventuras")
+    else
+      local ok, err = ns.ProposeBoss(arg)
+      ns.Print(ok and "Has propuesto el combate. Los demás tienen 2 minutos para votar." or err)
+    end
+  elseif cmd == "luchar" then
+    local map = { atacar = "atk", curar = "cur", defender = "def", animar = "ani" }
+    local ok, err = ns.BossAction(map[string.lower(rest or "")] or string.lower(rest or ""))
+    if not ok then ns.Print(err) end
+  elseif cmd == "torneo" then
+    local arg = string.lower(rest or "")
+    local ok, err
+    if arg == "listo" or arg == "jugar" then ok, err = ns.TourReady() else ok, err = ns.TourSignup() end
+    if ok then ns.Print(arg == "" and ("Te has apuntado al torneo (" .. ns.C.TOUR_FEE .. " fichas).") or "Listo. En cuanto tu rival también lo esté, empieza el deathroll.")
+    else ns.Print(err) end
   elseif cmd == "dados" then
     local bet, choice = string.match(rest or "", "^(%d+)%s+(%S+)")
     local ok, err = ns.PlayDice(bet, choice and string.lower(choice))

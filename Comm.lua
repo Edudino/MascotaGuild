@@ -223,6 +223,7 @@ local function onSummary(sender, f)
   end
   local g = ns.G()
   if not g then return end
+  Comm.gotSummary = true
   local day, count, hash = tonumber(f[4]) or 0, tonumber(f[5]) or 0, tonumber(f[6]) or 0
   local lo, hi, list = f[9] or "", f[10] or "", f[11] or ""
 
@@ -315,9 +316,19 @@ function Comm.SyncMissing()
   return miss, total
 end
 
+-- sincronizando = todavia no se sabe que tienen los demas (primer minuto) o falta algo de verdad
 function Comm.Syncing()
-  local miss = Comm.SyncMissing()
-  return miss >= C.CATCHUP_MIN, miss
+  local miss, total = Comm.SyncMissing()
+  if not Comm.gotSummary and now() - (Comm.startT or 0) < 60 then return true, miss, total, true end
+  return miss >= C.SYNC_SHOW, miss, total
+end
+
+-- porcentaje recibido (nil si aun no se sabe)
+function Comm.SyncPct()
+  local syncing, miss, total, unknown = Comm.Syncing()
+  if not syncing then return 100 end
+  if unknown or total == 0 then return nil end
+  return floor((total - miss) / total * 100)
 end
 
 local helpers = {}   -- guid -> nombre para susurrar (quien me ha mandado resumenes)
@@ -532,6 +543,7 @@ function Comm.OnMessage(text, channel, sender)
 end
 
 function Comm.Init()
+  Comm.startT = now()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
     C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX)
   end

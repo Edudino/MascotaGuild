@@ -480,19 +480,19 @@ local function refreshPet()
   if not pet then return end
   local S = ns.S
   refreshMini(S)
-  local syncing, miss = ns.Comm.Syncing()
+  local syncing = ns.Comm.Syncing()
   if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     pet.name:SetText("Mascota de Guild")
     if syncing then
-      local _, total = ns.Comm.SyncMissing()
-      local pc = (total > 0) and floor((total - miss) / total * 100) or 0
-      pet.sub:SetText("Recibiendo los datos de la guild... " .. pc .. "%")
+      local pc = ns.Comm.SyncPct()
+      pet.sub:SetText("Sincronizando con la guild..." .. (pc and (" " .. pc .. "%") or ""))
+      pet.pillText:SetText(pc and (pc .. "%") or "...")
     else
       pet.sub:SetText(IsInGuild() and "Esperando a la guild..." or "No estás en una guild")
     end
-    pet.pillText:SetText("-")
+    if not syncing then pet.pillText:SetText("-") end
     for _, b in ipairs({ pet.barH, pet.barF, pet.barA }) do b:SetValue(0); b.val:SetText("") end
     pet.xpbar:SetValue(0); pet.xptext:SetText("")
     pet.badge:Hide(); pet.crown:Hide()
@@ -1085,14 +1085,6 @@ local function eventSection(S, out, inp)
 end
 
 local function tabEstado(S, out, inp)
-  local syncing, miss = ns.Comm.Syncing()
-  if syncing then
-    local _, total = ns.Comm.SyncMissing()
-    header(out, "Recibiendo los datos de la guild")
-    add(out, "Te faltan " .. c("accent", miss) .. " de " .. total .. " registros. Mientras tanto, lo que ves de la mascota puede no estar al día.")
-    add(out, c("muted", "Suele tardar unos minutos. No hace falta hacer nada."))
-    gap(out)
-  end
   local st = displayStatus(S)
   intro(out, "Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla.")
   header(out, "Resumen")
@@ -2470,6 +2462,13 @@ function UI.RefreshWindow()
     b.dot:Hide()
   end
   local out, inp = {}, {}
+  local syncing = ns.Comm.Syncing()
+  if syncing and S then
+    local pc = ns.Comm.SyncPct()
+    header(out, "Sincronizando con la guild" .. (pc and (": " .. pc .. "%") or "..."))
+    add(out, c("muted", "Hasta que termine, lo que ves aquí puede no estar al día (nombre, fase, fichas...). Suele tardar uno o dos minutos."))
+    gap(out)
+  end
   if not S then
     win.title:SetText("Mascota de Guild")
     win.subtitle:SetText(IsInGuild() and "Esperando datos de la guild..." or "Tienes que estar en una guild")
@@ -2477,8 +2476,8 @@ function UI.RefreshWindow()
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     add(out, c("muted", "Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo."))
   else
-    win.title:SetText(petName(S))
-    win.subtitle:SetText(stageText(S) .. "  ·  generación " .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or ""))
+    win.title:SetText(syncing and "Mascota de Guild" or petName(S))
+    win.subtitle:SetText(syncing and "Sincronizando con la guild..." or (stageText(S) .. "  ·  generación " .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. " fichas")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
     -- puntos rojos: cosas que requieren tu atencion

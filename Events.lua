@@ -252,6 +252,8 @@ local LOW_ALERT = { ach = true, cosmetic = true, diary = true, event = true }
 function ns.CheckAlerts()
   local S, g = ns.S, ns.G()
   if not S or not g then return end
+  -- a medio sincronizar no se avisa de nada: serian cosas viejas o a medias
+  if ns.Comm.Syncing() then return end
   local latest = g.lastSeen or 0
   local first = (latest == 0)
   -- si llegan muchos avisos a la vez, los importantes salen en grande y el resto solo en el chat

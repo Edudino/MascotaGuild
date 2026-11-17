@@ -1,5 +1,9 @@
 # Mascota de Guild
 
+## 1.13.2
+- While data is still arriving from the guild (and during the first minute after login, until it's known), the pet frame and every tab show "Sincronizando con la guild" with the percentage instead of a half-built pet (which could show a wrong name or stage). No alerts are shown until sync finishes.
+- Mientras faltan datos, sale «Sincronizando con la guild» y el porcentaje en vez de una mascota a medias.
+
 ## 1.13.1
 - Fix: a new guild member (or someone back after days away) saw an egg instead of the guild's pet for a long time while records trickled in through the guild channel. Now they ask one member for a catch-up by whisper (about a minute and a half instead of half an hour), see "Recibiendo los datos de la guild" meanwhile, and the guild channel is no longer flooded. If whispers don't arrive, it falls back to the guild channel.
 - The compacted snapshot is now requested from a single member instead of everyone at once.

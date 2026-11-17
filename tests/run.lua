@@ -1467,14 +1467,14 @@ do
       sawSync = true
       local okS = pcall(function() nuevo.ns.UI.OpenTab("inicio"); nuevo.ns.UI.Refresh() end)
       local shows = false
-      for _, r in ipairs(nuevo.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "RECIBIENDO", 1, true) then shows = true end end
+      for _, r in ipairs(nuevo.ns.UI._rows) do if r:IsShown() and string.find(r.text:GetText() or "", "SINCRONIZANDO", 1, true) then shows = true end end
       if not (okS and shows) then sawSync = "sin aviso" end
     end
     if allEqual(H.Hashes({ eva, nuevo })) then break end
   end
   check(allEqual(H.Hashes({ eva, nuevo })), "la persona nueva ve la misma mascota que la guild (en " .. t .. " s)")
   check(t <= 240, "y tarda poco (" .. t .. " s)")
-  check(sawSync == true, "mientras tanto ve «Recibiendo los datos de la guild» en vez de un huevo")
+  check(sawSync == true, "mientras tanto ve «Sincronizando con la guild» y el porcentaje en vez de un huevo")
   check(H.world.msgCount - msgs0 < 1500, "sin inundar el canal de la guild (" .. (H.world.msgCount - msgs0) .. " mensajes)")
 end
 end

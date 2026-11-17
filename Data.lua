@@ -1,7 +1,7 @@
 -- Mascota de Guild - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.13.1"
+ns.VERSION = "1.13.2"
 ns.PROTO = 21
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -76,7 +76,8 @@ ns.C = {
 
   FLUSH_EVERY = 300,              -- envia tus aportaciones cada 5 min
   SUMMARY_EVERY = 600,
-  CATCHUP_MIN = 40,               -- si a alguien le faltan 40 registros o mas, se pone al dia por susurro
+  CATCHUP_MIN = 40,
+  SYNC_SHOW = 3,                  -- con 3 registros o mas por recibir se muestra "Sincronizando"               -- si a alguien le faltan 40 registros o mas, se pone al dia por susurro
 }
 
 -- orden fijo de contadores (importante para que todos calculen igual)

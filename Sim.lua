@@ -3,6 +3,7 @@
 -- mismas aportaciones (registros) y la hora del servidor, asi que todos ven lo mismo.
 local ADDON, ns = ...
 local C = ns.C
+local SD = ns.SIM_DATA -- datos en español: la simulacion no depende del idioma de cada uno
 local floor, min, max = math.floor, math.min, math.max
 local R3 = ns.R3
 
@@ -63,10 +64,10 @@ function Sim.Parse(id, payload)
     r.on = (f[3] == "1")
   elseif k == "W" then
     r.key = f[3]
-    if not r.key or not ns.COSMETICS[r.key] then return nil end
+    if not r.key or not SD.COSMETICS[r.key] then return nil end
   elseif k == "A" then
     r.tier = f[3]
-    if not ns.ADVENTURES[r.tier or ""] then return nil end
+    if not SD.ADVENTURES[r.tier or ""] then return nil end
   elseif k == "B" then
     r.target = ns.Unesc(f[3] or "")
     r.yes = (f[4] == "1")
@@ -75,7 +76,7 @@ function Sim.Parse(id, payload)
     r.game, r.bet, r.choice = f[3], floor(tonumber(f[4]) or 0), f[5]
     if r.bet < 1 or r.bet > C.MAX_BET then return nil end
     if r.game == "dados" then
-      if not ns.DICE[r.choice or ""] then return nil end
+      if not SD.DICE[r.choice or ""] then return nil end
     elseif r.game ~= "tragaperras" then return nil end
   elseif k == "H" then
     r.target = ns.Unesc(f[3] or "")
@@ -134,7 +135,7 @@ function Sim.Parse(id, payload)
     if r.target == "" then return nil end
   elseif k == "BS" then
     r.boss = f[3]
-    if not ns.BOSSES[r.boss or ""] then return nil end
+    if not SD.BOSSES[r.boss or ""] then return nil end
   elseif k == "BV" then
     r.target = ns.Unesc(f[3] or "")
     r.yes = (f[4] == "1")
@@ -142,7 +143,7 @@ function Sim.Parse(id, payload)
   elseif k == "BA" then
     r.target = ns.Unesc(f[3] or "")
     r.act = f[4]
-    if r.target == "" or not ns.BOSS_ACTIONS[r.act or ""] then return nil end
+    if r.target == "" or not SD.BOSS_ACTIONS[r.act or ""] then return nil end
   elseif k == "TE" then
     -- sin campos
   elseif k == "TJ" then
@@ -187,7 +188,7 @@ function Sim.Parse(id, payload)
     if r.role == "-" then
       r.remove = true
     else
-      if not ns.ROLES[r.role or ""] then return nil end
+      if not SD.ROLES[r.role or ""] then return nil end
       r.main = (f[4] == "1")
       r.class = f[5]
       if type(r.class) ~= "string" or not string.find(r.class, "^%u+$") or #r.class > 20 then r.class = "?" end
@@ -277,7 +278,7 @@ local function award(S, P, key, T)
   local got = S.ach[P]
   if not got then got = {}; S.ach[P] = got end
   if got[key] then return end
-  local def = ns.ACH[key]
+  local def = SD.ACH[key]
   if not def then return end
   got[key] = T
   S.xp = R3(S.xp + def.xp)
@@ -291,7 +292,7 @@ Sim.Award = award
 
 local function statAch(S, P, stat, T)
   local v = pstat(S, P)[stat] or 0
-  for _, a in ipairs(ns.ACHIEVEMENTS) do
+  for _, a in ipairs(SD.ACHIEVEMENTS) do
     if a.stat == stat and v >= a.goal then award(S, P, a.key, T) end
   end
 end
@@ -385,7 +386,7 @@ function Sim.EventsAt(S, T)
   local y, m, d = ns.MadridDate(T)
   local list = {}
   for _, key in ipairs(EV_PRIO) do
-    local ev = ns.EVENTS[key]
+    local ev = SD.EVENTS[key]
     local on = false
     if ev.carnaval then
       local day = floor((T + ns.MadridOffset(T)) / C.DAY)
@@ -411,8 +412,8 @@ end
 function Sim.Costume(S, T)
   local key = Sim.EventsAt(S, T)[1]
   if not key then return nil end
-  local ev = ns.EVENTS[key]
-  local name = ns.COSMETICS[ev.costume].name
+  local ev = SD.EVENTS[key]
+  local name = SD.COSMETICS[ev.costume].name
   if ev.disguises then
     local day = floor((T + ns.MadridOffset(T)) / C.DAY)
     name = "disfrazada " .. ev.disguises[ns.Hash("carnaval" .. day) % #ev.disguises + 1]
@@ -423,12 +424,12 @@ end
 local function evJoin(S, P, T)
   if not P then return end
   for _, key in ipairs(Sim.EventsAt(S, T)) do
-    local ev = ns.EVENTS[key]
+    local ev = SD.EVENTS[key]
     award(S, P, "ev_" .. key, T)
     if not S.evUnlocked[ev.costume] then
       S.evUnlocked[ev.costume] = true
       S.unlocked[ev.costume] = true
-      album(S, T, "cosmetic", "Desbloqueado para siempre: " .. ns.COSMETICS[ev.costume].name .. " (" .. ev.name .. ").")
+      album(S, T, "cosmetic", "Desbloqueado para siempre: " .. SD.COSMETICS[ev.costume].name .. " (" .. ev.name .. ").")
     end
   end
 end
@@ -447,7 +448,7 @@ end
 local function checkCosmetics(S, T)
   for _, key in ipairs(ns.COSMETIC_ORDER) do
     if not S.unlocked[key] then
-      local def = ns.COSMETICS[key]
+      local def = SD.COSMETICS[key]
       if def.test(S) then
         S.unlocked[key] = true
         album(S, T, "cosmetic", "Desbloqueado para " .. pname(S) .. ": " .. def.name .. ".")
@@ -493,7 +494,7 @@ local function checkStage(S, T)
     elseif s2 == 2 then
       album(S, T, "stage", "¡" .. pname(S) .. " ya es joven!")
       S.persona = pickPersona(S)
-      local pd = ns.PERSONAS[S.persona]
+      local pd = SD.PERSONAS[S.persona]
       album(S, T, "persona", "¡" .. pname(S) .. " ha resultado ser... " .. pd.up .. "! (" .. pd.why .. "). " .. pd.effect .. ".")
       for _, a in ipairs(sortedKeys(S.contrib)) do
         local ps = pstat(S, a)
@@ -507,7 +508,7 @@ local function checkStage(S, T)
       end
     elseif s2 == 3 then
       S.branch = pickBranch(S)
-      album(S, T, "branch", "¡" .. pname(S) .. " ha evolucionado a adulta " .. ns.BRANCHES[S.branch].name .. "!")
+      album(S, T, "branch", "¡" .. pname(S) .. " ha evolucionado a adulta " .. SD.BRANCHES[S.branch].name .. "!")
     elseif s2 == 4 then
       S.legendSince = T
       album(S, T, "legend", "¡" .. pname(S) .. " es LEGENDARIA!")
@@ -520,7 +521,7 @@ local function ensureCap(S, T)
   if S.stage == 0 then S.cap = nil; return end
   local w = floor(T / C.CAPRICHO_WINDOW)
   if S.cap and S.cap.w == w then return end
-  local idx = ns.Hash("cap" .. S.gen .. ":" .. w) % #ns.CAPRICHOS + 1
+  local idx = ns.Hash("cap" .. S.gen .. ":" .. w) % #SD.CAPRICHOS + 1
   S.cap = { w = w, idx = idx, prog = 0, done = false }
 end
 
@@ -528,7 +529,7 @@ local function capProgress(S, T, counts, P)
   ensureCap(S, T)
   local cap = S.cap
   if not cap or cap.done then return end
-  local def = ns.CAPRICHOS[cap.idx]
+  local def = SD.CAPRICHOS[cap.idx]
   local add = counts[def.k] or 0
   cap.prog = cap.prog + add
   if add > 0 and P then
@@ -668,7 +669,7 @@ function Sim.Die(S, T, cause, by)
     table.insert(S.deadNames, 1, S.nameKey)
     while #S.deadNames > 3 do table.remove(S.deadNames) end
   end
-  local txt = tomb.name .. " " .. (ns.CAUSES[cause] or "ha muerto")
+  local txt = tomb.name .. " " .. (SD.CAUSES[cause] or "ha muerto")
   if cause == "valiente" then txt = tomb.name .. " murió estando a cargo de " .. (by and whoS(by) or "alguien") end
   album(S, T, "death", txt .. ". Descanse en paz.")
   Sim.NewGen(S, T)
@@ -938,12 +939,12 @@ local function playGame(S, r)
       res.roll = d1 .. " + " .. d2 .. " = " .. sum
       res.d = { d1, d2 }
       if (r.choice == "alto" and sum >= 8) or (r.choice == "bajo" and sum <= 6) or (r.choice == "siete" and sum == 7) then
-        mult = ns.DICE[r.choice].mult
+        mult = SD.DICE[r.choice].mult
         if Sim.EventActive(S, r.t, "cerveza") then mult = mult * 1.1; res.hip = true end
       end
     else
       local a1, a2, a3 = roll("slot" .. r.seed, 6, 1), roll("slot" .. r.seed, 6, 2), roll("slot" .. r.seed, 6, 3)
-      local sy = ns.SLOT_SYMBOLS
+      local sy = SD.SLOT_SYMBOLS
       res.roll = sy[a1] .. " | " .. sy[a2] .. " | " .. sy[a3]
       res.s = { a1, a2, a3 }
       if a1 == a2 and a2 == a3 then
@@ -975,7 +976,7 @@ local function playGame(S, r)
       dl.casino = { a = r.a, win = res.win, what = (r.game == "dados") and "los dados" or "la tragaperras" }
     end
     local who = whoS(r.a)
-    local what = (r.game == "dados") and ("los dados (" .. ns.DICE[r.choice].name .. ")") or "la tragaperras"
+    local what = (r.game == "dados") and ("los dados (" .. SD.DICE[r.choice].name .. ")") or "la tragaperras"
     if res.pot then
       feed(S, r.t, who .. " apuesta " .. r.bet .. " a " .. what .. ": " .. res.roll .. ". ¡Gana " .. res.win .. " y el BOTE de " .. res.pot .. "!", r.a)
     elseif res.win > r.bet then
@@ -1227,7 +1228,7 @@ end
 
 local function adventureDeath(S, x)
   if x.death then return x.death, x.hurt end -- fijado al proponer: la cuota y el resultado usan lo mismo
-  local tier = ns.ADVENTURES[x.tier]
+  local tier = SD.ADVENTURES[x.tier]
   local death = tier.death - 2 * max(0, S.stage - 1) - (isP(S, "aventurera") and 3 or 0)
   if S.H < 30 or S.F < 30 then death = death + 5 end
   return max(tier.minDeath, death), tier.hurt
@@ -1281,10 +1282,10 @@ end
 
 local function resolveAdventure(S, T)
   local x = S.exp
-  local tier = ns.ADVENTURES[x.tier]
+  local tier = SD.ADVENTURES[x.tier]
   local death, hurt = adventureDeath(S, x)
   local r = ns.Rand("exp" .. (x.seed or x.id), 100) - 1
-  local loot = ns.LOOT[roll("loot" .. (x.seed or x.id), #ns.LOOT)]
+  local loot = SD.LOOT[roll("loot" .. (x.seed or x.id), #SD.LOOT)]
   local entry = { id = x.id, a = x.a, tier = x.tier, dest = x.dest, t = T }
   payBets(S, x, T, (r < death) and "muerta" or (r < death + hurt) and "herida" or "bien")
   S.exp = nil
@@ -1340,8 +1341,8 @@ local function checkAdventure(S, T)
     if x.yes >= C.EXP_MIN_YES and x.yes > x.no and S.stage > 0 and not S.rescue then
       x.state = "away"
       x.depart = close
-      x.back = close + ns.ADVENTURES[x.tier].dur
-      album(S, close, "exp_start", "¡" .. pname(S) .. " parte hacia " .. x.dest .. " (aventura " .. ns.ADVENTURES[x.tier].name .. ")! Vuelve en " .. floor(ns.ADVENTURES[x.tier].dur / 60) .. " min.")
+      x.back = close + SD.ADVENTURES[x.tier].dur
+      album(S, close, "exp_start", "¡" .. pname(S) .. " parte hacia " .. x.dest .. " (aventura " .. SD.ADVENTURES[x.tier].name .. ")! Vuelve en " .. floor(SD.ADVENTURES[x.tier].dur / 60) .. " min.")
     else
       refundBets(S, x, close, "la aventura no salió")
       S.exp = nil
@@ -1367,12 +1368,12 @@ function Sim.PetPower(S)
 end
 
 local function bossHeavy(b, turn)
-  return ns.Rand("bheavy" .. (b.seed or b.id) .. ":" .. turn, 100) <= ns.BOSSES[b.key].heavy
+  return ns.Rand("bheavy" .. (b.seed or b.id) .. ":" .. turn, 100) <= SD.BOSSES[b.key].heavy
 end
 
 local function endBoss(S, T, won)
   local b = S.boss
-  local def = ns.BOSSES[b.key]
+  local def = SD.BOSSES[b.key]
   local parts = sortedKeys(b.part)
   S.boss = nil
   S.bossDay = Sim.DayIndex(T)
@@ -1416,7 +1417,7 @@ end
 
 local function bossTurn(S, Te)
   local b = S.boss
-  local def = ns.BOSSES[b.key]
+  local def = SD.BOSSES[b.key]
   local cnt, n = { atk = 0, cur = 0, def = 0, ani = 0 }, 0
   for _, a in ipairs(sortedKeys(b.acts)) do
     cnt[b.acts[a]] = cnt[b.acts[a]] + 1
@@ -1454,7 +1455,7 @@ local function checkBoss(S, T)
   if not b then return end
   if b.state == "vote" and T >= b.t + C.BOSS_VOTE then
     local close = b.t + C.BOSS_VOTE
-    local def = ns.BOSSES[b.key]
+    local def = SD.BOSSES[b.key]
     if b.yes >= C.EXP_MIN_YES and b.yes > b.no and S.stage >= def.minStage and not S.rescue and not S.exp then
       b.state, b.start = "prep", close + C.BOSS_PREP
       album(S, close, "boss_start", "¡La guild se enfrenta a " .. def.name .. " en 2 min! Abrid la pestaña Aventuras.")
@@ -1467,7 +1468,7 @@ local function checkBoss(S, T)
   if b.state == "prep" and T >= b.start then
     b.state, b.turn, b.bhp, b.php, b.acts, b.log = "fight", 1, 100, 100, {}, {}
     b.heavy = bossHeavy(b, 1)
-    album(S, b.start, "boss_fight", "¡Empieza el combate contra " .. ns.BOSSES[b.key].name .. "! 10 turnos de 30 s: elegid qué hacer.")
+    album(S, b.start, "boss_fight", "¡Empieza el combate contra " .. SD.BOSSES[b.key].name .. "! 10 turnos de 30 s: elegid qué hacer.")
   end
   while S.boss == b and b.state == "fight" and T >= b.start + b.turn * C.BOSS_TURN do
     bossTurn(S, b.start + b.turn * C.BOSS_TURN)
@@ -1629,7 +1630,7 @@ end
 
 local function rescueProgress(S, T, counts, P)
   local r = S.rescue
-  local def = ns.RESCUES[r.idx]
+  local def = SD.RESCUES[r.idx]
   for _, k in ipairs(ns.KEYS) do
     if def.goal[k] then
       local add = counts[k] or 0
@@ -1668,9 +1669,9 @@ local function checkHealth(S, T)
     local agony = C.AGONY_AFTER + (isP(S, "dramatica") and 6 * C.HOUR or 0)
     if T - z >= agony then
       local rs = z + agony
-      local idx = ns.Hash("res" .. S.gen .. ":" .. rs) % #ns.RESCUES + 1
+      local idx = ns.Hash("res" .. S.gen .. ":" .. rs) % #SD.RESCUES + 1
       S.rescue = { start = rs, idx = idx, prog = {} }
-      album(S, rs, "rescue_start", "¡" .. pname(S) .. " agoniza! Rescate en 12 h: " .. ns.RESCUES[idx].txt .. ".")
+      album(S, rs, "rescue_start", "¡" .. pname(S) .. " agoniza! Rescate en 12 h: " .. SD.RESCUES[idx].txt .. ".")
     end
   end
   if S.rescue and T >= S.rescue.start + C.RESCUE_WINDOW then
@@ -1734,9 +1735,9 @@ local function writeDiary(S, day, T)
     elseif S.H > 70 and S.F > 70 and S.A > 70 then mood = "euforica"
     else mood = "contenta" end
     lines[#lines + 1] = pick(day, 1, OPEN[mood])
-    if S.persona then lines[#lines + 1] = pick(day, 7, ns.PERSONAS[S.persona].diary) end
+    if S.persona then lines[#lines + 1] = pick(day, 7, SD.PERSONAS[S.persona].diary) end
     local ek = Sim.EventsAt(S, Sim.DayStart(day) + 12 * C.HOUR)[1]
-    if ek then lines[#lines + 1] = pick(day, 9, ns.EVENTS[ek].diary) end
+    if ek then lines[#lines + 1] = pick(day, 9, SD.EVENTS[ek].diary) end
     for _, lt in ipairs(dl.letters or {}) do
       lines[#lines + 1] = "Alguien le ha mandado una carta de amor a " .. whoS(lt.to) .. ": «" .. lt.x .. "». Qué bonito. Qué vergüenza."
       break
@@ -1772,7 +1773,7 @@ local function writeDiary(S, day, T)
   if dl.q >= 20 then lines[#lines + 1] = string.format(pick(day, 4, QUESTS), dl.q) end
   if dl.fi >= 5 then lines[#lines + 1] = string.format(pick(day, 5, FISH), dl.fi) end
   for _, bt in ipairs(dl.boss or {}) do
-    local bn = ns.BOSSES[bt.key].name
+    local bn = SD.BOSSES[bt.key].name
     if bt.won then lines[#lines + 1] = pick(day, 8, { "Hoy le he dado una paliza a " .. bn .. ". De nada.", "¡Hemos tumbado a " .. bn .. "! Bueno, yo sobre todo.", bn .. " ya no se mete con nadie. Gracias a mí (y un poco a vosotros)." })
     else lines[#lines + 1] = pick(day, 8, { bn .. " me ha dado una paliza. Que conste que fue culpa de " .. whoS(bt.a) .. ", que lo propuso.", "Contra " .. bn .. " no hubo suerte. Me duele todo. TODO.", "He perdido contra " .. bn .. ". Exijo revancha y una tirita." }) end
   end
@@ -1976,7 +1977,7 @@ function Sim.EventDay(S, dayT, crushPool)
   for _, k in ipairs(Sim.EventsAt(S, dayT - 3600)) do before[k] = true end
   for _, k in ipairs(now) do
     if not before[k] then
-      local ev = ns.EVENTS[k]
+      local ev = SD.EVENTS[k]
       album(S, dayT, "event_start", "¡Empieza " .. ev.name .. "! " .. ev.desc)
     end
   end
@@ -2304,7 +2305,7 @@ function Sim.Apply(S, r)
     computeEquipped(S, T)
   elseif k == "A" then
     if S.stage > 0 and not S.rescue and not S.exp and not S.boss then
-      local tier = ns.ADVENTURES[r.tier]
+      local tier = SD.ADVENTURES[r.tier]
       local dest = tier.dest[roll("dest" .. r.seed, #tier.dest)]
       local death, hurt = Sim.AdventureRisk(S, { tier = r.tier })
       S.exp = { id = r.id, seed = r.seed, a = r.a, t = T, tier = r.tier, dest = dest, state = "vote", death = death, hurt = hurt,
@@ -2321,7 +2322,7 @@ function Sim.Apply(S, r)
     end
   elseif k == "O" then
     local x = S.exp
-    local closeT = x and ((x.state == "away") and (x.back - C.BET_CLOSE) or (x.t + C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - C.BET_CLOSE))
+    local closeT = x and ((x.state == "away") and (x.back - C.BET_CLOSE) or (x.t + C.EXP_VOTE_WINDOW + SD.ADVENTURES[x.tier].dur - C.BET_CLOSE))
     if x and x.id == r.target and T < closeT and S.chips[r.a] >= r.bet then
       x.bets = x.bets or {}
       local odds = Sim.BetOdds(S, x)
@@ -2504,7 +2505,7 @@ function Sim.Apply(S, r)
       Sim.DuelRoll(S, d, r.a, T, "dr" .. r.seed .. ":" .. d.id, false)
     end
   elseif k == "BS" then
-    local def = ns.BOSSES[r.boss]
+    local def = SD.BOSSES[r.boss]
     if (not def.event or Sim.EventActive(S, T, def.event)) and S.stage >= def.minStage and not S.rescue and not S.exp and not S.boss and S.bossDay ~= Sim.DayIndex(T) then
       S.boss = { id = r.id, seed = r.seed, a = r.a, key = r.boss, t = T, state = "vote", yes = 1, no = 0,
         voters = { [r.a] = true }, part = {} }

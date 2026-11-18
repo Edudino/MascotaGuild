@@ -1,5 +1,6 @@
 -- Guild Helper - utilidades y base de datos
 local ADDON, ns = ...
+local L = function(...) return ns.L(...) end
 local floor = math.floor
 
 function ns.Print(msg)
@@ -168,7 +169,7 @@ ns.Trim = trim
 
 -- valida y normaliza un nombre de mascota. Devuelve nombreBonito, clave  o  nil, error
 function ns.NormalizeName(raw)
-  if type(raw) ~= "string" then return nil, "nombre vacío" end
+  if type(raw) ~= "string" then return nil, L("nombre vacío") end
   local s = trim(raw)
   local i, n, len = 1, #s, 0
   local keyParts, dispParts = {}, {}
@@ -182,7 +183,7 @@ function ns.NormalizeName(raw)
     elseif b == 195 then
       local b2 = string.byte(s, i + 1)
       if not b2 or b2 < 128 or b2 > 191 or b2 == 151 or b2 == 183 then
-        return nil, "solo se permiten letras"
+        return nil, L("solo se permiten letras")
       end
       local low = (b2 >= 128 and b2 <= 158) and b2 + 32 or b2
       local up = (b2 >= 160 and b2 <= 190) and b2 - 32 or b2
@@ -190,11 +191,11 @@ function ns.NormalizeName(raw)
       dispParts[#dispParts + 1] = string.char(195, (len == 0) and up or low)
       i = i + 2
     else
-      return nil, "solo se permiten letras (sin espacios, números ni símbolos)"
+      return nil, L("solo se permiten letras (sin espacios, números ni símbolos)")
     end
     len = len + 1
   end
-  if len < 2 or len > 16 then return nil, "el nombre debe tener entre 2 y 16 letras" end
+  if len < 2 or len > 16 then return nil, L("el nombre debe tener entre 2 y 16 letras") end
   return table.concat(dispParts), table.concat(keyParts)
 end
 
@@ -417,6 +418,10 @@ function ns.InitDB()
   MascotaGuildCharDB = MascotaGuildCharDB or {}
   MascotaGuildCharDB.zones = MascotaGuildCharDB.zones or {}
   ns.db, ns.cdb = db, MascotaGuildCharDB
+  -- idioma: el elegido en Ajustes o, si no, el del cliente (español si el juego esta en español)
+  ns.SetLangFromDB()
+  ns.ApplyDataLocale()
+  if ns.UI and ns.UI.Localize then ns.UI.Localize() end
 end
 
 -- datos de la guild actual

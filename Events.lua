@@ -1,5 +1,6 @@
 -- Guild Helper - eventos del juego, registros y recalculo del estado
 local ADDON, ns = ...
+local L = ns.L
 local C = ns.C
 local floor, max = math.floor, math.max
 
@@ -48,7 +49,17 @@ end
 -- guarda un registro (propio o recibido). Devuelve true si es nuevo.
 function ns.StoreRecord(id, payload, remote)
   local g = ns.G()
-  if not g or g.recs[id] then return false end
+  if not g then return false end
+  local old = g.recs[id]
+  if old then
+    -- arreglo: antes las listas con comas (profesiones, equipo) llegaban cortadas en los paquetes.
+    -- Si llega la version completa de un registro que tenemos cortado, se cambia por la buena.
+    if remote and #payload > #old and string.sub(payload, 1, #old) == old and string.find(payload, ",", 1, true) then
+      local r2 = ns.Sim.Parse(id, payload)
+      if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dirty = true; return true end
+    end
+    return false
+  end
   local r = ns.Sim.Parse(id, payload)
   if not r then return false end
   local snapDay = g.snap and g.snap.day or 0
@@ -151,14 +162,14 @@ end
 function ns.SetNick(raw)
   local txt = ns.SanitizeText(raw, 32)
   local n = ns.Utf8Len(txt)
-  if n < 2 or n > 16 then return false, "el apodo debe tener entre 2 y 16 caracteres" end
+  if n < 2 or n > 16 then return false, L("el apodo debe tener entre 2 y 16 caracteres") end
   local S, key = ns.S, ns.MyKey()
   if S and S.nickT[key] and GetServerTime() < S.nickT[key] + ns.C.DAY then
-    return false, "solo puedes cambiar el apodo una vez al día (podrás en " .. ns.FmtTime(S.nickT[key] + ns.C.DAY - GetServerTime()) .. ")"
+    return false, L("solo puedes cambiar el apodo una vez al día (podrás en ") .. ns.FmtTime(S.nickT[key] + ns.C.DAY - GetServerTime()) .. ")"
   end
   if S then
     for other, nick in pairs(S.nick) do
-      if other ~= key and string.lower(nick) == string.lower(txt) then return false, "ese apodo ya lo usa otra persona" end
+      if other ~= key and string.lower(nick) == string.lower(txt) then return false, L("ese apodo ya lo usa otra persona") end
     end
   end
   ns.AddOwn("M;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt))
@@ -169,16 +180,16 @@ end
 function ns.BetAdventure(outcome, amount)
   local S = ns.S
   local x = S and S.exp
-  if not x then return false, "no hay ninguna aventura en marcha" end
+  if not x then return false, L("no hay ninguna aventura en marcha") end
   local key = ns.MyKey()
-  if x.bets and x.bets[key] then return false, "ya has apostado en esta aventura" end
+  if x.bets and x.bets[key] then return false, L("ya has apostado en esta aventura") end
   local closeT = (x.state == "away") and (x.back - ns.C.BET_CLOSE) or (x.t + ns.C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - ns.C.BET_CLOSE)
-  if GetServerTime() >= closeT then return false, "las apuestas ya están cerradas" end
+  if GetServerTime() >= closeT then return false, L("las apuestas ya están cerradas") end
   local odds = ns.Sim.BetOdds(S, x)
-  if not odds[outcome] then return false, "ese resultado no puede pasar" end
+  if not odds[outcome] then return false, L("ese resultado no puede pasar") end
   local b = math.floor(tonumber(amount) or 0)
-  if b < 1 or b > ns.C.MAX_BET then return false, "apuesta entre 1 y " .. ns.C.MAX_BET end
-  if b > ns.Chips() then return false, "no tienes tantas fichas" end
+  if b < 1 or b > ns.C.MAX_BET then return false, L("apuesta entre 1 y ") .. ns.C.MAX_BET end
+  if b > ns.Chips() then return false, L("no tienes tantas fichas") end
   ns.AddOwn("O;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(x.id) .. ";" .. outcome .. ";" .. b)
   return true
 end
@@ -191,7 +202,7 @@ local ownQueue = {}
 -- a los demas. Para quien arrastra datos de una version antigua y no termina de cuadrar.
 function ns.Resync()
   local g = ns.G()
-  if not g then return false, "no estás en una guild" end
+  if not g then return false, L("no estás en una guild") end
   local me = ns.Me()
   local keep = {}
   for id, payload in pairs(g.recs) do
@@ -348,7 +359,7 @@ end
 function ns.VetoName(raw)
   local disp = ns.NormalizeName(raw)
   if not disp then return false end
-  if not ns.AmOfficer() then return false, "solo los oficiales pueden vetar nombres" end
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden vetar nombres") end
   ns.AddOwn("X;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp) .. ns.RankTag())
   return true, disp
 end
@@ -383,10 +394,10 @@ end
 function ns.Carry(on)
   if on then
     local S = ns.S
-    if not S or S.stage == 0 then return false, "un huevo no se puede llevar" end
-    if ns.Carrying() then return false, "ya la llevas contigo" end
+    if not S or S.stage == 0 then return false, L("un huevo no se puede llevar") end
+    if ns.Carrying() then return false, L("ya la llevas contigo") end
     local wait = ns.CarryWait()
-    if wait > 0 then return false, "solo puedes llevártela una vez cada 4 h: podrás de nuevo en " .. ns.FmtTime(wait) end
+    if wait > 0 then return false, L("solo puedes llevártela una vez cada 4 h: podrás de nuevo en ") .. ns.FmtTime(wait) end
   end
   ns.AddOwn("K;" .. ns.Num(GetServerTime()) .. ";" .. (on and "1" or "0"))
   return true
@@ -401,19 +412,19 @@ end
 function ns.AddPhrase(raw)
   local txt = ns.SanitizeText(raw, 80)
   if txt == "" then return false end
-  if not ns.AmOfficer() then return false, "solo los oficiales pueden añadir frases" end
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden añadir frases") end
   ns.AddOwn("Y;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt) .. ns.RankTag())
   return true
 end
 
 -- aventuras
 function ns.ProposeAdventure(tier)
-  if not ns.ADVENTURES[tier] then return false, "dificultad no válida (facil, media o peligrosa)" end
+  if not ns.ADVENTURES[tier] then return false, L("dificultad no válida (facil, media o peligrosa)") end
   local S = ns.S
-  if not S or S.stage == 0 then return false, "un huevo no puede ir de aventura" end
-  if S.rescue then return false, "está agonizando, no puede ir de aventura" end
-  if S.exp then return false, "ya hay una aventura en marcha" end
-  if S.boss then return false, "está luchando contra un jefe" end
+  if not S or S.stage == 0 then return false, L("un huevo no puede ir de aventura") end
+  if S.rescue then return false, L("está agonizando, no puede ir de aventura") end
+  if S.exp then return false, L("ya hay una aventura en marcha") end
+  if S.boss then return false, L("está luchando contra un jefe") end
   ns.AddOwn("A;" .. ns.Num(GetServerTime()) .. ";" .. tier)
   return true
 end
@@ -438,39 +449,39 @@ local lastPlay = 0
 -- y de combate, sin bloqueo de mensajes y con alguien mas conectado con el addon. Asi no sirve
 -- de nada cerrar el juego para borrar una mala tirada.
 function ns.CanPlay()
-  if InCombatLockdown() then return false, "no se puede jugar en combate" end
+  if InCombatLockdown() then return false, L("no se puede jugar en combate") end
   local ok, inInst = pcall(IsInInstance)
-  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, "no se puede jugar dentro de mazmorras ni bandas" end
-  if IsInRaid and IsInRaid() then return false, "no se puede jugar estando en banda" end
+  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
+  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
   if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
-    return false, "el juego está bloqueando los mensajes ahora mismo; prueba en un momento"
+    return false, L("el juego está bloqueando los mensajes ahora mismo; prueba en un momento")
   end
-  if not ns.ready then return false, "espera unos segundos: todavía se están cargando los datos de la guild" end
+  if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
   ns.UpdateRoster()
   local someone = false
   for _, e in ipairs(ns.AddonPlayers(false)) do
     if e.online then someone = true; break end
   end
-  if not someone then return false, "no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores" end
-  if not ns.Comm.Idle() then return false, "espera un momento: todavía se están enviando datos a la guild" end
+  if not someone then return false, L("no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores") end
+  if not ns.Comm.Idle() then return false, L("espera un momento: todavía se están enviando datos a la guild") end
   return true
 end
 
 local function betOk(bet)
-  if GetTime() - lastPlay < 1.2 then return nil, "más despacio..." end
+  if GetTime() - lastPlay < 1.2 then return nil, L("más despacio...") end
   local can, why = ns.CanPlay()
   if not can then return nil, why end
   lastPlay = GetTime()
   bet = math.floor(tonumber(bet) or 0)
-  if bet < 1 or bet > ns.C.MAX_BET then return nil, "apuesta entre 1 y " .. ns.C.MAX_BET end
-  if bet > ns.Chips() then return nil, "no tienes tantas fichas (tienes " .. ns.Chips() .. ")" end
+  if bet < 1 or bet > ns.C.MAX_BET then return nil, L("apuesta entre 1 y ") .. ns.C.MAX_BET end
+  if bet > ns.Chips() then return nil, L("no tienes tantas fichas (tienes ") .. ns.Chips() .. ")" end
   return bet
 end
 
 function ns.PlayDice(bet, choice)
   local b, err = betOk(bet)
   if not b then return false, err end
-  if not ns.DICE[choice or ""] then return false, "elige alto, bajo o siete" end
+  if not ns.DICE[choice or ""] then return false, L("elige alto, bajo o siete") end
   return ns.AddOwn("G;" .. ns.Num(GetServerTime()) .. ";dados;" .. b .. ";" .. choice)
 end
 
@@ -478,28 +489,28 @@ function ns.PlaySlots(bet)
   local b, err = betOk(bet)
   if not b then return false, err end
   b = b - b % 2 -- apuestas pares: dos iguales pagan x1,5 exacto
-  if b < 2 then return false, "en la tragaperras la apuesta mínima es 2" end
+  if b < 2 then return false, L("en la tragaperras la apuesta mínima es 2") end
   return ns.AddOwn("G;" .. ns.Num(GetServerTime()) .. ";tragaperras;" .. b .. ";-")
 end
 
 -- temporada semanal del casino
 function ns.SetPrize(text)
-  if not ns.AmOfficer() then return false, "solo los oficiales pueden poner el premio" end
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden poner el premio") end
   local txt = ns.SanitizeText(text, 80)
-  if txt == "" then return false, "escribe el premio, p. ej. 500 de oro" end
+  if txt == "" then return false, L("escribe el premio, p. ej. 500 de oro") end
   ns.AddOwn("Z;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(txt) .. ns.RankTag())
   return true, txt
 end
 
 function ns.MarkDelivered(week)
-  if not ns.AmOfficer() then return false, "solo los oficiales" end
+  if not ns.AmOfficer() then return false, L("solo los oficiales") end
   local S = ns.S
   if not week and S then
     for i = #S.seasons, 1, -1 do
       if not S.seasons[i].delivered then week = S.seasons[i].week; break end
     end
   end
-  if not week then return false, "no hay premios pendientes" end
+  if not week then return false, L("no hay premios pendientes") end
   ns.AddOwn("U;" .. ns.Num(GetServerTime()) .. ";" .. ns.Num(week) .. ns.RankTag())
   return true
 end
@@ -583,10 +594,10 @@ end
 
 function ns.WordleGuess(raw)
   local w, word = ns.WordleState()
-  if not w then return false, "aún cargando" end
-  if w.done then return false, "ya has jugado el Wowdle de hoy: vuelve mañana" end
+  if not w then return false, L("aún cargando") end
+  if w.done then return false, L("ya has jugado el Wowdle de hoy: vuelve mañana") end
   local g = ns.WordleNorm(raw)
-  if #g ~= #word then return false, "la palabra de hoy tiene " .. #word .. " letras" end
+  if #g ~= #word then return false, L("la palabra de hoy tiene ") .. #word .. L(" letras") end
   local can, why = ns.CanPlay()
   if not can then return false, why end
   w.guesses[#w.guesses + 1] = g
@@ -617,7 +628,7 @@ end
 
 function ns.CrashBet(bet)
   do local can, why = ns.CanPlay(); if not can then return false, why end end
-  if ns.MyCrash() then return false, "ya tienes una partida de crash en marcha" end
+  if ns.MyCrash() then return false, L("ya tienes una partida de crash en marcha") end
   local b, err = betOk(bet)
   if not b then return false, err end
   local auto = ns.db.crashAuto
@@ -648,10 +659,10 @@ function ns.BJSent(id) return bjSent[id] end
 
 function ns.BJStart(bet)
   do local can, why = ns.CanPlay(); if not can then return false, why end end
-  if ns.MyBJ() then return false, "ya tienes una mano en juego" end
+  if ns.MyBJ() then return false, L("ya tienes una mano en juego") end
   local b, err = betOk(bet)
   if not b then return false, err end
-  if ns.Chips() < b then return false, "no tienes fichas suficientes" end
+  if ns.Chips() < b then return false, L("no tienes fichas suficientes") end
   ns.db.bjActs = {}
   return ns.AddOwn("BJ;" .. ns.Num(GetServerTime()) .. ";" .. b)
 end
@@ -660,11 +671,11 @@ end
 -- y, cuando acaba, se manda todo de una vez.
 function ns.BJAct(a)
   local g = ns.MyBJ()
-  if not g then return false, "no tienes ninguna mano en juego" end
-  if bjSent[g.id] then return false, "esperando a la banca..." end
+  if not g then return false, L("no tienes ninguna mano en juego") end
+  if bjSent[g.id] then return false, L("esperando a la banca...") end
   local acts = ns.BJActs(g.id)
   if a == "d" and (#acts > 0 or ns.Chips() < g.bet) then
-    return false, (#acts > 0) and "solo se puede doblar con las dos primeras cartas" or "no tienes fichas para doblar"
+    return false, (#acts > 0) and L("solo se puede doblar con las dos primeras cartas") or L("no tienes fichas para doblar")
   end
   acts = acts .. a
   ns.db.bjActs[g.id] = acts
@@ -724,11 +735,11 @@ end
 function ns.GemPending() return #gemPending, gemPendingPts end
 -- las gemas no apuestan nada: basta con no estar en combate, mazmorra o banda
 local function gemCan()
-  if InCombatLockdown() then return false, "no se puede jugar en combate" end
+  if InCombatLockdown() then return false, L("no se puede jugar en combate") end
   local ok, inInst = pcall(IsInInstance)
-  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, "no se puede jugar dentro de mazmorras ni bandas" end
-  if IsInRaid and IsInRaid() then return false, "no se puede jugar estando en banda" end
-  if not ns.ready then return false, "espera unos segundos: todavía se están cargando los datos de la guild" end
+  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
+  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
+  if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
   return true
 end
 function ns.GemMove(i, dir, trace)
@@ -772,7 +783,7 @@ end
 
 function ns.CrashCashOut()
   local g = ns.MyCrash()
-  if not g then return false, "no tienes ninguna partida de crash" end
+  if not g then return false, L("no tienes ninguna partida de crash") end
   return ns.AddOwn("CO;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(g.id))
 end
 
@@ -841,12 +852,12 @@ end
 
 function ns.Challenge(name, bet)
   local target = ns.ResolvePlayer(name)
-  if not target then return false, "no encuentro a '" .. tostring(name) .. "' en la guild" end
-  if target == ns.MyKey() or target == ns.Me() then return false, "no puedes retarte a ti mismo" end
+  if not target then return false, L("no encuentro a '") .. tostring(name) .. L("' en la guild") end
+  if target == ns.MyKey() or target == ns.Me() then return false, L("no puedes retarte a ti mismo") end
   local S, me = ns.S, ns.MyKey()
   for _, d in pairs(S and S.duels or {}) do
     if d.state == "pending" and d.a == me and d.b == ns.PlayerOf(target) then
-      return false, "ya tienes un reto pendiente con " .. ns.Short(d.b) .. ": espera a que acepte, caduque o cancélalo"
+      return false, L("ya tienes un reto pendiente con ") .. ns.Short(d.b) .. L(": espera a que acepte, caduque o cancélalo")
     end
   end
   local b, err = betOk(bet)
@@ -869,12 +880,12 @@ end
 
 function ns.CancelDuel(id)
   local S, me = ns.S, ns.MyKey()
-  if not S then return false, "aún cargando" end
+  if not S then return false, L("aún cargando") end
   local d = id and S.duels[id]
   if not d then
     for _, d2 in pairs(S.duels) do if d2.state == "pending" and d2.a == me and (not d or d2.t > d.t) then d = d2 end end
   end
-  if not d or d.state ~= "pending" or d.a ~= me then return false, "no tienes ningún reto pendiente que cancelar" end
+  if not d or d.state ~= "pending" or d.a ~= me then return false, L("no tienes ningún reto pendiente que cancelar") end
   ns.AddOwn("HC;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
   return true, d
 end
@@ -884,8 +895,8 @@ function ns.AcceptDuel(id)
   if not can then return false, why end
   local S = ns.S
   local d = id and S and S.duels[id] or myDuel("pending", "b")
-  if not d then return false, "no tienes ningún reto pendiente" end
-  if ns.Chips() < d.bet then return false, "no tienes fichas suficientes" end
+  if not d then return false, L("no tienes ningún reto pendiente") end
+  if ns.Chips() < d.bet then return false, L("no tienes fichas suficientes") end
   ns.AddOwn("J;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
   return true, d
 end
@@ -895,7 +906,7 @@ function ns.RollDuel(id)
   if not can then return false, why end
   local S = ns.S
   local d = id and S and S.duels[id] or myDuel("playing", "turn")
-  if not d or d.turn ~= ns.MyKey() then return false, "no es tu turno en ningún deathroll" end
+  if not d or d.turn ~= ns.MyKey() then return false, L("no es tu turno en ningún deathroll") end
   ns.AddOwn("L;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(d.id))
   return true
 end
@@ -905,22 +916,22 @@ end
 ---------------------------------------------------------------------------
 function ns.ProposeBoss(key)
   local def = ns.BOSSES[key or ""]
-  if not def then return false, "jefe no válido (hogger, vancleef, lich u onyxia)" end
+  if not def then return false, L("jefe no válido (hogger, vancleef, lich u onyxia)") end
   local S = ns.S
   if not S or S.stage < def.minStage then
-    return false, def.name .. " es demasiado para ella: hace falta que sea " .. string.lower(ns.STAGES[def.minStage] or "mayor")
+    return false, def.name .. L(" es demasiado para ella: hace falta que sea ") .. string.lower(ns.STAGES[def.minStage] or "mayor")
   end
-  if S.rescue then return false, "está agonizando, no puede luchar" end
-  if S.exp then return false, "está de aventura" end
-  if S.boss then return false, "ya hay un combate en marcha" end
-  if S.bossDay == ns.Sim.DayIndex(GetServerTime()) then return false, "ya ha luchado hoy contra un jefe; mañana más" end
+  if S.rescue then return false, L("está agonizando, no puede luchar") end
+  if S.exp then return false, L("está de aventura") end
+  if S.boss then return false, L("ya hay un combate en marcha") end
+  if S.bossDay == ns.Sim.DayIndex(GetServerTime()) then return false, L("ya ha luchado hoy contra un jefe; mañana más") end
   ns.AddOwn("BS;" .. ns.Num(GetServerTime()) .. ";" .. key)
   return true
 end
 
 function ns.VoteBoss(yes)
   local S = ns.S
-  if not S or not S.boss or S.boss.state ~= "vote" then return false, "no hay ninguna votación de jefe" end
+  if not S or not S.boss or S.boss.state ~= "vote" then return false, L("no hay ninguna votación de jefe") end
   ns.AddOwn("BV;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(S.boss.id) .. ";" .. (yes and "1" or "0"))
   return true
 end
@@ -948,13 +959,13 @@ end
 function ns.BossAction(act)
   local S = ns.S
   local b = S and S.boss
-  if not ns.BOSS_ACTIONS[act or ""] then return false, "acción no válida (atacar, curar, defender o animar)" end
-  if not b or b.state == "vote" then return false, "no hay ningún combate en marcha" end
+  if not ns.BOSS_ACTIONS[act or ""] then return false, L("acción no válida (atacar, curar, defender o animar)") end
+  if not b or b.state == "vote" then return false, L("no hay ningún combate en marcha") end
   local turn = ns.BossTurnNow()
-  if not turn or turn < 1 then return false, "el combate aún no ha empezado" end
-  if turn > C.BOSS_TURNS then return false, "el combate ya ha terminado" end
+  if not turn or turn < 1 then return false, L("el combate aún no ha empezado") end
+  if turn > C.BOSS_TURNS then return false, L("el combate ya ha terminado") end
   local key = b.id .. ":" .. turn
-  if myBossActs[key] then return false, "ya has elegido en este turno" end
+  if myBossActs[key] then return false, L("ya has elegido en este turno") end
   myBossActs[key] = act
   ns.AddOwn("BA;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(b.id) .. ";" .. act)
   return true
@@ -965,16 +976,16 @@ end
 ---------------------------------------------------------------------------
 function ns.TourSignup()
   local S, me = ns.S, ns.MyKey()
-  if not S or not me then return false, "todavía no hay datos de la guild" end
+  if not S or not me then return false, L("todavía no hay datos de la guild") end
   local now = GetServerTime()
   local w = ns.Sim.WeekIndex(now)
-  if now >= ns.Sim.WeekStart(w) + C.TOUR_DRAW then return false, "las inscripciones cierran el miércoles a medianoche; la semana que viene" end
+  if now >= ns.Sim.WeekStart(w) + C.TOUR_DRAW then return false, L("las inscripciones cierran el miércoles a medianoche; la semana que viene") end
   local t = S.tour
   if t and t.week == w then
-    if t.inscr[me] then return false, "ya estás apuntado" end
-    if #t.players >= C.TOUR_MAX then return false, "el torneo está completo (" .. C.TOUR_MAX .. ")" end
+    if t.inscr[me] then return false, L("ya estás apuntado") end
+    if #t.players >= C.TOUR_MAX then return false, L("el torneo está completo (") .. C.TOUR_MAX .. ")" end
   end
-  if ns.Chips() < C.TOUR_FEE then return false, "necesitas " .. C.TOUR_FEE .. " fichas" end
+  if ns.Chips() < C.TOUR_FEE then return false, L("necesitas ") .. C.TOUR_FEE .. L(" fichas") end
   ns.AddOwn("TE;" .. ns.Num(now))
   return true
 end
@@ -994,9 +1005,9 @@ function ns.TourReady()
   local can, why = ns.CanPlay()
   if not can then return false, why end
   local m, t = ns.MyTourMatch()
-  if not m then return false, "no tienes ningún combate del torneo hoy" end
-  if m.w then return false, "tu combate de hoy ya ha terminado" end
-  if m.ready[ns.MyKey()] then return false, "ya estás listo; falta tu rival" end
+  if not m then return false, L("no tienes ningún combate del torneo hoy") end
+  if m.w then return false, L("tu combate de hoy ya ha terminado") end
+  if m.ready[ns.MyKey()] then return false, L("ya estás listo; falta tu rival") end
   ns.AddOwn("TJ;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(m.id))
   return true
 end
@@ -1024,9 +1035,9 @@ end
 
 -- rol: tank/heal/dps; main: true/false (nil = lo que ya tuviera; si es el primero de la cuenta, main)
 function ns.SetRoster(role, main)
-  if not ns.ROLES[role or ""] then return false, "rol no válido (tanque, sanador o dps)" end
+  if not ns.ROLES[role or ""] then return false, L("rol no válido (tanque, sanador o dps)") end
   local S, me = ns.S, ns.MyKey()
-  if not S or not me then return false, "todavía cargando" end
+  if not S or not me then return false, L("todavía cargando") end
   local cur = ns.MyRosterEntry()
   if main == nil then
     if cur then main = cur.main
@@ -1038,7 +1049,7 @@ function ns.SetRoster(role, main)
   local cls, lvl = ns.MyClassLevel()
   if not ns.ClassCanRole(cls, role) then
     local d = ns.CLASSES[cls]
-    return false, (d and d.name or "tu clase") .. " no puede ser " .. string.lower(ns.ROLES[role].name)
+    return false, (d and d.name or L("tu clase")) .. L(" no puede ser ") .. string.lower(ns.ROLES[role].name)
   end
   ns.AddOwn("RO;" .. ns.Num(GetServerTime()) .. ";" .. role .. ";" .. (main and "1" or "0") .. ";" .. cls .. ";" .. lvl)
   return true
@@ -1121,9 +1132,23 @@ function ns.ReadGear()
 end
 
 -- manda profesiones y equipo si han cambiado desde la ultima vez (lo compartido)
+local profGearResent = false
 function ns.SendProfGear()
   if not ns.ready or not ns.S then return end
   local S, me = ns.S, ns.Me()
+  -- una vez por sesion se vuelven a mandar tus ultimas profesiones y equipo (por si a alguien le
+  -- llegaron cortados con una version anterior)
+  if not profGearResent then
+    profGearResent = true
+    local g = ns.G()
+    local last = {}
+    for id, pl in pairs(g and g.recs or {}) do
+      local a, sq = string.match(id, "^(.+)#(%d+)$")
+      local k = string.match(pl, "^(%u+);")
+      if a == me and (k == "PF" or k == "EQ") and (not last[k] or tonumber(sq) > last[k].s) then last[k] = { id = id, s = tonumber(sq), pl = pl } end
+    end
+    for _, e in pairs(last) do ns.Comm.BroadcastRecord(e.id, e.pl, true) end
+  end
   local profs = ns.ReadProfessions()
   if #profs > 0 then
     local p, canon = {}, {}
@@ -1225,14 +1250,14 @@ end
 function ns.RecruitSend()
   local cfg = ns.RecruitCfg()
   local ch = ns.RecruitChannel()
-  if not ch then return false, "no estás en ningún canal (General, Comercio...)" end
+  if not ch then return false, L("no estás en ningún canal (General, Comercio...)") end
   local id = ch.id
   if type(GetChannelName) == "function" then
     local n = call(GetChannelName, ch.name)
     if type(n) == "number" and n > 0 then id = n end
   end
   local ok = pcall(SendChatMessage, string.sub(cfg.msg, 1, 255), "CHANNEL", nil, id)
-  if not ok then return false, "el juego no ha dejado enviar el mensaje" end
+  if not ok then return false, L("el juego no ha dejado enviar el mensaje") end
   cfg.last = GetServerTime()
   return true, ch.name
 end
@@ -1244,7 +1269,7 @@ function ns.RecruitDue()
 end
 
 function ns.LeaveRoster()
-  if not ns.MyRosterEntry() then return false, "este personaje no está en el roster" end
+  if not ns.MyRosterEntry() then return false, L("este personaje no está en el roster") end
   ns.AddOwn("RO;" .. ns.Num(GetServerTime()) .. ";-")
   return true
 end
@@ -1259,13 +1284,13 @@ end
 
 function ns.EventAction(kind)
   local S, me = ns.S, ns.MyKey()
-  if not S or not me then return false, "todavía cargando" end
+  if not S or not me then return false, L("todavía cargando") end
   local need = EV_NEED[kind]
-  if not need then return false, "acción no válida" end
+  if not need then return false, L("acción no válida") end
   local now = GetServerTime()
-  if not ns.Sim.EventActive(S, now, need) then return false, "eso solo se puede durante " .. ns.EVENTS[need].name end
-  if ns.EventDoneToday(kind) then return false, "ya lo has hecho hoy; mañana más" end
-  if kind == "hoguera" and (S.stage == 0 or S.rescue) then return false, "ahora no puede saltar la hoguera" end
+  if not ns.Sim.EventActive(S, now, need) then return false, L("eso solo se puede durante ") .. ns.EVENTS[need].name end
+  if ns.EventDoneToday(kind) then return false, L("ya lo has hecho hoy; mañana más") end
+  if kind == "hoguera" and (S.stage == 0 or S.rescue) then return false, L("ahora no puede saltar la hoguera") end
   local can, why = ns.CanPlay()
   if not can then return false, why end
   ns.AddOwn("EV;" .. ns.Num(now) .. ";" .. kind)
@@ -1280,13 +1305,13 @@ end
 
 function ns.SendLetter(target, text)
   local S, me = ns.S, ns.MyKey()
-  if not S or not me then return false, "todavía cargando" end
-  if not ns.Sim.EventActive(S, GetServerTime(), "amor") then return false, "las cartas solo se pueden mandar en Amor en el aire" end
-  if not target then return false, "elige primero a quién" end
-  if ns.PlayerOf(target) == me then return false, "no te puedes mandar una carta a ti mismo (aunque te quieras mucho)" end
+  if not S or not me then return false, L("todavía cargando") end
+  if not ns.Sim.EventActive(S, GetServerTime(), "amor") then return false, L("las cartas solo se pueden mandar en Amor en el aire") end
+  if not target then return false, L("elige primero a quién") end
+  if ns.PlayerOf(target) == me then return false, L("no te puedes mandar una carta a ti mismo (aunque te quieras mucho)") end
   text = ns.SanitizeText(text or "", 80)
-  if text == "" then return false, "escribe algo bonito" end
-  if ns.EventDoneToday("carta") then return false, "ya has mandado una carta hoy" end
+  if text == "" then return false, L("escribe algo bonito") end
+  if ns.EventDoneToday("carta") then return false, L("ya has mandado una carta hoy") end
   ns.AddOwn("EV;" .. ns.Num(GetServerTime()) .. ";carta;" .. ns.Esc(target) .. ";" .. ns.Esc(text))
   return true
 end
@@ -1300,13 +1325,13 @@ end
 local uvas = {}
 function ns.UvasEat()
   local t0 = ns.UvasStart()
-  if not t0 then return false, "las campanadas son a medianoche del 31 de diciembre" end
+  if not t0 then return false, L("las campanadas son a medianoche del 31 de diciembre") end
   local dt = GetServerTime() - t0
   local i = math.floor(dt / 3)
-  if dt < 0 or i > 11 then return false, "no hay campanada ahora" end
-  if dt % 3 > 1 then return false, "¡demasiado pronto! espera a la campanada" end
+  if dt < 0 or i > 11 then return false, L("no hay campanada ahora") end
+  if dt % 3 > 1 then return false, L("¡demasiado pronto! espera a la campanada") end
   uvas[t0] = uvas[t0] or {}
-  if uvas[t0][i] then return false, "esa uva ya te la has comido" end
+  if uvas[t0][i] then return false, L("esa uva ya te la has comido") end
   uvas[t0][i] = true
   return true, i + 1
 end
@@ -1327,8 +1352,8 @@ end
 function ns.SetGuildBirthday(txt)
   local d, m = string.match(txt or "", "^%s*(%d+)%s*/%s*(%d+)%s*$")
   d, m = tonumber(d), tonumber(m)
-  if not d or not m or m < 1 or m > 12 or d < 1 or d > 31 then return false, "escribe la fecha así: 15/3" end
-  if not ns.AmOfficer() then return false, "solo los oficiales pueden poner el cumpleaños de la guild" end
+  if not d or not m or m < 1 or m > 12 or d < 1 or d > 31 then return false, L("escribe la fecha así: 15/3") end
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden poner el cumpleaños de la guild") end
   ns.AddOwn("GB;" .. ns.Num(GetServerTime()) .. ";" .. m .. ";" .. d .. ns.RankTag())
   return true
 end
@@ -1356,8 +1381,8 @@ function ns.CheckBossTour()
     if not seenBT[key] then
       seenBT[key] = true
       if l.to == me and GetServerTime() - l.t < 3 * 86400 then
-        ns.UI.Notify("¡Has recibido una carta de amor anónima! «" .. l.x .. "»", true)
-        ns.Print("Carta de amor anónima: «" .. l.x .. "»")
+        ns.UI.Notify(L("¡Has recibido una carta de amor anónima! «") .. l.x .. "»", true)
+        ns.Print(L("Carta de amor anónima: «") .. l.x .. "»")
       end
     end
   end
@@ -1368,11 +1393,11 @@ function ns.CheckBossTour()
       seenBT[key] = true
       local l = b.log[#b.log]
       if b.part[me] then
-        ns.Print(string.format("Turno %d: %s pega %d%% · el jefe hace %d de daño%s · vida %d%% / jefe %d%%",
-          l.turn, ns.S.name or "La mascota", math.floor(l.dmg + 0.5), math.floor(l.hit + 0.5), l.heavy and " (¡golpe fuerte!)" or "",
+        ns.Print(string.format(L("Turno %d: %s pega %d%% · el jefe hace %d de daño%s · vida %d%% / jefe %d%%"),
+          l.turn, ns.S.name or L("La mascota"), math.floor(l.dmg + 0.5), math.floor(l.hit + 0.5), l.heavy and L(" (¡golpe fuerte!)") or "",
           math.floor(b.php + 0.5), math.floor(b.bhp + 0.5)))
       end
-      if b.heavy and b.part[me] then ns.UI.Notify(ns.BOSSES[b.key].name .. " prepara " .. ns.BOSSES[b.key].big .. " ¡Defended!", true) end
+      if b.heavy and b.part[me] then ns.UI.Notify(ns.BOSSES[b.key].name .. L(" prepara ") .. ns.BOSSES[b.key].big .. L(" ¡Defended!"), true) end
     end
   end
   local m, t = ns.MyTourMatch()
@@ -1381,14 +1406,14 @@ function ns.CheckBossTour()
     if not seenBT[key] then
       seenBT[key] = true
       local rival = (m.a == me) and m.b or m.a
-      ns.UI.Notify("Torneo: hoy juegas contra " .. ns.Short(rival) .. ". Entra en Casino > Torneo y pulsa «Estoy listo».", true)
+      ns.UI.Notify(L("Torneo: hoy juegas contra ") .. ns.Short(rival) .. L(". Entra en Casino > Torneo y pulsa «Estoy listo»."), true)
     end
     local rival = (m.a == me) and m.b or m.a
     local on = onlineSet()
     local key2 = m.id .. ":online"
     if on[rival] and not seenBT[key2] and not S.duels[m.id] then
       seenBT[key2] = true
-      ns.UI.Notify("Tu combate del torneo contra " .. ns.Short(rival) .. " está listo: está conectado.", true)
+      ns.UI.Notify(L("Tu combate del torneo contra ") .. ns.Short(rival) .. L(" está listo: está conectado."), true)
     end
   end
 end
@@ -1412,10 +1437,10 @@ function ns.CheckCasino()
       seenCasino[key] = true
       do
         if d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me) then
-          ns.UI.Notify(ns.Short(d.a) .. " te reta a un deathroll por " .. d.bet .. " fichas. Acéptalo en Casino o con /mascota aceptar.", true)
+          ns.UI.Notify(ns.Short(d.a) .. L(" te reta a un deathroll por ") .. d.bet .. L(" fichas. Acéptalo en Casino o con /mascota aceptar."), true)
         elseif d.state == "playing" and ns.SamePlayer(d.turn, me) then
           local last = d.rolls[#d.rolls]
-          ns.UI.Notify((last and (ns.Short(last.a) .. " saca " .. last.v .. ". ") or "") .. "¡Te toca tirar (1-" .. d.cur .. ")!", true)
+          ns.UI.Notify((last and (ns.Short(last.a) .. L(" saca ") .. last.v .. ". ") or "") .. L("¡Te toca tirar (1-") .. d.cur .. ")!", true)
         end
       end
     end
@@ -1427,8 +1452,8 @@ function ns.CheckCasino()
       local won = false
       for _, a in ipairs(se.winners) do if a == me then won = true end end
       if not first and won then
-        ns.UI.Notify("¡HAS GANADO LA SEMANA DEL CASINO con " .. se.chips .. " fichas!" ..
-          (se.prize and (" Premio: " .. se.prize .. ". Pídeselo a un oficial.") or ""))
+        ns.UI.Notify(L("¡HAS GANADO LA SEMANA DEL CASINO con ") .. se.chips .. L(" fichas!") ..
+          (se.prize and (L(" Premio: ") .. se.prize .. L(". Pídeselo a un oficial.")) or ""))
         pcall(PlaySound, 888)
       end
     end
@@ -1438,12 +1463,12 @@ function ns.CheckCasino()
     if not seenCasino[key] then
       seenCasino[key] = true
       if not first and (d.a == me or ns.SamePlayer(d.b, me)) and not d.winner then
-        ns.UI.Notify("Deathroll anulado: nadie tiraba. Se han devuelto las fichas.")
+        ns.UI.Notify(L("Deathroll anulado: nadie tiraba. Se han devuelto las fichas."))
       elseif not first and (d.a == me or ns.SamePlayer(d.b, me)) and d.winner then
         local last = d.rolls[#d.rolls]
-        ns.UI.Notify((last and (ns.Short(last.a) .. " saca un 1. ") or "") ..
-          (d.tour and (d.winner == me and "¡Ganas tu combate del torneo! Pasas de ronda." or "Has caído en el torneo de deathroll.")
-            or (d.winner == me and ("¡Ganas el deathroll! +" .. d.bet * 2 .. " fichas.") or "Has perdido el deathroll.")))
+        ns.UI.Notify((last and (ns.Short(last.a) .. L(" saca un 1. ")) or "") ..
+          (d.tour and (d.winner == me and L("¡Ganas tu combate del torneo! Pasas de ronda.") or L("Has caído en el torneo de deathroll."))
+            or (d.winner == me and (L("¡Ganas el deathroll! +") .. d.bet * 2 .. L(" fichas.")) or L("Has perdido el deathroll."))))
       end
     end
   end

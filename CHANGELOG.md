@@ -1,5 +1,12 @@
 # Guild Helper
 
+## 1.22.0
+- English translation of the whole addon: interface, commands, alerts, achievements, events, and everything the pet writes (activity, album, diary). It picks English automatically if your game isn't in Spanish, and Spanish if it is. You can change it in Settings > Language (the interface reloads).
+- English command aliases: /mascota status, chips, pet, challenge, accept, roll, adventure easy|medium|dangerous, boss, fight attack|heal|defend|cheer, tournament ready, size window|pet...
+- The language doesn't change the shared simulation: everyone still sees exactly the same pet.
+- Fix: professions and gear sent in bulk to someone catching up could arrive cut short (lists with commas). They now travel separately, a cut copy gets repaired when the full one arrives, and everyone resends their latest ones once per session.
+- Traducción completa al inglés con selector de idioma en Ajustes, y arreglo de profesiones/equipo cortados al sincronizar.
+
 ## 1.21.1
 - Fixed an error in the minimized icon when loading before the guild data arrives (or with a bad saved position): the icon now falls back to its default spot.
 - If drawing the interface ever fails, the full error is printed once in chat (with the version) instead of repeating.

@@ -1,5 +1,6 @@
 -- Guild Helper - comandos
 local ADDON, ns = ...
+local L = ns.L
 
 local HELP = {
   "|cffffcc00/mascota|r - abre o cierra la ventana",
@@ -29,14 +30,58 @@ local HELP = {
   "Oficiales: |cffffcc00/mascota premio <texto>|r (premio semanal del casino) · |cffffcc00/mascota entregado|r",
 }
 
+local HELP_EN = {
+  "|cffffcc00/mascota|r - opens or closes the window",
+  "|cffffcc00/mascota name <Name>|r - proposes a name (or saves it for the next one)",
+  "|cffffcc00/mascota vote <Name>|r - votes for a name (3 votes per person)",
+  "|cffffcc00/mascota epitaph <line>|r - proposes the epitaph of the last pet that died",
+  "|cffffcc00/mascota pet|r - give her some love (also by clicking the pet)",
+  "|cffffcc00/mascota carry|r / |cffffcc00release|r - brave mode (1 h, once every 4 h)",
+  "|cffffcc00/mascota adventure easy|medium|dangerous|r - proposes sending her on an adventure",
+  "|cffffcc00/mascota yes|r / |cffffcc00no|r - vote on the proposed adventure",
+  "|cffffcc00/mascota dice <bet> high|low|seven|r · |cffffcc00/mascota slots <bet>|r",
+  "|cffffcc00/mascota challenge <Name Surname> <bet>|r · |cffffcc00accept|r · |cffffcc00roll|r · |cffffcc00cancel|r - deathroll",
+  "|cffffcc00/mascota boss hogger|vancleef|lich|onyxia|r - proposes a fight · |cffffcc00/mascota boss yes|no|r - vote",
+  "|cffffcc00/mascota fight attack|heal|defend|cheer|r - your action this turn",
+  "|cffffcc00/mascota tournament|r - signs you up for the weekly deathroll tournament · |cffffcc00/mascota tournament ready|r - your match today",
+  "|cffffcc00/mascota wowdle <word>|r - plays the daily Wowdle (or opens it with no word)",
+  "|cffffcc00/mascota chips|r - your chips",
+  "|cffffcc00/mascota nickname <name>|r - your visible name (once a day)",
+  "|cffffcc00/mascota bet fine|hurt|dead <chips>|r - bet on how she comes back from the adventure",
+  "|cffffcc00/mascota status|r - summary in chat",
+  "|cffffcc00/mascota minimize|r / |cffffcc00expand|r - pet as a small icon",
+  "|cffffcc00/mascota show|r - shows or hides the small frame",
+  "|cffffcc00/mascota size window 120|r · |cffffcc00/mascota size pet 80|r - in % (60-160)",
+  "|cffffcc00/mascota reset|r - back to the initial size and position",
+  "|cffffcc00/mascota sync|r - forces a sync with the guild",
+  "Officers: |cffffcc00/mascota veto <Name>|r · |cffffcc00/mascota phrase <text>|r",
+  "Officers: |cffffcc00/mascota prize <text>|r (weekly casino prize) · |cffffcc00/mascota delivered|r",
+}
+
+-- comandos en ingles: se pasan a los de siempre
+local CMD_EN = {
+  name = "nombre", vote = "votar", veto = "vetar", epitaph = "epitafio", phrase = "frase", pet = "acariciar",
+  carry = "llevar", release = "soltar", adventure = "aventura", yes = "si", gift = "regalo", treat = "trato",
+  bonfire = "hoguera", grape = "uva", guildbirthday = "cumpleguild", cancel = "cancelar", boss = "jefe",
+  fight = "luchar", tournament = "torneo", dice = "dados", slots = "tragaperras", challenge = "reto",
+  accept = "aceptar", roll = "tirar", nickname = "apodo", bet = "apostar", chips = "fichas", prize = "premio",
+  delivered = "entregado", status = "estado", size = "tamaño", minimize = "minimizar", expand = "desplegar",
+  show = "mostrar", recruit = "reclutar", resync = "resincronizar",
+}
+local ARG_EN = {
+  easy = "facil", medium = "media", dangerous = "peligrosa", high = "alto", low = "bajo", seven = "siete",
+  fine = "bien", hurt = "herida", dead = "muerta", attack = "atacar", heal = "curar", defend = "defender",
+  cheer = "animar", ready = "listo", window = "ventana", pet = "mascota", yes = "si",
+}
+
 local function status()
   local S = ns.S
-  if not S then ns.Print("Aún no hay datos de la mascota (¿estás en una guild?).") return end
-  local name = S.name or "(sin nombre)"
-  ns.Print(name .. " · gen. " .. S.gen .. " · " .. (ns.STAGES[S.stage] or "?") .. " · " .. S.status ..
+  if not S then ns.Print(L("Aún no hay datos de la mascota (¿estás en una guild?).")) return end
+  local name = S.name or L("(sin nombre)")
+  ns.Print(name .. " · gen. " .. S.gen .. " · " .. (ns.STAGES[S.stage] or "?") .. " · " .. L(S.status) ..
     " · XP " .. math.floor(S.xp))
   if S.stage > 0 then
-    ns.Print(string.format("Hambre %d · Felicidad %d · Aventura %d", math.floor(S.H + 0.5), math.floor(S.F + 0.5), math.floor(S.A + 0.5)))
+    ns.Print(string.format(L("Hambre %d · Felicidad %d · Aventura %d"), math.floor(S.H + 0.5), math.floor(S.F + 0.5), math.floor(S.A + 0.5)))
   end
 end
 
@@ -47,64 +92,71 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   msg = ns.Trim(msg or "")
   local cmd, rest = string.match(msg, "^(%S+)%s*(.*)$")
   cmd = cmd and string.lower(cmd) or ""
-  if not ns.started then ns.Print("El addon aún se está cargando.") return end
+  if CMD_EN[cmd] then cmd = CMD_EN[cmd] end
+  -- palabras en ingles de los argumentos (facil/easy, atacar/attack...)
+  -- (solo en los comandos con opciones fijas, para no tocar nombres de jugadores)
+  local ARG_CMDS = { aventura = true, dados = true, apostar = true, luchar = true, torneo = true, ["tamaño"] = true, jefe = true }
+  if ARG_CMDS[cmd] then
+    rest = string.gsub(rest or "", "(%a+)", function(w) return ARG_EN[string.lower(w)] or w end)
+  end
+  if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
   if cmd == "" then
     ns.UI.Toggle()
   elseif cmd == "ayuda" or cmd == "help" then
-    for _, l in ipairs(HELP) do ns.Print(l) end
+    for _, l in ipairs(ns.lang == "en" and HELP_EN or HELP) do ns.Print(l) end
   elseif cmd == "nombre" then
     local ok, res = ns.ProposeName(rest)
-    if ok then ns.Print("Has propuesto el nombre: " .. res) else ns.Print("Nombre no válido: " .. tostring(res)) end
+    if ok then ns.Print(L("Has propuesto el nombre: ") .. res) else ns.Print(L("Nombre no válido: ") .. tostring(res)) end
   elseif cmd == "votar" then
     local ok, res = ns.VoteName(rest)
-    if ok then ns.Print("Has votado por: " .. res) else ns.Print("Nombre no válido.") end
+    if ok then ns.Print(L("Has votado por: ") .. res) else ns.Print(L("Nombre no válido.")) end
   elseif cmd == "vetar" then
-    if not ns.AmOfficer() then ns.Print("Solo los oficiales pueden vetar nombres.") return end
+    if not ns.AmOfficer() then ns.Print(L("Solo los oficiales pueden vetar nombres.")) return end
     local ok, res = ns.VetoName(rest)
-    if ok then ns.Print("Has vetado: " .. res) end
+    if ok then ns.Print(L("Has vetado: ") .. res) end
   elseif cmd == "epitafio" then
-    if not (ns.S and ns.S.epi) then ns.Print("Ahora mismo no hay ningún funeral.") return end
-    if ns.ProposeEpitaph(rest) then ns.Print("Epitafio propuesto.") end
+    if not (ns.S and ns.S.epi) then ns.Print(L("Ahora mismo no hay ningún funeral.")) return end
+    if ns.ProposeEpitaph(rest) then ns.Print(L("Epitafio propuesto.")) end
   elseif cmd == "frase" then
-    if not ns.AmOfficer() then ns.Print("Solo los oficiales pueden añadir frases.") return end
-    if ns.AddPhrase(rest) then ns.Print("Frase añadida.") end
+    if not ns.AmOfficer() then ns.Print(L("Solo los oficiales pueden añadir frases.")) return end
+    if ns.AddPhrase(rest) then ns.Print(L("Frase añadida.")) end
   elseif cmd == "acariciar" then
     ns.Pet()
   elseif cmd == "llevar" then
     local ok, err = ns.Carry(true)
-    if ok then ns.Print("Te llevas a la mascota durante 1 hora (XP doble). Si mueres, 10% de que muera contigo y pierdas " .. ns.C.BRAVE_FINE .. " fichas.") else ns.Print(err) end
+    if ok then ns.Print(L("Te llevas a la mascota durante 1 hora (XP doble). Si mueres, 10% de que muera contigo y pierdas ") .. ns.C.BRAVE_FINE .. L(" fichas.")) else ns.Print(err) end
   elseif cmd == "soltar" then
-    ns.Carry(false); ns.Print("Has dejado a la mascota a salvo.")
+    ns.Carry(false); ns.Print(L("Has dejado a la mascota a salvo."))
   elseif cmd == "aventura" then
     local tier = string.lower(rest or "")
     if tier == "fácil" then tier = "facil" end
     local ok, err = ns.ProposeAdventure(tier)
-    if ok then ns.Print("Has propuesto la aventura. Los demás tienen 3 minutos para votar.") else ns.Print(err) end
+    if ok then ns.Print(L("Has propuesto la aventura. Los demás tienen 3 minutos para votar.")) else ns.Print(err) end
   elseif cmd == "si" or cmd == "sí" or cmd == "no" then
-    if ns.VoteAdventure(cmd ~= "no") then ns.Print("Voto registrado.") else ns.Print("No hay ninguna aventura en votación.") end
+    if ns.VoteAdventure(cmd ~= "no") then ns.Print(L("Voto registrado.")) else ns.Print(L("No hay ninguna aventura en votación.")) end
   elseif cmd == "regalo" or cmd == "trato" or cmd == "hoguera" then
     local kind = (cmd == "regalo") and "advent" or cmd
     local ok, err = ns.EventAction(kind)
     if not ok then ns.Print(err) end
   elseif cmd == "uva" then
     local ok, res = ns.UvasEat()
-    ns.Print(ok and ("¡Uva " .. res .. "!") or res)
+    ns.Print(ok and (L("¡Uva ") .. res .. "!") or res)
   elseif cmd == "cumpleguild" then
     local ok, err = ns.SetGuildBirthday(rest)
-    ns.Print(ok and "Cumpleaños de la guild guardado." or err)
+    ns.Print(ok and L("Cumpleaños de la guild guardado.") or err)
   elseif cmd == "cancelar" then
     local ok, res = ns.CancelDuel()
-    ns.Print(ok and ("Reto a " .. ns.Short(res.b) .. " cancelado.") or res)
+    ns.Print(ok and (L("Reto a ") .. ns.Short(res.b) .. L(" cancelado.")) or res)
   elseif cmd == "jefe" then
     local arg = string.lower(rest or "")
     if arg == "si" or arg == "sí" or arg == "no" then
       local ok, err = ns.VoteBoss(arg ~= "no")
-      ns.Print(ok and "Voto registrado." or err)
+      ns.Print(ok and L("Voto registrado.") or err)
     elseif arg == "" then
       ns.UI.OpenTab("aventuras")
     else
       local ok, err = ns.ProposeBoss(arg)
-      ns.Print(ok and "Has propuesto el combate. Los demás tienen 2 minutos para votar." or err)
+      ns.Print(ok and L("Has propuesto el combate. Los demás tienen 2 minutos para votar.") or err)
     end
   elseif cmd == "luchar" then
     local map = { atacar = "atk", curar = "cur", defender = "def", animar = "ani" }
@@ -114,7 +166,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local arg = string.lower(rest or "")
     local ok, err
     if arg == "listo" or arg == "jugar" then ok, err = ns.TourReady() else ok, err = ns.TourSignup() end
-    if ok then ns.Print(arg == "" and ("Te has apuntado al torneo (" .. ns.C.TOUR_FEE .. " fichas).") or "Listo. En cuanto tu rival también lo esté, empieza el deathroll.")
+    if ok then ns.Print(arg == "" and (L("Te has apuntado al torneo (") .. ns.C.TOUR_FEE .. L(" fichas).")) or L("Listo. En cuanto tu rival también lo esté, empieza el deathroll."))
     else ns.Print(err) end
   elseif cmd == "dados" then
     local bet, choice = string.match(rest or "", "^(%d+)%s+(%S+)")
@@ -126,21 +178,21 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "reto" then
     local who, bet = string.match(rest or "", "^(.-)%s+(%d+)%s*$") -- el nombre puede llevar espacios
     local ok, res = ns.Challenge(who, bet)
-    if ok then ns.Print("Has retado a " .. ns.Short(res) .. " por " .. bet .. " fichas.") else ns.Print(res) end
+    if ok then ns.Print(L("Has retado a ") .. ns.Short(res) .. L(" por ") .. bet .. L(" fichas.")) else ns.Print(res) end
   elseif cmd == "aceptar" then
     local ok, err = ns.AcceptDuel()
-    if ok then ns.Print("¡Reto aceptado! Empieza tirando quien te retó.") else ns.Print(err) end
+    if ok then ns.Print(L("¡Reto aceptado! Empieza tirando quien te retó.")) else ns.Print(err) end
   elseif cmd == "tirar" then
     local ok, err = ns.RollDuel()
     if not ok then ns.Print(err) end
   elseif cmd == "apodo" then
     local ok, res = ns.SetNick(rest)
-    if ok then ns.Print("Ahora te llamas " .. res .. ".") else ns.Print(res) end
+    if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
   elseif cmd == "apostar" then
     local outcome, bet = string.match(rest or "", "^(%S+)%s+(%d+)")
     local map = { bien = "bien", herida = "herida", muerta = "muerta", muere = "muerta", ["novuelve"] = "muerta" }
     local ok, err = ns.BetAdventure(map[outcome or ""] or outcome, bet)
-    if ok then ns.Print("Apuesta hecha.") else ns.Print(err) end
+    if ok then ns.Print(L("Apuesta hecha.")) else ns.Print(err) end
   elseif cmd == "wowdle" then
     if rest == "" then ns.UI.OpenTab("wowdle") return end
     local ok, res = ns.WordleGuess(rest)
@@ -154,7 +206,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       out[i] = "|c" .. hex .. string.sub(g, i, i) .. "|r"
     end
     ns.Print("Wowdle " .. #w.guesses .. "/" .. ns.WOWDLE_TRIES .. ":  " .. table.concat(out, " ") ..
-      (w.done and (w.won and "   ¡Acertado!" or ("   Era " .. word)) or ""))
+      (w.done and (w.won and L("   ¡Acertado!") or (L("   Era ") .. word)) or ""))
   elseif cmd == "crash" then
     local bet = tonumber(string.match(rest or "", "^(%d+)"))
     local ok, err
@@ -162,23 +214,23 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if not ok then ns.Print(err) end
   elseif cmd == "fichas" then
     local pos, n = ns.ChipRank()
-    ns.Print("Tienes " .. ns.Chips() .. " fichas · vas " .. tostring(pos) .. "º de " .. n .. " esta semana." ..
-      (ns.S and ns.S.prize and (" Premio: " .. ns.S.prize) or ""))
+    ns.Print(L("Tienes ") .. ns.Chips() .. L(" fichas · vas ") .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana.") ..
+      (ns.S and ns.S.prize and (L(" Premio: ") .. ns.S.prize) or ""))
   elseif cmd == "premio" then
     local ok, res = ns.SetPrize(rest)
-    if ok then ns.Print("Premio de la semana: " .. res) else ns.Print(res) end
+    if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end
   elseif cmd == "entregado" then
     local ok, err = ns.MarkDelivered()
-    if ok then ns.Print("Premio marcado como entregado.") else ns.Print(err) end
+    if ok then ns.Print(L("Premio marcado como entregado.")) else ns.Print(err) end
   elseif cmd == "estado" then
     status()
   elseif cmd == "tamaño" or cmd == "tamano" or cmd == "escala" then
     local what, n = string.match(rest or "", "^(%S+)%s+(%d+)")
     n = tonumber(n)
-    if not what or not n then ns.Print("Uso: /mascota tamaño ventana 120  o  /mascota tamaño mascota 80") return end
+    if not what or not n then ns.Print(L("Uso: /mascota tamaño ventana 120  o  /mascota tamaño mascota 80")) return end
     if what == "ventana" then ns.UI.CreateWindow(); ns.UI.SetWinScale(n / 100)
-    elseif what == "mascota" then ns.UI.SetPetScale(n / 100); ns.Print("Tamaño de la mascota: " .. n .. "%")
-    else ns.Print("Elige 'ventana' o 'mascota'.") end
+    elseif what == "mascota" then ns.UI.SetPetScale(n / 100); ns.Print(L("Tamaño de la mascota: ") .. n .. "%")
+    else ns.Print(L("Elige 'ventana' o 'mascota'.")) end
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
   elseif cmd == "minimizar" or cmd == "mini" then
@@ -190,16 +242,16 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "reclutar" then
     local arg = string.lower(rest or "")
     local cfg = ns.RecruitCfg()
-    if arg == "on" or arg == "activar" then cfg.on = true; ns.Print("Anuncio de reclutamiento activado (cada " .. cfg.every .. " min).")
-    elseif arg == "off" or arg == "desactivar" then cfg.on = false; ns.Print("Anuncio de reclutamiento desactivado.")
+    if arg == "on" or arg == "activar" then cfg.on = true; ns.Print(L("Anuncio de reclutamiento activado (cada ") .. cfg.every .. " min).")
+    elseif arg == "off" or arg == "desactivar" then cfg.on = false; ns.Print(L("Anuncio de reclutamiento desactivado."))
     else ns.UI.OpenTab("reclutar") end
   elseif cmd == "resincronizar" then
     local ok, err = ns.Resync()
-    ns.Print(ok and "Datos borrados de este PC. Pidiéndolo todo a la guild otra vez (tarda unos minutos)..." or err)
+    ns.Print(ok and L("Datos borrados de este PC. Pidiéndolo todo a la guild otra vez (tarda unos minutos)...") or err)
   elseif cmd == "sync" then
     ns.Flush()
     ns.Comm.SendSummary()
-    ns.Print("Sincronizando con la guild...")
+    ns.Print(L("Sincronizando con la guild..."))
   elseif cmd == "debug" then
     ns.debug = not ns.debug
     local g = ns.G()

@@ -1,7 +1,7 @@
 -- Simulador de la API de WoW con varios clientes conectados a la misma guild.
 -- Uso: texlua harness.lua <carpeta del addon>
 local ROOT = arg[1] or "../MascotaGuild"
-local FILES = { "Data.lua", "Core.lua", "Sim.lua", "Comm.lua", "Events.lua", "UI.lua", "Commands.lua" }
+local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "Core.lua", "Sim.lua", "Comm.lua", "Events.lua", "UI.lua", "Commands.lua" }
 
 local H = {}
 local world = { rng = 20261117, server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }
@@ -10,6 +10,7 @@ H.world = world
 ---------------------------------------------------------------------------
 -- objetos de interfaz falsos
 ---------------------------------------------------------------------------
+H_CAPTURE = nil -- si es una tabla, guarda todo lo que se escribe en pantalla
 local function newStub()
   local o = { _shown = true, _scripts = {}, _events = {}, _text = "" }
   local mt = {}
@@ -20,7 +21,7 @@ local function newStub()
     if k == "SetScript" then return function(self, n, fn) self._scripts[n] = fn end end
     if k == "GetScript" then return function(self, n) return self._scripts[n] end end
     if k == "RegisterEvent" then return function(self, e) self._events[e] = true end end
-    if k == "SetText" then return function(self, s) self._text = s end end
+    if k == "SetText" then return function(self, s) self._text = s; if H_CAPTURE and type(s) == "string" then H_CAPTURE[#H_CAPTURE + 1] = s end end end
     if k == "GetText" then return function(self) return self._text end end
     if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 0 end end
     if string.sub(k, 1, 6) == "Create" then return function() return newStub() end end
@@ -53,6 +54,8 @@ local function makeEnv(cl)
   local env = setmetatable({}, { __index = _G })
   cl.timers, cl.frames, cl.chat = {}, {}, {}
   env.GetServerTime = function() return math.floor(world.server) end
+  env.GetLocale = function() return cl.locale or "esES" end
+  env.ReloadUI = function() cl.reloaded = (cl.reloaded or 0) + 1 end
   env.GetTime = function() return world.gt end
   env.date = os.date
   env.issecretvalue = function() return false end

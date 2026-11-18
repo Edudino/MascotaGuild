@@ -9,6 +9,7 @@
 --   K;dia[;guid]                       pide una puesta al dia (por susurro; por GUILD si va con el guid del ayudante)
 --   B;autor;seq=payload,seq=payload... varios registros del mismo autor juntos (susurro o guild)
 local ADDON, ns = ...
+local L = function(...) return ns.L(...) end
 local C = ns.C
 local floor, min, max = math.floor, math.min, math.max
 
@@ -263,7 +264,7 @@ local function onSummary(sender, f)
   if proto ~= ns.PROTO or f[3] ~= ns.VERSION then
     if not warnedVersion then
       warnedVersion = true
-      ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. " usa otra versión del addon (" .. tostring(f[3]) .. "). Tú tienes la " .. ns.VERSION .. ". Actualizad todos a la misma.")
+      ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. L(" usa otra versión del addon (") .. tostring(f[3]) .. L("). Tú tienes la ") .. ns.VERSION .. L(". Actualizad todos a la misma."))
     end
     Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), old = true }
     if proto ~= ns.PROTO then return end
@@ -410,7 +411,7 @@ function Comm.StartCatchup(sender, guid)
   local day = ns.Num(g.snap and g.snap.day or 0)
   if c.guildMode then Comm.Send("K;" .. day .. ";" .. guid .. ";" .. (ns.Me() or ""), "GUILD")
   else Comm.Send("K;" .. day, "WHISPER", sender) end
-  ns.Debug("Pidiendo la puesta al día a " .. (ns.StripRealm(sender) or "?") .. (c.guildMode and " (por la guild)" or ""))
+  ns.Debug(L("Pidiendo la puesta al día a ") .. (ns.StripRealm(sender) or "?") .. (c.guildMode and L(" (por la guild)") or ""))
 end
 
 -- mientras me falten datos, vuelvo a pedir si se para
@@ -467,12 +468,18 @@ function Comm.SendPacked(ids, channel, target, low)
     local head = "B;" .. a .. ";"
     local cur, len = {}, #head
     for _, sq in ipairs(list) do
-      local item = sq .. "=" .. g.recs[a .. "#" .. sq]
-      if len + #item + 1 > 250 and #cur > 0 then
-        Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1
-        cur, len = {}, #head
+      local payload = g.recs[a .. "#" .. sq]
+      local item = sq .. "=" .. payload
+      if string.find(payload, ",", 1, true) then
+        -- las listas (profesiones, equipo) llevan comas: van sueltas, que en un paquete se cortarian
+        Comm.Send("R;" .. a .. ";" .. sq .. ";" .. payload, channel, target, low); n = n + 1
+      else
+        if len + #item + 1 > 250 and #cur > 0 then
+          Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1
+          cur, len = {}, #head
+        end
+        if #head + #item <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
       end
-      if #head + #item <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
     end
     if #cur > 0 then Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1 end
   end

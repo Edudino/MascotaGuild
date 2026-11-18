@@ -2058,7 +2058,74 @@ do
   check(eva.ns.UI.SelectedGame() == "dr", "el casino abre por defecto en el deathroll")
 end
 end
+local function englishTest()
+print("== 67. Inglés ==")
+do
+  local fred = H.Client("Fred Stone", 3)
+  fred.locale = "enUS"
+  H.Login(fred)
+  for _ = 1, 20 do
+    H.Settle(30, 2)
+    if not fred.ns.Comm.Syncing() and allEqual(H.Hashes({ eva, fred })) then break end
+  end
+  check(fred.ns.lang == "en" and eva.ns.lang == "es", "cliente en inglés = addon en inglés; en español = español")
+  if not allEqual(H.Hashes({ eva, fred })) then
+    local se, sf = S(eva), S(fred)
+    local function dump(t, pre, out)
+      for k, v in pairs(t) do
+        local key = pre .. "." .. tostring(k)
+        if type(v) == "table" then dump(v, key, out) else out[key] = tostring(v) end
+      end
+      return out
+    end
+    local a, b = dump(se, "S", {}), dump(sf, "S", {})
+    local n = 0
+    for k, v in pairs(a) do if b[k] ~= v and n < 15 then n = n + 1; print("     DIFF " .. k .. " eva=" .. v .. " fred=" .. tostring(b[k])) end end
+    for k, v in pairs(b) do if a[k] == nil and n < 25 then n = n + 1; print("     DIFF " .. k .. " eva=nil fred=" .. v) end end
+    print("     syncing", tostring(fred.ns.Comm.Syncing()))
+  end
+  check(allEqual(H.Hashes({ eva, fred })), "el idioma no cambia lo que calcula la simulación (mismo estado)")
+  -- pintar todo y buscar restos en español
+  H_CAPTURE = {}
+  local okAll, errAll = pcall(function()
+    local U = fred.ns.UI
+    for _, sec in ipairs(U.SECTIONS) do
+      for _, t in ipairs(sec.tabs) do U.OpenTab(t); U.RefreshWindow() end
+    end
+    U.OpenTab("ranking")
+    for _, rk in ipairs(U.RANKS) do U.SetRankKind(rk.key); U.RefreshWindow() end
+    U.SetRankKind("xp")
+    U.OpenTab("jugar")
+    for _, g in ipairs({ "dr", "bj", "crash", "slot", "dice" }) do fred.ns.db.ui.game = g; U.RefreshWindow() end
+    U.Refresh()
+    U.Tooltip(fred.env.UIParent)
+    H.Slash(fred, "help"); H.Slash(fred, "status"); H.Slash(fred, "chips")
+  end)
+  for _, l in ipairs(fred.chat) do H_CAPTURE[#H_CAPTURE + 1] = l end
+  local texts = H_CAPTURE
+  H_CAPTURE = nil
+  check(okAll, "en inglés todas las pestañas se pintan sin errores " .. tostring(errAll or ""))
+  local spanish = {}
+  local seen = {}
+  local WORDS = { " de ", " la ", " el ", " que ", " los ", " las ", " del ", " para ", " con ", " fichas", " una ", " hoy", "ción", " está", " por " }
+  for _, t in ipairs(texts) do
+    local plain = string.gsub(t, "|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local bad = false
+    for _, ch in ipairs({ "á", "é", "í", "ó", "ú", "ñ", "¿", "¡", "Á", "É", "Í", "Ó", "Ú", "Ñ", "º" }) do if string.find(plain, ch, 1, true) then bad = true end end
+    for _, w in ipairs(WORDS) do if string.find(" " .. string.lower(plain) .. " ", w, 1, true) then bad = true end end
+    -- textos que escriben los jugadores (premio, anuncio, epitafio) y el botón «Español»
+    local okList = { "500 de oro", "Sons of Odyn", "Siempre olía", "Español" }
+    for _, nmx in ipairs(fred.ns.DEFAULT_NAMES) do okList[#okList + 1] = nmx end
+    for _, ok in ipairs(okList) do if string.find(plain, ok, 1, true) then bad = false end end
+    if bad and not seen[plain] then seen[plain] = true; spanish[#spanish + 1] = plain end
+  end
+  for i = 1, math.min(#spanish, 400) do print("     ES> " .. spanish[i]) end
+  if os.getenv("DUMP_EN") then local seen2 = {} for _, t in ipairs(texts) do if not seen2[t] then seen2[t] = true; print("     EN> " .. t) end end end
+  check(#spanish == 0, "en inglés no queda nada en español (" .. #spanish .. " textos)")
+end
+end
 newFeatures()
+englishTest()
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

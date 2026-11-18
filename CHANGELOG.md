@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.22.1
+- Crash: if the bet can't be placed (data still being sent, someone has to be online, too fast...), the reason now stays on screen in red for a few seconds instead of disappearing at once. Clicking on a game that has already ended no longer sends a cash-out.
+- Crash: el motivo por el que no deja apostar se queda a la vista.
+
 ## 1.22.0
 - English translation of the whole addon: interface, commands, alerts, achievements, events, and everything the pet writes (activity, album, diary). It picks English automatically if your game isn't in Spanish, and Spanish if it is. You can change it in Settings > Language (the interface reloads).
 - English command aliases: /mascota status, chips, pet, challenge, accept, roll, adventure easy|medium|dangerous, boss, fight attack|heal|defend|cheer, tournament ready, size window|pet...

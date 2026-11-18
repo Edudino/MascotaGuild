@@ -2252,12 +2252,25 @@ local function buildCrash(card)
   card.info:SetJustifyH("CENTER")
   card.info:SetText(UI.CRASH_INFO)
   card.btn = button(card, 240, 40, L("APOSTAR"), "primary", function()
-    if ns.MyCrash() then
-      local ok, err = ns.CrashCashOut()
-      if not ok then card.info:SetText(err or "") end
+    local g = ns.MyCrash()
+    local err
+    if g then
+      local dt = GetServerTime() - g.t
+      if dt >= g.ct or (g.at and g.at < g.ct and dt >= g.at) then
+        -- ya ha terminado (explotó o se retiró solo): solo falta apuntarlo
+        err = L("Un momento: cerrando la partida anterior...")
+      else
+        local ok, e = ns.CrashCashOut()
+        if not ok then err = e or "" end
+      end
     else
-      local ok, err = ns.CrashBet(casinoBet)
-      if not ok then card.info:SetText(err or L("No se puede")) end
+      local ok, e = ns.CrashBet(casinoBet)
+      if not ok then err = e or L("No se puede") end
+    end
+    if err then
+      -- el aviso se queda unos segundos (antes lo tapaba el texto normal y parecía que no hacía nada)
+      card.err, card.errUntil = err, GetTime() + 5
+      card.info:SetText(c("red", err))
     end
     ns.Recompute()
   end)
@@ -2333,6 +2346,7 @@ local function updateCrash(card)
       card.info:SetText(UI.CRASH_INFO)
       card.bar:SetWidth(1)
     end
+    if card.errUntil and GetTime() < card.errUntil then card.info:SetText(c("red", card.err)) end
     card.btn:SetLabel(L("APOSTAR ") .. casinoBet); card.btn:SetKind("primary")
   end
 end

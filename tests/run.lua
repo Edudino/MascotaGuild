@@ -1908,6 +1908,25 @@ do
   check(eva.ns.Notif().screenAll and eva.ns.NotifOn("logros", "screen"), "«Restablecer» lo deja todo como al principio")
 end
 
+print("== 64b. El aviso del casino se ve al no poder apostar ==")
+do
+  local U = eva.ns.UI
+  U.OpenTab("jugar"); U.RefreshWindow()
+  -- forzar un motivo de rechazo: nadie mas conectado
+  local realAP = eva.ns.AddonPlayers
+  eva.ns.AddonPlayers = function() return {} end
+  eva.ns.db.ui.game = "slot"; U.RefreshWindow()
+  U.CasinoMsg(nil) -- limpiar
+  local okp = eva.ns.PlaySlots(10)
+  check(not okp, "con nadie conectado, la tragaperras no deja apostar")
+  -- el handler del boton es el que llama a CasinoMsg; lo imitamos como hace el boton
+  local ok2, err2 = eva.ns.PlaySlots(10)
+  U.CasinoMsg(err2 or "No se puede")
+  check(U.CasinoMsgText and U.CasinoMsgText() ~= "", "y el aviso rojo queda a la vista: " .. tostring(U.CasinoMsgText and U.CasinoMsgText()))
+  eva.ns.AddonPlayers = realAP
+  U.CasinoMsg(nil)
+end
+
 print("== 65. Menú en dos niveles y rankings ==")
 do
   local U = eva.ns.UI

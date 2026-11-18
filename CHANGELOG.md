@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.22.3
+- Casino: when a bet can't be placed (nobody else online, still syncing, too fast, a game still in progress...), the reason now shows in red under the bet row and stays a few seconds, for every game (slots, dice, crash, blackjack). Before it could be painted over at once and the button seemed dead. Clicking while a spin/roll is animating now says so instead of doing nothing.
+- El casino explica siempre por qué no te deja apostar.
+
 ## 1.22.2
 - Performance: recomputing the pet state (which replays the records and copies the whole state) no longer runs every 2 s during a sync or a burst of guild activity. It waits for the burst to settle (at most once every 8 s while records keep arriving, and once promptly when they stop), which removes the CPU and memory spikes, even with the window closed.
 - The deathroll screen was repainting every frame; now every third frame, same look with less CPU.

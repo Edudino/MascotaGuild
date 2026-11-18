@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local C = ns.C
 local L = ns.L
-local crashErr = {} -- ultimo aviso del crash (se queda unos segundos a la vista)
+local casinoMsgUntil = 0 -- hasta cuando se ve el aviso rojo del casino
 local floor, min, max = math.floor, math.min, math.max
 
 local UI = {}
@@ -2161,9 +2161,9 @@ local function buildSlot(card)
   card.res = big(card, T.text)
   card.res:SetPoint("TOP", card, "TOP", 0, -116)
   local spin = button(card, 200, 36, L("TIRAR"), "primary", function()
-    if anim then return end
+    if anim then UI.CasinoMsg(L("Espera a que termine la jugada anterior.")); return end
     local ok, err = ns.PlaySlots(casinoBet)
-    if not ok then setRes(card.res, err or L("No se puede"), T.red); return end
+    if not ok then UI.CasinoMsg(err or L("No se puede")); return end
     for i = 1, 3 do card.reels[i]:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
     anim = { kind = "slot", t0 = GetTime() }
     card.res:SetText("")
@@ -2197,8 +2197,9 @@ local function buildDice(card)
   local function diceBtn(label, choice, x, kind)
     local b = button(card, 120, 36, label, kind, function()
       if anim then return end
+      if anim then UI.CasinoMsg(L("Espera a que termine la jugada anterior.")); return end
       local ok, err = ns.PlayDice(casinoBet, choice)
-      if not ok then setRes(card.res, err or L("No se puede"), T.red); return end
+      if not ok then UI.CasinoMsg(err or L("No se puede")); return end
       anim = { kind = "dice", t0 = GetTime() }
       card.res:SetText("")
       ns.Recompute()
@@ -2268,11 +2269,7 @@ local function buildCrash(card)
       local ok, e = ns.CrashBet(casinoBet)
       if not ok then err = e or L("No se puede") end
     end
-    if err then
-      -- el aviso se queda unos segundos (antes lo tapaba el texto normal y parecía que no hacía nada)
-      crashErr.msg, crashErr.untilT = err, GetTime() + 5
-      card.info:SetText(c("red", err))
-    end
+    if err then UI.CasinoMsg(err) end
     ns.Recompute()
   end)
   card.btn:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
@@ -2347,7 +2344,6 @@ local function updateCrash(card)
       card.info:SetText(UI.CRASH_INFO)
       card.bar:SetWidth(1)
     end
-    if crashErr.untilT and GetTime() < crashErr.untilT then card.info:SetText(c("red", crashErr.msg)) end
     card.btn:SetLabel(L("APOSTAR ") .. casinoBet); card.btn:SetKind("primary")
   end
 end
@@ -2525,7 +2521,7 @@ local function buildBJ(card)
   end
   card.deal = button(card, 240, 36, L("REPARTIR"), "primary", function()
     local ok, err = ns.BJStart(casinoBet)
-    if not ok then card.info:SetText(err or L("No se puede")) end
+    if not ok then UI.CasinoMsg(err or L("No se puede")) end
     ns.Recompute()
     updateBJ(card)
   end)
@@ -2615,6 +2611,9 @@ local function stageUpdate()
     end
     if anim and t > 6 then anim = nil end
   end
+  if stage.msg and casinoMsgUntil > 0 and GetTime() > casinoMsgUntil then
+    casinoMsgUntil = 0; stage.msg:SetText("")
+  end
   stage.tick = (stage.tick or 0) + 1
   if g == "crash" and stage.tick % 6 == 0 then updateCrash(stage.games.crash); refreshBets() end
   if g == "dr" and stage.tick % 3 == 0 then updateDR(stage.games.dr) end
@@ -2688,7 +2687,22 @@ local function createStage()
   UI._betBox = eb
   stage.chips = font(stage, "GameFontNormal", T.accent)
   stage.chips:SetPoint("TOPLEFT", betLabel, "BOTTOMLEFT", 0, -10)
+  -- aviso comun (por que no se puede apostar): se queda unos segundos y ningun juego lo pisa
+  stage.msg = font(stage, "GameFontHighlight", T.red)
+  stage.msg:SetPoint("TOPLEFT", stage.chips, "BOTTOMLEFT", 0, -8)
+  stage.msg:SetPoint("RIGHT", stage, "RIGHT", -8, 0)
+  stage.msg:SetJustifyH("LEFT")
+  stage.msg:SetText("")
 end
+
+-- muestra en rojo por que no se puede apostar (vale para todos los juegos del casino)
+function UI.CasinoMsg(err)
+  casinoMsgUntil = GetTime() + 5
+  if stage and stage.msg then
+    stage.msg:SetText(err and c("red", err) or "")
+  end
+end
+function UI.CasinoMsgText() return stage and stage.msg and (stage.msg._text or stage.msg:GetText()) or "" end
 
 function UI.ShowStage(top)
   if not stage then createStage() end

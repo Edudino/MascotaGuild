@@ -3597,33 +3597,33 @@ local R_LANECOL = { { 0.16, 0.14, 0.2 }, { 0.2, 0.17, 0.24 }, { 0.16, 0.14, 0.2 
 local runTkFrame                     -- ventana flotante del modo tiktok
 
 -- crea un "lienzo" reutilizable (lo usan la pestaña y la ventana tiktok)
+local RART = "Interface\\AddOns\\MascotaGuild\\art\\"
+local RTEX = { run = RART .. "player_run", jump = RART .. "player_jump", slide = RART .. "player_slide",
+  chaser = RART .. "chaser", floor = RART .. "floor", coin = RART .. "coin",
+  barrier = RART .. "barrier", pit = RART .. "pit", beam = RART .. "beam" }
+
 local function makeRunCanvas(parent)
   local cv = CreateFrame("Frame", nil, parent)
-  flat(cv, { 0.08, 0.07, 0.11, 1 }, T.border)
+  flat(cv, { 0.06, 0.05, 0.08, 1 }, T.border)
   if cv.SetClipsChildren then cv:SetClipsChildren(true) end
-  cv.cols = {}
-  for l = 1, 3 do
-    local t = cv:CreateTexture(nil, "BACKGROUND")
-    t:SetColorTexture(R_LANECOL[l][1], R_LANECOL[l][2], R_LANECOL[l][3], 1)
-    cv.cols[l] = t
-  end
+  -- suelo del pasillo (se desplaza) y oscurecido de la lejania para dar profundidad
+  cv.floor = cv:CreateTexture(nil, "BACKGROUND")
+  cv.floor:SetTexture(RTEX.floor, true, true)   -- repetible
+  cv.floor:SetAllPoints(cv)
+  cv.fog = cv:CreateTexture(nil, "BACKGROUND", nil, 1)
+  cv.fog:SetColorTexture(0.04, 0.03, 0.06, 0.78)
+  cv.fog:SetPoint("TOPLEFT", cv, "TOPLEFT", 1, -1)
+  cv.fog:SetPoint("TOPRIGHT", cv, "TOPRIGHT", -1, -1)
   cv.obs, cv.coins = {}, {}
   for i = 1, RVIS + 2 do
     local o = cv:CreateTexture(nil, "ARTWORK")
     o:Hide(); cv.obs[i] = o
-    local sym = font(cv, "GameFontNormal", { 1, 1, 1 })
-    sym:Hide(); o.sym = sym
-    local cn = cv:CreateTexture(nil, "OVERLAY")
-    cn:SetColorTexture(0.95, 0.8, 0.25, 1); cn:Hide(); cv.coins[i] = cn
+    local cn = cv:CreateTexture(nil, "ARTWORK")
+    cn:SetTexture(RTEX.coin); cn:Hide(); cv.coins[i] = cn
   end
-  -- Hogger que persigue (figura propia: bulto rojo con dos ojos), solo decorativo
-  cv.chaser = cv:CreateTexture(nil, "ARTWORK")
-  cv.chaser:SetColorTexture(0.6, 0.15, 0.12, 1)
-  -- corredor (figura propia)
+  cv.chaser = cv:CreateTexture(nil, "ARTWORK", nil, 7)
+  cv.chaser:SetTexture(RTEX.chaser)
   cv.player = cv:CreateTexture(nil, "OVERLAY")
-  cv.player:SetColorTexture(0.3, 0.7, 0.95, 1)
-  cv.phead = cv:CreateTexture(nil, "OVERLAY")
-  cv.phead:SetColorTexture(0.85, 0.72, 0.6, 1)
   cv.over = font(cv, "GameFontNormalLarge", T.text)
   cv.over:SetPoint("CENTER", cv, "CENTER", 0, 10)
   cv.over:SetJustifyH("CENTER")
@@ -3632,75 +3632,90 @@ local function makeRunCanvas(parent)
   return cv
 end
 
-local R_OBSCOL = { barrier = { 0.75, 0.35, 0.2 }, pit = { 0.03, 0.02, 0.05 }, beam = { 0.5, 0.35, 0.7 } }
-local R_OBSSYM = { barrier = "||", pit = "__", beam = "==" }
+-- perspectiva: p=0 cerca (jugador), p=1 al fondo
 local function paintRunCanvas(cv)
   local g = ns.RunGame()
   local W, H = cv:GetWidth() or 300, cv:GetHeight() or 240
   if W <= 0 then return end
-  local laneW = W / 3
-  local baseY = H * 0.16            -- linea del jugador (desde abajo)
-  local rowH = (H - baseY - 6) / RVIS
-  for l = 1, 3 do
-    cv.cols[l]:ClearAllPoints()
-    cv.cols[l]:SetPoint("BOTTOMLEFT", cv, "BOTTOMLEFT", (l - 1) * laneW + 1, 1)
-    cv.cols[l]:SetSize(laneW - 2, H - 2)
-  end
-  local function laneX(l) return (l - 0.5) * laneW end
+  cv.fog:SetHeight(H * 0.42)
   local interp = ns.RunInterp()
+  -- suelo en movimiento (2 repeticiones verticales que se desplazan hacia el jugador)
+  local off = ((g and (g.tick + interp)) or 0) * 0.14
+  cv.floor:SetTexCoord(0, 1, -off, -off + 2)
+  local function yAt(p) return H * 0.17 + (H * 0.70) * (0.42 * p + 0.58 * p * p) end
+  local function scAt(p) return 1.0 - 0.66 * p end
+  local function laneX(lane, sc) return W / 2 + (lane - 2) * (W * 0.31) * sc end
   local oi, ci = 0, 0
   if g then
-    for rel = 1, RVIS do
+    for rel = RVIS, 1, -1 do
       local i = g.tick + rel
       local row = ns.Sim.RunRow(g.key, i)
-      local y = baseY + (rel - interp) * rowH
+      local p = (rel - interp) / RVIS
+      if p < 0 then p = 0 end
+      local y, sc = yAt(p), scAt(p)
+      local dim = 1 - 0.45 * p          -- niebla: lo lejano, mas oscuro
       if row.kind then
         oi = oi + 1
-        local o = cv.obs[oi]; local col = R_OBSCOL[row.kind]
-        o:SetColorTexture(col[1], col[2], col[3], 1)
+        local o = cv.obs[oi]
+        o:SetDrawLayer("ARTWORK", -rel)
+        o:SetVertexColor(dim, dim, dim, 1)
+        o:ClearAllPoints()
         if row.kind == "barrier" then
-          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.lane), y)
-          o:SetSize(laneW - 8, rowH * 0.8)
-        elseif row.kind == "pit" then
-          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
-          o:SetSize(W - 6, rowH * 0.55)
-        else -- beam: cuelga de arriba de la fila
-          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + rowH * 0.5)
-          o:SetSize(W - 6, rowH * 0.5)
+          o:SetTexture(RTEX.barrier)
+          local w = W * 0.30 * sc
+          o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.lane, sc), y)
+          o:SetSize(w, w)
+        else
+          local span = (W * 0.62 + W * 0.30) * sc   -- a lo ancho de los 3 carriles
+          if row.kind == "pit" then
+            o:SetTexture(RTEX.pit)
+            o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
+          else -- beam: cuelga por encima
+            o:SetTexture(RTEX.beam)
+            o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + span * 0.22)
+          end
+          o:SetSize(span, span * 0.5)
         end
         o:Show()
-        o.sym:ClearAllPoints(); o.sym:SetPoint("CENTER", o, "CENTER", 0, 0)
-        o.sym:SetText(R_OBSSYM[row.kind]); o.sym:Show()
       end
       if row.coin then
         ci = ci + 1
         local cn = cv.coins[ci]
-        cn:ClearAllPoints(); cn:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.coin), y + rowH * 0.3)
-        cn:SetSize(10, 10); cn:Show()
+        cn:SetDrawLayer("ARTWORK", 6 - rel)
+        cn:SetVertexColor(dim, dim, dim, 1)
+        cn:ClearAllPoints()
+        cn:SetPoint("CENTER", cv, "BOTTOMLEFT", laneX(row.coin, sc), y + W * 0.09 * sc)
+        cn:SetSize(W * 0.10 * sc, W * 0.10 * sc)
+        cn:Show()
       end
     end
   end
-  for k = oi + 1, #cv.obs do cv.obs[k]:Hide(); cv.obs[k].sym:Hide() end
+  for k = oi + 1, #cv.obs do cv.obs[k]:Hide() end
   for k = ci + 1, #cv.coins do cv.coins[k]:Hide() end
-  -- jugador
+  -- jugador (cerca, abajo)
   local lane = g and g.lane or 2
-  local px = laneX(lane)
-  local jump = (g and g.vstate == "jump") and rowH * 0.9 or 0
-  local slide = (g and g.vstate == "slide")
-  local bodyH = slide and 10 or 26
+  local sc0 = scAt(0)
+  local px = laneX(lane, sc0)
+  local vs = g and g.vstate or "ground"
   cv.player:ClearAllPoints()
-  cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, baseY + jump)
-  cv.player:SetSize(20, bodyH)
-  cv.phead:ClearAllPoints()
-  cv.phead:SetPoint("BOTTOM", cv.player, "TOP", 0, slide and 0 or 1)
-  cv.phead:SetSize(14, slide and 8 or 14)
-  cv.phead:SetShown(not slide or true)
+  if vs == "slide" then
+    cv.player:SetTexture(RTEX.slide)
+    cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0) - W * 0.02)
+    cv.player:SetSize(W * 0.34, W * 0.22)
+  else
+    cv.player:SetTexture(vs == "jump" and RTEX.jump or RTEX.run)
+    local lift = (vs == "jump") and H * 0.16 or 0
+    cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0) + lift)
+    cv.player:SetSize(W * 0.30, W * 0.30)
+  end
+  cv.player:SetShown(g ~= nil)
+  -- Hogger persiguiendo, detras del jugador y pegado abajo
   cv.chaser:ClearAllPoints()
-  cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, 2)
-  cv.chaser:SetSize(30, baseY - 4)
+  cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2 + (lane - 2) * (W * 0.10), -H * 0.12)
+  cv.chaser:SetSize(W * 0.40, W * 0.40)
   cv.chaser:SetShown(g ~= nil)
   if g then
-    cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "o" .. g.coins)) or ""))
+    cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "+" .. g.coins)) or ""))
     cv.over:SetText(g.alive and "" or (c("red", L("¡Te pilló Hogger!")) .. "   " .. c("white", g.score .. L(" puntos"))))
   else
     cv.score:SetText(""); cv.over:SetText("")

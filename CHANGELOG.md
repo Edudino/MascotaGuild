@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.24.1
+- La Huida now has real artwork instead of coloured blocks: a scrolling stone corridor seen in perspective (obstacles grow as they come toward you, the distance fades to dark), a hero sprite (run/jump/slide), the beast chasing behind, barricades, pit traps with spikes, an overhead log to slide under, and gold coins.
+- La Huida con gráficos de verdad y pasillo en perspectiva.
+
 ## 1.24.0
 - New game "La Huida" (The Escape, in Games): run down a 3-lane corridor fleeing from Hogger, change lane, jump the pits, slide under the beams and grab coins. Controls with arrow keys and on-screen buttons. 1 chip per 400 points, up to 40 a day; fair like gems (your moves are replayed by the guild to score, no cheating).
 - TikTok Mode: an auto-pilot plays by itself in a small movable window (with a Back button) you can drop on the side while you level. It gives no chips (just for watching).

@@ -123,6 +123,7 @@ Novedades 1.24
 - Nuevo juego La Huida (Juegos): corre por un pasillo de 3 carriles huyendo de Hogger, esquiva y
   coge monedas. Con flechas o botones. Da fichas segun los puntos (tope diario), sin trampas.
 - Modo TikTok: un piloto juega solo en una ventanita movible, para dejarla en un lado mientras leveas.
+- La Huida ya tiene gráficos de verdad y pasillo en perspectiva.
 
 Novedades 1.22
 - El addon está en español y en inglés. Sale en inglés si el juego no está en español; se cambia

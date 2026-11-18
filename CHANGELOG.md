@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.24.2
+- La Huida: Hogger now faces you (lunging from just behind the hero), which fits the game better — dodge the obstacles or he gets you.
+- Hogger de frente en La Huida.
+
 ## 1.24.1
 - La Huida now has real artwork instead of coloured blocks: a scrolling stone corridor seen in perspective (obstacles grow as they come toward you, the distance fades to dark), a hero sprite (run/jump/slide), the beast chasing behind, barricades, pit traps with spikes, an overhead log to slide under, and gold coins.
 - La Huida con gráficos de verdad y pasillo en perspectiva.

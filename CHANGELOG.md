@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.21.0
+- Gems: one endless board per player (no "new game" and no move limit). Your board is kept by the guild, so you continue where you left off. Moves are sent in groups of 10 (or shortly after you stop, when you leave the tab or log out). 1 chip per 500 points, up to 40 chips a day.
+- Gem animations: the selected gem pulses, gems slide when swapped (and slide back if the swap doesn't match), matched gems flash and shrink, and new ones fall from above. Points and chains pop up on the board.
+- Blackjack: when you bust, the dealer still reveals and draws to 17 so you see their hand (the dealer always hits below 17 and stands on 17 or more).
+- Gemas infinitas con animaciones, y la banca del blackjack siempre juega hasta 17.
+
 ## 1.20.0
 - New Gemas tab (Juegos): match-3 on random boards, 20 moves per game, replay as much as you want. Chains and long lines score more. 1 chip per 500 points, up to 40 chips a day. The whole guild replays your moves to verify the score. "Pista" button shows a valid move.
 - Blackjack at the casino: dealer stands on 17, blackjack pays 3:2, double on the first two cards (no splits). If you don't play your hand in 5 minutes, you stand automatically.

@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.20.0"
-ns.PROTO = 30
+ns.VERSION = "1.21.0"
+ns.PROTO = 31
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -58,7 +58,9 @@ ns.C = {
   MAX_BET = 1000,
   GEM_MOVES = 20,                 -- gemas: movimientos por partida
   GEM_PTS = 500,                  -- gemas: 1 ficha por cada tantos puntos
-  GEM_DAY_CAP = 40,               -- gemas: como mucho estas fichas al dia
+  GEM_DAY_CAP = 40,
+  GEM_INF_T = 1794962136,         -- gemas: desde aqui el tablero es infinito (antes, partidas de 20 movimientos)
+  GEM_SEND = 10,                  -- gemas: se mandan los movimientos de 10 en 10 (o al rato de parar)               -- gemas: como mucho estas fichas al dia
   BJ_IDLE = 300,                  -- blackjack: si no juegas la mano en 5 min, te plantas solo
   CAP_CHIPS = 15,                 -- fichas a cada jugador que ayuda a cumplir un capricho
   RESCUE_CHIPS = 40,              -- fichas a cada jugador que ayuda en un rescate

@@ -1963,25 +1963,36 @@ do
   end
   check(moves == C.GEM_MOVES and g1.score > 0, "se juegan los " .. C.GEM_MOVES .. " movimientos (" .. g1.score .. " puntos)")
   check(Sim.GemScore(12345, table.concat(g1.moves)) == g1.score, "rehacer la partida con sus movimientos da los mismos puntos")
-  -- partida de verdad: la ve toda la guild y da fichas
+  -- tablero infinito de verdad: la guild rehace los movimientos y da las fichas
   local c0 = eva.ns.Chips()
   local gg = eva.ns.GemStartSeed(777)
-  while gg.left > 0 do
+  local made = 0
+  for _ = 1, 25 do
     local i, j = Sim.GemHint(gg.b)
-    eva.ns.GemMove(i, (j == i + 1) and "r" or "d")
+    local ok, pts = eva.ns.GemMove(i, (j == i + 1) and "r" or "d")
+    if ok then made = made + pts end
   end
+  check(gg.left == nil and eva.ns.GemPending() == 5, "sin tope de movimientos: se mandan de " .. C.GEM_SEND .. " en " .. C.GEM_SEND .. " (quedan 5 por mandar)")
+  H.Settle(20)
+  check(eva.ns.GemPending() == 0, "al rato de parar se manda lo que queda")
   eva.ns.Flush(); H.Settle(5)
   local st = S(eva)
-  local want = math.min(Sim.GemChips(gg.score), C.GEM_DAY_CAP)
-  check(eva.ns.Chips() == c0 + want, "al acabar da 1 ficha por cada " .. C.GEM_PTS .. " puntos (" .. gg.score .. " -> +" .. want .. ")")
-  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven la misma partida de gemas")
+  local mine = st.gems and st.gems[K(eva)]
+  local same = mine ~= nil
+  for i = 1, 64 do if not mine or mine.b[i] ~= gg.b[i] then same = false end end
+  check(same, "la guild tiene el mismo tablero que ves tú")
+  local want = math.min(math.floor(made / C.GEM_PTS), C.GEM_DAY_CAP)
+  check(eva.ns.Chips() == c0 + want and eva.ns.GemPointsToday() >= made, "1 ficha por cada " .. C.GEM_PTS .. " puntos (" .. made .. " -> +" .. want .. ")")
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven las mismas gemas")
   -- tope diario
-  for k = 1, 8 do
-    local g3 = eva.ns.GemStartSeed(900 + k)
-    while g3.left > 0 do local i, j = Sim.GemHint(g3.b); eva.ns.GemMove(i, (j == i + 1) and "r" or "d") end
+  for _ = 1, 400 do
+    local g3 = eva.ns.GemGame()
+    local i, j = Sim.GemHint(g3.b)
+    eva.ns.GemMove(i, (j == i + 1) and "r" or "d")
   end
-  eva.ns.Flush(); H.Settle(5)
-  check(eva.ns.GemChipsToday() <= C.GEM_DAY_CAP and eva.ns.GemChipsToday() > 0, "como mucho " .. C.GEM_DAY_CAP .. " fichas al día (" .. eva.ns.GemChipsToday() .. ")")
+  eva.ns.GemFlush(); eva.ns.Flush(); H.Settle(60)
+  check(eva.ns.GemChipsToday() == C.GEM_DAY_CAP, "como mucho " .. C.GEM_DAY_CAP .. " fichas al día (" .. eva.ns.GemChipsToday() .. ")")
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "y siguen todos iguales")
   -- un registro con movimientos raros no rompe nada
   check(Sim.Parse("Player-X#1", "GM;1000;12z;~5") == nil and Sim.Parse("Player-X#1", "GM;1000;12r") == nil, "registros de gemas mal hechos se descartan")
 
@@ -2026,18 +2037,22 @@ do
     check(eva.ns.MyBJ() == nil, "si no juegas la mano en 5 min, te plantas solo")
   end
   -- interfaz
+  local pend0, pend1
   local okU, errU = pcall(function()
     eva.ns.UI.OpenTab("gemas"); eva.ns.UI.RefreshWindow()
-    eva.ns.GemStartSeed(55); eva.ns.UI.PaintGems()
+    eva.ns.UI.PaintGems()
+    pend0 = eva.ns.GemPending()
     local i, j = Sim.GemHint(eva.ns.GemGame().b)
     eva.ns.UI.GemClick(i); eva.ns.UI.GemClick(j)
+    pend1 = eva.ns.GemPending()
     eva.ns.UI.GemClick(1); eva.ns.UI.GemClick(64)
     eva.ns.db.ui.game = nil
     eva.ns.UI.OpenTab("jugar"); eva.ns.UI.RefreshWindow()
     eva.ns.db.ui.game = "bj"; eva.ns.UI.RefreshWindow()
   end)
   check(okU, "pestaña de gemas y mesa de blackjack sin errores " .. tostring(errU or ""))
-  check(eva.ns.GemGame().left == C.GEM_MOVES - 1, "en la pantalla, dos clics en gemas vecinas hacen un movimiento")
+  check(pend1 == (pend0 or 0) + 1, "en la pantalla, dos clics en gemas vecinas hacen un movimiento")
+  check(eva.ns.GemPending() == 0, "y al salir de la pestaña se manda lo pendiente")
   check(eva.ns.UI.SelectedGame() == "bj", "se puede elegir el blackjack")
   eva.ns.db.ui.game = nil
   check(eva.ns.UI.SelectedGame() == "dr", "el casino abre por defecto en el deathroll")

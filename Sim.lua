@@ -768,15 +768,18 @@ local function gemFresh(g)
     if Sim.GemHint(g.b) then return end
   end
 end
-function Sim.GemNew(seed)
+-- infinite = tablero sin fin (sin tope de movimientos ni lista de movimientos)
+function Sim.GemNew(seed, infinite)
   local x = ns.Hash("gem" .. tostring(seed)) % (GP - 1) + 1
-  local g = { x = x, b = {}, score = 0, moves = {}, left = C.GEM_MOVES, combo = 0, last = 0 }
+  local g = { x = x, b = {}, score = 0, moves = {}, left = C.GEM_MOVES }
+  if infinite then g.moves, g.left = nil, nil end
   gemFresh(g)
   return g
 end
 -- quita todas las lineas, deja caer y rellena; repite mientras haya lineas. Devuelve puntos y cadenas.
 local function gemResolve(g)
   local b, total, level = g.b, 0, 0
+  local tr = g.trace -- pasos para la animacion (solo en la interfaz)
   while true do
     local kill, n, bonus = {}, 0, 0
     for i = 1, GW * GW do
@@ -805,29 +808,43 @@ local function gemResolve(g)
     end
     total = total + (n * 10 + bonus) * level
     for i in pairs(kill) do b[i] = 0 end
+    local drop = tr and {}
     -- caen las de arriba y entran nuevas por arriba (columna a columna)
     for x = 1, GW do
       local w = GW
       for y = GW, 1, -1 do
         local c = b[(y - 1) * GW + x]
-        if c > 0 then b[(w - 1) * GW + x] = c; w = w - 1 end
+        if c > 0 then
+          b[(w - 1) * GW + x] = c
+          if drop then drop[(w - 1) * GW + x] = w - y end
+          w = w - 1
+        end
       end
-      for y = w, 1, -1 do b[(y - 1) * GW + x] = gemRng(g) end
+      local empty = w
+      for y = w, 1, -1 do
+        b[(y - 1) * GW + x] = gemRng(g)
+        if drop then drop[(y - 1) * GW + x] = empty end
+      end
+    end
+    if tr then
+      local snap = {}
+      for i = 1, GW * GW do snap[i] = b[i] end
+      tr[#tr + 1] = { kill = kill, board = snap, drop = drop, pts = (n * 10 + bonus) * level, level = level }
     end
   end
   return total, level
 end
 -- un movimiento: casilla i (1-64) con su vecina de la derecha ("r") o de abajo ("d")
 function Sim.GemMove(g, i, dir)
-  if g.left <= 0 then return false end
+  if g.left and g.left <= 0 then return false end
   local j = gemPartner(i, dir)
   if not j or not gemSwapOk(g.b, i, j) then return false end
   g.b[i], g.b[j] = g.b[j], g.b[i]
   local pts, level = gemResolve(g)
   g.score = g.score + pts
   g.last, g.combo = pts, level
-  g.left = g.left - 1
-  g.moves[#g.moves + 1] = string.format("%02d", i - 1) .. dir
+  if g.left then g.left = g.left - 1 end
+  if g.moves then g.moves[#g.moves + 1] = string.format("%02d", i - 1) .. dir end
   g.shuffled = nil
   if not Sim.GemHint(g.b) then gemFresh(g); g.shuffled = true end
   return true, pts, level
@@ -891,7 +908,12 @@ function Sim.BJPlay(seed, acts, final)
   end
   pv = bjVal(p)
   res.pv = pv
-  if pv > 21 then res.done, res.out, res.m2, res.dv = true, "bust", 0, dv; return res end
+  if pv > 21 then
+    -- te has pasado: pierdes igual, pero la banca destapa y juega su mano hasta 17 (para que se vea)
+    while bjVal(d) < 17 do d[#d + 1] = draw() end
+    res.done, res.out, res.m2, res.dv = true, "bust", 0, bjVal(d)
+    return res
+  end
   if not stood and not final then res.dv = nil; return res end
   while bjVal(d) < 17 do d[#d + 1] = draw() end
   dv = bjVal(d)
@@ -2375,7 +2397,38 @@ function Sim.Apply(S, r)
       end
       if ct == 0 then crashEnd(S, r.id, T, "boom") end
     end
+  elseif k == "GM" and r.t >= C.GEM_INF_T then
+    -- tablero infinito: cada jugador tiene el suyo aqui; el registro trae los movimientos desde el ultimo envio
+    S.gems = S.gems or {}
+    local gs = S.gems[r.a]
+    if not gs then gs = Sim.GemNew(r.nz, true); gs.carry, gs.pts = 0, 0; S.gems[r.a] = gs end
+    local gained = 0
+    for k2 = 1, #r.moves - 2, 3 do
+      local i = tonumber(string.sub(r.moves, k2, k2 + 1))
+      if i then
+        local ok, pts = Sim.GemMove(gs, i + 1, string.sub(r.moves, k2 + 2, k2 + 2))
+        if ok then gained = gained + pts end
+      end
+    end
+    gs.last, gs.combo, gs.shuffled = nil, nil, nil
+    local day = Sim.DayIndex(T)
+    local gc = S.gemc
+    if not gc or gc.d ~= day then gc = { d = day, u = {}, best = 0 }; S.gemc = gc end
+    gc.p = gc.p or {}
+    gc.p[r.a] = (gc.p[r.a] or 0) + gained
+    local tot = gs.carry + gained
+    local chips = floor(tot / C.GEM_PTS)
+    gs.carry = tot - chips * C.GEM_PTS
+    local used = gc.u[r.a] or 0
+    if used + chips > C.GEM_DAY_CAP then chips = max(0, C.GEM_DAY_CAP - used) end
+    gc.u[r.a] = used + chips
+    if chips > 0 then credit(S, r.a, chips) end
+    local ps = pstat(S, r.a)
+    ps.gpts = (ps.gpts or 0) + gained
+    gs.pts = gs.pts + gained
+    if gc.p[r.a] > gc.best then gc.best, gc.top = gc.p[r.a], r.a end
   elseif k == "GM" then
+    -- partidas de 20 movimientos (version 1.20.0)
     local score = Sim.GemScore(r.nz, r.moves)
     local day = Sim.DayIndex(T)
     local gc = S.gemc

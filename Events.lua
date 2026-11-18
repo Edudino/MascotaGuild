@@ -677,32 +677,91 @@ function ns.BJAct(a)
 end
 
 -- ---------- gemas ----------
-local gemGame
-function ns.GemGame() return gemGame end
-function ns.GemStart()
-  local can, why = ns.CanPlay()
-  if not can then return false, why end
-  local nz = math.random(1, 2147483646)
-  gemGame = ns.Sim.GemNew(nz)
-  gemGame.nz = nz -- la semilla con la que se ha creado (va en el registro)
+-- Tablero infinito. La copia de aqui va por delante de la de la simulacion: los movimientos se
+-- juegan al momento y se mandan a la guild de 10 en 10 (o al rato de parar), que los rehace igual.
+local gemGame, gemPending, gemLastMove, gemPendingPts = nil, {}, 0, 0
+local function copyGem(src)
+  local g = { x = src.x, b = {}, score = src.score or 0 }
+  for i = 1, 64 do g.b[i] = src.b[i] end
+  return g
+end
+local function sameBoard(a, b)
+  if not a or not b or a.x ~= b.x then return false end
+  for i = 1, 64 do if a.b[i] ~= b.b[i] then return false end end
   return true
 end
--- crea la partida con una semilla concreta (pruebas)
-function ns.GemStartSeed(nz)
-  gemGame = ns.Sim.GemNew(nz)
-  gemGame.nz = nz
+-- partida actual: la de la guild si ya hay, o una nueva
+function ns.GemGame()
+  local S, me = ns.S, ns.MyKey()
+  local mine = S and S.gems and me and S.gems[me]
+  -- si otro personaje de la cuenta ha jugado (o vienes de otro equipo), manda la de la guild
+  if #gemPending == 0 and mine and not sameBoard(gemGame, mine) and GetTime() - gemLastMove > 10 then
+    gemGame = copyGem(mine)
+  end
+  if not gemGame then
+    local nz = mine and nil or math.random(1, 2147483646)
+    gemGame = mine and copyGem(mine) or ns.Sim.GemNew(nz, true)
+    gemGame.nz = nz
+  end
   return gemGame
 end
-function ns.GemMove(i, dir)
-  local g = gemGame
-  if not g or g.left <= 0 then return false end
+-- empezar con una semilla concreta (pruebas)
+function ns.GemStartSeed(nz)
+  gemGame = ns.Sim.GemNew(nz, true)
+  gemGame.nz = nz
+  gemPending, gemPendingPts = {}, 0
+  return gemGame
+end
+function ns.GemFlush()
+  if #gemPending == 0 or not gemGame then return end
+  local nz = gemGame.nz
+  local S, me = ns.S, ns.MyKey()
+  if S and S.gems and S.gems[me] then nz = nil end -- ya tiene tablero: la semilla no se usa
+  ns.AddOwn("GM;" .. ns.Num(GetServerTime()) .. ";" .. table.concat(gemPending) .. ";~" .. (nz or math.random(1, 2147483646)))
+  gemPending, gemPendingPts = {}, 0
+  gemGame.nz = nil
+end
+function ns.GemPending() return #gemPending, gemPendingPts end
+-- las gemas no apuestan nada: basta con no estar en combate, mazmorra o banda
+local function gemCan()
+  if InCombatLockdown() then return false, "no se puede jugar en combate" end
+  local ok, inInst = pcall(IsInInstance)
+  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, "no se puede jugar dentro de mazmorras ni bandas" end
+  if IsInRaid and IsInRaid() then return false, "no se puede jugar estando en banda" end
+  if not ns.ready then return false, "espera unos segundos: todavía se están cargando los datos de la guild" end
+  return true
+end
+function ns.GemMove(i, dir, trace)
+  local g = ns.GemGame()
+  if not g then return false end
+  local can, why = gemCan()
+  if not can then return false, why end
+  g.trace = trace and {} or nil
   local ok, pts, level = ns.Sim.GemMove(g, i, dir)
+  local tr = g.trace
+  g.trace = nil
   if not ok then return false end
-  if g.left <= 0 then
-    g.sent = true
-    ns.AddOwn("GM;" .. ns.Num(GetServerTime()) .. ";" .. table.concat(g.moves) .. ";~" .. g.nz)
-  end
-  return true, pts, level
+  gemPending[#gemPending + 1] = string.format("%02d", i - 1) .. dir
+  gemPendingPts = gemPendingPts + pts
+  gemLastMove = GetTime()
+  if #gemPending >= ns.C.GEM_SEND then ns.GemFlush() end
+  return true, pts, level, tr
+end
+-- al rato de parar (o al salir) se manda lo que quede
+function ns.GemIdle()
+  if #gemPending > 0 and GetTime() - gemLastMove > 15 then ns.GemFlush() end
+end
+function ns.GemPointsToday()
+  local S, me = ns.S, ns.MyKey()
+  local gc = S and S.gemc
+  local base = (gc and gc.p and gc.d == ns.Sim.DayIndex(GetServerTime()) and gc.p[me]) or 0
+  return base + gemPendingPts
+end
+function ns.GemNextChip()
+  local S, me = ns.S, ns.MyKey()
+  local gs = S and S.gems and S.gems[me]
+  local carry = ((gs and gs.carry) or 0) + gemPendingPts
+  return ns.C.GEM_PTS - carry % ns.C.GEM_PTS
 end
 function ns.GemChipsToday()
   local S, me = ns.S, ns.MyKey()
@@ -1480,6 +1539,7 @@ local function startup()
     if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
   end)
   C_Timer.NewTicker(1, function()
+    ns.GemIdle()
     local S, now = ns.S, GetServerTime()
     for _, g in pairs(S and S.crashes or {}) do
       local due = (g.at and g.at < g.ct) and (g.t + g.at) or (g.t + g.ct)
@@ -1569,6 +1629,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif event == "PLAYER_REGEN_ENABLED" then
     if ns.UI then ns.UI.SetCombat(false) end
   elseif event == "PLAYER_LOGOUT" then
+    pcall(ns.GemFlush)
     ns.SetReady() -- no perder lo pendiente si se sale nada mas entrar
     ns.Flush()
   end

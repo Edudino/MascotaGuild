@@ -2695,7 +2695,7 @@ local RANKS = {
   { key = "boss", label = "Jefes de la mascota", stat = "boss", unit = "victorias", intro = "Combates ganados contra los jefes de la mascota." },
   { key = "drw", label = "Deathroll", stat = "drw", unit = "ganados", intro = "Deathrolls ganados (también los del torneo)." },
   { key = "wdl", label = "Wowdle", stat = "wdl", unit = "resueltos", intro = "Wowdles del día resueltos." },
-  { key = "gmax", label = "Gemas", stat = "gmax", unit = "puntos", intro = "La mejor partida de gemas de cada uno." },
+  { key = "gpts", label = "Gemas", stat = "gpts", unit = "puntos", intro = "Puntos hechos en las gemas." },
   { key = "bjw", label = "Blackjack", stat = "bjw", unit = "manos ganadas", intro = "Manos de blackjack ganadas a la banca." },
   { key = "z", label = "Exploración", stat = "z", unit = "lugares", intro = "Lugares descubiertos." },
   { key = "equipo", label = "Equipo" },
@@ -3336,58 +3336,141 @@ local GEM_ICONS = {
   "Interface\\Icons\\INV_Misc_Gem_Topaz_01", "Interface\\Icons\\INV_Misc_Gem_Amethyst_01", "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
 }
 local GEM_COL = { { 0.9, 0.2, 0.2 }, { 0.25, 0.45, 0.95 }, { 0.2, 0.8, 0.3 }, { 0.95, 0.75, 0.2 }, { 0.7, 0.3, 0.9 }, { 0.9, 0.9, 0.95 } }
+local GEM_CELL = 34
 local gpanel, gemSel, gemHint, gemMsg
+local ganim          -- animacion en curso
+local dispB = {}     -- lo que se ve (durante la animacion va por detras del tablero real)
+
+-- coloca el icono de una casilla: desplazado (dx, dy), encogido (inset) y con transparencia
+local function setIcon(cell, v, dx, dy, inset, alpha)
+  local ic = cell.icon
+  if not v or v == 0 then ic:Hide(); return end
+  inset = inset or 3
+  ic:ClearAllPoints()
+  ic:SetPoint("TOPLEFT", cell, "TOPLEFT", inset + (dx or 0), -inset + (dy or 0))
+  ic:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -inset + (dx or 0), inset + (dy or 0))
+  ic:SetTexture(GEM_ICONS[v])
+  ic:SetAlpha(alpha or 1)
+  ic:Show()
+end
+local function cellBorder(cell, i, v)
+  local col = GEM_COL[v or 0]
+  if gemSel == i then cell:SetBackdropBorderColor(1, 1, 1, 1)
+  elseif gemHint == i then cell:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+  elseif col then cell:SetBackdropBorderColor(col[1] * 0.55, col[2] * 0.55, col[3] * 0.55, 1)
+  else cell:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
+end
+local function paintStatus()
+  local pts = ns.GemPointsToday()
+  local chips = ns.GemChipsToday()
+  local txt = "Puntos hoy: " .. c("accent", pts) .. "   ·   Fichas hoy: " .. c("white", chips .. "/" .. C.GEM_DAY_CAP)
+  if chips < C.GEM_DAY_CAP then txt = txt .. c("muted", "   ·   otra ficha en " .. ns.GemNextChip()) end
+  gpanel.status:SetText(txt)
+  gpanel.msg:SetText(gemMsg or "")
+end
 local function paintGems()
   if not gpanel then return end
   local g = ns.GemGame()
+  if not ganim then for i = 1, 64 do dispB[i] = g.b[i] end end
   for i = 1, 64 do
     local cell = gpanel.cells[i]
-    local v = g and g.b[i]
-    if v and v > 0 then
-      cell.icon:SetTexture(GEM_ICONS[v])
-      cell.icon:Show()
-      local col = GEM_COL[v]
-      if gemSel == i then cell:SetBackdropBorderColor(1, 1, 1, 1)
-      elseif gemHint == i then cell:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
-      else cell:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
-    else
-      cell.icon:Hide()
-      cell:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1)
-    end
+    if not ganim then setIcon(cell, dispB[i]) end
+    cellBorder(cell, i, dispB[i])
   end
-  if not g then
-    gpanel.status:SetText(c("muted", "Pulsa Nueva partida para empezar."))
-  elseif g.left <= 0 then
-    gpanel.status:SetText("Fin: " .. c("accent", g.score .. " puntos") .. "  ·  " .. c("green", "+" .. ns.Sim.GemChips(g.score) .. " fichas") .. c("muted", " (si no has llegado al tope del día)"))
-  else
-    gpanel.status:SetText("Puntos: " .. c("accent", g.score) .. "   ·   Movimientos: " .. c("white", g.left) .. "   " .. (gemMsg or ""))
-  end
-  gpanel.hint:SetShown(g ~= nil and g.left > 0)
-  gpanel.new:SetKind((not g or g.left <= 0) and "primary" or "ghost")
+  paintStatus()
 end
 UI.PaintGems = paintGems
 
+local function ease(p) return 1 - (1 - p) * (1 - p) end
+local SWAP_T, KILL_T, FALL_T = 0.14, 0.22, 0.24
+local function gemAnimate()
+  if not gpanel or not gpanel:IsShown() then return end
+  local now = GetTime()
+  if not ganim then
+    -- seleccion: la gema elegida late
+    if gemSel then
+      local p = (math.sin(now * 9) + 1) / 2
+      setIcon(gpanel.cells[gemSel], dispB[gemSel], 0, 0, 1 + p * 3)
+    end
+    return
+  end
+  local a = ganim
+  local p = math.min(1, (now - a.t0) / a.dur)
+  local cells = gpanel.cells
+  if a.phase == "swap" or a.phase == "back" then
+    local q = ease(p)
+    if a.phase == "back" then q = 1 - q end
+    local dx = (a.j == a.i + 1) and GEM_CELL or 0
+    local dy = (a.j == a.i + 8) and -GEM_CELL or 0
+    setIcon(cells[a.i], dispB[a.i], dx * q, dy * q)
+    setIcon(cells[a.j], dispB[a.j], -dx * q, -dy * q)
+    if p >= 1 then
+      if a.phase == "swap" and a.ok then
+        dispB[a.i], dispB[a.j] = dispB[a.j], dispB[a.i]
+        setIcon(cells[a.i], dispB[a.i]); setIcon(cells[a.j], dispB[a.j])
+        a.k, a.phase, a.t0, a.dur = 1, "kill", now, KILL_T
+      elseif a.phase == "swap" then
+        a.phase, a.t0, a.dur = "back", now, SWAP_T
+      else
+        ganim = nil; paintGems()
+      end
+    end
+  elseif a.phase == "kill" then
+    local st = a.steps[a.k]
+    for i in pairs(st.kill) do
+      setIcon(cells[i], dispB[i], 0, 0, 3 + p * 12, 1 - p * 0.9)
+      cells[i]:SetBackdropBorderColor(1, 1, 1, 1 - p)
+    end
+    gpanel.pop:SetText(c("green", "+" .. st.pts) .. ((st.level > 1) and c("accent", "  x" .. st.level) or ""))
+    gpanel.pop:SetAlpha(1 - p * 0.3)
+    if p >= 1 then
+      for i = 1, 64 do dispB[i] = st.board[i] end
+      a.phase, a.t0, a.dur = "fall", now, FALL_T
+    end
+  elseif a.phase == "fall" then
+    local st = a.steps[a.k]
+    local q = ease(p)
+    for i = 1, 64 do
+      local d = st.drop[i] or 0
+      setIcon(cells[i], dispB[i], 0, d * GEM_CELL * (1 - q))
+      cellBorder(cells[i], i, dispB[i])
+    end
+    if p >= 1 then
+      if a.steps[a.k + 1] then
+        a.k, a.phase, a.t0, a.dur = a.k + 1, "kill", now, KILL_T
+      else
+        gpanel.pop:SetText("")
+        ganim = nil
+        paintGems()
+      end
+    end
+  end
+end
+
 local function gemClick(i)
-  local g = ns.GemGame()
-  if not g or g.left <= 0 then return end
+  if ganim and GetTime() - ganim.start < 4 then return end
+  ganim = nil
   gemHint = nil
   if not gemSel then gemSel = i; paintGems(); return end
   local a, b = math.min(gemSel, i), math.max(gemSel, i)
   local dir
   if b == a + 1 and (a - 1) % 8 < 7 then dir = "r" elseif b == a + 8 then dir = "d" end
+  if a == b then gemSel = nil; paintGems(); return end
   if not dir then gemSel = i; paintGems(); return end
   gemSel = nil
-  local ok, pts, level = ns.GemMove(a, dir)
+  local before = {}
+  local g = ns.GemGame()
+  for k = 1, 64 do before[k] = g.b[k] end
+  local ok, pts, level, trace = ns.GemMove(a, dir, true)
+  for k = 1, 64 do dispB[k] = before[k] end
+  local now = GetTime()
+  ganim = { phase = "swap", i = a, j = (dir == "r") and a + 1 or a + 8, ok = ok, steps = trace or {}, t0 = now, start = now, dur = SWAP_T }
   if not ok then
-    gemMsg = c("red", "ese cambio no junta 3")
+    gemMsg = c("red", (type(pts) == "string") and pts or "ese cambio no junta 3")
+    if type(pts) == "string" then ganim = nil end
   else
     gemMsg = c("green", "+" .. pts) .. ((level and level > 1) and c("accent", "  ¡cadena x" .. level .. "!") or "")
-    if g.shuffled then gemMsg = gemMsg .. c("muted", "  (sin jugadas: tablero nuevo)") end
-    if g.left <= 0 then
-      pcall(PlaySound, 888)
-      ns.Print("Gemas: " .. g.score .. " puntos.")
-      C_Timer.After(0.5, function() ns.Recompute(); UI.RefreshWindow() end)
-    end
+    if level and level >= 3 then pcall(PlaySound, 888) end
   end
   paintGems()
 end
@@ -3398,33 +3481,38 @@ local function createGems()
   gpanel:SetHeight(UI.GEMS_H)
   gpanel.status = font(gpanel, "GameFontHighlight", T.text)
   gpanel.status:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 2, -8)
-  gpanel.new = button(gpanel, 110, 24, "Nueva partida", "primary", function()
-    local ok, err = ns.GemStart()
-    if not ok then ns.Print(err); return end
-    gemSel, gemHint, gemMsg = nil, nil, nil
-    paintGems()
-  end)
-  gpanel.new:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", 0, -2)
+  gpanel.msg = font(gpanel, "GameFontHighlight", T.text)
+  gpanel.msg:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", -70, -8)
+  gpanel.msg:SetJustifyH("RIGHT")
   gpanel.hint = button(gpanel, 60, 24, "Pista", "ghost", function()
     local g = ns.GemGame()
-    if g then gemHint = ns.Sim.GemHint(g.b); gemSel = nil; paintGems() end
+    if g and not ganim then gemHint = ns.Sim.GemHint(g.b); gemSel = nil; paintGems() end
   end)
-  gpanel.hint:SetPoint("RIGHT", gpanel.new, "LEFT", -6, 0)
+  gpanel.hint:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", 0, -2)
+  -- tablero (recorta las gemas que caen desde arriba)
+  local board = CreateFrame("Frame", nil, gpanel, "BackdropTemplate")
+  board:SetSize(8 * GEM_CELL, 8 * GEM_CELL)
+  board:SetPoint("TOP", gpanel, "TOP", 0, -34)
+  if board.SetClipsChildren then board:SetClipsChildren(true) end
+  flat(board, T.bg, T.border)
+  gpanel.board = board
   gpanel.cells = {}
   for i = 1, 64 do
     local x, y = (i - 1) % 8, math.floor((i - 1) / 8)
-    local cell = CreateFrame("Button", nil, gpanel, "BackdropTemplate")
-    cell:SetSize(32, 32)
-    cell:SetPoint("TOP", gpanel, "TOP", -4 * 34 + 17 + x * 34, -36 - y * 34)
+    local cell = CreateFrame("Button", nil, board, "BackdropTemplate")
+    cell:SetSize(GEM_CELL - 2, GEM_CELL - 2)
+    cell:SetPoint("TOPLEFT", board, "TOPLEFT", 1 + x * GEM_CELL, -1 - y * GEM_CELL)
     cell:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 2 })
-    cell:SetBackdropColor(T.bg[1], T.bg[2], T.bg[3], 1)
+    cell:SetBackdropColor(T.panel[1], T.panel[2], T.panel[3], 1)
     cell.icon = cell:CreateTexture(nil, "ARTWORK")
-    cell.icon:SetPoint("TOPLEFT", cell, "TOPLEFT", 3, -3)
-    cell.icon:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -3, 3)
     local idx = i
     cell:SetScript("OnClick", function() gemClick(idx) end)
     gpanel.cells[i] = cell
   end
+  gpanel.pop = font(gpanel, "GameFontNormalHuge", T.green)
+  gpanel.pop:SetPoint("CENTER", board, "CENTER", 0, 0)
+  gpanel.pop:SetJustifyH("CENTER")
+  gpanel:SetScript("OnUpdate", gemAnimate)
 end
 
 function UI.ShowGems(top)
@@ -3432,32 +3520,32 @@ function UI.ShowGems(top)
   gpanel:ClearAllPoints()
   gpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
   gpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
-  paintGems()
+  if not ganim then paintGems() else paintStatus() end
   gpanel:Show()
 end
-function UI.HideGems() if gpanel then gpanel:Hide() end end
+function UI.HideGems()
+  if gpanel and gpanel:IsShown() then ns.GemFlush() end
+  if gpanel then gpanel:Hide() end
+end
 
 local function tabGemas(S, out)
   local me = ns.MyKey()
-  local today = ns.GemChipsToday()
-  intro(out, "Cambia dos gemas vecinas para juntar 3 o más iguales. 20 movimientos por partida; las cadenas y las líneas largas dan más puntos.")
+  intro(out, "Elige una gema y luego una vecina para cambiarlas: si juntas 3 o más iguales, desaparecen y caen otras. El tablero no se acaba nunca. Las cadenas y las líneas largas dan más puntos.")
   header(out, "Fichas")
-  add(out, "1 ficha por cada " .. c("white", C.GEM_PTS .. " puntos") .. ". Hoy llevas " .. c("accent", today .. "/" .. C.GEM_DAY_CAP) ..
-    c("muted", today >= C.GEM_DAY_CAP and "  (tope del día: puedes seguir jugando por puntos)" or ""))
+  add(out, "1 ficha por cada " .. c("white", C.GEM_PTS .. " puntos") .. ", hasta " .. C.GEM_DAY_CAP .. " al día." ..
+    c("muted", ns.GemChipsToday() >= C.GEM_DAY_CAP and "  Hoy ya tienes el tope: puedes seguir jugando por puntos." or ""))
   local ps = S.ps and S.ps[me]
-  if ps and ps.gmax then add(out, "Tu mejor partida: " .. c("accent", ps.gmax .. " puntos") .. c("muted", "  ·  " .. (ps.gms or 0) .. " partidas")) end
-  -- mejores de hoy (la mejor de cada uno)
-  local day = ns.Sim.DayIndex(GetServerTime())
-  local best = {}
-  for _, e in ipairs(S.gemLog or {}) do
-    if ns.Sim.DayIndex(e.t) == day and e.score > (best[e.a] or -1) then best[e.a] = e.score end
-  end
+  if ps and ps.gpts then add(out, "Tus puntos en total: " .. c("accent", ps.gpts)) end
+  local gc = S.gemc
   local list = {}
-  for a, v in pairs(best) do list[#list + 1] = { a = a, v = v } end
+  if gc and gc.p and gc.d == ns.Sim.DayIndex(GetServerTime()) then
+    for a, v in pairs(gc.p) do if v > 0 then list[#list + 1] = { a = a, v = v } end end
+  end
   table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
   gap(out); header(out, "Mejores de hoy")
   if #list == 0 then add(out, c("muted", "Hoy nadie ha jugado todavía.")) end
   for i = 1, math.min(5, #list) do add(out, i .. ".  " .. nm(list[i].a) .. c("muted", "   " .. list[i].v .. " puntos")) end
+  add(out, c("muted", "Los movimientos se mandan a la guild de " .. C.GEM_SEND .. " en " .. C.GEM_SEND .. " (o al poco de parar), y ahí se suman los puntos."))
 end
 
 local function tabWowdle(S, out, inp)

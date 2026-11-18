@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.21.1
+- Fixed an error in the minimized icon when loading before the guild data arrives (or with a bad saved position): the icon now falls back to its default spot.
+- If drawing the interface ever fails, the full error is printed once in chat (with the version) instead of repeating.
+- Arreglo del error del icono minimizado.
+
 ## 1.21.0
 - Gems: one endless board per player (no "new game" and no move limit). Your board is kept by the guild, so you continue where you left off. Moves are sent in groups of 10 (or shortly after you stop, when you leave the tab or log out). 1 chip per 500 points, up to 40 chips a day.
 - Gem animations: the selected gem pulses, gems slide when swapped (and slide back if the swap doesn't match), matched gems flash and shrink, and new ones fall from above. Points and chains pop up on the board.

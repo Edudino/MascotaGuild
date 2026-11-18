@@ -145,8 +145,13 @@ end
 local function restorePos(f, key, dp, dx, dy)
   local p = ns.db.ui[key]
   f:ClearAllPoints()
-  if p and p[1] then f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-  else f:SetPoint(dp, UIParent, dp, dx, dy) end
+  -- si la posicion guardada esta mal, vuelve a la de por defecto
+  local ok = p and p[1] and pcall(f.SetPoint, f, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+  if not ok then
+    ns.db.ui[key] = nil
+    f:ClearAllPoints()
+    f:SetPoint(dp, UIParent, dp, dx, dy)
+  end
 end
 local function draggable(f, key)
   f:SetMovable(true)
@@ -461,7 +466,7 @@ function UI.Tooltip(owner)
 end
 
 local function refreshMini(S)
-  if not mini then return end
+  if not (mini and mini.icon and mini.ring and mini.dot) then return end
   if not S then
     mini.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0])); mini.ring:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1); mini.dot:Hide()
     return
@@ -3978,7 +3983,16 @@ function UI.Alert(e)
   if e.k == "ach" then pcall(PlaySound, 888); UI.Bounce() end
 end
 
+-- si algo falla al pintar, se avisa una vez con el error completo (para poder arreglarlo) y no se repite
+local refreshErr
+local function reportErr(err)
+  if refreshErr then return end
+  refreshErr = true
+  ns.Print("|cffff5555Error en la interfaz (v" .. ns.VERSION .. "):|r " .. tostring(err) .. "  -- mándaselo a quien mantiene el addon.")
+end
 function UI.Refresh()
-  refreshPet()
-  UI.RefreshWindow()
+  local ok, err = pcall(refreshPet)
+  if not ok then reportErr(err) end
+  ok, err = pcall(UI.RefreshWindow)
+  if not ok then reportErr(err) end
 end

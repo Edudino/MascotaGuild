@@ -2617,7 +2617,7 @@ local function stageUpdate()
   end
   stage.tick = (stage.tick or 0) + 1
   if g == "crash" and stage.tick % 6 == 0 then updateCrash(stage.games.crash); refreshBets() end
-  if g == "dr" then updateDR(stage.games.dr) end
+  if g == "dr" and stage.tick % 3 == 0 then updateDR(stage.games.dr) end
   if g == "bj" and stage.tick % 6 == 0 then updateBJ(stage.games.bj); refreshBets() end
 end
 

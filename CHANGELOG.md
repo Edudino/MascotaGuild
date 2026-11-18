@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.22.2
+- Performance: recomputing the pet state (which replays the records and copies the whole state) no longer runs every 2 s during a sync or a burst of guild activity. It waits for the burst to settle (at most once every 8 s while records keep arriving, and once promptly when they stop), which removes the CPU and memory spikes, even with the window closed.
+- The deathroll screen was repainting every frame; now every third frame, same look with less CPU.
+- Menos picos de CPU y memoria al sincronizar o con mucha actividad.
+
 ## 1.22.1
 - Crash: if the bet can't be placed (data still being sent, someone has to be online, too fast...), the reason now stays on screen in red for a few seconds instead of disappearing at once. Clicking on a game that has already ended no longer sends a cash-out.
 - Crash: el motivo por el que no deja apostar se queda a la vista.

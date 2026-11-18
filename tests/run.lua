@@ -2025,6 +2025,8 @@ do
   else
     check(eva.ns.LastBJ() ~= nil, "la mano se cerró al repartir (blackjack)")
   end
+  -- esperar a que el registro de la mano llegue a todos antes de comparar
+  for _ = 1, 10 do if allEqual(H.Hashes({ ana, beto, caro, eva })) then break end H.Settle(30, 2) end
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven el mismo resultado del blackjack")
   -- si no juegas, a los 5 min te plantas solo
   H.Advance(2)
@@ -2116,6 +2118,12 @@ do
     -- textos que escriben los jugadores (premio, anuncio, epitafio) y el botón «Español»
     local okList = { "500 de oro", "Sons of Odyn", "Siempre olía", "Español" }
     for _, nmx in ipairs(fred.ns.DEFAULT_NAMES) do okList[#okList + 1] = nmx end
+    -- los nombres de mascota no se traducen (son nombres propios): no deben contar como fuga
+    local st2 = S(fred)
+    if st2.name then okList[#okList + 1] = st2.name end
+    for _, e in ipairs(st2.cemetery or {}) do if e.name then okList[#okList + 1] = e.name end end
+    for _, nmx in ipairs(st2.deadNames or {}) do okList[#okList + 1] = nmx end
+    for _, e in ipairs(st2.bank or {}) do if e.name then okList[#okList + 1] = e.name end end
     for _, ok in ipairs(okList) do if string.find(plain, ok, 1, true) then bad = false end end
     if bad and not seen[plain] then seen[plain] = true; spanish[#spanish + 1] = plain end
   end

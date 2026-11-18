@@ -15,6 +15,7 @@ end
 -- Almacen de registros
 ---------------------------------------------------------------------------
 local dirty = true
+local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
 function ns.MarkDirty() dirty = true end
 
 local function parsed(id, payload)
@@ -77,6 +78,7 @@ function ns.StoreRecord(id, payload, remote)
   ns.parseCache[id] = r
   ns.UpdateContig(g, r.a)
   dirty = true
+  if remote then lastRecv = GetTime() end
   if remote and ns.OnRemoteRecord then ns.OnRemoteRecord(r) end
   return true
 end
@@ -1558,7 +1560,17 @@ local function startup()
   C_Timer.NewTicker(30, function()
     if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
   end)
-  C_Timer.NewTicker(2, function() if dirty then ns.Recompute() end end)
+  -- rehacer la partida es caro (copia el estado y reprocesa 2 dias de registros). En vez de hacerlo
+  -- cada 2 s en mitad de una sincronizacion o una rafaga de actividad, se espera a que se calme:
+  -- como mucho uno cada 8 s mientras llegan registros, y uno enseguida en cuanto paran.
+  local lastCompute = 0
+  C_Timer.NewTicker(2, function()
+    if not dirty then return end
+    local t = GetTime()
+    if t - lastRecv < 1.5 and t - lastCompute < 8 then return end
+    lastCompute = t
+    ns.Recompute()
+  end)
   -- pedir la lista de la guild cada 30 s: asi se sabe quien esta conectado de verdad
   C_Timer.NewTicker(30, function()
     if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end

@@ -3614,6 +3614,13 @@ local function makeRunCanvas(parent)
   cv.fog:SetColorTexture(0.04, 0.03, 0.06, 0.78)
   cv.fog:SetPoint("TOPLEFT", cv, "TOPLEFT", 1, -1)
   cv.fog:SetPoint("TOPRIGHT", cv, "TOPRIGHT", -1, -1)
+  -- rayas que separan los 3 carriles (se estrechan al fondo y se desplazan)
+  cv.dash = {}
+  for i = 1, (RVIS + 2) * 2 do
+    local d = cv:CreateTexture(nil, "BACKGROUND", nil, 2)
+    d:SetColorTexture(0.95, 0.88, 0.6, 0.5)
+    d:Hide(); cv.dash[i] = d
+  end
   cv.obs, cv.coins = {}, {}
   for i = 1, RVIS + 2 do
     local o = cv:CreateTexture(nil, "ARTWORK")
@@ -3645,6 +3652,8 @@ local function paintRunCanvas(cv)
   local function yAt(p) return H * 0.17 + (H * 0.70) * (0.42 * p + 0.58 * p * p) end
   local function scAt(p) return 1.0 - 0.66 * p end
   local function laneX(lane, sc) return W / 2 + (lane - 2) * (W * 0.31) * sc end
+  -- sin rayas de carril (se quitaron: quedaban mal)
+  for k = 1, #cv.dash do cv.dash[k]:Hide() end
   local oi, ci = 0, 0
   if g then
     for rel = RVIS, 1, -1 do
@@ -3672,7 +3681,7 @@ local function paintRunCanvas(cv)
             o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
           else -- beam: cuelga por encima
             o:SetTexture(RTEX.beam)
-            o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + span * 0.22)
+            o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + span * 0.30)
           end
           o:SetSize(span, span * 0.5)
         end
@@ -3700,7 +3709,7 @@ local function paintRunCanvas(cv)
   cv.player:ClearAllPoints()
   if vs == "slide" then
     cv.player:SetTexture(RTEX.slide)
-    cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0) - W * 0.02)
+    cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0))
     cv.player:SetSize(W * 0.34, W * 0.22)
   else
     cv.player:SetTexture(vs == "jump" and RTEX.jump or RTEX.run)
@@ -3711,8 +3720,8 @@ local function paintRunCanvas(cv)
   cv.player:SetShown(g ~= nil)
   -- Hogger persiguiendo, detras del jugador y pegado abajo
   cv.chaser:ClearAllPoints()
-  cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2 + (lane - 2) * (W * 0.10), -H * 0.12)
-  cv.chaser:SetSize(W * 0.40, W * 0.40)
+  cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, -H * 0.22)
+  cv.chaser:SetSize(W * 0.42, W * 0.42)
   cv.chaser:SetShown(g ~= nil)
   if g then
     cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "+" .. g.coins)) or ""))

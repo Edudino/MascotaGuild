@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.24.3
+- La Huida: cleaner look. Removed the lane divider dashes (they read badly), swapped the overhead log for a front-facing one (no more skewed perspective), and aligned the hero, Hogger, barricades and obstacles to a single ground line so nothing floats off the floor.
+- La Huida: quitadas las rayas de carril, viga de frente y todo apoyado en la misma línea de suelo.
+
 ## 1.24.2
 - La Huida: Hogger now faces you (lunging from just behind the hero), which fits the game better — dodge the obstacles or he gets you.
 - Hogger de frente en La Huida.

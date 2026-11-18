@@ -222,6 +222,8 @@ add("^La mascota$", "The pet")
 add("^Sin nombre$", "No name")
 add("disfrazada (de .+)$", function(d) return "dressed up " .. T(d) end)
 
+add("(.-) llega a (%d+) puntos huyendo de Hogger: el mejor del día%.", "%1 reaches %2 points fleeing from Hogger: the best of the day.")
+
 -- restos sueltos (despues de todo lo anterior)
 add(" Descanse en paz%.", " Rest in peace.")
 add("La mascota", "The pet")

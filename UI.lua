@@ -572,13 +572,13 @@ end
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
-  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "torneo", "fichas", "wowdle" } },
+  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
-  jugar = "Casino", gemas = "Gemas", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
+  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
@@ -2032,6 +2032,7 @@ local function tabAyuda(S, out)
   header(out, L("Juegos"))
   add(out, c("white", "Casino") .. L("   deathroll, blackjack, crash, tragaperras y dados"))
   add(out, c("white", L("Gemas")) .. L("   junta 3 o más iguales; fichas según los puntos"))
+  add(out, c("white", L("La Huida")) .. L("   corre y esquiva huyendo de Hogger; Modo TikTok para dejarlo de fondo"))
   add(out, c("white", L("Torneo")) .. L("   torneo semanal de deathroll (inscripción de lunes a miércoles)"))
   add(out, c("white", L("Fichas y premio")) .. L("   premio semanal, ganadores y cómo ganar fichas"))
   add(out, c("white", "Wowdle") .. L("   la palabra de WoW del día"))
@@ -2752,6 +2753,7 @@ local RANKS = {
   { key = "drw", label = "Deathroll", stat = "drw", unit = "ganados", intro = "Deathrolls ganados (también los del torneo)." },
   { key = "wdl", label = "Wowdle", stat = "wdl", unit = "resueltos", intro = "Wowdles del día resueltos." },
   { key = "gpts", label = "Gemas", stat = "gpts", unit = "puntos", intro = "Puntos hechos en las gemas." },
+  { key = "rmax", label = "La Huida", stat = "rmax", unit = "puntos", intro = "La mejor marca de cada uno en La Huida." },
   { key = "bjw", label = "Blackjack", stat = "bjw", unit = "manos ganadas", intro = "Manos de blackjack ganadas a la banca." },
   { key = "z", label = "Exploración", stat = "z", unit = "lugares", intro = "Lugares descubiertos." },
   { key = "equipo", label = "Equipo" },
@@ -3584,6 +3586,265 @@ function UI.HideGems()
   if gpanel then gpanel:Hide() end
 end
 
+-- (en su propio ambito do...end para no pasar el limite de 200 locales del archivo)
+do
+---------------------------------------------------------------------------
+-- La Huida: corre por 3 carriles huyendo de Hogger. Dibujo propio (figuras simples).
+---------------------------------------------------------------------------
+UI.RUN_H = 240
+local RVIS = 6                       -- filas visibles hacia delante
+local R_LANECOL = { { 0.16, 0.14, 0.2 }, { 0.2, 0.17, 0.24 }, { 0.16, 0.14, 0.2 } }
+local runTkFrame                     -- ventana flotante del modo tiktok
+
+-- crea un "lienzo" reutilizable (lo usan la pestaña y la ventana tiktok)
+local function makeRunCanvas(parent)
+  local cv = CreateFrame("Frame", nil, parent)
+  flat(cv, { 0.08, 0.07, 0.11, 1 }, T.border)
+  if cv.SetClipsChildren then cv:SetClipsChildren(true) end
+  cv.cols = {}
+  for l = 1, 3 do
+    local t = cv:CreateTexture(nil, "BACKGROUND")
+    t:SetColorTexture(R_LANECOL[l][1], R_LANECOL[l][2], R_LANECOL[l][3], 1)
+    cv.cols[l] = t
+  end
+  cv.obs, cv.coins = {}, {}
+  for i = 1, RVIS + 2 do
+    local o = cv:CreateTexture(nil, "ARTWORK")
+    o:Hide(); cv.obs[i] = o
+    local sym = font(cv, "GameFontNormal", { 1, 1, 1 })
+    sym:Hide(); o.sym = sym
+    local cn = cv:CreateTexture(nil, "OVERLAY")
+    cn:SetColorTexture(0.95, 0.8, 0.25, 1); cn:Hide(); cv.coins[i] = cn
+  end
+  -- Hogger que persigue (figura propia: bulto rojo con dos ojos), solo decorativo
+  cv.chaser = cv:CreateTexture(nil, "ARTWORK")
+  cv.chaser:SetColorTexture(0.6, 0.15, 0.12, 1)
+  -- corredor (figura propia)
+  cv.player = cv:CreateTexture(nil, "OVERLAY")
+  cv.player:SetColorTexture(0.3, 0.7, 0.95, 1)
+  cv.phead = cv:CreateTexture(nil, "OVERLAY")
+  cv.phead:SetColorTexture(0.85, 0.72, 0.6, 1)
+  cv.over = font(cv, "GameFontNormalLarge", T.text)
+  cv.over:SetPoint("CENTER", cv, "CENTER", 0, 10)
+  cv.over:SetJustifyH("CENTER")
+  cv.score = font(cv, "GameFontNormalLarge", { 1, 1, 1 })
+  cv.score:SetPoint("TOPLEFT", cv, "TOPLEFT", 8, -6)
+  return cv
+end
+
+local R_OBSCOL = { barrier = { 0.75, 0.35, 0.2 }, pit = { 0.03, 0.02, 0.05 }, beam = { 0.5, 0.35, 0.7 } }
+local R_OBSSYM = { barrier = "||", pit = "__", beam = "==" }
+local function paintRunCanvas(cv)
+  local g = ns.RunGame()
+  local W, H = cv:GetWidth() or 300, cv:GetHeight() or 240
+  if W <= 0 then return end
+  local laneW = W / 3
+  local baseY = H * 0.16            -- linea del jugador (desde abajo)
+  local rowH = (H - baseY - 6) / RVIS
+  for l = 1, 3 do
+    cv.cols[l]:ClearAllPoints()
+    cv.cols[l]:SetPoint("BOTTOMLEFT", cv, "BOTTOMLEFT", (l - 1) * laneW + 1, 1)
+    cv.cols[l]:SetSize(laneW - 2, H - 2)
+  end
+  local function laneX(l) return (l - 0.5) * laneW end
+  local interp = ns.RunInterp()
+  local oi, ci = 0, 0
+  if g then
+    for rel = 1, RVIS do
+      local i = g.tick + rel
+      local row = ns.Sim.RunRow(g.key, i)
+      local y = baseY + (rel - interp) * rowH
+      if row.kind then
+        oi = oi + 1
+        local o = cv.obs[oi]; local col = R_OBSCOL[row.kind]
+        o:SetColorTexture(col[1], col[2], col[3], 1)
+        if row.kind == "barrier" then
+          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.lane), y)
+          o:SetSize(laneW - 8, rowH * 0.8)
+        elseif row.kind == "pit" then
+          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
+          o:SetSize(W - 6, rowH * 0.55)
+        else -- beam: cuelga de arriba de la fila
+          o:ClearAllPoints(); o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + rowH * 0.5)
+          o:SetSize(W - 6, rowH * 0.5)
+        end
+        o:Show()
+        o.sym:ClearAllPoints(); o.sym:SetPoint("CENTER", o, "CENTER", 0, 0)
+        o.sym:SetText(R_OBSSYM[row.kind]); o.sym:Show()
+      end
+      if row.coin then
+        ci = ci + 1
+        local cn = cv.coins[ci]
+        cn:ClearAllPoints(); cn:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.coin), y + rowH * 0.3)
+        cn:SetSize(10, 10); cn:Show()
+      end
+    end
+  end
+  for k = oi + 1, #cv.obs do cv.obs[k]:Hide(); cv.obs[k].sym:Hide() end
+  for k = ci + 1, #cv.coins do cv.coins[k]:Hide() end
+  -- jugador
+  local lane = g and g.lane or 2
+  local px = laneX(lane)
+  local jump = (g and g.vstate == "jump") and rowH * 0.9 or 0
+  local slide = (g and g.vstate == "slide")
+  local bodyH = slide and 10 or 26
+  cv.player:ClearAllPoints()
+  cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, baseY + jump)
+  cv.player:SetSize(20, bodyH)
+  cv.phead:ClearAllPoints()
+  cv.phead:SetPoint("BOTTOM", cv.player, "TOP", 0, slide and 0 or 1)
+  cv.phead:SetSize(14, slide and 8 or 14)
+  cv.phead:SetShown(not slide or true)
+  cv.chaser:ClearAllPoints()
+  cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, 2)
+  cv.chaser:SetSize(30, baseY - 4)
+  cv.chaser:SetShown(g ~= nil)
+  if g then
+    cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "o" .. g.coins)) or ""))
+    cv.over:SetText(g.alive and "" or (c("red", L("¡Te pilló Hogger!")) .. "   " .. c("white", g.score .. L(" puntos"))))
+  else
+    cv.score:SetText(""); cv.over:SetText("")
+  end
+end
+UI.PaintRunCanvas = paintRunCanvas
+
+-- teclas: flechas mientras el lienzo esta activo y en manual (no roba teclas en combate ni al escribir)
+local function runKey(frame, key)
+  local g = ns.RunGame()
+  local playing = g and g.alive and ns.RunMode() == "manual"
+  local a
+  if key == "LEFT" then a = "L" elseif key == "RIGHT" then a = "R"
+  elseif key == "UP" then a = "J" elseif key == "DOWN" then a = "S" end
+  if playing and a then frame:SetPropagateKeyboardInput(false); ns.RunInput(a)
+  else frame:SetPropagateKeyboardInput(true) end
+end
+
+-- ------- ventana flotante del modo tiktok -------
+local function buildTkFrame()
+  local f = CreateFrame("Frame", "MascotaGuildTikTok", UIParent, "BackdropTemplate")
+  f:SetSize(220, 320)
+  f:SetFrameStrata("HIGH")
+  flat(f, { 0.05, 0.04, 0.07, 0.96 }, T.accent)
+  f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    ns.db.ui.tkpos = { p, rp, x, y }
+  end)
+  f:SetClampedToScreen(true)
+  local title = font(f, "GameFontNormalSmall", T.accent)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+  title:SetText(L("Modo TikTok"))
+  local back = button(f, 70, 22, L("Volver"), "primary", function() UI.TikTok(false) end)
+  back:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
+  local cv = makeRunCanvas(f)
+  cv:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -34)
+  cv:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
+  f.cv = cv
+  cv.over:SetText("")
+  f:SetScript("OnUpdate", function(_, dt) ns.RunTick(dt); paintRunCanvas(cv) end)
+  f:EnableKeyboard(true)
+  f:SetScript("OnKeyDown", function(self, key) runKey(self, key) end)
+  f:Hide()
+  runTkFrame = f
+  return f
+end
+
+-- entra o sale del modo tiktok: encoge a solo el juego (ventana flotante), piloto automatico
+function UI.TikTok(on)
+  if on then
+    if not runTkFrame then buildTkFrame() end
+    local pos = ns.db.ui.tkpos
+    runTkFrame:ClearAllPoints()
+    if pos then runTkFrame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    else runTkFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0) end
+    if win then win:Hide() end
+    ns.RunStart("auto")
+    runTkFrame:Show()
+  else
+    if runTkFrame then runTkFrame:Hide() end
+    if win then win:Show() end
+  end
+end
+
+local runTab      -- lienzo y controles de la pestaña
+function UI.RunTabRender(S, out)
+  intro(out, L("Corre por el pasillo huyendo de Hogger. Cámbiate de carril con las flechas o los botones, salta los hoyos y deslízate bajo las vigas. Coge monedas."))
+  header(out, L("Fichas"))
+  add(out, L("1 ficha por cada %d puntos", C.RUN_CHIP_PTS) .. L(", hasta %d al día.", C.RUN_DAY_CAP) ..
+    c("muted", "  " .. L("Hoy: ") .. ns.RunChipsToday() .. "/" .. C.RUN_DAY_CAP))
+  local me = ns.MyKey()
+  local ps = S.ps and S.ps[me]
+  if ps and ps.rmax then add(out, L("Tu mejor marca: ") .. c("accent", ps.rmax .. L(" puntos"))) end
+  local rc = S.runc
+  local list = {}
+  if rc and rc.d == ns.Sim.DayIndex(GetServerTime()) then
+    for a, _ in pairs(rc.u) do end
+  end
+  -- mejores de hoy (del registro)
+  local day = ns.Sim.DayIndex(GetServerTime())
+  local best = {}
+  for _, e in ipairs(S.runLog or {}) do
+    if ns.Sim.DayIndex(e.t) == day and e.score > (best[e.a] or -1) then best[e.a] = e.score end
+  end
+  local top = {}
+  for a, v in pairs(best) do top[#top + 1] = { a = a, v = v } end
+  table.sort(top, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
+  gap(out); header(out, L("Mejores de hoy"))
+  if #top == 0 then add(out, c("muted", L("Hoy nadie ha jugado todavía."))) end
+  for i = 1, math.min(5, #top) do add(out, i .. ".  " .. nm(top[i].a) .. c("muted", "   " .. top[i].v .. L(" puntos"))) end
+  add(out, c("muted", L("El Modo TikTok juega solo y no da fichas: es para dejarlo de fondo mientras leveas.")))
+end
+
+local function createRunPanel()
+  runTab = CreateFrame("Frame", nil, win.content)
+  runTab:SetHeight(UI.RUN_H + 44)
+  local cv = makeRunCanvas(runTab)
+  cv:SetPoint("TOPLEFT", runTab, "TOPLEFT", 0, 0)
+  cv:SetPoint("TOPRIGHT", runTab, "TOPRIGHT", -22, 0)
+  cv:SetHeight(UI.RUN_H)
+  runTab.cv = cv
+  runTab:EnableKeyboard(true)
+  runTab:SetScript("OnKeyDown", function(self, key) runKey(self, key) end)
+  -- controles
+  local function ctl(txt, act, dx)
+    local b = button(runTab, 54, 30, txt, "ghost", function() ns.RunInput(act) end)
+    b:SetPoint("BOTTOMLEFT", runTab, "BOTTOMLEFT", dx, 2)
+    return b
+  end
+  runTab.bl = ctl("<", "L", 0)
+  runTab.bj = ctl("^", "J", 58)
+  runTab.bs = ctl("v", "S", 116)
+  runTab.br = ctl(">", "R", 174)
+  runTab.play = button(runTab, 120, 32, L("¡CORRER!"), "primary", function()
+    local ok, err = ns.RunStart("manual")
+    if not ok then ns.Print(err or L("No se puede")) end
+  end)
+  runTab.play:SetPoint("BOTTOMRIGHT", runTab, "BOTTOMRIGHT", -140, 1)
+  runTab.tk = button(runTab, 120, 32, L("Modo TikTok"), "ghost", function() UI.TikTok(true) end)
+  runTab.tk:SetPoint("BOTTOMRIGHT", runTab, "BOTTOMRIGHT", -14, 1)
+  runTab:SetScript("OnUpdate", function(_, dt)
+    ns.RunTick(dt); paintRunCanvas(cv)
+    local g = ns.RunGame()
+    local playing = g and g.alive and ns.RunMode() == "manual"
+    for _, b in ipairs({ runTab.bl, runTab.bj, runTab.bs, runTab.br }) do b:SetShown(playing) end
+    runTab.play:SetShown(not playing)
+    runTab.play:SetLabel((g and not g.alive) and L("OTRA") or L("¡CORRER!"))
+  end)
+end
+
+function UI.ShowRun(top)
+  if not runTab then createRunPanel() end
+  runTab:ClearAllPoints()
+  runTab:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  runTab:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  paintRunCanvas(runTab.cv)
+  runTab:Show()
+end
+function UI.HideRun() if runTab then runTab:Hide() end end
+end -- fin del ambito de La Huida
+
 local function tabGemas(S, out)
   local me = ns.MyKey()
   intro(out, L("Elige una gema y luego una vecina para cambiarlas: si juntas 3 o más iguales, desaparecen y caen otras. El tablero no se acaba nunca. Las cadenas y las líneas largas dan más puntos."))
@@ -3752,6 +4013,7 @@ function UI.RefreshWindow()
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
     elseif currentTab == "gemas" then tabGemas(S, out)
+    elseif currentTab == "huida" then UI.RunTabRender(S, out)
     elseif currentTab == "torneo" then tabTorneo(S, out)
     elseif currentTab == "fichas" then tabFichas(S, out, inp)
     elseif currentTab == "perfil" then tabPerfil(S, out, inp)
@@ -3821,6 +4083,12 @@ function UI.RefreshWindow()
     top = top - UI.GEMS_H - 10
   else
     UI.HideGems()
+  end
+  if currentTab == "huida" and S then
+    UI.ShowRun(top)
+    top = top - (UI.RUN_H + 44) - 10
+  else
+    UI.HideRun()
   end
   if currentTab == "wowdle" and S then
     UI.ShowWordle(top)

@@ -2151,8 +2151,67 @@ do
   check(#spanish == 0, "en inglés no queda nada en español (" .. #spanish .. " textos)")
 end
 end
+local function runnerTest()
+print("== 68. La Huida ==")
+do
+  local Sim = eva.ns.Sim
+  local C = eva.ns.C
+  local function bot(seed, cap)
+    local g = Sim.RunNew(seed); local mv = {}
+    while g.alive and g.tick < (cap or C.RUN_MAXT) do
+      local a = Sim.RunBot(g)
+      if a then Sim.RunApply(g, a); mv[#mv + 1] = { t = g.tick, a = a } end
+      Sim.RunStep(g)
+    end
+    return g, Sim.RunEncode(mv)
+  end
+  -- determinismo = anti-trampas: rehacer con los movimientos da la misma puntuacion
+  local ok = 0
+  for sd = 1, 12 do local g, mv = bot(sd); if Sim.RunScore(sd, mv) == g.score then ok = ok + 1 end end
+  check(ok == 12, "rehacer La Huida da la misma puntuacion (anti-trampas) " .. ok .. "/12")
+  check(Sim.Parse("Player-X#1", "RN;1;5;1;1;9Q") == nil and Sim.Parse("Player-X#1", "RN;1;5;1;1;3L5J") ~= nil,
+    "registros mal hechos se descartan, los buenos valen")
+  -- jugar de verdad y dar fichas; que todos lo vean igual
+  local c0 = eva.ns.Chips()
+  local g = eva.ns.RunStartSeed(321, "manual")
+  while g.alive and g.tick < 300 do
+    local a = Sim.RunBot(g); if a then eva.ns.RunInput(a) end
+    Sim.RunStep(g)
+  end
+  g.alive = false
+  eva.ns.RunEnd(); eva.ns.Flush(); H.Settle(5)
+  local expect = math.min(Sim.RunChips(Sim.RunScore(321, Sim.RunEncode(g.moves))), C.RUN_DAY_CAP)
+  check(eva.ns.Chips() == c0 + expect and expect > 0, "La Huida da fichas segun la puntuacion (+" .. expect .. ")")
+  for _ = 1, 10 do if allEqual(H.Hashes({ ana, beto, caro, eva })) then break end H.Settle(30, 2) end
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven la misma partida de La Huida")
+  -- el modo tiktok (auto) no da fichas
+  local c1 = eva.ns.Chips()
+  eva.ns.RunStart("auto")
+  local ga = eva.ns.RunGame()
+  for _ = 1, 50 do local a = Sim.RunBot(ga); if a then Sim.RunApply(ga, a) end; Sim.RunStep(ga) end
+  ga.alive = false; eva.ns.RunEnd(); eva.ns.Flush(); H.Settle(3)
+  check(eva.ns.Chips() == c1, "el Modo TikTok (auto) no da fichas")
+  -- tope diario
+  for k = 1, 30 do
+    local gg = eva.ns.RunStartSeed(5000 + k, "manual")
+    while gg.alive and gg.tick < 800 do local a = Sim.RunBot(gg); if a then eva.ns.RunInput(a) end; Sim.RunStep(gg) end
+    gg.alive = false; eva.ns.RunEnd(); eva.ns.Flush(); H.Settle(2)
+  end
+  local today = eva.ns.RunChipsToday()
+  check(today > 0 and today <= C.RUN_DAY_CAP, "La Huida respeta el tope de " .. C.RUN_DAY_CAP .. " fichas al dia (" .. today .. ")")
+  -- interfaz: pestaña y Modo TikTok sin errores
+  local okU, errU = pcall(function()
+    eva.ns.UI.OpenTab("huida"); eva.ns.UI.RefreshWindow()
+    eva.ns.RunStartSeed(7, "manual")
+    eva.ns.UI.RunTabRender(S(eva), {})
+    eva.ns.UI.TikTok(true); eva.ns.UI.TikTok(false)
+  end)
+  check(okU, "pestaña de La Huida y Modo TikTok sin errores " .. tostring(errU or ""))
+end
+end
 newFeatures()
 englishTest()
+runnerTest()
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.24.0
+- New game "La Huida" (The Escape, in Games): run down a 3-lane corridor fleeing from Hogger, change lane, jump the pits, slide under the beams and grab coins. Controls with arrow keys and on-screen buttons. 1 chip per 400 points, up to 40 a day; fair like gems (your moves are replayed by the guild to score, no cheating).
+- TikTok Mode: an auto-pilot plays by itself in a small movable window (with a Back button) you can drop on the side while you level. It gives no chips (just for watching).
+- New "The Escape" leaderboard (best score).
+- Nuevo juego La Huida con Modo TikTok para dejarlo de fondo mientras leveas.
+
 ## 1.23.0
 - Casino anti-cheat (crash and blackjack): the formula that turns the bet seed into the result now uses a salt and extra mixing, so external scripts that read the saved data and reproduced the old formula no longer predict the outcome. Note: this raises the bar against copy-pasted cheat tools, it is not a full fix (the addon code is public); the full fix is the planned "another player as the house" system. Dice and slots are unchanged (knowing their result after betting gives no edge). Everyone must update to the same version.
 - Anti-trampas en el crash y el blackjack: los scripts que adivinaban el resultado dejan de funcionar.

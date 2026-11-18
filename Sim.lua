@@ -119,6 +119,13 @@ function Sim.Parse(id, payload)
     -- gemas: GM;t;movimientos;~semilla (la semilla elige el tablero; la partida se rehace aqui)
     r.moves = f[3] or ""
     if not r.nz or #r.moves % 3 ~= 0 or #r.moves > 3 * C.GEM_MOVES or string.find(r.moves, "[^0-9rd]") then return nil end
+  elseif k == "RN" then
+    -- la huida: RN;t;semilla;trozo;total;movimientos (los movimientos de una partida van en varios
+    -- registros porque un mensaje no puede pasar de 255 bytes; se recomponen al aplicar)
+    r.rseed = f[3]; r.ridx = tonumber(f[4]); r.rtot = tonumber(f[5]); r.chunk = f[6] or ""
+    if not r.rseed or r.rseed == "" or not r.ridx or not r.rtot then return nil end
+    if r.ridx < 1 or r.rtot < 1 or r.ridx > r.rtot or r.rtot > 30 then return nil end
+    if #r.chunk > 220 or string.find(r.chunk, "[^0-9LRJS]") then return nil end
   elseif k == "BJ" then
     r.bet = floor(tonumber(f[3]) or 0)
     if r.bet < 1 or r.bet > C.MAX_BET then return nil end
@@ -925,6 +932,127 @@ function Sim.BJPlay(seed, acts, final)
   if res.doubled then res.m2 = res.m2 * 2 end
   return res
 end
+
+---------------------------------------------------------------------------
+-- La Huida: corre por 3 carriles huyendo de Hogger, esquiva obstaculos y coge monedas.
+-- Motor puro y determinista: la interfaz lo juega en tiempo real y la simulacion rehace la
+-- partida con los movimientos para dar las fichas (igual que las gemas). Nada de azar local.
+--   obstaculos (solo en ticks pares; los impares son hueco/moneda, asi siempre hay recuperacion):
+--     barrier = valla en un carril (hay que cambiarse)  ·  pit = hoyo (hay que saltar)
+--     beam = viga baja (hay que deslizarse)
+--   acciones: L izquierda, R derecha, J saltar, S deslizarse
+---------------------------------------------------------------------------
+local RLANES = 3
+Sim.RUN_LANES = RLANES
+-- que hay en la fila i (funcion pura de la semilla y de i, para que coincida al jugar y al rehacer)
+local function runRow(key, i)
+  if i <= 4 then return {} end -- arranque tranquilo
+  local h = ns.Hash(key .. ":" .. i)
+  if i % 2 == 1 then
+    -- filas impares: a veces una moneda, nunca obstaculo
+    if h % 3 == 0 then return { coin = h % RLANES + 1 } end
+    return {}
+  end
+  local density = 30 + floor(i / 20)
+  if density > 72 then density = 72 end
+  if h % 100 >= density then
+    if floor(h / 100) % 4 == 0 then return { coin = floor(h / 7) % RLANES + 1 } end
+    return {}
+  end
+  local typ = floor(h / 1000) % 3
+  if typ == 0 then return { kind = "barrier", lane = floor(h / 13) % RLANES + 1 } end
+  if typ == 1 then return { kind = "pit" } end
+  return { kind = "beam" }
+end
+Sim.RunRow = runRow
+
+function Sim.RunNew(seed)
+  return { key = "run" .. tostring(seed), tick = 0, lane = 2, vstate = "ground", vcount = 0,
+    score = 0, coins = 0, alive = true, moves = {} }
+end
+
+-- aplica una accion a la partida viva (y, al jugar, se apunta con ns.RunAction)
+function Sim.RunApply(g, a)
+  if not g.alive then return false end
+  if a == "L" and g.lane > 1 then g.lane = g.lane - 1
+  elseif a == "R" and g.lane < RLANES then g.lane = g.lane + 1
+  elseif a == "J" and g.vstate == "ground" then g.vstate = "jump"; g.vcount = C.RUN_JUMP
+  elseif a == "S" and g.vstate == "ground" then g.vstate = "slide"; g.vcount = C.RUN_SLIDE
+  else return false end
+  return true
+end
+
+-- avanza una fila: comprueba choque y recoge moneda. Devuelve false si choca (fin).
+function Sim.RunStep(g)
+  if not g.alive then return false end
+  g.tick = g.tick + 1
+  local row = runRow(g.key, g.tick)
+  local crash = false
+  if row.kind == "barrier" then crash = (g.lane == row.lane)
+  elseif row.kind == "pit" then crash = (g.vstate ~= "jump")
+  elseif row.kind == "beam" then crash = (g.vstate ~= "slide") end
+  if crash then g.alive = false; return false end
+  g.score = g.score + 1
+  if row.coin == g.lane then g.score = g.score + C.RUN_COIN_PTS; g.coins = g.coins + 1 end
+  if g.vcount > 0 then g.vcount = g.vcount - 1; if g.vcount == 0 then g.vstate = "ground" end end
+  return true
+end
+
+-- piloto automatico: la accion a tomar en la ventana actual (o nil). Mira la fila que viene.
+function Sim.RunBot(g)
+  local nt = g.tick + 1
+  local row = runRow(g.key, nt)
+  if row.kind == "pit" then if g.vstate == "ground" then return "J" end
+  elseif row.kind == "beam" then if g.vstate == "ground" then return "S" end
+  elseif row.kind == "barrier" then
+    if g.lane == row.lane then
+      -- moverse a un carril libre, a ser posible hacia una moneda cercana
+      local opts = {}
+      if g.lane > 1 and row.lane ~= g.lane - 1 then opts[#opts + 1] = "L" end
+      if g.lane < RLANES and row.lane ~= g.lane + 1 then opts[#opts + 1] = "R" end
+      return opts[1]
+    end
+  else
+    -- sin obstaculo: ir a por una moneda si la hay en una fila cercana
+    local cr = runRow(g.key, nt)
+    if cr.coin and cr.coin ~= g.lane and g.vstate == "ground" then
+      return (cr.coin < g.lane) and "L" or "R"
+    end
+  end
+  return nil
+end
+
+-- codificacion de los movimientos: "<delta><letra>" pegados, sin comas (la letra separa los tokens).
+-- delta = ticks desde la accion anterior. Asi es compacto y no hay comas que se corten en los mensajes.
+function Sim.RunEncode(list)
+  local out, prev = {}, 0
+  for _, m in ipairs(list) do
+    out[#out + 1] = (m.t - prev) .. m.a
+    prev = m.t
+  end
+  return table.concat(out)
+end
+-- rehace una partida con sus movimientos y devuelve la puntuacion (para dar las fichas sin trampas)
+function Sim.RunScore(seed, moves)
+  local g = Sim.RunNew(seed)
+  local acts, prev, num = {}, 0, ""
+  for i = 1, #(moves or "") do
+    local ch = string.sub(moves, i, i)
+    if ch >= "0" and ch <= "9" then
+      num = num .. ch
+    else
+      prev = prev + (tonumber(num) or 0); num = ""
+      acts[prev] = acts[prev] or {}; acts[prev][#acts[prev] + 1] = ch
+    end
+  end
+  while g.alive and g.tick < C.RUN_MAXT do
+    local list = acts[g.tick]
+    if list then for _, a in ipairs(list) do Sim.RunApply(g, a) end end
+    Sim.RunStep(g)
+  end
+  return g.score
+end
+function Sim.RunChips(score) return floor(score / C.RUN_CHIP_PTS) end
 
 local function playGame(S, r)
   local bal = S.chips[r.a]
@@ -2450,6 +2578,44 @@ function Sim.Apply(S, r)
       gc.best, gc.top = score, r.a
       if score >= 2000 then feed(S, T, whoS(r.a) .. " hace " .. score .. " puntos en las gemas: el mejor del día.", r.a) end
     end
+  elseif k == "RN" then
+    S.runbuf = S.runbuf or {}
+    local day = Sim.DayIndex(T)
+    local bkey = r.a .. ":" .. r.rseed
+    local buf = S.runbuf[bkey]
+    if not buf then
+      -- poda: fuera los buffers de hace mas de 2 dias (esos registros ya estan compactados)
+      for k2, b2 in pairs(S.runbuf) do if (b2.day or day) < day - 2 then S.runbuf[k2] = nil end end
+      buf = { tot = r.rtot, parts = {}, n = 0, day = day }; S.runbuf[bkey] = buf
+    end
+    if not buf.done and not buf.parts[r.ridx] and r.rtot == buf.tot then
+      buf.parts[r.ridx] = r.chunk
+      buf.n = buf.n + 1
+      if buf.n >= buf.tot then
+        buf.done = true
+        local moves = table.concat(buf.parts)
+        buf.parts = nil
+        local score = Sim.RunScore(r.rseed, moves)
+        local day = Sim.DayIndex(T)
+        local rc = S.runc
+        if not rc or rc.d ~= day then rc = { d = day, u = {}, best = 0 }; S.runc = rc end
+        local chips = Sim.RunChips(score)
+        local used = rc.u[r.a] or 0
+        if used + chips > C.RUN_DAY_CAP then chips = max(0, C.RUN_DAY_CAP - used) end
+        rc.u[r.a] = used + chips
+        if chips > 0 then credit(S, r.a, chips) end
+        local ps = pstat(S, r.a)
+        ps.rms = (ps.rms or 0) + 1
+        if score > (ps.rmax or 0) then ps.rmax = score end
+        local log = S.runLog
+        log[#log + 1] = { id = r.id, a = r.a, t = T, score = score, chips = chips }
+        while #log > 20 do table.remove(log, 1) end
+        if score > rc.best then
+          rc.best, rc.top = score, r.a
+          if score >= 1000 then feed(S, T, whoS(r.a) .. " llega a " .. score .. " puntos huyendo de Hogger: el mejor del día.", r.a) end
+        end
+      end
+    end
   elseif k == "BJ" then
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
@@ -2639,6 +2805,7 @@ function Sim.Upgrade(S)
   S.bjs = S.bjs or {}
   S.bjLog = S.bjLog or {}
   S.gemLog = S.gemLog or {}
+  S.runLog = S.runLog or {}
   S.crashLog = S.crashLog or {}
   S.wdl = S.wdl or {}
   S.wtry = S.wtry or {}

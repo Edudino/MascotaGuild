@@ -229,7 +229,7 @@ function ns.SetReady()
   ns.MarkDirty()
 end
 
-local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
+local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, RN = true, L = true, H = true, J = true, O = true, WG = true, WD = true, TE = true, TJ = true }
 local NONCE_KINDS = { EV = true, G = true, CR = true, GM = true, BJ = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
   local kind = string.match(payload, "^(%a+);")
@@ -781,6 +781,128 @@ function ns.GemChipsToday()
   local gc = S and S.gemc
   if not gc or gc.d ~= ns.Sim.DayIndex(GetServerTime()) then return 0 end
   return gc.u[me] or 0
+end
+
+-- ---------- la huida (corre y esquiva) ----------
+-- la partida avanza con el tiempo real (en la interfaz), pero el calculo es por ticks discretos y
+-- deterministas: cada accion se apunta con el tick en que se hizo, y la guild rehace la partida.
+local runGame, runAcc, runMode = nil, 0, "manual"
+local runSent = false
+-- cuanto dura cada tick: arranca lento y acelera con la distancia (tope para que sea jugable)
+local function runTickDur(tick)
+  local d = 0.22 - tick * 0.0004
+  if d < 0.10 then d = 0.10 end
+  return d
+end
+ns.RUN_TICKDUR = runTickDur
+function ns.RunGame() return runGame end
+function ns.RunMode() return runMode end
+-- fraccion [0,1) del tick actual, para que la interfaz mueva el pasillo suave
+function ns.RunInterp()
+  if not runGame or not runGame.alive then return 0 end
+  local f = runAcc / runTickDur(runGame.tick)
+  return (f < 0 and 0) or (f > 1 and 1) or f
+end
+
+local function runCan()
+  if InCombatLockdown() then return false, L("no se puede jugar en combate") end
+  local ok, inInst = pcall(IsInInstance)
+  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
+  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
+  if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
+  return true
+end
+
+-- empezar partida. mode "auto" = juega el piloto, no da fichas (modo de fondo mientras leveas).
+function ns.RunStart(mode)
+  if mode == "auto" then
+    runMode = "auto"
+  else
+    local can, why = runCan()
+    if not can then return false, why end
+    -- para puntuar hace falta que otros puedan rehacer la partida
+    local someone = false
+    for _, e in ipairs(ns.AddonPlayers(false)) do if e.online then someone = true; break end end
+    if not someone then return false, L("no hay nadie más conectado con el addon: las partidas tienen que verlas otros jugadores") end
+    runMode = "manual"
+  end
+  local nz = math.random(1, 2147483646)
+  runGame = ns.Sim.RunNew(nz)
+  runGame.nz = nz
+  runAcc, runSent = 0, false
+  return true
+end
+-- con semilla fija (pruebas)
+function ns.RunStartSeed(nz, mode)
+  runMode = mode or "manual"
+  runGame = ns.Sim.RunNew(nz)
+  runGame.nz = nz
+  runAcc, runSent = 0, false
+  return runGame
+end
+
+local function runEnd()
+  local g = runGame
+  if not g or runSent then return end
+  if runMode == "manual" then
+    runSent = true
+    local full = ns.Sim.RunEncode(g.moves)
+    -- trocear por tokens (<digitos><letra>) en piezas de <=180 bytes
+    local toks = {}
+    for tk in string.gmatch(full, "%d+[LRJS]") do toks[#toks + 1] = tk end
+    local chunks, cur = {}, ""
+    for _, tk in ipairs(toks) do
+      if #cur + #tk > 180 then chunks[#chunks + 1] = cur; cur = "" end
+      cur = cur .. tk
+    end
+    if #cur > 0 or #chunks == 0 then chunks[#chunks + 1] = cur end
+    local tot = #chunks
+    local t = ns.Num(GetServerTime())
+    for i = 1, tot do
+      ns.AddOwn("RN;" .. t .. ";" .. g.nz .. ";" .. i .. ";" .. tot .. ";" .. chunks[i])
+    end
+  end
+end
+ns.RunEnd = runEnd
+
+-- avanza la partida segun el tiempo transcurrido (la llama la interfaz en cada fotograma)
+function ns.RunTick(dt)
+  local g = runGame
+  if not g or not g.alive then return end
+  runAcc = runAcc + (dt or 0)
+  local steps = 0
+  while g.alive and runAcc >= runTickDur(g.tick) and steps < 20 do
+    runAcc = runAcc - runTickDur(g.tick)
+    steps = steps + 1
+    if runMode == "auto" then
+      local act = ns.Sim.RunBot(g)
+      if act then ns.Sim.RunApply(g, act) end
+    end
+    ns.Sim.RunStep(g)
+  end
+  if not g.alive then
+    runEnd()
+    if runMode == "auto" then
+      -- modo de fondo: reiniciar solo con otra semilla
+      local nz = math.random(1, 2147483646)
+      runGame = ns.Sim.RunNew(nz); runGame.nz = nz; runAcc, runSent = 0, false
+    end
+  end
+end
+
+-- accion del jugador (solo en manual): se aplica ya y se apunta con el tick actual
+function ns.RunInput(a)
+  local g = runGame
+  if not g or not g.alive or runMode == "auto" then return false end
+  if ns.Sim.RunApply(g, a) then g.moves[#g.moves + 1] = { t = g.tick, a = a }; return true end
+  return false
+end
+
+function ns.RunChipsToday()
+  local S, me = ns.S, ns.MyKey()
+  local rc = S and S.runc
+  if not rc or rc.d ~= ns.Sim.DayIndex(GetServerTime()) then return 0 end
+  return rc.u[me] or 0
 end
 
 function ns.CrashCashOut()

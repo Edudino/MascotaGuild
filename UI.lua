@@ -2,6 +2,7 @@
 local ADDON, ns = ...
 local C = ns.C
 local L = ns.L
+local crashErr = {} -- ultimo aviso del crash (se queda unos segundos a la vista)
 local floor, min, max = math.floor, math.min, math.max
 
 local UI = {}
@@ -2269,7 +2270,7 @@ local function buildCrash(card)
     end
     if err then
       -- el aviso se queda unos segundos (antes lo tapaba el texto normal y parecía que no hacía nada)
-      card.err, card.errUntil = err, GetTime() + 5
+      crashErr.msg, crashErr.untilT = err, GetTime() + 5
       card.info:SetText(c("red", err))
     end
     ns.Recompute()
@@ -2346,7 +2347,7 @@ local function updateCrash(card)
       card.info:SetText(UI.CRASH_INFO)
       card.bar:SetWidth(1)
     end
-    if card.errUntil and GetTime() < card.errUntil then card.info:SetText(c("red", card.err)) end
+    if crashErr.untilT and GetTime() < crashErr.untilT then card.info:SetText(c("red", crashErr.msg)) end
     card.btn:SetLabel(L("APOSTAR ") .. casinoBet); card.btn:SetKind("primary")
   end
 end

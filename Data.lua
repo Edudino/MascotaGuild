@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.22.3"
-ns.PROTO = 31
+ns.VERSION = "1.23.0"
+ns.PROTO = 32
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -68,7 +68,10 @@ ns.C = {
   DR_START = 1000,
   CRASH_GROWTH = 108,             -- crash: el multiplicador sube un 8% cada segundo
   CRASH_MAX_T = 60,               -- como mucho 60 s (~x100)
-  CRASH_EDGE = 96,                -- la banca se queda de media un 4%                -- el deathroll empieza en 1-1000
+  CRASH_EDGE = 96,                -- la banca se queda de media un 4%
+  -- "sal" del casino: complica rehacer la formula del crash/blackjack desde fuera (no es un cierre
+  -- real, el codigo es publico; solo frena copiar un script hecho). Al cambiar el calculo sube PROTO.
+  CASINO_SALT = "soo:7b3f:",                -- el deathroll empieza en 1-1000
   DR_ACCEPT = 300,                -- 5 min para aceptar un reto
   DR_IDLE = 300,                  -- 5 min sin tirar = el addon tira por quien tiene el turno
   CRASH_AUTO_MIN = 110, CRASH_AUTO_MAX = 5000, -- retirada automatica del crash: de x1,10 a x50

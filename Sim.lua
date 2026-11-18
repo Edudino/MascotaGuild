@@ -880,7 +880,7 @@ end
 Sim.BJVal = bjVal
 function Sim.BJPlay(seed, acts, final)
   local n = 0
-  local function draw() n = n + 1; return ns.Rand("bj" .. seed, 13, n) end
+  local function draw() n = n + 1; return ns.Rand(C.CASINO_SALT .. "bj:" .. seed, 13, n + 2) end
   local p, d = {}, {}
   p[1] = draw(); d[1] = draw(); p[2] = draw(); d[2] = draw()
   local res = { p = p, d = d, doubled = false }
@@ -2384,7 +2384,8 @@ function Sim.Apply(S, r)
     if not busy and S.chips[r.a] >= r.bet then
       S.chips[r.a] = S.chips[r.a] - r.bet
       potAdd(S, r.bet)
-      local u = ns.Rand("crash" .. r.seed, 10000) - 1
+      -- antes era ns.Rand("crash"..seed): formula publica y facil de rehacer. Ahora con sal y mas vueltas.
+      local u = ns.Rand(C.CASINO_SALT .. "cr:" .. r.seed .. ":" .. r.bet .. ":" .. r.a, 10000, 3) - 1
       local cp = floor(C.CRASH_EDGE * 10000 / (10000 - u))
       if cp > CRASH[C.CRASH_MAX_T] then cp = CRASH[C.CRASH_MAX_T] end
       local ct = 0

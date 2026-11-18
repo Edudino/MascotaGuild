@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.23.0
+- Casino anti-cheat (crash and blackjack): the formula that turns the bet seed into the result now uses a salt and extra mixing, so external scripts that read the saved data and reproduced the old formula no longer predict the outcome. Note: this raises the bar against copy-pasted cheat tools, it is not a full fix (the addon code is public); the full fix is the planned "another player as the house" system. Dice and slots are unchanged (knowing their result after betting gives no edge). Everyone must update to the same version.
+- Anti-trampas en el crash y el blackjack: los scripts que adivinaban el resultado dejan de funcionar.
+
 ## 1.22.3
 - Casino: when a bet can't be placed (nobody else online, still syncing, too fast, a game still in progress...), the reason now shows in red under the bet row and stays a few seconds, for every game (slots, dice, crash, blackjack). Before it could be painted over at once and the button seemed dead. Clicking while a spin/roll is animating now says so instead of doing nothing.
 - El casino explica siempre por qué no te deja apostar.

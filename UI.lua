@@ -243,7 +243,7 @@ local function restorePos(f, key, dp, dx, dy)
   local p = ns.db.ui[key]
   f:ClearAllPoints()
   -- si la posicion guardada esta mal, vuelve a la de por defecto
-  local ok = p and p[1] and pcall(f.SetPoint, f, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+  local ok = type(p) == "table" and p[1] and pcall(f.SetPoint, f, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then
     ns.db.ui[key] = nil
     f:ClearAllPoints()
@@ -448,8 +448,8 @@ function UI.Create()
   mini:RegisterForDrag("LeftButton")
   mini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   mini:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  mini:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self, "mini") end)
-  restorePos(mini, "mini", "RIGHT", -260, 160)
+  mini:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self, "miniPos") end)
+  restorePos(mini, "miniPos", "RIGHT", -260, 160)
   mini.ring = mini:CreateTexture(nil, "BACKGROUND")
   mini.ring:SetSize(52, 52)
   mini.ring:SetPoint("CENTER", mini, "CENTER", 0, 0)
@@ -1143,7 +1143,7 @@ end
 
 function UI.ResetLayout()
   ns.db.ui.winScale, ns.db.ui.petScale, ns.db.ui.winSize = nil, nil, nil
-  ns.db.ui.win, ns.db.ui.pet, ns.db.ui.mini = nil, nil, nil
+  ns.db.ui.win, ns.db.ui.pet, ns.db.ui.mini, ns.db.ui.miniPos = nil, nil, nil, nil
   if mini then mini:Hide(); ns.db.ui.mini = nil end
   if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
   if win then win:SetScale(1); win:SetSize(780, 520); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end

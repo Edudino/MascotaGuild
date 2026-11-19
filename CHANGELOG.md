@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.24.4
+- La Huida: now a proper runner view. The hero and Hogger face away from you (you flee down the corridor, Hogger chasing from behind), the score is smaller and out of the way, and the depth is much clearer: far obstacles are small and dark, near ones big and bright.
+- La Huida: héroe y Hogger de espaldas, marcador más pequeño y más sensación de profundidad.
+
 ## 1.24.3
 - La Huida: cleaner look. Removed the lane divider dashes (they read badly), swapped the overhead log for a front-facing one (no more skewed perspective), and aligned the hero, Hogger, barricades and obstacles to a single ground line so nothing floats off the floor.
 - La Huida: quitadas las rayas de carril, viga de frente y todo apoyado en la misma línea de suelo.

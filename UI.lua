@@ -3611,9 +3611,15 @@ local function makeRunCanvas(parent)
   cv.floor:SetTexture(RTEX.floor, true, true)   -- repetible
   cv.floor:SetAllPoints(cv)
   cv.fog = cv:CreateTexture(nil, "BACKGROUND", nil, 1)
-  cv.fog:SetColorTexture(0.04, 0.03, 0.06, 0.78)
-  cv.fog:SetPoint("TOPLEFT", cv, "TOPLEFT", 1, -1)
-  cv.fog:SetPoint("TOPRIGHT", cv, "TOPRIGHT", -1, -1)
+  cv.fog:SetTexture("Interface\\Buttons\\WHITE8X8")
+  if cv.fog.SetGradient and CreateColor then
+    cv.fog:SetGradient("VERTICAL", CreateColor(0.03, 0.02, 0.05, 0.0), CreateColor(0.03, 0.02, 0.05, 0.94))
+  elseif cv.fog.SetGradientAlpha then
+    cv.fog:SetGradientAlpha("VERTICAL", 0.03, 0.02, 0.05, 0.0, 0.03, 0.02, 0.05, 0.94)
+  else
+    cv.fog:SetColorTexture(0.03, 0.02, 0.05, 0.6)
+  end
+  cv.fog:SetAllPoints(cv)
   -- rayas que separan los 3 carriles (se estrechan al fondo y se desplazan)
   cv.dash = {}
   for i = 1, (RVIS + 2) * 2 do
@@ -3634,7 +3640,7 @@ local function makeRunCanvas(parent)
   cv.over = font(cv, "GameFontNormalLarge", T.text)
   cv.over:SetPoint("CENTER", cv, "CENTER", 0, 10)
   cv.over:SetJustifyH("CENTER")
-  cv.score = font(cv, "GameFontNormalLarge", { 1, 1, 1 })
+  cv.score = font(cv, "GameFontNormalSmall", { 1, 1, 1 })
   cv.score:SetPoint("TOPLEFT", cv, "TOPLEFT", 8, -6)
   return cv
 end
@@ -3644,13 +3650,12 @@ local function paintRunCanvas(cv)
   local g = ns.RunGame()
   local W, H = cv:GetWidth() or 300, cv:GetHeight() or 240
   if W <= 0 then return end
-  cv.fog:SetHeight(H * 0.42)
   local interp = ns.RunInterp()
   -- suelo en movimiento (2 repeticiones verticales que se desplazan hacia el jugador)
   local off = ((g and (g.tick + interp)) or 0) * 0.14
   cv.floor:SetTexCoord(0, 1, -off, -off + 2)
   local function yAt(p) return H * 0.17 + (H * 0.70) * (0.42 * p + 0.58 * p * p) end
-  local function scAt(p) return 1.0 - 0.66 * p end
+  local function scAt(p) return 1.0 - 0.74 * p end
   local function laneX(lane, sc) return W / 2 + (lane - 2) * (W * 0.31) * sc end
   -- sin rayas de carril (se quitaron: quedaban mal)
   for k = 1, #cv.dash do cv.dash[k]:Hide() end
@@ -3662,7 +3667,7 @@ local function paintRunCanvas(cv)
       local p = (rel - interp) / RVIS
       if p < 0 then p = 0 end
       local y, sc = yAt(p), scAt(p)
-      local dim = 1 - 0.45 * p          -- niebla: lo lejano, mas oscuro
+      local dim = 1 - 0.58 * p          -- niebla: lo lejano, mas oscuro
       if row.kind then
         oi = oi + 1
         local o = cv.obs[oi]
@@ -3710,7 +3715,7 @@ local function paintRunCanvas(cv)
   if vs == "slide" then
     cv.player:SetTexture(RTEX.slide)
     cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0))
-    cv.player:SetSize(W * 0.34, W * 0.22)
+    cv.player:SetSize(W * 0.36, W * 0.30)
   else
     cv.player:SetTexture(vs == "jump" and RTEX.jump or RTEX.run)
     local lift = (vs == "jump") and H * 0.16 or 0

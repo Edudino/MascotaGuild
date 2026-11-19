@@ -878,9 +878,12 @@ function ns.RunTick(dt)
       local act = ns.Sim.RunBot(g)
       if act then ns.Sim.RunApply(g, act) end
     end
+    local coinsBefore = g.coins
     ns.Sim.RunStep(g)
+    if ns.Sfx and g.coins > coinsBefore then ns.Sfx("coin") end -- solo en la partida en vivo
   end
   if not g.alive then
+    if ns.Sfx then ns.Sfx("hit") end -- te pilló Hogger
     runEnd()
     if runMode == "auto" then
       -- modo de fondo: reiniciar solo con otra semilla
@@ -894,7 +897,14 @@ end
 function ns.RunInput(a)
   local g = runGame
   if not g or not g.alive or runMode == "auto" then return false end
-  if ns.Sim.RunApply(g, a) then g.moves[#g.moves + 1] = { t = g.tick, a = a }; return true end
+  if ns.Sim.RunApply(g, a) then
+    g.moves[#g.moves + 1] = { t = g.tick, a = a }
+    if ns.Sfx then
+      if a == "J" then ns.Sfx("start") elseif a == "S" then ns.Sfx("fire")
+      else ns.Sfx("click") end -- salto / deslizar / cambio de carril
+    end
+    return true
+  end
   return false
 end
 

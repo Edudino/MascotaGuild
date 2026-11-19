@@ -3836,8 +3836,10 @@ local function runKey(frame, key)
   local a
   if key == "LEFT" then a = "L" elseif key == "RIGHT" then a = "R"
   elseif key == "UP" then a = "J" elseif key == "DOWN" then a = "S" end
-  if playing and a then frame:SetPropagateKeyboardInput(false); ns.RunInput(a)
-  else frame:SetPropagateKeyboardInput(true) end
+  local consume = (playing and a) and true or false
+  -- SetPropagateKeyboardInput esta protegida en combate: solo se llama fuera de combate
+  if not (InCombatLockdown and InCombatLockdown()) then pcall(frame.SetPropagateKeyboardInput, frame, not consume) end
+  if consume then ns.RunInput(a) end
 end
 
 -- ------- ventana flotante del modo tiktok -------

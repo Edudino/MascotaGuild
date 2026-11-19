@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.25.6
+- Fixed a Lua error ("ADDON_ACTION_BLOCKED ... SetPropagateKeyboardInput") that fired when pressing keys in La Huida's window while in combat. The addon no longer calls that protected function during combat.
+- La Huida now has sound: coins, jump, slide, lane change and getting caught by Hogger. Sounds come only from your own live game, never from replaying the guild's games.
+- Arreglado el error de combate en La Huida y añadidos sus sonidos (moneda, salto, deslizar, carril, muerte).
+
 ## 1.25.5
 - Custom sound effects: the games now use their own short sound files (win, jackpot, coin, lose, reel tick, loss, etc.) played with PlaySoundFile, so they sound the same on any client. The reels tick as they stop, the crash plays on bet, cash-out and bust. Tiny files (~5 KB each), no CPU/RAM cost. Still controlled by the Sound / Low / Mute button.
 - Efectos de sonido propios en los juegos (ganar, moneda, tic de rodillo, crash...), ligeros y controlados por el boton de sonido.

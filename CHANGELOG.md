@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.5
+- Custom sound effects: the games now use their own short sound files (win, jackpot, coin, lose, reel tick, loss, etc.) played with PlaySoundFile, so they sound the same on any client. The reels tick as they stop, the crash plays on bet, cash-out and bust. Tiny files (~5 KB each), no CPU/RAM cost. Still controlled by the Sound / Low / Mute button.
+- Efectos de sonido propios en los juegos (ganar, moneda, tic de rodillo, crash...), ligeros y controlados por el boton de sonido.
+
 ## 1.25.4
 - Game sounds now actually play: the events that were silent were mapped to WoW's raid-warning sound (which doesn't play on its own). Remapped to standard UI sounds so coins, spins, losses and the crash bust are audible.
 - Los sonidos de los juegos que no sonaban ya suenan (estaban en el aviso de banda).

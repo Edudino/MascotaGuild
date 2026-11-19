@@ -50,19 +50,19 @@ local function snd(id) if ns.Notif().sound then pcall(PlaySound, id) end end
 local function realPlaySound(id) return PlaySound(id) end
 -- sonido de los juegos: nivel 2 = normal, 1 = bajo (solo lo importante), 0 = mudo.
 -- (WoW no deja bajar el volumen de un sonido suelto por API, asi que "bajo" suena menos cosas.)
--- IDs de sonido de WoW. 888 = fanfarria (ganar, confirmado que suena).
--- 856 = clic de UI, 847 = "tictac"/golpe suave, 846 = cierre. Evitar 8959 (RAID_WARNING: no suena solo).
-local SFX = { win = 888, jackpot = 888, coin = 856, lose = 847, spin = 856,
-  zap = 856, fire = 847, hit = 847, click = 856, start = 856 }
-local SFX_KEY = { win = true, jackpot = true, lose = true, start = true }
+-- sonidos propios en sound/*.ogg, reproducidos con PlaySoundFile (suenan igual en
+-- cualquier cliente, a diferencia de los IDs internos). Son cortos y ligeros (~5 KB).
+local SND = { win = "win", jackpot = "jackpot", coin = "coin", lose = "lose", spin = "spin",
+  zap = "zap", fire = "fire", hit = "hit", click = "click", start = "start" }
+local SFX_KEY = { win = true, jackpot = true, lose = true, start = true } -- suenan tambien en "bajo"
 local function sfx(key)
   local n = ns.Notif()
   if not n.sound then return end
   local lvl = n.gsnd or 2
   if lvl <= 0 then return end
   if lvl == 1 and not SFX_KEY[key] then return end
-  local id = SFX[key]
-  if id then pcall(PlaySound, id) end
+  local f = SND[key]
+  if f then pcall(PlaySoundFile, "Interface\\AddOns\\MascotaGuild\\sound\\" .. f .. ".ogg", "SFX") end
 end
 ns.Sfx = sfx
 -- mayusculas tambien para las letras con tilde (string.upper no las cambia)
@@ -2207,8 +2207,9 @@ local function buildSlot(card)
     local ok, err = ns.PlaySlots(casinoBet)
     if not ok then UI.CasinoMsg(err or L("No se puede")); return end
     for i = 1, 3 do card.reels[i]:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end
-    anim = { kind = "slot", t0 = GetTime() }
+    anim = { kind = "slot", t0 = GetTime(), lock = {} }
     card.res:SetText("")
+    sfx("spin")
     ns.Recompute()
   end)
   spin:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
@@ -2245,6 +2246,7 @@ local function buildDice(card)
       if not ok then UI.CasinoMsg(err or L("No se puede")); return end
       anim = { kind = "dice", t0 = GetTime() }
       card.res:SetText("")
+      sfx("spin")
       ns.Recompute()
     end)
     b:SetPoint("BOTTOM", card, "BOTTOM", x, 14)
@@ -2312,11 +2314,11 @@ local function buildCrash(card)
         err = L("Un momento: cerrando la partida anterior...")
       else
         local ok, e = ns.CrashCashOut()
-        if not ok then err = e or "" end
+        if not ok then err = e or "" else sfx("win") end
       end
     else
       local ok, e = ns.CrashBet(casinoBet)
-      if not ok then err = e or L("No se puede") end
+      if not ok then err = e or L("No se puede") else sfx("start") end
     end
     if err then UI.CasinoMsg(err) end
     ns.Recompute()
@@ -2653,6 +2655,7 @@ local function stageUpdate()
         if r and r.s and t >= 0.7 + (i - 1) * 0.35 then
           reel.icon:SetTexture(ns.SLOT_ICONS[r.s[i]])
           reel:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+          if anim.lock and not anim.lock[i] then anim.lock[i] = true; sfx("spin") end
         else
           reel.icon:SetTexture(ns.SLOT_ICONS[math.random(#ns.SLOT_ICONS)])
         end

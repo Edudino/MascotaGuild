@@ -401,6 +401,7 @@ function ns.Notif()
   if n.screenAll == nil then n.screenAll = true end
   if n.sound == nil then n.sound = true end
   if n.bubble == nil then n.bubble = true end
+  if n.gsnd == nil then n.gsnd = 2 end -- sonido de juegos: 2 normal, 1 bajo, 0 mudo
   return n
 end
 -- ¿se avisa de este tipo por este medio? medio = "screen" (grande en pantalla) o "chat"

@@ -48,6 +48,21 @@ end
 -- sonidos, si no estan apagados en Ajustes
 local function snd(id) if ns.Notif().sound then pcall(PlaySound, id) end end
 local function realPlaySound(id) return PlaySound(id) end
+-- sonido de los juegos: nivel 2 = normal, 1 = bajo (solo lo importante), 0 = mudo.
+-- (WoW no deja bajar el volumen de un sonido suelto por API, asi que "bajo" suena menos cosas.)
+local SFX = { win = 888, jackpot = 888, coin = 8959, lose = 8959, spin = 8959,
+  zap = 8959, fire = 8959, hit = 8959, click = 856, start = 856 }
+local SFX_KEY = { win = true, jackpot = true, lose = true, start = true }
+local function sfx(key)
+  local n = ns.Notif()
+  if not n.sound then return end
+  local lvl = n.gsnd or 2
+  if lvl <= 0 then return end
+  if lvl == 1 and not SFX_KEY[key] then return end
+  local id = SFX[key]
+  if id then pcall(PlaySound, id) end
+end
+ns.Sfx = sfx
 -- mayusculas tambien para las letras con tilde (string.upper no las cambia)
 local UP = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
 local function upper(t)
@@ -119,6 +134,21 @@ local function button(parent, w, h, text, kind, onClick)
   b.fn = onClick
   b.SetLabel = function(self, t) self.label:SetText(t) end
   b.SetKind = setKind
+  return b
+end
+
+-- botoncito de sonido de los juegos (cicla Son. -> Bajo -> Mudo)
+local function gsndLbl(v)
+  if v == 0 then return L("Mudo") elseif v == 1 then return L("Bajo") else return L("Son.") end
+end
+local function addSoundBtn(parent, w)
+  local b
+  b = button(parent, w or 44, 22, gsndLbl(ns.Notif().gsnd or 2), "ghost", function()
+    local n = ns.Notif()
+    n.gsnd = ((n.gsnd or 2) + 2) % 3
+    b:SetLabel(gsndLbl(n.gsnd))
+    if n.gsnd > 0 then sfx("click") end
+  end)
   return b
 end
 
@@ -826,7 +856,9 @@ function UI.CreateWindow()
   zoomIn:SetPoint("RIGHT", close, "LEFT", -12, 0)
   local zoomOut = button(head, 26, 24, "A-", "ghost", function() UI.SetWinScale((ns.db.ui.winScale or 1) - 0.1) end)
   zoomOut:SetPoint("RIGHT", zoomIn, "LEFT", -4, 0)
-  win.chipsAnchor = zoomOut
+  local sndBtn = addSoundBtn(head, 44)
+  sndBtn:SetPoint("RIGHT", zoomOut, "LEFT", -8, 0)
+  win.chipsAnchor = sndBtn
   local line = head:CreateTexture(nil, "ARTWORK")
   line:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 0)
   line:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 0)
@@ -2183,7 +2215,7 @@ local function finishSlot(card, r)
   local mult = r.win / r.bet
   if r.win > r.bet then
     setRes(card.res, (mult >= 10 and L("¡JACKPOT! ") or L("¡GANAS! ")) .. "+" .. r.win, T.green)
-    pcall(PlaySound, 888); UI.Bounce()
+    sfx("win"); UI.Bounce()
   elseif r.win == r.bet then setRes(card.res, L("Recuperas ") .. r.bet, T.joy)
   else setRes(card.res, "-" .. r.bet, T.red) end
 end
@@ -2219,7 +2251,7 @@ end
 
 local function finishDice(card, r)
   local sum = r.d[1] + r.d[2]
-  if r.win > r.bet then setRes(card.res, sum .. L("  ¡GANAS! +") .. r.win, T.green); pcall(PlaySound, 888); UI.Bounce()
+  if r.win > r.bet then setRes(card.res, sum .. L("  ¡GANAS! +") .. r.win, T.green); sfx("win"); UI.Bounce()
   else setRes(card.res, sum .. "   -" .. r.bet, T.red) end
 end
 
@@ -2430,7 +2462,7 @@ local function updateDR(card)
     if v == 1 then
       setRes(card.num, "¡1!", T.red)
       card.info:SetText(nm(roller) .. L(" saca un 1 y PIERDE"))
-      pcall(PlaySound, 8959)
+      sfx("coin")
     else
       setRes(card.num, tostring(v), T.accent)
       card.info:SetText(nm(roller) .. L(" saca ") .. v)
@@ -3153,7 +3185,7 @@ function UI.RecruitTick()
   local ch = ns.RecruitChannel()
   rpop.msg:SetText(c("muted", L("Canal: ") .. (ch and ch.name or L("ninguno")) .. "\n") .. cfg.msg)
   rpop:Show()
-  pcall(PlaySound, 8959)
+  sfx("coin")
 end
 UI.RecruitPopup = function() return rpop end
 
@@ -3528,7 +3560,7 @@ local function gemClick(i)
     if type(pts) == "string" then ganim = nil end
   else
     gemMsg = c("green", "+" .. pts) .. ((level and level > 1) and c("accent", L("  ¡cadena x") .. level .. "!") or "")
-    if level and level >= 3 then pcall(PlaySound, 888) end
+    if level and level >= 3 then sfx("win") end
   end
   paintGems()
 end
@@ -3767,6 +3799,8 @@ local function buildTkFrame()
   title:SetText(L("Modo TikTok"))
   local back = button(f, 70, 22, L("Volver"), "primary", function() UI.TikTok(false) end)
   back:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
+  local tkSnd = addSoundBtn(f, 44)
+  tkSnd:SetPoint("RIGHT", back, "LEFT", -6, 0)
   local cv = makeRunCanvas(f)
   cv:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -34)
   cv:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
@@ -3910,7 +3944,7 @@ local function tabWowdle(S, out, inp)
         if w2.done then
           if w2.won then
             ns.Print(L("¡Wowdle #") .. num .. L(" resuelto en ") .. #w2.guesses .. "/" .. ns.WOWDLE_TRIES .. "! +" .. ns.WOWDLE_CHIPS * (7 - #w2.guesses) .. L(" fichas."))
-            pcall(PlaySound, 888); UI.Bounce()
+            sfx("win"); UI.Bounce()
           else
             ns.Print("Wowdle #" .. num .. L(": no lo has sacado. Era ") .. word .. ".")
           end
@@ -4263,7 +4297,7 @@ function UI.GameResult(r)
   local txt = r.roll .. "   ·   " .. ((r.win > r.bet) and (L("¡ganas ") .. r.win .. L(" fichas!")) or (r.win == r.bet) and L("recuperas la apuesta") or (L("pierdes ") .. r.bet))
   ns.Print(((r.game == "dados") and L("Dados: ") or L("Tragaperras: ")) .. txt)
   UI.Say(txt)
-  if r.win > r.bet then pcall(PlaySound, 888); UI.Bounce() end
+  if r.win > r.bet then sfx("win"); UI.Bounce() else sfx("lose") end
   if win and win:IsShown() then UI.RefreshWindow() end
 end
 
@@ -4303,7 +4337,7 @@ local function showFuneral()
     (tb.caretaker and (L("\nSu mejor cuidador fue ") .. nm(tb.caretaker) .. ".") or "") ..
     L("\n\nHa aparecido un huevo nuevo. ¡Proponed nombres!"))
   funeral:Show()
-  pcall(PlaySound, 8959)
+  sfx("coin")
 end
 
 

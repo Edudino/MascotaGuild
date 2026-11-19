@@ -1,6 +1,9 @@
 -- Guild Helper - textos de la interfaz en ingles
 local _, ns = ...
 local E = ns.EN
+E["Mudo"] = "Mute"
+E["Bajo"] = "Low"
+E["Son."] = "On"
 E["Huevo"] = "Egg"
 E["Contenta"] = "Happy"
 E["Eufórica"] = "Ecstatic"

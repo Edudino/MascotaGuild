@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.25.0
+- Sound control for the games: a small button (Sound / Low / Mute) in the window header and in the TikTok window turns the game sounds down or off. "Low" plays only the important ones (wins/losses); WoW can't lower a single sound's volume, so that's as fine-grained as it gets.
+- La Huida: cleaned up the hero and Hogger sprites (removed leftover white/grey halo from the art background).
+- Sonido de los juegos con botón Sonido/Bajo/Mudo, y sprites de La Huida sin restos blancos.
+
 ## 1.24.4
 - La Huida: now a proper runner view. The hero and Hogger face away from you (you flee down the corridor, Hogger chasing from behind), the score is smaller and out of the way, and the depth is much clearer: far obstacles are small and dark, near ones big and bright.
 - La Huida: héroe y Hogger de espaldas, marcador más pequeño y más sensación de profundidad.

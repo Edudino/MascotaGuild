@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.11
+- Fixed the periodic CPU spike (~150 ms every 5-10 s): every guild roster update (someone logging in, changing zone...) rebuilt the whole pet state, which does not depend on the roster. Now it only refreshes the interface, at most every 5 s.
+- Corregido el pico de CPU cada 5-10 s: cada cambio en la lista de la guild rehacia toda la partida sin necesidad; ahora solo se repinta la interfaz (maximo cada 5 s).
+
 ## 1.25.10
 - Fewer CPU spikes: the open tab (Votes, Adventures, Casino, Fees, Tournament) is now redrawn every 15 s instead of every 5 s; new data still redraws it immediately.
 - Menos picos de CPU: la pestana abierta se repinta cada 15 s en vez de cada 5 s; los datos nuevos siguen repintando al momento.

@@ -15,6 +15,7 @@ end
 -- Almacen de registros
 ---------------------------------------------------------------------------
 local dirty = true
+local rosterPaint -- ultima vez que un cambio de roster repinto la interfaz
 local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
 function ns.MarkDirty() dirty = true end
 
@@ -1770,7 +1771,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.MarkDirty()
   elseif event == "GUILD_ROSTER_UPDATE" then
     ns.UpdateRoster()
-    ns.MarkDirty()
+    -- la partida (Sim) no depende de la lista de la guild: no hace falta rehacerla (era el pico de CPU
+    -- de ~150 ms cada pocos segundos, porque este evento salta sin parar). Solo se repinta, con tope.
+    local tn = GetTime()
+    if ns.UI and (not rosterPaint or tn - rosterPaint >= 5) then rosterPaint = tn; ns.UI.Refresh() end
   elseif event == "QUEST_TURNED_IN" then
     ns.AddPending("q", 1)
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then

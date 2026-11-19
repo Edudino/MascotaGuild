@@ -50,8 +50,10 @@ local function snd(id) if ns.Notif().sound then pcall(PlaySound, id) end end
 local function realPlaySound(id) return PlaySound(id) end
 -- sonido de los juegos: nivel 2 = normal, 1 = bajo (solo lo importante), 0 = mudo.
 -- (WoW no deja bajar el volumen de un sonido suelto por API, asi que "bajo" suena menos cosas.)
-local SFX = { win = 888, jackpot = 888, coin = 8959, lose = 8959, spin = 8959,
-  zap = 8959, fire = 8959, hit = 8959, click = 856, start = 856 }
+-- IDs de sonido de WoW. 888 = fanfarria (ganar, confirmado que suena).
+-- 856 = clic de UI, 847 = "tictac"/golpe suave, 846 = cierre. Evitar 8959 (RAID_WARNING: no suena solo).
+local SFX = { win = 888, jackpot = 888, coin = 856, lose = 847, spin = 856,
+  zap = 856, fire = 847, hit = 847, click = 856, start = 856 }
 local SFX_KEY = { win = true, jackpot = true, lose = true, start = true }
 local function sfx(key)
   local n = ns.Notif()

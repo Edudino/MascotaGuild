@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.4
+- Game sounds now actually play: the events that were silent were mapped to WoW's raid-warning sound (which doesn't play on its own). Remapped to standard UI sounds so coins, spins, losses and the crash bust are audible.
+- Los sonidos de los juegos que no sonaban ya suenan (estaban en el aviso de banda).
+
 ## 1.25.3
 - Slots: a golden flash and a flashing border when you win (bigger for a jackpot), on top of the spinning reels.
 - Crash: the multiplier now shifts colour as it climbs (green → yellow → orange) and the screen flashes red with a sound when it busts.

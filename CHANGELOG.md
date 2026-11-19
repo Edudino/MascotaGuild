@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.1
+- La Huida: new obstacles that read better with the perspective. The old overhead log and spike pit (which looked bad) are gone: now you jump over fire on the floor (orange, clearly on the ground) and slide under an energy beam (blue, floating with a shadow cast on the floor). Colour and the shadow make it obvious which is which as the danger comes toward you.
+- La Huida: fuego para saltar y rayo de energía para deslizarse, en vez de la viga y los pinchos.
+
 ## 1.25.0
 - Sound control for the games: a small button (Sound / Low / Mute) in the window header and in the TikTok window turns the game sounds down or off. "Low" plays only the important ones (wins/losses); WoW can't lower a single sound's volume, so that's as fine-grained as it gets.
 - La Huida: cleaned up the hero and Hogger sprites (removed leftover white/grey halo from the art background).

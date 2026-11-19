@@ -938,8 +938,9 @@ end
 -- Motor puro y determinista: la interfaz lo juega en tiempo real y la simulacion rehace la
 -- partida con los movimientos para dar las fichas (igual que las gemas). Nada de azar local.
 --   obstaculos (solo en ticks pares; los impares son hueco/moneda, asi siempre hay recuperacion):
---     barrier = valla en un carril (hay que cambiarse)  ·  pit = hoyo (hay que saltar)
---     beam = viga baja (hay que deslizarse)
+--     barrier = valla en un carril (hay que cambiarse)  ·  pit = fuego en el suelo (hay que saltar)
+--     beam = rayo de energia elevado (hay que deslizarse). Los kinds siguen llamandose pit/beam
+--     por compatibilidad (no cambiar: subiria PROTO); solo cambia la textura/dibujo en UI.lua.
 --   acciones: L izquierda, R derecha, J saltar, S deslizarse
 ---------------------------------------------------------------------------
 local RLANES = 3

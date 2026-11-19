@@ -3632,7 +3632,8 @@ local runTkFrame                     -- ventana flotante del modo tiktok
 local RART = "Interface\\AddOns\\MascotaGuild\\art\\"
 local RTEX = { run = RART .. "player_run", jump = RART .. "player_jump", slide = RART .. "player_slide",
   chaser = RART .. "chaser", floor = RART .. "floor", coin = RART .. "coin",
-  barrier = RART .. "barrier", pit = RART .. "pit", beam = RART .. "beam" }
+  barrier = RART .. "barrier", pit = RART .. "pit", beam = RART .. "beam",
+  oshadow = RART .. "oshadow" }
 
 local function makeRunCanvas(parent)
   local cv = CreateFrame("Frame", nil, parent)
@@ -3665,6 +3666,11 @@ local function makeRunCanvas(parent)
     o:Hide(); cv.obs[i] = o
     local cn = cv:CreateTexture(nil, "ARTWORK")
     cn:SetTexture(RTEX.coin); cn:Hide(); cv.coins[i] = cn
+  end
+  cv.osh = {} -- sombras en el suelo (debajo del rayo)
+  for i = 1, RVIS + 2 do
+    local sh = cv:CreateTexture(nil, "BACKGROUND", nil, 3)
+    sh:SetTexture(RTEX.oshadow); sh:Hide(); cv.osh[i] = sh
   end
   cv.chaser = cv:CreateTexture(nil, "ARTWORK", nil, 7)
   cv.chaser:SetTexture(RTEX.chaser)
@@ -3706,21 +3712,32 @@ local function paintRunCanvas(cv)
         o:SetDrawLayer("ARTWORK", -rel)
         o:SetVertexColor(dim, dim, dim, 1)
         o:ClearAllPoints()
+        cv.osh[oi]:Hide()
         if row.kind == "barrier" then
           o:SetTexture(RTEX.barrier)
+          pcall(o.SetBlendMode, o, "BLEND")
           local w = W * 0.30 * sc
           o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.lane, sc), y)
           o:SetSize(w, w)
         else
           local span = (W * 0.62 + W * 0.30) * sc   -- a lo ancho de los 3 carriles
-          if row.kind == "pit" then
+          if row.kind == "pit" then           -- fuego en el suelo (saltar)
             o:SetTexture(RTEX.pit)
+            pcall(o.SetBlendMode, o, "ADD")
             o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
-          else -- beam: cuelga por encima
+            o:SetSize(span, span * 0.42)
+          else                                 -- rayo de energia (deslizar): elevado + sombra
             o:SetTexture(RTEX.beam)
-            o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y + span * 0.30)
+            pcall(o.SetBlendMode, o, "ADD")
+            o:SetPoint("CENTER", cv, "BOTTOMLEFT", W / 2, y + span * 0.34)
+            o:SetSize(span, span * 0.30)
+            local sh = cv.osh[oi]
+            sh:SetVertexColor(1, 1, 1, dim * 0.95)
+            sh:ClearAllPoints()
+            sh:SetPoint("CENTER", cv, "BOTTOMLEFT", W / 2, y)
+            sh:SetSize(span * 0.82, span * 0.16)
+            sh:Show()
           end
-          o:SetSize(span, span * 0.5)
         end
         o:Show()
       end
@@ -3737,6 +3754,7 @@ local function paintRunCanvas(cv)
     end
   end
   for k = oi + 1, #cv.obs do cv.obs[k]:Hide() end
+  for k = oi + 1, #cv.osh do cv.osh[k]:Hide() end
   for k = ci + 1, #cv.coins do cv.coins[k]:Hide() end
   -- jugador (cerca, abajo)
   local lane = g and g.lane or 2
@@ -3833,7 +3851,7 @@ end
 
 local runTab      -- lienzo y controles de la pestaña
 function UI.RunTabRender(S, out)
-  intro(out, L("Corre por el pasillo huyendo de Hogger. Cámbiate de carril con las flechas o los botones, salta los hoyos y deslízate bajo las vigas. Coge monedas."))
+  intro(out, L("Corre por el pasillo huyendo de Hogger. Cámbiate de carril con las flechas o los botones, salta el fuego y deslízate bajo los rayos. Coge monedas."))
   header(out, L("Fichas"))
   add(out, L("1 ficha por cada %d puntos", C.RUN_CHIP_PTS) .. L(", hasta %d al día.", C.RUN_DAY_CAP) ..
     c("muted", "  " .. L("Hoy: ") .. ns.RunChipsToday() .. "/" .. C.RUN_DAY_CAP))

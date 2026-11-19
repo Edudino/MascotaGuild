@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.14
+- Sound "Low" now really lowers the volume (everything plays, about 10 dB softer). Before, it only allowed 4 sounds and the confirmation click was silent, so it looked like it had muted everything.
+- El sonido "Bajo" ahora baja de verdad el volumen (suena todo, unos 10 dB mas suave); antes solo dejaba 4 sonidos y parecia que se silenciaba.
+
 ## 1.25.13
 - New /mascota perf command: lists the last slow operations (over 30 ms) of the addon, to track down rare CPU spikes. Negligible cost.
 - Nuevo comando /mascota perf: muestra las ultimas operaciones lentas (mas de 30 ms) para localizar picos raros de CPU.

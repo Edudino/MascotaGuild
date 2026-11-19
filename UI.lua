@@ -54,15 +54,14 @@ local function realPlaySound(id) return PlaySound(id) end
 -- cualquier cliente, a diferencia de los IDs internos). Son cortos y ligeros (~5 KB).
 local SND = { win = "win", jackpot = "jackpot", coin = "coin", lose = "lose", spin = "spin",
   zap = "zap", fire = "fire", hit = "hit", click = "click", start = "start" }
-local SFX_KEY = { win = true, jackpot = true, lose = true, start = true } -- suenan tambien en "bajo"
+-- "Bajo" suena todo, pero con copias a menos volumen (sound/<nombre>_low.ogg): PlaySoundFile no tiene volumen
 local function sfx(key)
   local n = ns.Notif()
   if not n.sound then return end
   local lvl = n.gsnd or 2
   if lvl <= 0 then return end
-  if lvl == 1 and not SFX_KEY[key] then return end
   local f = SND[key]
-  if f then pcall(PlaySoundFile, "Interface\\AddOns\\MascotaGuild\\sound\\" .. f .. ".ogg", "SFX") end
+  if f then pcall(PlaySoundFile, "Interface\\AddOns\\MascotaGuild\\sound\\" .. f .. (lvl == 1 and "_low" or "") .. ".ogg", "SFX") end
 end
 ns.Sfx = sfx
 -- mayusculas tambien para las letras con tilde (string.upper no las cambia)

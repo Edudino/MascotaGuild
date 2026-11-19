@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.26.3
+- Portrait: the status ring now scales with the pet, so the border keeps the same thin width at every stage (before, the smaller icon left a thick circle around it).
+- Retrato: el anillo del estado se escala con la mascota y el borde se ve siempre fino (antes quedaba un circulo grueso alrededor del icono).
+
 ## 1.26.2
 - Pets are now real animals (cat, bear, boar, owl, bat, crab, turtle, raptor, gorilla, crocolisk, hyena, murloc and dragon) instead of item icons that looked like boxes and cages. The stage shows in the icon size (smaller as a baby, full size when legendary), also on the tombstone.
 - The accessory badge moved to the top right of the portrait and is bigger. The shiny sparkle is gone: shiny pets keep the golden tone and the "(shiny)" label.

@@ -134,7 +134,7 @@ function UI.AccTag(key) return "|T" .. UI.AccPath(key) .. ":16|t " end
 
 -- aspecto de la mascota: icono segun especie y fase, tono segun el estado y dorado si es brillante
 UI.lookW = setmetatable({}, { __mode = "k" }) -- tamano base de cada icono (la fase lo escala)
-function UI.ApplyLook(tex, S, st)
+function UI.ApplyLook(tex, S, st, ring)
   local id, sp, shiny = ns.PetLook(S)
   pcall(tex.SetTexture, tex, type(id) == "number" and ItemIcon(id) or id)
   -- la fase se nota en el tamano (el icono "completo" es el de la fase legendaria)
@@ -144,9 +144,17 @@ function UI.ApplyLook(tex, S, st)
     w = (ok and type(v) == "number" and v > 0) and v or nil
     UI.lookW[tex] = w
   end
-  if w then
-    local k = ns.STAGE_SCALE[S.stage or 0] or 1
-    pcall(tex.SetSize, tex, w * k, w * k)
+  local k = ns.STAGE_SCALE[S.stage or 0] or 1
+  if w then pcall(tex.SetSize, tex, w * k, w * k) end
+  -- el anillo del estado se escala igual: asi el borde conserva siempre el mismo grosor
+  if ring then
+    local rw = UI.lookW[ring]
+    if not rw then
+      local ok, v = pcall(ring.GetWidth, ring)
+      rw = (ok and type(v) == "number" and v > 0) and v or nil
+      UI.lookW[ring] = rw
+    end
+    if rw then pcall(ring.SetSize, ring, rw * k, rw * k) end
   end
   local r, g, b = 1, 1, 1
   if (S.stage or 0) == 0 then r, g, b = sp.egg[1], sp.egg[2], sp.egg[3] end
@@ -572,7 +580,7 @@ local function refreshMini(S)
   end
   local st = displayStatus(S)
   local col = STATUS_COL[st] or T.text
-  UI.ApplyLook(mini.icon, S, st)
+  UI.ApplyLook(mini.icon, S, st, mini.ring)
   mini.icon:SetDesaturated(st == "aventura")
   mini.ring:SetVertexColor(col[1], col[2], col[3], 1)
   -- punto rojo si algo necesita atencion (agoniza, te retan, te toca, votacion)
@@ -610,7 +618,7 @@ local function refreshPet()
   end
   local st = displayStatus(S)
   local col = STATUS_COL[st] or T.text
-  UI.ApplyLook(pet.icon, S, st)
+  UI.ApplyLook(pet.icon, S, st, pet.ring)
   -- accesorio puesto: el del evento si lo hay y, si no, el mas votado del armario
   local evNow = ns.Sim.Costume(S, GetServerTime())
   local accKey = (evNow and ns.EVENTS[evNow] and ns.EVENTS[evNow].costume) or S.equipped

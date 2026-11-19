@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.26.2"
+ns.VERSION = "1.26.3"
 ns.PROTO = 33
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -142,7 +142,7 @@ ns.SPECIES = {
   { key = "dragon",     name = "dragón",     icon = "INV_Misc_Head_Dragon_01",       egg = { 1.00, 0.80, 0.78 } },
 }
 -- tamano del icono segun la fase (0 huevo, 1 cria ... 4 legendaria)
-ns.STAGE_SCALE = { [0] = 0.85, 0.66, 0.80, 0.93, 1.0 }
+ns.STAGE_SCALE = { [0] = 0.88, 0.76, 0.85, 0.93, 1.0 }
 ns.SHINY_ONE_IN = 12 -- una de cada 12 mascotas nace brillante
 
 ns.BRANCHES = {

@@ -797,6 +797,8 @@ end
 ns.RUN_TICKDUR = runTickDur
 function ns.RunGame() return runGame end
 function ns.RunMode() return runMode end
+-- parar la partida (al salir del modo/ventana): sin esto el auto se reinicia sin fin
+function ns.RunStop() runGame, runAcc, runSent, runMode = nil, 0, false, "manual" end
 -- fraccion [0,1) del tick actual, para que la interfaz mueva el pasillo suave
 function ns.RunInterp()
   if not runGame or not runGame.alive then return 0 end

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.7
+- La Huida: the game now stops when you leave the window (Back). Before, leaving TikTok (auto) mode kept the game running forever in the background and it would keep auto-playing if you opened the La Huida tab.
+- La Huida: al salir de la ventana (Volver) la partida se detiene; antes el modo auto seguía corriendo sin fin.
+
 ## 1.25.6
 - Fixed a Lua error ("ADDON_ACTION_BLOCKED ... SetPropagateKeyboardInput") that fired when pressing keys in La Huida's window while in combat. The addon no longer calls that protected function during combat.
 - La Huida now has sound: coins, jump, slide, lane change and getting caught by Hogger. Sounds come only from your own live game, never from replaying the guild's games.

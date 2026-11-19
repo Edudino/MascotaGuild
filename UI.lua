@@ -3916,6 +3916,7 @@ function UI.TikTok(on, mode)
     runTkFrame:Show()
   else
     if runTkFrame then runTkFrame:Hide() end
+    ns.RunStop() -- parar la partida al salir (si no, el auto sigue corriendo sin fin)
     if win then win:Show() end
   end
 end

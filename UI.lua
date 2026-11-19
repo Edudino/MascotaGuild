@@ -133,9 +133,21 @@ end
 function UI.AccTag(key) return "|T" .. UI.AccPath(key) .. ":16|t " end
 
 -- aspecto de la mascota: icono segun especie y fase, tono segun el estado y dorado si es brillante
+UI.lookW = setmetatable({}, { __mode = "k" }) -- tamano base de cada icono (la fase lo escala)
 function UI.ApplyLook(tex, S, st)
   local id, sp, shiny = ns.PetLook(S)
-  pcall(tex.SetTexture, tex, ItemIcon(id))
+  pcall(tex.SetTexture, tex, type(id) == "number" and ItemIcon(id) or id)
+  -- la fase se nota en el tamano (el icono "completo" es el de la fase legendaria)
+  local w = UI.lookW[tex]
+  if not w then
+    local ok, v = pcall(tex.GetWidth, tex)
+    w = (ok and type(v) == "number" and v > 0) and v or nil
+    UI.lookW[tex] = w
+  end
+  if w then
+    local k = ns.STAGE_SCALE[S.stage or 0] or 1
+    pcall(tex.SetSize, tex, w * k, w * k)
+  end
   local r, g, b = 1, 1, 1
   if (S.stage or 0) == 0 then r, g, b = sp.egg[1], sp.egg[2], sp.egg[3] end
   if st == "enferma" then r, b = r * 0.7, b * 0.7
@@ -329,15 +341,10 @@ function UI.Create()
   pet.badge = roundIcon(portrait, 22)
   pet.badge:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 4, -2)
   pet.badge:SetDrawLayer("OVERLAY")
-  pet.spark = portrait:CreateTexture(nil, "OVERLAY")
-  pet.spark:SetSize(22, 22)
-  pet.spark:SetPoint("TOPRIGHT", portrait, "TOPRIGHT", 5, 5)
-  pcall(pet.spark.SetTexture, pet.spark, "Interface\\Cooldown\\star4")
-  pcall(pet.spark.SetBlendMode, pet.spark, "ADD")
-  pet.spark:Hide()
-  pet.acc = roundIcon(portrait, 22)
-  pet.acc:SetPoint("BOTTOMLEFT", portrait, "BOTTOMLEFT", -4, -2)
-  pet.acc:SetDrawLayer("OVERLAY")
+  -- insignia del accesorio puesto (arriba a la derecha; el brillo se nota en el tono y en el texto)
+  pet.acc = roundIcon(portrait, 26)
+  pet.acc:SetPoint("TOPRIGHT", portrait, "TOPRIGHT", 6, 6)
+  pet.acc:SetDrawLayer("OVERLAY", 7)
   pet.acc:Hide()
   pet.crown = portrait:CreateTexture(nil, "OVERLAY")
   pet.crown:SetSize(18, 18)
@@ -585,7 +592,6 @@ local function refreshPet()
   if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pcall(pet.icon.SetVertexColor, pet.icon, 1, 1, 1, 1)
-    if pet.spark then pet.spark:Hide() end
     if pet.acc then pet.acc:Hide() end
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     pet.name:SetText("Guild Helper")
@@ -604,8 +610,7 @@ local function refreshPet()
   end
   local st = displayStatus(S)
   local col = STATUS_COL[st] or T.text
-  local _, shinyNow = UI.ApplyLook(pet.icon, S, st)
-  if pet.spark then if shinyNow then pet.spark:Show() else pet.spark:Hide() end end
+  UI.ApplyLook(pet.icon, S, st)
   -- accesorio puesto: el del evento si lo hay y, si no, el mas votado del armario
   local evNow = ns.Sim.Costume(S, GetServerTime())
   local accKey = (evNow and ns.EVENTS[evNow] and ns.EVENTS[evNow].costume) or S.equipped
@@ -4504,7 +4509,8 @@ local function showFuneral()
   local cause = ns.CAUSES[tb.cause] or L("murió")
   if tb.cause == "valiente" and tb.by then cause = L("murió estando a cargo de ") .. nm(tb.by)
   elseif tb.cause == "aventura" and tb.by then cause = cause .. L(" (la envió ") .. nm(tb.by) .. ")" end
-  funeral.icon:SetTexture(ItemIcon(ns.STAGE_ICON[tb.stage] or ns.STAGE_ICON[0]))
+  UI.ApplyLook(funeral.icon, { gen = tb.gen, start = tb.born, stage = tb.stage }, nil)
+  funeral.icon:SetDesaturated(true)
   funeral.title:SetText(L("Descanse en paz, ") .. tb.name)
   funeral.body:SetText(L("Generación ") .. tb.gen .. L(" · vivió ") .. days .. L(" días\n") .. cause ..
     (tb.caretaker and (L("\nSu mejor cuidador fue ") .. nm(tb.caretaker) .. ".") or "") ..

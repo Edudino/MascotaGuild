@@ -48,7 +48,8 @@ function ns.PetLook(S, stage)
   local seed = tostring(S.gen or 0) .. ":" .. tostring(S.start or 0)
   local sp = ns.SPECIES[ns.Hash("especie" .. seed) % #ns.SPECIES + 1]
   local shiny = ns.Hash("brillo" .. seed) % ns.SHINY_ONE_IN == 0
-  local id = (stage <= 0) and ns.STAGE_ICON[0] or (sp.icons[stage] or ns.STAGE_ICON[stage] or ns.STAGE_ICON[0])
+  -- huevo: itemID comun (se tine por especie); resto: ruta del icono del animal
+  local id = (stage <= 0) and ns.STAGE_ICON[0] or ("Interface\\Icons\\" .. sp.icon)
   return id, sp, shiny
 end
 

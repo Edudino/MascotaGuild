@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.26.1"
+ns.VERSION = "1.26.2"
 ns.PROTO = 33
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -122,16 +122,27 @@ ns.STAGES = { [0] = "Huevo", "Cría", "Joven", "Adulta", "Legendaria" }
 -- iconos por ID de objeto (el cliente resuelve el icono)
 ns.STAGE_ICON = { [0] = 6889, 8499, 8498, 10822, 18422 }
 
--- Especies (solo aspecto: no cambian la simulacion). Cada una trae los iconos de las fases 1 a 4
--- (cria, joven, adulta, legendaria); el huevo es comun y se tine con "egg". La especie de cada mascota sale
--- de su generacion (ns.PetLook), igual para todos los clientes. Iconos = IDs de objeto de mascotas de Classic.
+-- Especies (solo aspecto: no cambian la simulacion). Cada una es un animal (icono de Interface\\Icons, nombres
+-- comprobados en Wowhead/Wowpedia; Murlocin y Dragon son los iconos que ya usaba el addon). La fase se nota en el
+-- tamano del icono (ns.STAGE_SCALE) y el huevo es comun y se tine con "egg". La especie de cada mascota sale de su
+-- generacion (ns.PetLook), igual para todos los clientes.
 ns.SPECIES = {
-  { key = "dragon", name = "dragón",   icons = { 8499, 8498, 10822, 18422 }, egg = { 1.00, 1.00, 1.00 } },
-  { key = "gato",   name = "gato",     icons = { 8489, 8487, 8488, 8490 },   egg = { 1.00, 0.86, 0.72 } },
-  { key = "ave",    name = "ave",      icons = { 8496, 8495, 8492, 8494 },   egg = { 0.78, 0.92, 1.00 } },
-  { key = "reptil", name = "reptil",   icons = { 11026, 11027, 10361, 10392 }, egg = { 0.76, 1.00, 0.80 } },
-  { key = "bosque", name = "criatura del bosque", icons = { 8497, 10394, 8501, 8500 }, egg = { 1.00, 0.95, 0.74 } },
+  { key = "gato",       name = "gato",       icon = "Ability_Hunter_Pet_Cat",        egg = { 1.00, 0.86, 0.72 } },
+  { key = "oso",        name = "oso",        icon = "Ability_Hunter_Pet_Bear",       egg = { 0.90, 0.78, 0.62 } },
+  { key = "jabali",     name = "jabalí",     icon = "Ability_Hunter_Pet_Boar",       egg = { 0.95, 0.80, 0.70 } },
+  { key = "lechuza",    name = "lechuza",    icon = "Ability_Hunter_Pet_Owl",        egg = { 0.85, 0.90, 1.00 } },
+  { key = "murcielago", name = "murciélago", icon = "Ability_Hunter_Pet_Bat",        egg = { 0.80, 0.72, 0.95 } },
+  { key = "cangrejo",   name = "cangrejo",   icon = "Ability_Hunter_Pet_Crab",       egg = { 1.00, 0.78, 0.70 } },
+  { key = "tortuga",    name = "tortuga",    icon = "Ability_Hunter_Pet_Turtle",     egg = { 0.76, 1.00, 0.80 } },
+  { key = "raptor",     name = "raptor",     icon = "Ability_Hunter_Pet_Raptor",     egg = { 0.85, 1.00, 0.70 } },
+  { key = "gorila",     name = "gorila",     icon = "Ability_Hunter_Pet_Gorilla",    egg = { 0.80, 0.80, 0.85 } },
+  { key = "cocodrilo",  name = "cocodrilo",  icon = "Ability_Hunter_Pet_Crocolisk",  egg = { 0.72, 0.95, 0.75 } },
+  { key = "hiena",      name = "hiena",      icon = "Ability_Hunter_Pet_Hyena",      egg = { 1.00, 0.92, 0.70 } },
+  { key = "murloc",     name = "murloc",     icon = "INV_Misc_Head_Murloc_01",       egg = { 0.70, 0.90, 1.00 } },
+  { key = "dragon",     name = "dragón",     icon = "INV_Misc_Head_Dragon_01",       egg = { 1.00, 0.80, 0.78 } },
 }
+-- tamano del icono segun la fase (0 huevo, 1 cria ... 4 legendaria)
+ns.STAGE_SCALE = { [0] = 0.85, 0.66, 0.80, 0.93, 1.0 }
 ns.SHINY_ONE_IN = 12 -- una de cada 12 mascotas nace brillante
 
 ns.BRANCHES = {

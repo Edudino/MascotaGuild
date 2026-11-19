@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.26.2
+- Pets are now real animals (cat, bear, boar, owl, bat, crab, turtle, raptor, gorilla, crocolisk, hyena, murloc and dragon) instead of item icons that looked like boxes and cages. The stage shows in the icon size (smaller as a baby, full size when legendary), also on the tombstone.
+- The accessory badge moved to the top right of the portrait and is bigger. The shiny sparkle is gone: shiny pets keep the golden tone and the "(shiny)" label.
+- Las mascotas son ahora animales de verdad (gato, oso, jabali, lechuza, murcielago, cangrejo, tortuga, raptor, gorila, cocodrilo, hiena, murloc y dragon) en vez de iconos de objeto que parecian cajas. La fase se nota en el tamano. La insignia del accesorio pasa arriba a la derecha y mas grande; se quita el destello del brillo (siguen el tono dorado y la etiqueta).
+
 ## 1.26.1
 - Accessories now have icons: the one your pet is wearing (the most voted, or the event costume) shows as a small round badge on the portrait, and the Wardrobe lists every accessory with its icon.
 - Los accesorios tienen icono: el que lleva puesta la mascota (el mas votado o el disfraz del evento) sale como insignia en el retrato, y el Armario muestra cada accesorio con su icono.

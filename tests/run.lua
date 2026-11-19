@@ -2259,12 +2259,18 @@ print("== 71. Especies y aspecto ==")
 ;(function()
   local n0 = ana.ns
   local sp = n0.SPECIES
-  local okIcons = #sp >= 5
+  local okIcons = #sp >= 10
   for i = 1, #sp do
-    if #sp[i].icons ~= 4 or not sp[i].egg then okIcons = false end
-    for k = 1, 4 do if type(sp[i].icons[k]) ~= "number" then okIcons = false end end
+    if type(sp[i].icon) ~= "string" or not sp[i].egg then okIcons = false end
+    -- todo animales: ningun icono de objeto (cajas, transportines, jaulas)
+    for _, bad in ipairs({ "carrier", "cage", "crate", "box", "egg" }) do
+      if string.find(string.lower(sp[i].icon), bad, 1, true) then okIcons = false end
+    end
   end
-  check(okIcons, "cada especie tiene 4 iconos (fases 1 a 4) y tono de huevo")
+  check(okIcons, "hay " .. #sp .. " especies, cada una con icono de animal y tono de huevo")
+  local scaleOk = true
+  for st = 0, 4 do if type(n0.STAGE_SCALE[st]) ~= "number" or n0.STAGE_SCALE[st] <= 0 or n0.STAGE_SCALE[st] > 1 then scaleOk = false end end
+  check(scaleOk and n0.STAGE_SCALE[1] < n0.STAGE_SCALE[4], "la fase se nota en el tamano (la cria es mas pequena que la legendaria)")
   -- mismo aspecto en todos los clientes y para la misma generacion/inicio
   local same = true
   for g = 1, 40 do

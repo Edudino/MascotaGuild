@@ -2191,6 +2191,13 @@ local function buildSlot(card)
     reel.icon:SetTexture(ns.SLOT_ICONS[({ 5, 6, 2 })[i]])
     card.reels[i] = reel
   end
+  -- destello dorado al ganar
+  card.flash = card:CreateTexture(nil, "OVERLAY")
+  card.flash:SetPoint("TOPLEFT", card.reels[1], "TOPLEFT", -12, 12)
+  card.flash:SetPoint("BOTTOMRIGHT", card.reels[3], "BOTTOMRIGHT", 12, -12)
+  card.flash:SetColorTexture(1, 0.86, 0.38, 1)
+  pcall(card.flash.SetBlendMode, card.flash, "ADD")
+  card.flash:SetAlpha(0)
   card.res = big(card, T.text)
   card.res:SetPoint("TOP", card, "TOP", 0, -116)
   local spin = button(card, 200, 36, L("TIRAR"), "primary", function()
@@ -2215,7 +2222,8 @@ local function finishSlot(card, r)
   local mult = r.win / r.bet
   if r.win > r.bet then
     setRes(card.res, (mult >= 10 and L("¡JACKPOT! ") or L("¡GANAS! ")) .. "+" .. r.win, T.green)
-    sfx("win"); UI.Bounce()
+    card.winT = GetTime(); card.winBig = (mult >= 10)
+    sfx(mult >= 10 and "jackpot" or "win"); UI.Bounce()
   elseif r.win == r.bet then setRes(card.res, L("Recuperas ") .. r.bet, T.joy)
   else setRes(card.res, "-" .. r.bet, T.red) end
 end
@@ -2272,6 +2280,12 @@ local function buildCrash(card)
   card.mult = big(card, T.text)
   card.mult:SetPoint("TOP", card, "TOP", 0, -34)
   card.mult:SetText("x1.00")
+  -- destello rojo al explotar
+  card.flash = card:CreateTexture(nil, "OVERLAY")
+  card.flash:SetAllPoints(card)
+  card.flash:SetColorTexture(1, 0.2, 0.15, 1)
+  pcall(card.flash.SetBlendMode, card.flash, "ADD")
+  card.flash:SetAlpha(0)
   card.barBg = card:CreateTexture(nil, "ARTWORK")
   card.barBg:SetPoint("TOPLEFT", card, "TOPLEFT", 40, -90)
   card.barBg:SetPoint("TOPRIGHT", card, "TOPRIGHT", -40, -90)
@@ -2340,6 +2354,8 @@ local function updateCrash(card)
     local dt = GetServerTime() - g.t
     if g.at and g.at < g.ct and dt >= g.at then
       -- ya se ha retirado solo (el resultado llega en un segundo)
+      card.bustT = nil
+      if card.flash then card.flash:SetAlpha(0) end
       local win = floor(g.bet * g.auto / 100)
       setRes(card.mult, mult(g.auto / 100, 2) .. "  +" .. win, T.green)
       card.bar:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)
@@ -2348,6 +2364,9 @@ local function updateCrash(card)
       return
     end
     if dt >= g.ct then
+      if not card.bustT then card.bustT = GetTime(); sfx("lose") end
+      local fd = GetTime() - card.bustT
+      if card.flash then card.flash:SetAlpha(fd < 0.6 and 0.55 * (1 - fd / 0.6) or 0) end
       setRes(card.mult, L("¡CRASH! ") .. mult(g.cp / 100, 2), T.red)
       card.bar:SetColorTexture(T.red[1], T.red[2], T.red[3], 1)
       card.info:SetText(L("Has perdido ") .. g.bet .. L(" fichas"))
@@ -2355,7 +2374,9 @@ local function updateCrash(card)
       return
     end
     local m = ns.Sim.CrashMult(dt)
-    local col = (m >= 300) and T.accent or T.green
+    local col = (m < 200 and T.green) or (m < 400 and T.joy) or T.accent -- verde -> amarillo -> naranja segun sube
+    card.bustT = nil
+    if card.flash then card.flash:SetAlpha(0) end
     setRes(card.mult, mult(m / 100, 2), col)
     card.bar:SetColorTexture(col[1], col[2], col[3], 1)
     card.bar:SetWidth(max(1, min(1, dt / 30) * barW))
@@ -2363,6 +2384,8 @@ local function updateCrash(card)
       (g.auto and c("muted", L("   ·   se retira solo en ") .. mult(g.auto / 100, 2)) or ""))
     card.btn:SetLabel(L("¡RETIRAR!  +") .. floor(g.bet * m / 100)); card.btn:SetKind("success")
   else
+    card.bustT = nil
+    if card.flash then card.flash:SetAlpha(0) end
     local last = ns.LastCrash()
     if last and GetServerTime() - (last.ended or 0) < 15 then
       if last.state == "cash" then
@@ -2643,6 +2666,20 @@ local function stageUpdate()
       end
     end
     if anim and t > 6 then anim = nil end
+  end
+  -- destello de la tragaperras al ganar (parpadeo del borde y brillo dorado)
+  local sc = stage.games and stage.games.slot
+  if sc and sc.winT then
+    local dt = GetTime() - sc.winT
+    if dt > 1.3 then
+      sc.winT = nil; sc.flash:SetAlpha(0)
+      for i = 1, 3 do sc.reels[i]:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end
+    else
+      local pulse = 0.5 + 0.5 * math.sin(dt * 20)
+      local fade = 1 - dt / 1.3
+      sc.flash:SetAlpha((sc.winBig and 0.5 or 0.3) * fade * pulse)
+      for i = 1, 3 do sc.reels[i]:SetBackdropBorderColor(1, 0.8 + 0.2 * pulse, 0.3 + 0.4 * pulse, 1) end
+    end
   end
   if stage.msg and casinoMsgUntil > 0 and GetTime() > casinoMsgUntil then
     casinoMsgUntil = 0; stage.msg:SetText("")

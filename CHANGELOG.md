@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.25.3
+- Slots: a golden flash and a flashing border when you win (bigger for a jackpot), on top of the spinning reels.
+- Crash: the multiplier now shifts colour as it climbs (green → yellow → orange) and the screen flashes red with a sound when it busts.
+- Tragaperras con destello al ganar y crash con color según sube y fogonazo al explotar.
+
 ## 1.25.2
 - La Huida: pressing Run now opens the game in the tall vertical window (the same shape as TikTok Mode), where the perspective reads best, with on-screen controls and arrow keys. TikTok Mode still opens the same window on auto-pilot.
 - La Huida: al pulsar ¡CORRER! el juego se abre en la ventana vertical con controles (se ve mejor la perspectiva).

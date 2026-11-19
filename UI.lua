@@ -850,8 +850,12 @@ function UI.CreateWindow()
   win.subtitle = font(head, "GameFontHighlightSmall", T.muted)
   win.subtitle:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -4)
   win.chips = font(head, "GameFontNormal", T.accent)
-  win.chips:SetPoint("RIGHT", head, "RIGHT", -120, 0)
   win.chips:SetJustifyH("RIGHT")
+  -- el titulo y el subtitulo se cortan antes de llegar a las fichas y a los botones de la derecha
+  win.title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -300, -10)
+  win.title:SetWordWrap(false)
+  win.subtitle:SetPoint("TOPRIGHT", win.title, "BOTTOMRIGHT", 0, -4)
+  win.subtitle:SetWordWrap(false)
   local close = button(head, 24, 24, "x", "ghost", function() win:Hide() end)
   close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
   local zoomIn = button(head, 26, 24, "A+", "ghost", function() UI.SetWinScale((ns.db.ui.winScale or 1) + 0.1) end)
@@ -861,6 +865,8 @@ function UI.CreateWindow()
   local sndBtn = addSoundBtn(head, 44)
   sndBtn:SetPoint("RIGHT", zoomOut, "LEFT", -8, 0)
   win.chipsAnchor = sndBtn
+  -- las fichas van pegadas a la izquierda del boton de sonido (nunca debajo de los botones)
+  win.chips:SetPoint("RIGHT", sndBtn, "LEFT", -14, 0)
   local line = head:CreateTexture(nil, "ARTWORK")
   line:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 0)
   line:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 0)
@@ -3884,9 +3890,13 @@ local function buildTkFrame()
     if not ok then ns.Print(err or L("No se puede")) end
   end)
   f.play:SetPoint("BOTTOM", f, "BOTTOM", 0, 9)
-  f:SetScript("OnUpdate", function(_, dt)
-    ns.RunTick(dt); paintRunCanvas(cv)
+  f:SetScript("OnUpdate", function(self, dt)
+    ns.RunTick(dt) -- el tick avanza por tiempo: se llama siempre
     local g = ns.RunGame()
+    self._pacc = (self._pacc or 0) + dt
+    if self._pacc < (g and 0.033 or 0.4) then return end -- pintar a ~30 fps jugando, muy poco en reposo
+    self._pacc = 0
+    paintRunCanvas(cv)
     local manual = ns.RunMode() == "manual"
     local playing = g and g.alive and manual
     for _, b in ipairs({ f.bl, f.bj, f.bs, f.br }) do b:SetShown(playing) end
@@ -3976,9 +3986,13 @@ local function createRunPanel()
   runTab.play:SetPoint("BOTTOMRIGHT", runTab, "BOTTOMRIGHT", -140, 1)
   runTab.tk = button(runTab, 120, 32, L("Modo TikTok"), "ghost", function() UI.TikTok(true) end)
   runTab.tk:SetPoint("BOTTOMRIGHT", runTab, "BOTTOMRIGHT", -14, 1)
-  runTab:SetScript("OnUpdate", function(_, dt)
-    ns.RunTick(dt); paintRunCanvas(cv)
+  runTab:SetScript("OnUpdate", function(self, dt)
+    ns.RunTick(dt)
     local g = ns.RunGame()
+    self._pacc = (self._pacc or 0) + dt
+    if self._pacc < (g and 0.033 or 0.4) then return end -- pintar a ~30 fps jugando, muy poco en reposo
+    self._pacc = 0
+    paintRunCanvas(cv)
     local playing = g and g.alive and ns.RunMode() == "manual"
     for _, b in ipairs({ runTab.bl, runTab.bj, runTab.bs, runTab.br }) do b:SetShown(playing) end
     runTab.play:SetShown(not playing)

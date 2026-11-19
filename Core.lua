@@ -10,10 +10,19 @@ function ns.Print(msg)
 end
 
 -- hash determinista (igual en todos los clientes)
+-- Se procesan 4 bytes por vuelta: h*33^4 + a*33^3 + b*33^2 + c*33 + d  (mod P) es exactamente lo mismo
+-- que 4 pasos seguidos, y cabe sin perder precision en un double (maximo ~2,6e15 < 2^53).
+local sbyte = string.byte
 function ns.Hash(s)
-  local h = 5381
-  for i = 1, #s do
-    h = (h * 33 + string.byte(s, i)) % 2147483647
+  local h, n, i = 5381, #s, 1
+  while i + 3 <= n do
+    local a, b, c, d = sbyte(s, i, i + 3)
+    h = (h * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 2147483647
+    i = i + 4
+  end
+  while i <= n do
+    h = (h * 33 + sbyte(s, i)) % 2147483647
+    i = i + 1
   end
   return h
 end
@@ -56,10 +65,16 @@ local function lastSunday(y, m) -- dia (desde 1970) del ultimo domingo del mes
   return last - wd
 end
 local dstCache = {}
+local lastDay, lastYear -- los registros van ordenados por hora: casi siempre es el mismo dia que la vez anterior
 function ns.MadridOffset(T)
   local day = floor(T / 86400)
-  local y = 1970 + floor(day / 365.2425)
-  if daysFromCivil(y, 1, 1) > day then y = y - 1 elseif daysFromCivil(y + 1, 1, 1) <= day then y = y + 1 end
+  local y
+  if day == lastDay then y = lastYear
+  else
+    y = 1970 + floor(day / 365.2425)
+    if daysFromCivil(y, 1, 1) > day then y = y - 1 elseif daysFromCivil(y + 1, 1, 1) <= day then y = y + 1 end
+    lastDay, lastYear = day, y
+  end
   local c = dstCache[y]
   if not c then
     c = { lastSunday(y, 3) * 86400 + 3600, lastSunday(y, 10) * 86400 + 3600 }

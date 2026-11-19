@@ -2143,6 +2143,13 @@ do
     for _, e in ipairs(st2.cemetery or {}) do if e.name then okList[#okList + 1] = e.name end end
     for _, nmx in ipairs(st2.deadNames or {}) do okList[#okList + 1] = nmx end
     for _, e in ipairs(st2.bank or {}) do if e.name then okList[#okList + 1] = e.name end end
+    -- la interfaz pone algunos titulos en mayusculas (DIARIO DE MURLOCIN, con Í): tambien valen esas versiones
+    local UPES = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+    for i = 1, #okList do
+      local u = string.upper(okList[i])
+      for lo, up in pairs(UPES) do u = string.gsub(u, lo, up) end
+      okList[#okList + 1] = u
+    end
     for _, ok in ipairs(okList) do if string.find(plain, ok, 1, true) then bad = false end end
     if bad and not seen[plain] then seen[plain] = true; spanish[#spanish + 1] = plain end
   end

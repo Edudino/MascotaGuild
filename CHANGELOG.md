@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.25.9
+- Lower CPU/RAM: the hash and the Madrid-time calculation used to rebuild the game state are faster (identical results, no protocol change), and La Huida repaints at a throttled rate.
+- The chips counter no longer overlaps the sound button or the title in any tab.
+- Menos gasto de CPU/RAM al rehacer la partida (resultados idénticos) y La Huida se repinta más espaciado; las fichas ya no se solapan con el botón de sonido.
+
 ## 1.25.8
 - La Huida: the tab now shows the hero and Hogger in the corridor even before you play (it used to look empty until you had started a game once).
 - La Huida: pressing Run when you're the only one online no longer opens an empty window; it just tells you that someone else needs to be online (games have to be witnessed to count).

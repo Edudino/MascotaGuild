@@ -952,6 +952,7 @@ function UI.CreateWindow()
   local ver = font(side, "GameFontDisableSmall", T.muted)
   ver:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 18, 12)
   ver:SetText("v" .. ns.VERSION .. L("  ·  /mascota ayuda"))
+  win.verLabel = ver
 
   -- contenido
   local subbar = segBar(win, function(key)
@@ -4101,6 +4102,12 @@ end
 
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
+  -- aviso de version nueva (se quita solo cuando ya la tienes)
+  if win.verLabel then
+    local nv = ns.db and ns.db.newVer
+    if nv and not ns.VersionNewer(nv, ns.VERSION) then ns.db.newVer = nil; nv = nil end
+    win.verLabel:SetText("v" .. ns.VERSION .. L("  ·  /mascota ayuda") .. (nv and ("\n|cffffaa33" .. L("Nueva versión: ") .. nv .. "|r") or ""))
+  end
   local S = ns.S
   local me = ns.MyKey()
   local need = {} -- pestanas con algo pendiente (punto rojo)

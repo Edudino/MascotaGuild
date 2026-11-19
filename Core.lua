@@ -83,6 +83,18 @@ function ns.MadridOffset(T)
   return (T >= c[1] and T < c[2]) and 7200 or 3600
 end
 
+-- true si la version a ("1.25.14") es mas nueva que la b
+function ns.VersionNewer(a, b)
+  local function parts(v) local t = {}; for n in string.gmatch(tostring(v or ""), "%d+") do t[#t + 1] = tonumber(n) end; return t end
+  local x, y = parts(a), parts(b)
+  if #x == 0 then return false end
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end
+
 -- multiplicador con coma decimal ("x1,5", "x25", "x2,35")
 function ns.Mult(v, dec)
   local s = string.format("%." .. (dec or 1) .. "f", v)

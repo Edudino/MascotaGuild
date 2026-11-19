@@ -261,8 +261,15 @@ local function onSummary(sender, f)
   if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3) end
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
+  -- alguien tiene una version mas nueva: se avisa una vez por version y queda marcado en la ventana
+  local newer = ns.VersionNewer(f[3], ns.VERSION)
+  if newer and ns.db and (not ns.db.newVer or ns.VersionNewer(f[3], ns.db.newVer)) then
+    ns.db.newVer = f[3]
+    ns.Print(L("|cffffaa33Hay una versión nueva del addon: ") .. tostring(f[3]) .. L("|r (tú tienes la ") .. ns.VERSION .. L("). Actualízala desde CurseForge."))
+    if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
+  end
   if proto ~= ns.PROTO or f[3] ~= ns.VERSION then
-    if not warnedVersion then
+    if not warnedVersion and not newer then
       warnedVersion = true
       ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. L(" usa otra versión del addon (") .. tostring(f[3]) .. L("). Tú tienes la ") .. ns.VERSION .. L(". Actualizad todos a la misma."))
     end

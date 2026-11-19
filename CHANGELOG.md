@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.15
+- New-version notice: if someone in the guild runs a newer version than yours, you get a chat message (once per version) and "New version: X" appears under the version label in the window until you update.
+- Aviso de version nueva: si alguien de la guild tiene una version mas nueva, sale un mensaje en el chat (una vez por version) y "Nueva version: X" en la ventana hasta que actualices.
+
 ## 1.25.14
 - Sound "Low" now really lowers the volume (everything plays, about 10 dB softer). Before, it only allowed 4 sounds and the confirmation click was silent, so it looked like it had muted everything.
 - El sonido "Bajo" ahora baja de verdad el volumen (suena todo, unos 10 dB mas suave); antes solo dejaba 4 sonidos y parecia que se silenciaba.

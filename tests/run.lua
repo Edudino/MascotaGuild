@@ -2239,5 +2239,21 @@ do
   check(res.steps > 0 and res.same, "el Recompute incremental da exactamente el mismo estado que el completo (" .. res.steps .. " pasos)")
 end
 
+print("== 70. Aviso de version nueva ==")
+do
+  local ns0 = ana.ns
+  check(ns0.VersionNewer("1.25.15", "1.25.14") and ns0.VersionNewer("1.26.0", "1.25.99") and ns0.VersionNewer("2.0", "1.99.9"), "se reconoce una version mas nueva")
+  check(not ns0.VersionNewer("1.25.14", "1.25.14") and not ns0.VersionNewer("1.25.9", "1.25.14"), "la misma o una mas vieja no avisan")
+  check(ns0.VersionNewer("1.25.14", "1.25.9"), "se compara por numeros, no por texto (1.25.14 > 1.25.9)")
+  check(not ns0.VersionNewer("", "1.0") and not ns0.VersionNewer(nil, "1.0"), "versiones vacias no avisan")
+  local real = beto.ns.VERSION
+  beto.ns.VERSION = "99.0.0"
+  beto.ns.Comm.SendSummary(); H.Settle(10)
+  beto.ns.VERSION = real
+  check(ana.ns.db.newVer == "99.0.0", "Ana ve que hay una version nueva (" .. tostring(ana.ns.db.newVer) .. ")")
+  check(lastChat(ana, "99.0.0"), "y le sale el aviso en el chat")
+  ana.ns.db.newVer = nil
+end
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

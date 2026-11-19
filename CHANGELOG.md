@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.2
+- La Huida: pressing Run now opens the game in the tall vertical window (the same shape as TikTok Mode), where the perspective reads best, with on-screen controls and arrow keys. TikTok Mode still opens the same window on auto-pilot.
+- La Huida: al pulsar ¡CORRER! el juego se abre en la ventana vertical con controles (se ve mejor la perspectiva).
+
 ## 1.25.1
 - La Huida: new obstacles that read better with the perspective. The old overhead log and spike pit (which looked bad) are gone: now you jump over fire on the floor (orange, clearly on the ground) and slide under an energy beam (blue, floating with a shadow cast on the floor). Colour and the shadow make it obvious which is which as the danger comes toward you.
 - La Huida: fuego para saltar y rayo de energía para deslizarse, en vez de la viga y los pinchos.

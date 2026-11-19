@@ -3801,7 +3801,7 @@ end
 -- ------- ventana flotante del modo tiktok -------
 local function buildTkFrame()
   local f = CreateFrame("Frame", "MascotaGuildTikTok", UIParent, "BackdropTemplate")
-  f:SetSize(220, 320)
+  f:SetSize(240, 380)
   f:SetFrameStrata("HIGH")
   flat(f, { 0.05, 0.04, 0.07, 0.96 }, T.accent)
   f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
@@ -3815,16 +3815,40 @@ local function buildTkFrame()
   local title = font(f, "GameFontNormalSmall", T.accent)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
   title:SetText(L("Modo TikTok"))
+  f.title = title
   local back = button(f, 70, 22, L("Volver"), "primary", function() UI.TikTok(false) end)
   back:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
   local tkSnd = addSoundBtn(f, 44)
   tkSnd:SetPoint("RIGHT", back, "LEFT", -6, 0)
   local cv = makeRunCanvas(f)
   cv:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -34)
-  cv:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
+  cv:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 44)
   f.cv = cv
   cv.over:SetText("")
-  f:SetScript("OnUpdate", function(_, dt) ns.RunTick(dt); paintRunCanvas(cv) end)
+  -- controles en pantalla (solo en modo manual)
+  local function tctl(txt, act, dx)
+    local b = button(f, 50, 28, txt, "ghost", function() ns.RunInput(act) end)
+    b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", dx, 8)
+    return b
+  end
+  f.bl = tctl("<", "L", 8)
+  f.bj = tctl("^", "J", 62)
+  f.bs = tctl("v", "S", 116)
+  f.br = tctl(">", "R", 170)
+  f.play = button(f, 130, 28, L("¡CORRER!"), "primary", function()
+    local ok, err = ns.RunStart("manual")
+    if not ok then ns.Print(err or L("No se puede")) end
+  end)
+  f.play:SetPoint("BOTTOM", f, "BOTTOM", 0, 9)
+  f:SetScript("OnUpdate", function(_, dt)
+    ns.RunTick(dt); paintRunCanvas(cv)
+    local g = ns.RunGame()
+    local manual = ns.RunMode() == "manual"
+    local playing = g and g.alive and manual
+    for _, b in ipairs({ f.bl, f.bj, f.bs, f.br }) do b:SetShown(playing) end
+    f.play:SetShown(manual and not playing)
+    f.play:SetLabel((g and not g.alive) and L("OTRA") or L("¡CORRER!"))
+  end)
   f:EnableKeyboard(true)
   f:SetScript("OnKeyDown", function(self, key) runKey(self, key) end)
   f:Hide()
@@ -3833,15 +3857,18 @@ local function buildTkFrame()
 end
 
 -- entra o sale del modo tiktok: encoge a solo el juego (ventana flotante), piloto automatico
-function UI.TikTok(on)
+function UI.TikTok(on, mode)
   if on then
+    mode = mode or "auto"
     if not runTkFrame then buildTkFrame() end
     local pos = ns.db.ui.tkpos
     runTkFrame:ClearAllPoints()
     if pos then runTkFrame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     else runTkFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0) end
     if win then win:Hide() end
-    ns.RunStart("auto")
+    runTkFrame.title:SetText(mode == "manual" and L("La Huida") or L("Modo TikTok"))
+    local ok, err = ns.RunStart(mode)
+    if not ok and mode == "manual" then ns.Print(err or L("No se puede")) end
     runTkFrame:Show()
   else
     if runTkFrame then runTkFrame:Hide() end
@@ -3899,8 +3926,7 @@ local function createRunPanel()
   runTab.bs = ctl("v", "S", 116)
   runTab.br = ctl(">", "R", 174)
   runTab.play = button(runTab, 120, 32, L("¡CORRER!"), "primary", function()
-    local ok, err = ns.RunStart("manual")
-    if not ok then ns.Print(err or L("No se puede")) end
+    UI.TikTok(true, "manual")
   end)
   runTab.play:SetPoint("BOTTOMRIGHT", runTab, "BOTTOMRIGHT", -140, 1)
   runTab.tk = button(runTab, 120, 32, L("Modo TikTok"), "ghost", function() UI.TikTok(true) end)

@@ -275,6 +275,7 @@ function ns.Recompute()
     if same then base = inc.base end
   end
   local from = 0
+  ns.lastRecompute = base and "incremental" or "completo"
   if base then
     from = inc.n
   elseif g.snap then

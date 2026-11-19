@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.13
+- New /mascota perf command: lists the last slow operations (over 30 ms) of the addon, to track down rare CPU spikes. Negligible cost.
+- Nuevo comando /mascota perf: muestra las ultimas operaciones lentas (mas de 30 ms) para localizar picos raros de CPU.
+
 ## 1.25.12
 - Much lighter state updates: when a new record arrives (a vote, a click, activity from others) the pet state now continues from the previous result instead of replaying the whole history (about 10x less CPU and memory churn). The result is identical to the full calculation (covered by a new test); the game protocol is unchanged.
 - Menos picos al votar o pulsar botones: el estado se sigue desde el calculo anterior en vez de repasar todo el historial (unas 10 veces menos CPU); el resultado es identico.

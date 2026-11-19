@@ -2,6 +2,29 @@
 local ADDON, ns = ...
 local L = ns.L
 
+-- Medidor ligero (2 lecturas de reloj por llamada): apunta las llamadas lentas para /mascota perf
+local perfLog = {}
+local clock = debugprofilestop or function() return os.clock() * 1000 end
+local function perfWrap(tbl, key, name)
+  local f = tbl and tbl[key]
+  if type(f) ~= "function" then return end
+  tbl[key] = function(...)
+    local t0 = clock()
+    local a, b, c = f(...)
+    local ms = clock() - t0
+    if ms > 30 then
+      perfLog[#perfLog + 1] = { name = name, ms = ms, at = GetTime(), extra = (key == "Recompute") and ns.lastRecompute or nil }
+      if #perfLog > 12 then table.remove(perfLog, 1) end
+    end
+    return a, b, c
+  end
+end
+perfWrap(ns, "Recompute", "Recompute")
+perfWrap(ns.Comm, "MyPrint", "MyPrint (resumen)")
+perfWrap(ns.Comm, "MaybeCreateSnapshot", "copia compactada")
+perfWrap(ns.Comm, "SendSummary", "SendSummary")
+perfWrap(ns.UI, "Refresh", "UI.Refresh")
+
 local HELP = {
   "|cffffcc00/mascota|r - abre o cierra la ventana",
   "|cffffcc00/mascota nombre <Nombre>|r - propone un nombre (o lo guarda para la próxima)",
@@ -102,6 +125,10 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
   if cmd == "" then
     ns.UI.Toggle()
+  elseif cmd == "perf" then
+    -- medidor: lista las ultimas operaciones del addon que tardaron mas de 30 ms
+    if #perfLog == 0 then ns.Print("perf: nada lento todavia (> 30 ms)") end
+    for _, e in ipairs(perfLog) do ns.Print(string.format("perf: %s %.0f ms (hace %d s)%s", e.name, e.ms, GetTime() - e.at, e.extra and (" - " .. e.extra) or "")) end
   elseif cmd == "ayuda" or cmd == "help" then
     for _, l in ipairs(ns.lang == "en" and HELP_EN or HELP) do ns.Print(l) end
   elseif cmd == "nombre" then

@@ -2293,7 +2293,18 @@ print("== 71. Especies y aspecto ==")
   -- el huevo es comun y cada fase usa el icono de su especie
   local e1 = n0.PetLook({ gen = 3, start = 9, stage = 0 })
   local i1 = n0.PetLook({ gen = 3, start = 9, stage = 1 })
-  check(e1 == n0.STAGE_ICON[0] and i1 ~= e1, "el huevo usa el icono comun y la cria el de su especie")
+  check(i1 ~= e1, "el huevo y la cria tienen aspecto distinto")
+  -- arte propio: cada especie tiene sus 5 fases en art/ y PetLook apunta a ellas
+  local artOk, missing = true, {}
+  for _, spx in ipairs(sp) do
+    for st = 0, 4 do
+      local f = io.open("../art/" .. spx.art .. "_" .. st .. ".tga", "rb")
+      if f then f:close() else artOk = false; missing[#missing + 1] = spx.art .. "_" .. st end
+    end
+  end
+  check(artOk, "las 13 especies tienen sus 5 imagenes en art/ (" .. table.concat(missing, ",") .. ")")
+  local p0, _, _, isArt = n0.PetLook({ gen = 3, start = 9, stage = 3 })
+  check(isArt and p0:find("_3$") ~= nil and p0:find("art\\pet_", 1, true) ~= nil, "PetLook apunta al dibujo de la fase")
 end)()
 
 print("== 72. Iconos de accesorios ==")

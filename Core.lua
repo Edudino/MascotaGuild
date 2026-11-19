@@ -49,8 +49,10 @@ function ns.PetLook(S, stage)
   local sp = ns.SPECIES[ns.Hash("especie" .. seed) % #ns.SPECIES + 1]
   local shiny = ns.Hash("brillo" .. seed) % ns.SHINY_ONE_IN == 0
   -- huevo: itemID comun (se tine por especie); resto: ruta del icono del animal
+  -- con arte propio (art/pet_<especie>_<fase>.tga) cada fase tiene su dibujo; si no, icono de animal
+  if sp.art then return ns.ART_PATH .. sp.art .. "_" .. math.max(0, math.min(4, stage)), sp, shiny, true end
   local id = (stage <= 0) and ns.STAGE_ICON[0] or ("Interface\\Icons\\" .. sp.icon)
-  return id, sp, shiny
+  return id, sp, shiny, false
 end
 
 -- numero "aleatorio" determinista entre 1 y n; i = numero de la tirada para la misma semilla

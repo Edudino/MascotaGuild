@@ -135,7 +135,7 @@ function UI.AccTag(key) return "|T" .. UI.AccPath(key) .. ":16|t " end
 -- aspecto de la mascota: icono segun especie y fase, tono segun el estado y dorado si es brillante
 UI.lookW = setmetatable({}, { __mode = "k" }) -- tamano base de cada icono (la fase lo escala)
 function UI.ApplyLook(tex, S, st, ring)
-  local id, sp, shiny = ns.PetLook(S)
+  local id, sp, shiny, art = ns.PetLook(S)
   pcall(tex.SetTexture, tex, type(id) == "number" and ItemIcon(id) or id)
   -- la fase se nota en el tamano (el icono "completo" es el de la fase legendaria)
   local w = UI.lookW[tex]
@@ -144,7 +144,7 @@ function UI.ApplyLook(tex, S, st, ring)
     w = (ok and type(v) == "number" and v > 0) and v or nil
     UI.lookW[tex] = w
   end
-  local k = ns.STAGE_SCALE[S.stage or 0] or 1
+  local k = art and 1 or (ns.STAGE_SCALE[S.stage or 0] or 1) -- el arte propio ya trae el tamano de cada fase
   if w then pcall(tex.SetSize, tex, w * k, w * k) end
   -- el anillo del estado se escala igual: asi el borde conserva siempre el mismo grosor
   if ring then
@@ -157,7 +157,7 @@ function UI.ApplyLook(tex, S, st, ring)
     if rw then pcall(ring.SetSize, ring, rw * k, rw * k) end
   end
   local r, g, b = 1, 1, 1
-  if (S.stage or 0) == 0 then r, g, b = sp.egg[1], sp.egg[2], sp.egg[3] end
+  if not art and (S.stage or 0) == 0 then r, g, b = sp.egg[1], sp.egg[2], sp.egg[3] end
   if st == "enferma" then r, b = r * 0.7, b * 0.7
   elseif st == "descuidada" then r, g, b = r * 0.78, g * 0.78, b * 0.88 end
   if shiny then g, b = g * 0.93, b * 0.72 end

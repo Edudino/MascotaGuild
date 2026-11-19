@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.0
+- Own art for the pets: all 13 species (cat, bear, boar, owl, bat, crab, turtle, raptor, gorilla, crocolisk, hyena, murloc and dragon) now have their own hand-painted drawing for each stage (egg, baby, juvenile, adult and legendary, with crown and gold markings). Size, status tint and shiny tone work as before. Display only: no protocol change.
+- Arte propio para las mascotas: las 13 especies (gato, oso, jabali, lechuza, murcielago, cangrejo, tortuga, raptor, gorila, cocodrilo, hiena, murloc y dragon) tienen su dibujo para cada fase (huevo, cria, joven, adulta y legendaria, con corona y detalles dorados). El tono del estado y el brillo siguen igual. Solo es visual: no cambia el protocolo.
+
 ## 1.26.3
 - Portrait: the status ring now scales with the pet, so the border keeps the same thin width at every stage (before, the smaller icon left a thick circle around it).
 - Retrato: el anillo del estado se escala con la mascota y el borde se ve siempre fino (antes quedaba un circulo grueso alrededor del icono).

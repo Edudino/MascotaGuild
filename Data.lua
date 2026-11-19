@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.26.3"
+ns.VERSION = "1.27.0"
 ns.PROTO = 33
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -126,20 +126,21 @@ ns.STAGE_ICON = { [0] = 6889, 8499, 8498, 10822, 18422 }
 -- comprobados en Wowhead/Wowpedia; Murlocin y Dragon son los iconos que ya usaba el addon). La fase se nota en el
 -- tamano del icono (ns.STAGE_SCALE) y el huevo es comun y se tine con "egg". La especie de cada mascota sale de su
 -- generacion (ns.PetLook), igual para todos los clientes.
+ns.ART_PATH = "Interface\\AddOns\\MascotaGuild\\art\\" -- texturas propias art/pet_<especie>_<fase>.tga (128 px)
 ns.SPECIES = {
-  { key = "gato",       name = "gato",       icon = "Ability_Hunter_Pet_Cat",        egg = { 1.00, 0.86, 0.72 } },
-  { key = "oso",        name = "oso",        icon = "Ability_Hunter_Pet_Bear",       egg = { 0.90, 0.78, 0.62 } },
-  { key = "jabali",     name = "jabalí",     icon = "Ability_Hunter_Pet_Boar",       egg = { 0.95, 0.80, 0.70 } },
-  { key = "lechuza",    name = "lechuza",    icon = "Ability_Hunter_Pet_Owl",        egg = { 0.85, 0.90, 1.00 } },
-  { key = "murcielago", name = "murciélago", icon = "Ability_Hunter_Pet_Bat",        egg = { 0.80, 0.72, 0.95 } },
-  { key = "cangrejo",   name = "cangrejo",   icon = "Ability_Hunter_Pet_Crab",       egg = { 1.00, 0.78, 0.70 } },
-  { key = "tortuga",    name = "tortuga",    icon = "Ability_Hunter_Pet_Turtle",     egg = { 0.76, 1.00, 0.80 } },
-  { key = "raptor",     name = "raptor",     icon = "Ability_Hunter_Pet_Raptor",     egg = { 0.85, 1.00, 0.70 } },
-  { key = "gorila",     name = "gorila",     icon = "Ability_Hunter_Pet_Gorilla",    egg = { 0.80, 0.80, 0.85 } },
-  { key = "cocodrilo",  name = "cocodrilo",  icon = "Ability_Hunter_Pet_Crocolisk",  egg = { 0.72, 0.95, 0.75 } },
-  { key = "hiena",      name = "hiena",      icon = "Ability_Hunter_Pet_Hyena",      egg = { 1.00, 0.92, 0.70 } },
-  { key = "murloc",     name = "murloc",     icon = "INV_Misc_Head_Murloc_01",       egg = { 0.70, 0.90, 1.00 } },
-  { key = "dragon",     name = "dragón",     icon = "INV_Misc_Head_Dragon_01",       egg = { 1.00, 0.80, 0.78 } },
+  { key = "gato", art = "pet_gato",       name = "gato",       icon = "Ability_Hunter_Pet_Cat",        egg = { 1.00, 0.86, 0.72 } },
+  { key = "oso", art = "pet_oso",        name = "oso",        icon = "Ability_Hunter_Pet_Bear",       egg = { 0.90, 0.78, 0.62 } },
+  { key = "jabali", art = "pet_jabali",     name = "jabalí",     icon = "Ability_Hunter_Pet_Boar",       egg = { 0.95, 0.80, 0.70 } },
+  { key = "lechuza", art = "pet_lechuza",    name = "lechuza",    icon = "Ability_Hunter_Pet_Owl",        egg = { 0.85, 0.90, 1.00 } },
+  { key = "murcielago", art = "pet_murcielago", name = "murciélago", icon = "Ability_Hunter_Pet_Bat",        egg = { 0.80, 0.72, 0.95 } },
+  { key = "cangrejo", art = "pet_cangrejo",   name = "cangrejo",   icon = "Ability_Hunter_Pet_Crab",       egg = { 1.00, 0.78, 0.70 } },
+  { key = "tortuga", art = "pet_tortuga",    name = "tortuga",    icon = "Ability_Hunter_Pet_Turtle",     egg = { 0.76, 1.00, 0.80 } },
+  { key = "raptor", art = "pet_raptor",     name = "raptor",     icon = "Ability_Hunter_Pet_Raptor",     egg = { 0.85, 1.00, 0.70 } },
+  { key = "gorila", art = "pet_gorila",     name = "gorila",     icon = "Ability_Hunter_Pet_Gorilla",    egg = { 0.80, 0.80, 0.85 } },
+  { key = "cocodrilo", art = "pet_cocodrilo",  name = "cocodrilo",  icon = "Ability_Hunter_Pet_Crocolisk",  egg = { 0.72, 0.95, 0.75 } },
+  { key = "hiena", art = "pet_hiena",      name = "hiena",      icon = "Ability_Hunter_Pet_Hyena",      egg = { 1.00, 0.92, 0.70 } },
+  { key = "murloc", art = "pet_murloc",     name = "murloc",     icon = "INV_Misc_Head_Murloc_01",       egg = { 0.70, 0.90, 1.00 } },
+  { key = "dragon", art = "pet_dragon",     name = "dragón",     icon = "INV_Misc_Head_Dragon_01",       egg = { 1.00, 0.80, 0.78 } },
 }
 -- tamano del icono segun la fase (0 huevo, 1 cria ... 4 legendaria)
 ns.STAGE_SCALE = { [0] = 0.88, 0.76, 0.85, 0.93, 1.0 }

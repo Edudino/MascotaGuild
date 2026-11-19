@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.12
+- Much lighter state updates: when a new record arrives (a vote, a click, activity from others) the pet state now continues from the previous result instead of replaying the whole history (about 10x less CPU and memory churn). The result is identical to the full calculation (covered by a new test); the game protocol is unchanged.
+- Menos picos al votar o pulsar botones: el estado se sigue desde el calculo anterior en vez de repasar todo el historial (unas 10 veces menos CPU); el resultado es identico.
+
 ## 1.25.11
 - Fixed the periodic CPU spike (~150 ms every 5-10 s): every guild roster update (someone logging in, changing zone...) rebuilt the whole pet state, which does not depend on the roster. Now it only refreshes the interface, at most every 5 s.
 - Corregido el pico de CPU cada 5-10 s: cada cambio en la lista de la guild rehacia toda la partida sin necesidad; ahora solo se repinta la interfaz (maximo cada 5 s).

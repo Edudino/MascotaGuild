@@ -2846,15 +2846,26 @@ function Sim.UpdateStatus(S)
 end
 
 -- recs: lista ordenada con Sim.Less, todos con t >= S.t (o casi)
-function Sim.Run(S, recs, untilT)
+-- Run = RunPart (aplicar registros) + Finish (avanzar hasta ahora). Separadas para poder seguir
+-- aplicando registros nuevos sobre un estado ya calculado (Recompute incremental): hacer
+-- RunPart(a) + RunPart(b) + Finish da exactamente lo mismo que RunPart(a+b) + Finish.
+function Sim.RunPart(S, recs)
   Sim.Upgrade(S)
   CUR = S
   for _, r in ipairs(recs) do
     if r.t > S.t then stepTo(S, r.t) end
     Sim.Apply(S, r)
   end
+  return S
+end
+function Sim.Finish(S, untilT)
+  CUR = S
   if untilT > S.t then stepTo(S, untilT) end
   ensureCap(S, S.t)
   Sim.UpdateStatus(S)
   return S
+end
+function Sim.Run(S, recs, untilT)
+  Sim.RunPart(S, recs)
+  return Sim.Finish(S, untilT)
 end

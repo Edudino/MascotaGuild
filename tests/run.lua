@@ -1583,6 +1583,7 @@ do
   local g = dani.ns.G()
   check(g.snap ~= nil, "Dani tiene copia compactada")
   g.snap.state.xp = g.snap.state.xp + 777
+  dani.ns.ResetIncremental() -- se ha tocado la copia en memoria a mano: la cache del calculo ya no vale
   dani.ns.Recompute(); H.Settle(200)
   check(not allEqual(H.Hashes({ eva, dani })), "con datos viejos no cuadra (y no se arregla solo)")
   local okR = dani.ns.Resync()
@@ -2221,5 +2222,22 @@ englishTest()
 runnerTest()
 
 print(string.format("\nMensajes enviados: %d · más largo: %d bytes (límite 255)", H.world.msgCount, H.world.maxLen))
+print("== 69. Recompute incremental ==")
+do
+  local res = { same = true, steps = 0 }
+  local function step(cl, round)
+    quests(cl, 3); H.Fire(cl, "PLAYER_LEVEL_UP", 12 + round)
+    cl.ns.Flush(); H.Settle(10)
+    cl.ns.Recompute()                            -- incremental (sigue del estado guardado)
+    local h1 = cl.ns.Hash(cl.ns.Serialize(cl.ns.S))
+    cl.ns.ResetIncremental(); cl.ns.Recompute()  -- completo desde cero
+    local h2 = cl.ns.Hash(cl.ns.Serialize(cl.ns.S))
+    res.steps = res.steps + 1
+    if h1 ~= h2 then res.same = false end
+  end
+  for round = 1, 4 do step(ana, round); step(beto, round); step(caro, round) end
+  check(res.steps > 0 and res.same, "el Recompute incremental da exactamente el mismo estado que el completo (" .. res.steps .. " pasos)")
+end
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

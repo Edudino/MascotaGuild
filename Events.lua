@@ -15,6 +15,8 @@ end
 -- Almacen de registros
 ---------------------------------------------------------------------------
 local dirty = true
+local inc -- ultimo calculo, para el Recompute incremental: { g, snap, n, list, base }
+function ns.ResetIncremental() inc = nil end -- para las pruebas
 local rosterPaint -- ultima vez que un cambio de roster repinto la interfaz
 local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
 function ns.MarkDirty() dirty = true end
@@ -263,17 +265,34 @@ function ns.Recompute()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
   local snapDay = g.snap and g.snap.day or 0
   local list = ns.SortedRecords(g, snapDay)
-  local S
-  if g.snap then
-    S = ns.DeepCopy(g.snap.state)
-  elseif #list > 0 then
-    S = ns.Sim.NewState(list[1].t)
+  -- Recompute incremental: si los registros anteriores son exactamente los mismos (mismas tablas, mismo
+  -- orden) y solo se han anadido otros al final, se sigue desde el estado guardado tras el ultimo
+  -- registro en vez de repasar todo el historial. El resultado es identico al calculo completo.
+  local n, base = #list, nil
+  if inc and inc.g == g and inc.snap == g.snap and inc.n <= n then
+    local same, old = true, inc.list
+    for i = 1, inc.n do if list[i] ~= old[i] then same = false; break end end
+    if same then base = inc.base end
+  end
+  local from = 0
+  if base then
+    from = inc.n
+  elseif g.snap then
+    base = ns.DeepCopy(g.snap.state)
+  elseif n > 0 then
+    base = ns.Sim.NewState(list[1].t)
   else
+    inc = nil
     ns.S = nil
     if ns.UI then ns.UI.Refresh() end
     return
   end
-  ns.Sim.Run(S, list, max(GetServerTime(), S.t))
+  local fresh = list
+  if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
+  ns.Sim.RunPart(base, fresh)
+  inc = { g = g, snap = g.snap, n = n, list = list, base = base }
+  local S = ns.DeepCopy(base)
+  ns.Sim.Finish(S, max(GetServerTime(), S.t))
   ns.S = S
   ns.CheckAlerts()
   ns.CheckCasino()

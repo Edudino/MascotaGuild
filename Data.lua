@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.25.15"
+ns.VERSION = "1.26.0"
 ns.PROTO = 33
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -121,6 +121,18 @@ ns.STAGES = { [0] = "Huevo", "Cría", "Joven", "Adulta", "Legendaria" }
 
 -- iconos por ID de objeto (el cliente resuelve el icono)
 ns.STAGE_ICON = { [0] = 6889, 8499, 8498, 10822, 18422 }
+
+-- Especies (solo aspecto: no cambian la simulacion). Cada una trae los iconos de las fases 1 a 4
+-- (cria, joven, adulta, legendaria); el huevo es comun y se tine con "egg". La especie de cada mascota sale
+-- de su generacion (ns.PetLook), igual para todos los clientes. Iconos = IDs de objeto de mascotas de Classic.
+ns.SPECIES = {
+  { key = "dragon", name = "dragón",   icons = { 8499, 8498, 10822, 18422 }, egg = { 1.00, 1.00, 1.00 } },
+  { key = "gato",   name = "gato",     icons = { 8489, 8487, 8488, 8490 },   egg = { 1.00, 0.86, 0.72 } },
+  { key = "ave",    name = "ave",      icons = { 8496, 8495, 8492, 8494 },   egg = { 0.78, 0.92, 1.00 } },
+  { key = "reptil", name = "reptil",   icons = { 11026, 11027, 10361, 10392 }, egg = { 0.76, 1.00, 0.80 } },
+  { key = "bosque", name = "criatura del bosque", icons = { 8497, 10394, 8501, 8500 }, egg = { 1.00, 0.95, 0.74 } },
+}
+ns.SHINY_ONE_IN = 12 -- una de cada 12 mascotas nace brillante
 
 ns.BRANCHES = {
   exploradora = { name = "exploradora", desc = "La guild hace muchas misiones y explora.", icon = 6948 },

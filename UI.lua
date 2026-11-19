@@ -107,6 +107,19 @@ local function ItemIcon(id)
   return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
+-- aspecto de la mascota: icono segun especie y fase, tono segun el estado y dorado si es brillante
+function UI.ApplyLook(tex, S, st)
+  local id, sp, shiny = ns.PetLook(S)
+  pcall(tex.SetTexture, tex, ItemIcon(id))
+  local r, g, b = 1, 1, 1
+  if (S.stage or 0) == 0 then r, g, b = sp.egg[1], sp.egg[2], sp.egg[3] end
+  if st == "enferma" then r, b = r * 0.7, b * 0.7
+  elseif st == "descuidada" then r, g, b = r * 0.78, g * 0.78, b * 0.88 end
+  if shiny then g, b = g * 0.93, b * 0.72 end
+  pcall(tex.SetVertexColor, tex, r, g, b, 1)
+  return sp, shiny
+end
+
 -- boton plano: kind = "primary" | "ghost" | "danger" | "success"
 local KINDS = {
   primary = { bg = { 1.00, 0.76, 0.28, 1 }, hover = { 1.00, 0.84, 0.45, 1 }, text = { 0.10, 0.08, 0.05 } },
@@ -215,6 +228,10 @@ end
 local function stageText(S)
   local s = ns.STAGES[S.stage] or "?"
   if S.branch and S.stage >= 3 then s = s .. " " .. ns.BRANCHES[S.branch].name end
+  if S.stage >= 1 then
+    local _, sp, shiny = ns.PetLook(S)
+    s = s .. " (" .. L(sp.name) .. (shiny and (", " .. L("brillante")) or "") .. ")"
+  end
   return s
 end
 local function petName(S)
@@ -287,6 +304,12 @@ function UI.Create()
   pet.badge = roundIcon(portrait, 22)
   pet.badge:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 4, -2)
   pet.badge:SetDrawLayer("OVERLAY")
+  pet.spark = portrait:CreateTexture(nil, "OVERLAY")
+  pet.spark:SetSize(22, 22)
+  pet.spark:SetPoint("TOPRIGHT", portrait, "TOPRIGHT", 5, 5)
+  pcall(pet.spark.SetTexture, pet.spark, "Interface\\Cooldown\\star4")
+  pcall(pet.spark.SetBlendMode, pet.spark, "ADD")
+  pet.spark:Hide()
   pet.crown = portrait:CreateTexture(nil, "OVERLAY")
   pet.crown:SetSize(18, 18)
   pet.crown:SetPoint("TOPLEFT", portrait, "TOPLEFT", -4, 4)
@@ -513,7 +536,7 @@ local function refreshMini(S)
   end
   local st = displayStatus(S)
   local col = STATUS_COL[st] or T.text
-  mini.icon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+  UI.ApplyLook(mini.icon, S, st)
   mini.icon:SetDesaturated(st == "aventura")
   mini.ring:SetVertexColor(col[1], col[2], col[3], 1)
   -- punto rojo si algo necesita atencion (agoniza, te retan, te toca, votacion)
@@ -532,6 +555,8 @@ local function refreshPet()
   local syncing = ns.Comm.Syncing()
   if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
+    pcall(pet.icon.SetVertexColor, pet.icon, 1, 1, 1, 1)
+    if pet.spark then pet.spark:Hide() end
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     pet.name:SetText("Guild Helper")
     if syncing then
@@ -549,7 +574,8 @@ local function refreshPet()
   end
   local st = displayStatus(S)
   local col = STATUS_COL[st] or T.text
-  pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+  local _, shinyNow = UI.ApplyLook(pet.icon, S, st)
+  if pet.spark then if shinyNow then pet.spark:Show() else pet.spark:Hide() end end
   pet.icon:SetDesaturated(st == "aventura")
   pet.icon:SetAlpha(st == "aventura" and 0.55 or 1)
   pet.ring:SetVertexColor(col[1], col[2], col[3], 1)
@@ -3344,7 +3370,7 @@ local function paintBoss()
   local turn, left = ns.BossTurnNow()
   bpanel.petName:SetText(petName(S))
   bpanel.bossName:SetText(def.name)
-  pcall(bpanel.petIcon.SetTexture, bpanel.petIcon, ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+  UI.ApplyLook(bpanel.petIcon, S, S.status)
   setIcon(bpanel.bossIcon, def.icon)
   local php = (b.state == "fight") and b.php or 100
   local bhp = (b.state == "fight") and b.bhp or 100
@@ -4134,7 +4160,7 @@ function UI.RefreshWindow()
     win.title:SetText(syncing and "Guild Helper" or petName(S))
     win.subtitle:SetText(syncing and L("Sincronizando con la guild...") or (stageText(S) .. L("  ·  generación ") .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. L(" fichas"))
-    win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[S.stage] or ns.STAGE_ICON[0]))
+    UI.ApplyLook(win.hIcon, S, displayStatus(S))
     -- puntos rojos: cosas que requieren tu atencion
     if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then need.aventuras = true end
     if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then need.aventuras = true end

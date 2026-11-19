@@ -41,6 +41,17 @@ local function mix(x)
   x = mulmod(x + 7, x + 7)
   return x
 end
+-- Aspecto de la mascota (solo visual, no afecta a la simulacion): especie y brillo salen de la generacion y
+-- del inicio de la partida, asi que todos los clientes ven lo mismo. Devuelve itemID, especie, brillante.
+function ns.PetLook(S, stage)
+  stage = stage or S.stage or 0
+  local seed = tostring(S.gen or 0) .. ":" .. tostring(S.start or 0)
+  local sp = ns.SPECIES[ns.Hash("especie" .. seed) % #ns.SPECIES + 1]
+  local shiny = ns.Hash("brillo" .. seed) % ns.SHINY_ONE_IN == 0
+  local id = (stage <= 0) and ns.STAGE_ICON[0] or (sp.icons[stage] or ns.STAGE_ICON[stage] or ns.STAGE_ICON[0])
+  return id, sp, shiny
+end
+
 -- numero "aleatorio" determinista entre 1 y n; i = numero de la tirada para la misma semilla
 function ns.Rand(seed, n, i)
   local x = ns.Hash(seed)

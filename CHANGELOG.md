@@ -1,5 +1,12 @@
 # Guild Helper
 
+## 1.26.0
+- Pet species: every generation now is a different species (dragon, cat, bird, reptile or woodland creature), each with its own look for the baby, young, adult and legendary stages. The species is shown next to the stage (e.g. "Baby (cat)").
+- Shiny pets: about 1 in 12 is born shiny (golden tone and a sparkle on the portrait).
+- The egg is tinted by species, and the pet looks different when sick or neglected.
+- Everyone in the guild sees the same species; the game protocol is unchanged.
+- Especies de mascota: cada generacion es de una especie distinta (dragon, gato, ave, reptil o criatura del bosque) con su aspecto en cada fase. Una de cada 12 nace brillante (tono dorado y destello). El huevo se tine segun la especie y la mascota cambia de aspecto si esta enferma o descuidada. Todos ven lo mismo; no cambia el protocolo.
+
 ## 1.25.15
 - New-version notice: if someone in the guild runs a newer version than yours, you get a chat message (once per version) and "New version: X" appears under the version label in the window until you update.
 - Aviso de version nueva: si alguien de la guild tiene una version mas nueva, sale un mensaje en el chat (una vez por version) y "Nueva version: X" en la ventana hasta que actualices.

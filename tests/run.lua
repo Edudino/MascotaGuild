@@ -2255,5 +2255,40 @@ do
   ana.ns.db.newVer = nil
 end
 
+print("== 71. Especies y aspecto ==")
+;(function()
+  local n0 = ana.ns
+  local sp = n0.SPECIES
+  local okIcons = #sp >= 5
+  for i = 1, #sp do
+    if #sp[i].icons ~= 4 or not sp[i].egg then okIcons = false end
+    for k = 1, 4 do if type(sp[i].icons[k]) ~= "number" then okIcons = false end end
+  end
+  check(okIcons, "cada especie tiene 4 iconos (fases 1 a 4) y tono de huevo")
+  -- mismo aspecto en todos los clientes y para la misma generacion/inicio
+  local same = true
+  for g = 1, 40 do
+    local a1, b1, c1 = ana.ns.PetLook({ gen = g, start = 1000 + g, stage = 2 })
+    local a2, b2, c2 = beto.ns.PetLook({ gen = g, start = 1000 + g, stage = 2 })
+    if a1 ~= a2 or b1.key ~= b2.key or c1 ~= c2 then same = false end
+  end
+  check(same, "todos los clientes ven la misma especie y brillo")
+  -- reparto: salen todas las especies y los brillantes son una minoria
+  local seen, shinyN, N = {}, 0, 1200
+  for g = 1, N do
+    local _, spx, sh = n0.PetLook({ gen = g, start = 5000 + g * 7, stage = 3 })
+    seen[spx.key] = (seen[spx.key] or 0) + 1
+    if sh then shinyN = shinyN + 1 end
+  end
+  local all = true
+  for i = 1, #sp do if (seen[sp[i].key] or 0) < N / #sp * 0.6 then all = false end end
+  check(all, "las especies salen repartidas (ninguna se queda sin salir)")
+  check(shinyN > N / n0.SHINY_ONE_IN * 0.5 and shinyN < N / n0.SHINY_ONE_IN * 1.6, "brillantes: " .. shinyN .. " de " .. N .. " (una de cada " .. n0.SHINY_ONE_IN .. ")")
+  -- el huevo es comun y cada fase usa el icono de su especie
+  local e1 = n0.PetLook({ gen = 3, start = 9, stage = 0 })
+  local i1 = n0.PetLook({ gen = 3, start = 9, stage = 1 })
+  check(e1 == n0.STAGE_ICON[0] and i1 ~= e1, "el huevo usa el icono comun y la cria el de su especie")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.26.0"
+ns.VERSION = "1.26.1"
 ns.PROTO = 33
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -251,6 +251,35 @@ ns.COSMETICS = {
   jarra       = { name = "Sombrero de cervecero",    how = "Participar en la Fiesta de la cerveza",        test = function(S) return S.evUnlocked and S.evUnlocked.jarra end },
   calabaza    = { name = "Cabeza de calabaza",       how = "Participar en Halloween",                      test = function(S) return S.evUnlocked and S.evUnlocked.calabaza end },
   tarta       = { name = "Gorro de cumpleaños",      how = "Participar en el cumpleaños de la guild",      test = function(S) return S.evUnlocked and S.evUnlocked.tarta end },
+}
+
+-- Iconos de los accesorios (carpeta Interface\\Icons). Cada uno lleva candidatos del mas parecido al mas seguro:
+-- se usa el primero que el cliente reconoce y, si no puede comprobarlo, el ULTIMO (un icono ya usado por el addon).
+ns.COSMETIC_ICON = {
+  fiesta      = { "INV_Misc_Orb_05", "INV_Misc_Gem_Diamond_01" },
+  bufanda     = { "INV_Misc_Bandana_03" },
+  gafas       = { "INV_Misc_Goggles_01", "INV_Misc_Spyglass_02", "INV_Misc_Gem_Sapphire_01" },
+  alas        = { "INV_Misc_Cape_01", "INV_Misc_Head_Dragon_Black" },
+  parche      = { "INV_Misc_Eye_01", "INV_Misc_Bandana_03" },
+  sabana      = { "Spell_Shadow_Possession", "INV_Misc_Bone_HumanSkull_01" },
+  mochila     = { "INV_Misc_Bag_07", "INV_Misc_Gem_Topaz_01" },
+  casco       = { "INV_Helmet_01", "INV_Misc_Gem_Diamond_01" },
+  corona      = { "INV_Crown_01", "INV_Misc_Gem_Topaz_01" },
+  oreja       = { "Ability_Hunter_Pet_Hyena" },
+  panuelo     = { "INV_Misc_Bandana_02", "INV_Misc_Bandana_03" },
+  hielo       = { "INV_Crown_02", "Spell_Frost_FrostArmor02" },
+  escama      = { "INV_Misc_Head_Dragon_01" },
+  vela        = { "INV_Misc_Candle_01", "INV_Misc_Gem_Topaz_01" },
+  gorroinv    = { "INV_Holiday_Christmas_Present_01" },
+  nariz       = { "INV_Misc_Gem_Ruby_01" },
+  gafas2027   = { "INV_Misc_Spyglass_03", "INV_Misc_Gem_Sapphire_01" },
+  coronareyes = { "INV_Crown_02", "INV_Misc_Gem_Topaz_01" },
+  lazo        = { "INV_Valentinescard01", "INV_Misc_Gem_Amethyst_01" },
+  antifaz     = { "INV_Misc_Mask_01", "INV_Misc_Bandana_02" },
+  flores      = { "INV_Misc_Flower_02", "INV_Misc_Gem_Emerald_01" },
+  jarra       = { "INV_Drink_03", "INV_Misc_Food_59" },
+  calabaza    = { "INV_Misc_Gem_Topaz_01" },
+  tarta       = { "INV_Misc_Food_15", "INV_Misc_Food_59" },
 }
 
 ns.DEFAULT_NAMES = { "Murlocín", "Pelusa", "Grrgl", "Bigotes", "Chispa", "Garbanzo", "Pancho", "Mordisquitos", "Trufa", "Fideo" }

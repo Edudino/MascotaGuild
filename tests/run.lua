@@ -2290,5 +2290,27 @@ print("== 71. Especies y aspecto ==")
   check(e1 == n0.STAGE_ICON[0] and i1 ~= e1, "el huevo usa el icono comun y la cria el de su especie")
 end)()
 
+print("== 72. Iconos de accesorios ==")
+;(function()
+  local n0 = ana.ns
+  local U = n0.UI
+  local allOk, missing = true, {}
+  for _, key in ipairs(n0.COSMETIC_ORDER) do
+    local list = n0.COSMETIC_ICON[key]
+    if type(list) ~= "table" or #list < 1 or type(list[#list]) ~= "string" then allOk = false; missing[#missing + 1] = key end
+  end
+  check(allOk, "los " .. #n0.COSMETIC_ORDER .. " accesorios tienen icono (" .. table.concat(missing, ",") .. ")")
+  local pathsOk = true
+  for _, key in ipairs(n0.COSMETIC_ORDER) do
+    local p = U.AccPath(key)
+    if type(p) ~= "string" or string.sub(p, 1, 16) ~= "Interface\\Icons\\" then pathsOk = false end
+  end
+  check(pathsOk, "cada accesorio da una ruta de icono valida")
+  check(U.AccPath("no_existe") ~= nil and string.find(U.AccTag("corona"), "|T", 1, true), "una clave desconocida no falla y la etiqueta lleva icono")
+  -- sin forma de comprobar el archivo se usa el ultimo candidato (el seguro)
+  local list = n0.COSMETIC_ICON.gafas
+  check(U.AccPath("gafas") == "Interface\\Icons\\" .. list[#list], "sin poder comprobarlo se usa el icono seguro")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

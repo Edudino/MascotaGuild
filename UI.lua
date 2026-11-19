@@ -107,6 +107,31 @@ local function ItemIcon(id)
   return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
+-- icono de un accesorio del armario: el primer candidato que el cliente reconozca (ns.COSMETIC_ICON).
+-- Si el cliente no sabe comprobarlo, se usa el ultimo de la lista, que es siempre uno seguro.
+UI.accCache = {}
+function UI.AccPath(key)
+  local hit = UI.accCache[key]
+  if hit then return hit end
+  local list = ns.COSMETIC_ICON[key] or { "INV_Misc_Gem_Diamond_01" }
+  local pre = "Interface\\Icons\\"
+  local function known(p)
+    if not GetFileIDFromPath then return false end
+    for _, q in ipairs({ pre .. p, pre .. p .. ".blp" }) do
+      local ok, id = pcall(GetFileIDFromPath, q)
+      if ok and id then return true end
+    end
+    return false
+  end
+  if UI.accCheck == nil then UI.accCheck = known("INV_Misc_Gem_Diamond_01") end -- solo si la comprobacion funciona
+  local path
+  if UI.accCheck then for _, p in ipairs(list) do if known(p) then path = pre .. p; break end end end
+  path = path or (pre .. list[#list])
+  UI.accCache[key] = path
+  return path
+end
+function UI.AccTag(key) return "|T" .. UI.AccPath(key) .. ":16|t " end
+
 -- aspecto de la mascota: icono segun especie y fase, tono segun el estado y dorado si es brillante
 function UI.ApplyLook(tex, S, st)
   local id, sp, shiny = ns.PetLook(S)
@@ -310,6 +335,10 @@ function UI.Create()
   pcall(pet.spark.SetTexture, pet.spark, "Interface\\Cooldown\\star4")
   pcall(pet.spark.SetBlendMode, pet.spark, "ADD")
   pet.spark:Hide()
+  pet.acc = roundIcon(portrait, 22)
+  pet.acc:SetPoint("BOTTOMLEFT", portrait, "BOTTOMLEFT", -4, -2)
+  pet.acc:SetDrawLayer("OVERLAY")
+  pet.acc:Hide()
   pet.crown = portrait:CreateTexture(nil, "OVERLAY")
   pet.crown:SetSize(18, 18)
   pet.crown:SetPoint("TOPLEFT", portrait, "TOPLEFT", -4, 4)
@@ -557,6 +586,7 @@ local function refreshPet()
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pcall(pet.icon.SetVertexColor, pet.icon, 1, 1, 1, 1)
     if pet.spark then pet.spark:Hide() end
+    if pet.acc then pet.acc:Hide() end
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     pet.name:SetText("Guild Helper")
     if syncing then
@@ -576,6 +606,12 @@ local function refreshPet()
   local col = STATUS_COL[st] or T.text
   local _, shinyNow = UI.ApplyLook(pet.icon, S, st)
   if pet.spark then if shinyNow then pet.spark:Show() else pet.spark:Hide() end end
+  -- accesorio puesto: el del evento si lo hay y, si no, el mas votado del armario
+  local evNow = ns.Sim.Costume(S, GetServerTime())
+  local accKey = (evNow and ns.EVENTS[evNow] and ns.EVENTS[evNow].costume) or S.equipped
+  if pet.acc then
+    if accKey and ns.COSMETICS[accKey] and S.stage >= 1 then pet.acc:SetTexture(UI.AccPath(accKey)); pet.acc:Show() else pet.acc:Hide() end
+  end
   pet.icon:SetDesaturated(st == "aventura")
   pet.icon:SetAlpha(st == "aventura" and 0.55 or 1)
   pet.ring:SetVertexColor(col[1], col[2], col[3], 1)
@@ -3019,13 +3055,13 @@ end
 local function tabCosmeticos(S, out)
   intro(out, L("Lo que desbloqueáis entre todos. Lleva puesto lo más votado de los últimos 7 días."))
   header(out, L("Lleva puesto"))
-  add(out, S.equipped and c("accent", ns.COSMETICS[S.equipped].name) or c("muted", L("Nada")))
+  add(out, S.equipped and (UI.AccTag(S.equipped) .. c("accent", ns.COSMETICS[S.equipped].name)) or c("muted", L("Nada")))
   gap(out); header(out, L("Armario"))
   for _, key in ipairs(ns.COSMETIC_ORDER) do
     local def = ns.COSMETICS[key]
     if S.unlocked[key] then
       local n = (S.cosVotes and S.cosVotes[key]) or 0
-      add(out, c("green", def.name) .. c("muted", "   " .. plural(n, "voto", "votos")), L("Votar"), function() ns.VoteCosmetic(key) end, "primary")
+      add(out, UI.AccTag(key) .. c("green", def.name) .. c("muted", "   " .. plural(n, "voto", "votos")), L("Votar"), function() ns.VoteCosmetic(key) end, "primary")
     else
       add(out, c("muted", def.name .. L("  ·  se desbloquea: ") .. string.lower(string.sub(def.how, 1, 1)) .. string.sub(def.how, 2)))
     end

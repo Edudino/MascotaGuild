@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.26.1
+- Accessories now have icons: the one your pet is wearing (the most voted, or the event costume) shows as a small round badge on the portrait, and the Wardrobe lists every accessory with its icon.
+- Los accesorios tienen icono: el que lleva puesta la mascota (el mas votado o el disfraz del evento) sale como insignia en el retrato, y el Armario muestra cada accesorio con su icono.
+
 ## 1.26.0
 - Pet species: every generation now is a different species (dragon, cat, bird, reptile or woodland creature), each with its own look for the baby, young, adult and legendary stages. The species is shown next to the stage (e.g. "Baby (cat)").
 - Shiny pets: about 1 in 12 is born shiny (golden tone and a sparkle on the portrait).

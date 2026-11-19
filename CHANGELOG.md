@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.25.10
+- Fewer CPU spikes: the open tab (Votes, Adventures, Casino, Fees, Tournament) is now redrawn every 15 s instead of every 5 s; new data still redraws it immediately.
+- Menos picos de CPU: la pestana abierta se repinta cada 15 s en vez de cada 5 s; los datos nuevos siguen repintando al momento.
+
 ## 1.25.9
 - Lower CPU/RAM: the hash and the Madrid-time calculation used to rebuild the game state are faster (identical results, no protocol change), and La Huida repaints at a throttled rate.
 - The chips counter no longer overlaps the sound button or the title in any tab.

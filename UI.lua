@@ -1011,7 +1011,9 @@ function UI.CreateWindow()
   C_Timer.NewTicker(0.5, UI.UvasTick)
   C_Timer.NewTicker(60, UI.InocentadaTick)
   C_Timer.NewTicker(5, UI.RecruitTick)
-  C_Timer.NewTicker(5, function()
+  -- solo sirve para los contadores de tiempo (los datos nuevos ya repintan al rehacer la partida):
+  -- cada 15 s basta
+  C_Timer.NewTicker(15, function()
     if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
 end

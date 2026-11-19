@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.25.8
+- La Huida: the tab now shows the hero and Hogger in the corridor even before you play (it used to look empty until you had started a game once).
+- La Huida: pressing Run when you're the only one online no longer opens an empty window; it just tells you that someone else needs to be online (games have to be witnessed to count).
+- La Huida: el pasillo ya se ve con el héroe y Hogger en reposo, y jugar estando solo avisa en vez de abrir una ventana vacía.
+
 ## 1.25.7
 - La Huida: the game now stops when you leave the window (Back). Before, leaving TikTok (auto) mode kept the game running forever in the background and it would keep auto-playing if you opened the La Huida tab.
 - La Huida: al salir de la ventana (Volver) la partida se detiene; antes el modo auto seguía corriendo sin fin.

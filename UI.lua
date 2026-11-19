@@ -3814,12 +3814,12 @@ local function paintRunCanvas(cv)
     cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0) + lift)
     cv.player:SetSize(W * 0.30, W * 0.30)
   end
-  cv.player:SetShown(g ~= nil)
+  cv.player:Show() -- se ve tambien en reposo (escena lista para jugar)
   -- Hogger persiguiendo, detras del jugador y pegado abajo
   cv.chaser:ClearAllPoints()
   cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, -H * 0.22)
   cv.chaser:SetSize(W * 0.42, W * 0.42)
-  cv.chaser:SetShown(g ~= nil)
+  cv.chaser:Show()
   if g then
     cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "+" .. g.coins)) or ""))
     cv.over:SetText(g.alive and "" or (c("red", L("¡Te pilló Hogger!")) .. "   " .. c("white", g.score .. L(" puntos"))))
@@ -3904,15 +3904,15 @@ end
 function UI.TikTok(on, mode)
   if on then
     mode = mode or "auto"
+    local ok, err = ns.RunStart(mode)
+    if not ok then ns.Print(err or L("No se puede")); return end -- p.ej. nadie mas conectado: no abrir ventana vacia
     if not runTkFrame then buildTkFrame() end
     local pos = ns.db.ui.tkpos
     runTkFrame:ClearAllPoints()
     if pos then runTkFrame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     else runTkFrame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 0) end
-    if win then win:Hide() end
     runTkFrame.title:SetText(mode == "manual" and L("La Huida") or L("Modo TikTok"))
-    local ok, err = ns.RunStart(mode)
-    if not ok and mode == "manual" then ns.Print(err or L("No se puede")) end
+    if win then win:Hide() end
     runTkFrame:Show()
   else
     if runTkFrame then runTkFrame:Hide() end

@@ -1245,13 +1245,13 @@ do
       Sim.Apply(st2, Sim.Parse("Player-X#1", "K;1001;1"))
       st2.chips["Player-X"] = 30
       Sim.Apply(st2, Sim.Parse("Player-X#3", "D;1003;0;~" .. nz))
-      check(st2.chips["Player-X"] == 30 - 200, "si no tienes fichas, te quedas en negativo (" .. st2.chips["Player-X"] .. ")")
+      check(st2.chips["Player-X"] == 30 - 500, "si no tienes fichas, te quedas en negativo (" .. st2.chips["Player-X"] .. ")")
       check(st2.cemetery and st2.epi and st2.epi.tomb.cause == "valiente", "la lápida dice que murió a tu cargo")
       break
     end
   end
   check(died, "una muerte fuera de mazmorra también puede matarla")
-  check(fine == 200, "quien la llevaba pierde 200 fichas (" .. tostring(fine) .. ")")
+  check(fine == 500, "quien la llevaba pierde 500 fichas (" .. tostring(fine) .. ")")
   local okNeg = pcall(function() eva.ns.UI.OpenTab("fichas"); eva.ns.UI.RefreshWindow() end)
   check(okNeg, "la interfaz aguanta saldos negativos")
 end

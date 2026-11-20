@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.2
+- Brave mode: whoever's pet dies while they carry it now loses 500 chips (was 200). Changes the calculation, so the protocol version goes up: everyone needs to update to see the same pet.
+- Modo valiente: quien lleve a la mascota y la mate al morir pierde ahora 500 fichas (antes 200). Cambia el calculo, asi que sube la version del protocolo: hay que actualizar todos para ver la misma mascota.
+
 ## 1.27.1
 - Fixed a Lua error when minimizing (or opening) the pet after having dragged the minimized icon: its saved position clashed with the "minimized" flag. The position now has its own key and a bad saved value is ignored.
 - Corregido un error de Lua al minimizar (o abrir) la mascota despues de arrastrar el icono minimizado: la posicion guardada chocaba con el indicador de "minimizada". Ahora la posicion tiene su propia clave y un valor guardado malo se ignora.

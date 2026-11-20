@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.27.1"
-ns.PROTO = 33
+ns.VERSION = "1.27.2"
+ns.PROTO = 34
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -34,7 +34,7 @@ ns.C = {
   CARRY_DURATION = 1 * HOUR,      -- modo valiente: dura como maximo 1 h
   CARRY_COOLDOWN = 4 * HOUR,      -- y cada jugador solo puede llevarsela una vez cada 4 h
   BRAVE_DEATH_PCT = 10,           -- modo valiente: 10% de que muera con cada muerte tuya (en cualquier sitio)
-  BRAVE_FINE = 200,               -- fichas que pierde quien la llevaba si muere (puede quedar en negativo)
+  BRAVE_FINE = 500,               -- fichas que pierde quien la llevaba si muere (puede quedar en negativo)
   BET_MAX_ODDS = 25,              -- cuota maxima en las apuestas de aventura
   POT_START = 100, POT_MIN_BET = 50, -- bote comun: empieza en 100; tres Oros con apuesta de 50+ se lo llevan
   BDAY_EVERY = 30 * DAY,

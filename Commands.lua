@@ -287,6 +287,12 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local h, l, p = ns.Comm.QueueSizes()
     ns.Print("debug " .. (ns.debug and "on" or "off") .. " · v" .. ns.VERSION .. " · yo: " .. tostring(ns.MyName()) .. " (" .. tostring(ns.Me()) .. ") · registros: " .. n ..
       " · snapshot día: " .. tostring(g and g.snap and g.snap.day or 0) .. " · cola: " .. h .. "/" .. l .. "/" .. p)
+    local miss, total = ns.Comm.SyncMissing()
+    ns.Print("sync: faltan " .. miss .. " de " .. total .. " · resumen recibido: " .. tostring(ns.Comm.gotSummary and true or false) ..
+      " · modo guild: " .. tostring(ns.Comm.whisperBad and true or false))
+    for _, d in ipairs(ns.Comm.SyncDetail(5)) do
+      ns.Print("  falta de " .. tostring(ns.Short(d.a) or d.a) .. ": ellos " .. d.remote .. " · yo " .. d.mine .. " (faltan " .. d.miss .. ")")
+    end
     if ns.S then
       for _, d in pairs(ns.S.duels) do
         ns.Print("duelo: " .. ns.Short(d.a) .. " -> " .. ns.Short(d.b) .. " · " .. d.bet .. " fichas · " .. d.state ..

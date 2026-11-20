@@ -375,6 +375,21 @@ function Comm.SyncMissing()
   return miss, total
 end
 
+-- detalle para diagnostico: autores de los que me faltan registros (los que mas faltan primero)
+function Comm.SyncDetail(maxn)
+  local g = ns.G()
+  local out = {}
+  if not g then return out end
+  for a, n in pairs(Comm.remoteSeq) do
+    local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
+    local c = max(g.contig[a] or 0, base)
+    if n > c then out[#out + 1] = { a = a, remote = n, mine = c, miss = n - c } end
+  end
+  table.sort(out, function(x, y) if x.miss ~= y.miss then return x.miss > y.miss end return x.a < y.a end)
+  while #out > (maxn or 5) do table.remove(out) end
+  return out
+end
+
 -- sincronizando = todavia no se sabe que tienen los demas (primer minuto) o falta algo de verdad
 function Comm.Syncing()
   local miss, total = Comm.SyncMissing()

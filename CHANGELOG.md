@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.4
+- `/mascota debug` now also shows how many records are missing and from which authors, to find out why a sync stays stuck.
+- `/mascota debug` ahora tambien muestra cuantos registros faltan y de que autores, para ver por que se queda parada una sincronizacion.
+
 ## 1.27.3
 - Brave mode: whoever kills a pet while carrying it is banned from carrying another one for 24 h (shown in the Care tab and in the command error). Changes the calculation, so the protocol version goes up: everyone needs to update.
 - Modo valiente: quien mata a una mascota mientras la lleva no puede llevarse otra durante 24 h (se ve en la pestana Cuidarla y en el error del comando). Cambia el calculo, asi que sube la version del protocolo: hay que actualizar todos.

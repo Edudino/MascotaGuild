@@ -1702,10 +1702,12 @@ local function tabEstado(S, out, inp)
   add(out, L("Tus caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY, L("Acariciar"), function() ns.Pet(); UI.RefreshWindow() end, "primary")
   if S.stage > 0 then
     local carrying, untilT = ns.Carrying()
-    local wait = ns.CarryWait()
+    local wait, ban = ns.CarryWait(), ns.CarryBan()
     if carrying then
       add(out, c("ffff9940", L("La llevas contigo (modo valiente) ") .. ns.FmtTime(untilT - GetServerTime()) .. L(" más: XP doble. Si mueres (donde sea), 10% de que muera contigo y pierdes ") .. C.BRAVE_FINE .. L(" fichas.")),
         L("Soltarla"), function() ns.Carry(false) end, "ghost")
+    elseif ban > 0 then
+      add(out, c("ffff6060", L("Vetado: mataste a una mascota en modo valiente. Podrás llevarte otra en ") .. ns.FmtTime(ban) .. "."))
     elseif wait > 0 then
       add(out, c("muted", L("Modo valiente: podrás llevártela otra vez en ") .. ns.FmtTime(wait) .. L(" (máx. 1 h, una vez cada 4 h).")))
     else

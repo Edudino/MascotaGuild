@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.3
+- Brave mode: whoever kills a pet while carrying it is banned from carrying another one for 24 h (shown in the Care tab and in the command error). Changes the calculation, so the protocol version goes up: everyone needs to update.
+- Modo valiente: quien mata a una mascota mientras la lleva no puede llevarse otra durante 24 h (se ve en la pestana Cuidarla y en el error del comando). Cambia el calculo, asi que sube la version del protocolo: hay que actualizar todos.
+
 ## 1.27.2
 - Brave mode: whoever's pet dies while they carry it now loses 500 chips (was 200). Changes the calculation, so the protocol version goes up: everyone needs to update to see the same pet.
 - Modo valiente: quien lleve a la mascota y la mate al morir pierde ahora 500 fichas (antes 200). Cambia el calculo, asi que sube la version del protocolo: hay que actualizar todos para ver la misma mascota.

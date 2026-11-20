@@ -2208,6 +2208,7 @@ local function mergePlayer(S, old, new)
     local wk = S.week[day]
     if wk[old] then wk[new] = R3((wk[new] or 0) + wk[old]); wk[old] = nil end
   end
+  if S.carryBan[old] then S.carryBan[new] = max(S.carryBan[new] or 0, S.carryBan[old]); S.carryBan[old] = nil end
   if S.carryLast[old] then S.carryLast[new] = max(S.carryLast[new] or 0, S.carryLast[old]); S.carryLast[old] = nil end
   if S.nick[old] and not S.nick[new] then S.nick[new], S.nickT[new] = S.nick[old], S.nickT[old] end
   S.nick[old], S.nickT[old] = nil, nil
@@ -2371,6 +2372,7 @@ function Sim.Apply(S, r)
         local petName = pname(S)
         Sim.Die(S, T, "valiente", r.a)
         S.chips[r.a] = S.chips[r.a] - C.BRAVE_FINE -- puede quedar en negativo
+        S.carryBan[r.a] = T + C.BRAVE_BAN -- y 24 h sin poder llevarse otra
         feed(S, T, whoS(r.a) .. " pierde " .. C.BRAVE_FINE .. " fichas: " .. petName .. " murió estando a su cargo.", r.a)
         return
       end
@@ -2421,7 +2423,8 @@ function Sim.Apply(S, r)
   elseif k == "K" then
     if r.on then
       local last = S.carryLast[r.a]
-      if S.stage > 0 and not (S.carry[r.char] and S.carry[r.char] > T) and not (last and T < last + C.CARRY_COOLDOWN) then
+      local ban = S.carryBan[r.a]
+      if S.stage > 0 and not (S.carry[r.char] and S.carry[r.char] > T) and not (last and T < last + C.CARRY_COOLDOWN) and not (ban and T < ban) then
         S.carry[r.char] = T + C.CARRY_DURATION
         S.carryLast[r.a] = T
         persAdd(S, "mimosa", 25)
@@ -2797,6 +2800,7 @@ function Sim.Upgrade(S)
   S.expLog = S.expLog or {}
   S.seasons = S.seasons or {}
   S.carryLast = S.carryLast or {}
+  S.carryBan = S.carryBan or {}
   S.names = S.names or {}
   S.acct = S.acct or {}
   S.mainChar = S.mainChar or {}

@@ -407,6 +407,15 @@ function ns.CarryWait(a)
   return math.max(0, last + ns.C.CARRY_COOLDOWN - GetServerTime())
 end
 
+-- segundos de veto por haber matado una mascota en modo valiente (0 = sin veto)
+function ns.CarryBan(a)
+  local S = ns.S
+  a = a or ns.MyKey()
+  local b = S and S.carryBan and S.carryBan[a]
+  if not b then return 0 end
+  return math.max(0, b - GetServerTime())
+end
+
 function ns.Carrying(a)
   local S = ns.S
   a = a or ns.Me()
@@ -419,6 +428,8 @@ function ns.Carry(on)
     local S = ns.S
     if not S or S.stage == 0 then return false, L("un huevo no se puede llevar") end
     if ns.Carrying() then return false, L("ya la llevas contigo") end
+    local ban = ns.CarryBan()
+    if ban > 0 then return false, L("has matado a una mascota: no puedes llevarte otra durante ") .. ns.FmtTime(ban) end
     local wait = ns.CarryWait()
     if wait > 0 then return false, L("solo puedes llevártela una vez cada 4 h: podrás de nuevo en ") .. ns.FmtTime(wait) end
   end

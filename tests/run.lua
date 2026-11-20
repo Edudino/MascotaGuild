@@ -1247,6 +1247,13 @@ do
       Sim.Apply(st2, Sim.Parse("Player-X#3", "D;1003;0;~" .. nz))
       check(st2.chips["Player-X"] == 30 - 500, "si no tienes fichas, te quedas en negativo (" .. st2.chips["Player-X"] .. ")")
       check(st2.cemetery and st2.epi and st2.epi.tomb.cause == "valiente", "la lápida dice que murió a tu cargo")
+      -- veto de 24 h: quien la mata no puede llevarse la siguiente hasta pasado un dia
+      local tDie = 1003
+      st2.stage = 2
+      Sim.Apply(st2, Sim.Parse("Player-X#5", "K;" .. (tDie + 5 * 3600) .. ";1"))
+      check(not (st2.carry["Player-X#5"] or st2.carry["Player-X"]), "vetado: tras matarla no puede llevarse otra a las 5 h")
+      Sim.Apply(st2, Sim.Parse("Player-X#6", "K;" .. (tDie + 25 * 3600) .. ";1"))
+      check(st2.carry["Player-X#6"] ~= nil or st2.carry["Player-X"] ~= nil, "pasadas 24 h puede volver a llevarse una")
       break
     end
   end

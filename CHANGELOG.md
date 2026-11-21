@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.5
+- Fixed the send queue getting stuck for hours ("wait a moment: data is still being sent to the guild"): a message the game kept refusing blocked everything behind it. After 5 minutes it is now dropped (the guild re-sends what is missing) and the queue moves on. `/mascota debug` shows the last send result.
+- Corregida la cola de envio que se quedaba atascada horas ("espera un momento: todavia se estan enviando datos a la guild"): un mensaje que el juego rechazaba una y otra vez bloqueaba todo lo de detras. Ahora, a los 5 minutos se descarta (la guild vuelve a mandar lo que falte) y la cola sigue. `/mascota debug` muestra el ultimo resultado de envio.
+
 ## 1.27.4
 - `/mascota debug` now also shows how many records are missing and from which authors, to find out why a sync stays stuck.
 - `/mascota debug` ahora tambien muestra cuantos registros faltan y de que autores, para ver por que se queda parada una sincronizacion.

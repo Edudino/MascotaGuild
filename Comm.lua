@@ -54,6 +54,7 @@ end
 local function sendOne(m)
   local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, m.text, m.channel, m.target)
   if not ok then return "fail" end
+  Comm.lastRes = res
   if res == nil or res == true or res == 0 then return "ok" end
   if res == false then return "fail" end
   if res == 3 or res == 8 or res == 11 then return "retry" end -- limite de envio o bloqueo (12.0)
@@ -101,6 +102,12 @@ function Comm.Pump()
         sent = sent + 1
       elseif r == "retry" then
         tokens = 0
+        -- si el juego lleva 5 min rechazando este mensaje, se descarta: asi no bloquea la cola para siempre
+        m.retryFrom = m.retryFrom or t
+        if t - m.retryFrom > 300 then
+          table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
+          Comm.dropped = (Comm.dropped or 0) + 1
+        end
         return
       else
         m.tries = (m.tries or 0) + 1

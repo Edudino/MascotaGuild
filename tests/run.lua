@@ -285,6 +285,17 @@ ana.lockdown = false
 H.Settle(30)
 check(allEqual(H.Hashes({ ana, beto, caro, eva })), "al terminar el bloqueo se envía lo pendiente sin perder nada")
 
+print("== 14b. Bloqueo largo: la cola no se queda atascada ==")
+;(function()
+  ana.lockdown = true
+  quests(ana, 4); ana.ns.Flush()
+  H.Settle(700) -- el juego rechaza todo muchos minutos: se descartan los atascados (a los 5 min)
+  ana.lockdown = false
+  H.Settle(200)
+  check(ana.ns.Comm.Idle(), "tras un bloqueo largo la cola vuelve a quedar libre")
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "y lo descartado se recupera por la sincronizacion")
+end)()
+
 print("== 15. Aventuras votadas ==")
 local all4 = { ana, beto, caro, eva }
 local function hatch() if S(ana).stage == 0 then quests(ana, 40); ana.ns.Flush(); H.Settle(5) end end

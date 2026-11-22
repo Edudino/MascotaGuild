@@ -282,7 +282,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "modelos" then
     local pg, zm = string.match(rest or "", "^(%d+)%s*([%d%.]*)")
     ns.UI.ModelTest(tonumber(pg), tonumber(zm))
-  elseif cmd == "estado" then
+  elseif cmd == "huella" then
     -- diagnostico para comparar con otro jugador cuando "ve otra mascota": mismos numeros = mismos datos
     local g = ns.G()
     if not g then ns.Print("estado: sin datos de guild") return end

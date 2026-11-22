@@ -1,8 +1,12 @@
 # Guild Helper
 
+## 1.28.7
+- The diagnostic command is now `/mascota huella` (`/mascota estado` already existed and only shows the pet's status).
+- El comando de diagnostico ahora es `/mascota huella` (`/mascota estado` ya existia y solo muestra el estado de la mascota).
+
 ## 1.28.6
-- New command `/mascota estado`: prints the record counts and hashes per kind and per pet field, so two players can compare and find why one sees "same data but a different pet".
-- Nuevo comando `/mascota estado`: muestra los registros y su huella por tipo y por campo de la mascota, para que dos jugadores comparen y se vea por que uno "ve otra mascota con los mismos datos".
+- New command `/mascota huella`: prints the record counts and hashes per kind and per pet field, so two players can compare and find why one sees "same data but a different pet".
+- Nuevo comando `/mascota huella`: muestra los registros y su huella por tipo y por campo de la mascota, para que dos jugadores comparen y se vea por que uno "ve otra mascota con los mismos datos".
 
 ## 1.28.5
 - Fixed professions on the Spanish client: Tailoring is called "Costura" there (it was not recognised), and "Marroquineria", "Botanica" and "Desollar" are now accepted too. Professions show as Costura, Peleteria, Herboristeria and Desuello.

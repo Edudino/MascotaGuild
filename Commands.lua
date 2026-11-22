@@ -309,6 +309,27 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local parts = {}
     for _, k in ipairs(names) do parts[#parts + 1] = k .. ":" .. kinds[k].n .. "/" .. (ns.Hash(table.concat(kinds[k].ids, "|")) % 10000) end
     ns.Print("por tipo: " .. table.concat(parts, "  "))
+    -- por autor: cuantos registros tiene cada jugador y la huella de sus ids y textos (para ver de quien es el que falta)
+    local au, an = {}, {}
+    for _, r in ipairs(upto) do
+      local x = au[r.a]
+      if not x then x = { n = 0, ids = {}, lo = r.s, hi = r.s } au[r.a] = x an[#an + 1] = r.a end
+      x.n = x.n + 1
+      x.ids[#x.ids + 1] = r.id .. "=" .. tostring(g.recs[r.id])
+      if r.s < x.lo then x.lo = r.s end
+      if r.s > x.hi then x.hi = r.s end
+    end
+    table.sort(an)
+    local ap, aline = {}, ""
+    for _, a2 in ipairs(an) do
+      local x = au[a2]
+      local item = tostring(ns.Short(a2) or a2):sub(1, 10) .. " " .. x.n .. " (" .. x.lo .. "-" .. x.hi .. ")/" .. (ns.Hash(table.concat(x.ids, "|")) % 10000) .. "   "
+      if #aline + #item > 200 then ap[#ap + 1] = aline aline = "" end
+      aline = aline .. item
+    end
+    ap[#ap + 1] = aline
+    ns.Print("por autor (nombre registros (desde-hasta)/huella):")
+    for _, l in ipairs(ap) do ns.Print("  " .. l) end
     local S
     if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
     if S and S.t <= G then

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.8
+- `/mascota huella` also lists records and a fingerprint per author, to see whose record is missing when two players see different pets.
+- `/mascota huella` tambien lista los registros y una huella por autor, para ver de quien es el registro que falta cuando dos jugadores ven mascotas distintas.
+
 ## 1.28.7
 - The diagnostic command is now `/mascota huella` (`/mascota estado` already existed and only shows the pet's status).
 - El comando de diagnostico ahora es `/mascota huella` (`/mascota estado` ya existia y solo muestra el estado de la mascota).

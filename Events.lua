@@ -62,14 +62,22 @@ function ns.StoreRecord(id, payload, remote)
       local r2 = ns.Sim.Parse(id, payload)
       if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dirty = true; return true end
     end
-    -- mismo numero de registro con otro contenido (dos copias distintas de la misma jugada): se queda la primera,
-    -- pero se anota para el diagnostico (/mascota huella)
+    -- mismo numero de registro con otro contenido (dos copias distintas de la misma jugada, p. ej. tras
+    -- un cierre del juego que no guardo los datos): gana siempre la misma en todos los PCs (la de hora
+    -- mas antigua; si empatan, la de menor texto), asi todos terminan igual cuando se cruzan
     if remote and payload ~= old then
       ns.idConflicts = (ns.idConflicts or 0) + 1
       ns.idConflictLast = ns.idConflictLast or {}
       local lst = ns.idConflictLast
       lst[#lst + 1] = id .. " tenia " .. string.sub(old, 1, 40) .. " / llega " .. string.sub(payload, 1, 40)
       if #lst > 3 then table.remove(lst, 1) end
+      local to, tn = ns.RecTime(old), ns.RecTime(payload)
+      if to and tn and (tn < to or (tn == to and payload < old)) then
+        local r3 = ns.Sim.Parse(id, payload)
+        if r3 then g.recs[id] = payload; ns.parseCache[id] = r3; dirty = true; return true end
+      elseif ns.Comm.RepairSend then
+        ns.Comm.RepairSend(id, old) -- la mia gana: se la mando a quien tenga la otra
+      end
     end
     return false
   end

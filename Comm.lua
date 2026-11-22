@@ -85,6 +85,7 @@ function Comm.Pump()
   lastRefill = t
   sendWhispers()
   Comm.ProcessPushes(t)
+  Comm.DripTick(t)
   if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
   if catchup and (not lastCatchupTick or t - lastCatchupTick >= 5) then lastCatchupTick = t; Comm.CatchupTick() end
   local sent = 0
@@ -125,6 +126,41 @@ end
 function Comm.BroadcastRecord(id, payload, low)
   local a, s = string.match(id, "^(.+)#(%d+)$")
   if a then Comm.Send("R;" .. a .. ";" .. s .. ";" .. payload, "GUILD", nil, low, low and id or nil) end
+end
+
+-- Reparacion: si dos jugadores tienen los mismos registros en numero pero ven mascotas distintas, algun numero
+-- vale cosas distintas en cada PC. Se reenvian poco a poco los registros (a baja prioridad) para que se
+-- crucen las dos versiones; en cada PC gana la misma (ver ns.StoreRecord) y todos terminan igual.
+local repairSent, dripIds, dripPos, lastDrip = {}, nil, 1, 0
+function Comm.RepairSend(id, payload)
+  local key = id .. "|" .. #payload .. ":" .. ns.Hash(payload)
+  if repairSent[key] then return end
+  repairSent[key] = true
+  Comm.BroadcastRecord(id, payload, true)
+end
+
+function Comm.StartRepair(secs)
+  if not Comm.repairUntil or now() >= Comm.repairUntil then dripIds, dripPos = nil, 1 end
+  Comm.repairUntil = now() + (secs or 2400)
+end
+
+function Comm.DripTick(t)
+  if not Comm.repairUntil or t >= Comm.repairUntil or t - lastDrip < 0.7 then return end
+  if #lowQ > 15 then return end
+  local g = ns.G()
+  if not g then return end
+  lastDrip = t
+  if not dripIds then
+    dripIds = {}
+    for id in pairs(g.recs) do dripIds[#dripIds + 1] = id end
+    table.sort(dripIds)
+    dripPos = 1
+  end
+  local id = dripIds[dripPos]
+  dripPos = dripPos + 1
+  if dripPos > #dripIds then dripIds = nil end
+  local payload = id and g.recs[id]
+  if payload then Comm.BroadcastRecord(id, payload, true) end
 end
 
 function Comm.SchedulePushRange(g, a, from, to, minT)
@@ -290,6 +326,11 @@ local function onSummary(sender, f)
   local lo, hi, print_, list = f[9] or "", f[10] or "", f[11] or "", f[12] or ""
   local pG, pN, pH = string.match(print_, "^(%d+):(%d+):(%d+)$")
   Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH }
+  -- mismos datos (en numero) pero otra mascota: se cruzan las versiones de los registros
+  if pG and f[3] == ns.VERSION then
+    local myAt, myRecs, myPet = string.match(Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
+    if myAt and tonumber(pG) == tonumber(myAt) and tonumber(pN) == tonumber(myRecs) and pH ~= myPet then Comm.StartRepair(2400) end
+  end
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day, guid)

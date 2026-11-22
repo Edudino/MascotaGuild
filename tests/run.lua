@@ -2382,5 +2382,32 @@ print("== 73. Profesiones ==")
   check(#p == 2 and table.concat(names, ",") == "Costura,Herboristería", "se leen Costura y Botanica y salen con su nombre unico")
 end)()
 
+print("== 74. Dos versiones del mismo numero de registro ==")
+;(function()
+  local n0 = ana.ns
+  local g = n0.G()
+  local t0 = ana.env.GetServerTime()
+  local id = "ZzzTest#9001"
+  n0.StoreRecord(id, "D;" .. (t0 - 100) .. ";1;~11", true)
+  n0.StoreRecord(id, "D;" .. (t0 - 200) .. ";0;~22", true)
+  check(g.recs[id] == "D;" .. (t0 - 200) .. ";0;~22", "si llega otra version con hora mas antigua, gana la antigua")
+  n0.StoreRecord(id, "D;" .. (t0 - 50) .. ";1;~33", true)
+  check(g.recs[id] == "D;" .. (t0 - 200) .. ";0;~22", "si llega otra mas nueva, se queda la antigua")
+  check((n0.idConflicts or 0) >= 2, "los choques se cuentan")
+  -- misma hora: gana el texto menor, igual en todos los PCs
+  local id2 = "ZzzTest#9002"
+  n0.StoreRecord(id2, "D;" .. (t0 - 90) .. ";1;~9", true)
+  n0.StoreRecord(id2, "D;" .. (t0 - 90) .. ";0;~9", true)
+  check(g.recs[id2] == "D;" .. (t0 - 90) .. ";0;~9", "con la misma hora gana el texto menor")
+  local lowBefore = select(2, n0.Comm.QueueSizes())
+  n0.Comm.StartRepair(600)
+  local okD, errD = pcall(n0.Comm.DripTick, ana.env.GetTime() + 5)
+  check(okD, "la reparacion reenvia registros sin fallar " .. tostring(errD or ""))
+  check(select(2, n0.Comm.QueueSizes()) >= lowBefore, "la reparacion pone registros en la cola de baja prioridad")
+  n0.Comm.repairUntil = nil
+  g.recs[id], g.recs[id2] = nil, nil
+  n0.parseCache[id], n0.parseCache[id2] = nil, nil
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.27.6"
+ns.VERSION = "1.27.7"
 ns.PROTO = 35
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -663,7 +663,7 @@ ns.WOWDLE_CODED = {
   "UPFDGPCL",
   "LAYRWRBZ",
   "HKLHN",
-  "JYSDP",
+  "ZFFJBXO",
   "WDIMJRFX",
   "UGFDO",
   "TGIWEOY",
@@ -691,9 +691,9 @@ ns.WOWDLE_CODED = {
   "SCZDVWOE",
   "RTRZHGC",
   "DLAU",
-  "CWIQIUOG",
+  "BPADJRFX",
   "XJIGID",
-  "BDJH",
+  "ZGESFRW",
   "MJIE",
   "WYWWCU",
   "SKDJJ",
@@ -816,7 +816,7 @@ ns.WOWDLE_CODED = {
   "HATBY",
   "CJVSPNHR",
   "ZGYRIAJX",
-  "YQLH",
+  "CWUSXAOA",
   "WPALEMOK",
   "NAIANGH",
   "TNPUK",

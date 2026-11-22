@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.7
+- Wowdle: four more words that were not real WoW terms replaced (RAGEFIRE, SHATTRAH, SUNWELL, STONARD). Everyone needs to update to get the same words.
+- Wowdle: cambiadas otras cuatro palabras que no eran terminos reales de WoW (RAGEFIRE, SHATTRAH, SUNWELL, STONARD). Hay que actualizar todos para tener las mismas palabras.
+
 ## 1.27.6
 - Wowdle: replaced a word that was not a real WoW term (day 6) with ZULGURUB. Everyone needs to update to get the same word.
 - Wowdle: cambiada una palabra que no era un termino real de WoW (dia 6) por ZULGURUB. Hay que actualizar todos para tener la misma palabra.

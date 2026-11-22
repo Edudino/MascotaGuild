@@ -1169,23 +1169,33 @@ end
 -- prueba de modelos 3D de razas (para el juego de perfiles): /mascota modelos [zoom]
 -- Cada recuadro lleva el displayID y el nombre; se ven los que el cliente sabe pintar.
 UI.MODEL_TEST = {
-  -- confirmados por el nombre del modelo (humanmale, orcfemale...)
+  -- pagina 1: confirmados por el nombre del modelo (humanmale, orcfemale...)
   { "Humano M", 49 }, { "Humana F", 50 }, { "Orco M", 51 }, { "Orca F", 52 },
   { "Enano M", 53 }, { "Enana F", 54 }, { "Elfo noche M", 55 }, { "Elfa noche F", 56 },
   { "No-muerto M", 57 }, { "No-muerta F", 58 }, { "Tauren M", 59 }, { "Taurena F", 60 },
-  -- raza conocida, sexo por comprobar
   { "Gnomo ?", 352 }, { "Troll ?", 42 }, { "Troll lucha ?", 298 }, { "Huargen ?", 202 }, { "Huargen ?", 203 },
-  { "Humano guerrero M", 104 }, { "No-muerto guerr. ?", 158 },
-  -- de memoria, sin confirmar
-  { "Gnomo M?", 1563 }, { "Gnoma F?", 1564 }, { "Troll M?", 1478 }, { "Trolla F?", 1479 },
+  { "Humano guerrero M", 104 }, { "No-muerto guerr. ?", 158 }, { "Gnomo M?", 1563 },
+  -- pagina 2: de memoria, sin confirmar
+  { "Gnoma F?", 1564 }, { "Troll M?", 1478 }, { "Trolla F?", 1479 },
   { "Elfo sangre M?", 15476 }, { "Elfa sangre F?", 15475 }, { "Draenei M?", 16125 }, { "Draenei F?", 16126 },
+  -- de fichas de NPC de Wowhead (nombre del NPC; el sexo sale del nombre)
+  { "Guardia Stormwind", 3167 }, { "Bolvar (humano M)", 5566 }, { "Innkeeper Allison (humana F)", 5444 },
+  { "Granis Swiftaxe (enano M)", 3431 }, { "Thorfin Stoneshield (enano M)", 3310 }, { "Gwenna Firebrew (enana F)", 3051 },
+  { "Mardant Strongoak (elfo noche M)", 1732 }, { "Corithras (elfo noche M)", 1528 }, { "Laurna Morninglight (elfa noche F)", 1708 },
+  { "Kyra Windblade (elfa noche F)", 1707 }, { "Richard Kerwin (no-muerto M)", 2646 }, { "Anastasia Hartwell (no-muerta F)", 2657 },
+  { "Eitrigg (orco M)", 1619 }, { "Cairne (tauren M)", 4307 }, { "Skorn Whitecloud (tauren M)", 3823 },
+  { "Kzan Thornslash (troll M)", 1883 }, { "Lilliam Sparkspindle (gnoma F)", 3314 }, { "Sana (orca F?)", 1319 }, { "Synge (taurena F?)", 7219 },
 }
-function UI.ModelTest(zoom)
+UI.MODEL_PAGE = 20
+function UI.ModelTest(page, zoom)
+  page = math.max(1, math.floor(tonumber(page) or 1))
+  local pages = math.ceil(#UI.MODEL_TEST / UI.MODEL_PAGE)
+  if page > pages then page = pages end
   local f = UI.modelTest
   if not f then
     f = CreateFrame("Frame", "MascotaGuildModelTest", UIParent, "BackdropTemplate")
     UI.modelTest = f
-    f:SetSize(5 * 112 + 20, math.ceil(#UI.MODEL_TEST / 5) * 132 + 40)
+    f:SetSize(5 * 112 + 20, 4 * 132 + 40)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
@@ -1193,23 +1203,32 @@ function UI.ModelTest(zoom)
     flat(f, T.bg, T.border)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
-    f.cells = {}
-    for i, e in ipairs(UI.MODEL_TEST) do
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.title:SetPoint("TOPLEFT", 10, -8)
+    f.cells, f.lbls = {}, {}
+    for i = 1, UI.MODEL_PAGE do
       local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
       local m = CreateFrame("PlayerModel", nil, f)
       m:SetSize(104, 104)
       m:SetPoint("TOPLEFT", 10 + col * 112, -26 - row * 132)
       local lbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
       lbl:SetPoint("TOP", m, "BOTTOM", 0, -2)
-      lbl:SetText(e[1] .. " " .. e[2])
-      f.cells[i] = m
+      lbl:SetWidth(108); lbl:SetHeight(24)
+      f.cells[i], f.lbls[i] = m, lbl
     end
   end
-  for i, e in ipairs(UI.MODEL_TEST) do
+  f.title:SetText("Modelos " .. page .. "/" .. pages .. "  (/mascota modelos <pagina> [zoom])")
+  for i = 1, UI.MODEL_PAGE do
+    local e = UI.MODEL_TEST[(page - 1) * UI.MODEL_PAGE + i]
     local m = f.cells[i]
-    local ok = pcall(m.SetDisplayInfo, m, e[2])
-    if ok and m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, zoom or 1) end
-    if ok and m.SetRotation then pcall(m.SetRotation, m, 0) end
+    if e then
+      m:Show(); f.lbls[i]:SetText(e[1] .. " " .. e[2])
+      local ok = pcall(m.SetDisplayInfo, m, e[2])
+      if ok and m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, tonumber(zoom) or 1) end
+      if ok and m.SetRotation then pcall(m.SetRotation, m, 0) end
+    else
+      m:Hide(); f.lbls[i]:SetText("")
+    end
   end
   f:Show()
 end

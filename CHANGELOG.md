@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.3
+- `/mascota modelos [page] [zoom]` is now paged and adds 24 candidate NPC models taken from Wowhead.
+- `/mascota modelos [pagina] [zoom]` ahora va por paginas y anade 24 modelos candidatos de NPCs sacados de Wowhead.
+
 ## 1.28.2
 - `/mascota modelos` now also shows gnome, troll, worgen and warrior models found in the display ID list, to pick the right ones.
 - `/mascota modelos` ahora tambien muestra modelos de gnomo, troll, huargen y guerreros sacados de la lista de display IDs, para elegir los correctos.

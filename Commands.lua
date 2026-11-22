@@ -289,6 +289,52 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local C = ns.C
     local G = math.floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
     local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
+    -- /mascota huella <nombre> [desde hasta]: detalle de un autor (grupos de 25 registros, o uno a uno en un tramo)
+    local q, f1, f2 = string.match(rest or "", "^(%S+)%s*(%d*)%s*(%d*)")
+    if q then
+      q = string.lower(q)
+      local mine = {}
+      for _, r in ipairs(list) do
+        if r.t <= G then
+          local nm = string.lower(tostring(ns.Short(r.a) or r.a))
+          if string.find(nm, q, 1, true) then mine[#mine + 1] = r end
+        end
+      end
+      if #mine == 0 then ns.Print("huella: nadie llamado " .. q) return end
+      table.sort(mine, function(x, y) if x.a ~= y.a then return x.a < y.a end return x.s < y.s end)
+      local lo, hi = tonumber(f1), tonumber(f2)
+      local out, line, bucket, bn, ba, blo, bhi = {}, "", {}, 0, nil, nil, nil
+      local function flush()
+        if ba and #bucket > 0 then
+          local it = tostring(ns.Short(ba) or ba):sub(1, 8) .. " " .. blo .. "-" .. bhi .. "/" .. (ns.Hash(table.concat(bucket, "|")) % 10000) .. "   "
+          if #line + #it > 190 then out[#out + 1] = line line = "" end
+          line = line .. it
+        end
+        bucket, bn, blo, bhi = {}, 0, nil, nil
+      end
+      for _, r in ipairs(mine) do
+        if lo and hi then
+          if r.s >= lo and r.s <= hi then
+            local pl = tostring(g.recs[r.id])
+            local it = r.s .. ":" .. r.k .. "/" .. (ns.Hash(pl) % 10000) .. " " .. string.sub(pl, 1, 28) .. "   "
+            if #line + #it > 190 then out[#out + 1] = line line = "" end
+            line = line .. it
+          end
+        else
+          if ba ~= r.a then flush() ba = r.a end
+          bucket[#bucket + 1] = r.s .. "=" .. tostring(g.recs[r.id])
+          blo = blo or r.s
+          bhi = r.s
+          bn = bn + 1
+          if bn >= 25 then flush() end
+        end
+      end
+      if not (lo and hi) then flush() end
+      out[#out + 1] = line
+      ns.Print("huella de " .. q .. (lo and hi and (" " .. lo .. "-" .. hi) or " (grupos de 25)") .. ":")
+      for _, l in ipairs(out) do ns.Print("  " .. l) end
+      return
+    end
     local upto, kinds, ids = {}, {}, {}
     for _, r in ipairs(list) do
       if r.t <= G then

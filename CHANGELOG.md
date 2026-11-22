@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.11
+- `/mascota huella <name> [from to]` shows one player's records in groups of 25 (or one by one in a range), to find which record differs between two players.
+- `/mascota huella <nombre> [desde hasta]` muestra los registros de un jugador en grupos de 25 (o uno a uno en un tramo), para encontrar que registro difiere entre dos jugadores.
+
 ## 1.28.10
 - `/mascota modelos` adds about 210 more NPC models from Durotar and Dun Morogh (orcs, trolls, dwarves, gnomes) to sort by race and sex.
 - `/mascota modelos` anade unos 210 modelos de NPC mas de Durotar y Dun Morogh (orcos, trolls, enanos, gnomos) para clasificar por raza y sexo.

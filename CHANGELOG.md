@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.29.1
+- `/mascota modelos` adds 215 more models (pages 20 to 30) of every playable race and sex, with the race and sex already known from the game data, only to check they look right.
+- `/mascota modelos` anade 215 modelos mas (paginas 20 a 30) de todas las razas y sexos jugables, con la raza y el sexo ya conocidos por los datos del juego, solo para comprobar que se ven bien.
+
 ## 1.29.0
 - Fixes players seeing different pets with the same number of records. When a game crash or a login with nobody online makes a player reuse a record number, two different versions of that record exist. Now the same one wins on every PC (the older one), and when two players see the same record count but different pets, their records are resent slowly (low priority) until they agree. Needs everyone on the same version (protocol 36).
 - Arregla que dos jugadores vean mascotas distintas con el mismo numero de registros. Cuando un cierre del juego o entrar sin nadie conectado hace que alguien reutilice un numero de registro, existen dos versiones de ese registro. Ahora gana siempre la misma en todos los PCs (la mas antigua), y cuando dos jugadores tienen los mismos registros en numero pero ven mascotas distintas, se reenvian poco a poco (a baja prioridad) hasta que coinciden. Hace falta que todos tengan la misma version (protocolo 36).

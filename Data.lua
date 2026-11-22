@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.28.4"
+ns.VERSION = "1.28.5"
 ns.PROTO = 35
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -1123,16 +1123,20 @@ ns.RECRUIT_MIN, ns.RECRUIT_MAX, ns.RECRUIT_EVERY = 3, 60, 15 -- minutos
 -- Profesiones que se reconocen al leer las habilidades del personaje (nombres en espanol y en ingles)
 ns.PROFESSIONS = {
   ["Alquimia"] = true, ["Herrería"] = true, ["Encantamiento"] = true, ["Ingeniería"] = true, ["Herboristería"] = true,
-  ["Peletería"] = true, ["Minería"] = true, ["Desuello"] = true, ["Sastrería"] = true, ["Joyería"] = true,
+  ["Peletería"] = true, ["Minería"] = true, ["Desuello"] = true, ["Sastrería"] = true, ["Costura"] = true,
+  ["Marroquinería"] = true, ["Botánica"] = true, ["Desollar"] = true, ["Desollado"] = true, ["Curtido"] = true, ["Joyería"] = true,
   ["Inscripción"] = true, ["Cocina"] = true, ["Primeros auxilios"] = true, ["Pesca"] = true, ["Arqueología"] = true,
   ["Alchemy"] = true, ["Blacksmithing"] = true, ["Enchanting"] = true, ["Engineering"] = true, ["Herbalism"] = true,
   ["Leatherworking"] = true, ["Mining"] = true, ["Skinning"] = true, ["Tailoring"] = true, ["Jewelcrafting"] = true,
   ["Inscription"] = true, ["Cooking"] = true, ["First Aid"] = true, ["Fishing"] = true, ["Archaeology"] = true,
 }
 ns.PROF_ES = { Alchemy = "Alquimia", Blacksmithing = "Herrería", Enchanting = "Encantamiento", Engineering = "Ingeniería",
-  Herbalism = "Herboristería", Leatherworking = "Peletería", Mining = "Minería", Skinning = "Desuello", Tailoring = "Sastrería",
+  Herbalism = "Herboristería", Leatherworking = "Peletería", Mining = "Minería", Skinning = "Desuello", Tailoring = "Costura",
   Jewelcrafting = "Joyería", Inscription = "Inscripción", Cooking = "Cocina", ["First Aid"] = "Primeros auxilios",
   Fishing = "Pesca", Archaeology = "Arqueología" }
+-- otros nombres que usa el cliente en espanol (Forever/Classic) -> el nombre que mostramos
+ns.PROF_ALIAS = { ["Sastrería"] = "Costura", ["Marroquinería"] = "Peletería", ["Curtido"] = "Peletería",
+  ["Botánica"] = "Herboristería", ["Desollar"] = "Desuello", ["Desollado"] = "Desuello" }
 
 -- Huecos de equipo que se comparten (en este orden). Camisa y tabardo no cuentan.
 ns.GEAR_SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }

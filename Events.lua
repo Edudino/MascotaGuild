@@ -1241,7 +1241,7 @@ function ns.ReadProfessions()
   local function addP(name, lv, mx)
     if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return end
     if not ns.PROFESSIONS[name] then return end
-    name = ns.PROF_ES[name] or name
+    name = ns.PROF_ALIAS[name] or ns.PROF_ES[name] or name
     if seen[name] then return end
     seen[name] = true
     out[#out + 1] = { name = name, lv = tonumber(lv) or 0, mx = tonumber(mx) or 0 }

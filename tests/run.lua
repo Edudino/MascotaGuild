@@ -2358,5 +2358,23 @@ print("== 72. Iconos de accesorios ==")
   check(U.AccPath("gafas") == "Interface\\Icons\\" .. list[#list], "sin poder comprobarlo se usa el icono seguro")
 end)()
 
+-- profesiones: el cliente en espanol de Forever usa Costura, Peleteria, etc.
+print("== 73. Profesiones ==")
+;(function()
+  local n0 = ana.ns
+  local ok = true
+  for a, b in pairs(n0.PROF_ALIAS) do
+    if not n0.PROFESSIONS[a] or not n0.PROFESSIONS[b] then ok = false end
+  end
+  check(ok, "los alias de profesion (Sastreria, Marroquineria, Botanica...) se reconocen")
+  check(n0.PROF_ES.Tailoring == "Costura" and n0.PROFESSIONS["Costura"], "Costura (nombre del cliente) es una profesion")
+  ana.profs = { { "Costura", 150, 300 }, { "Botánica", 75, 150 } }
+  local p = n0.ReadProfessions()
+  local names = {}
+  for _, x in ipairs(p) do names[#names + 1] = x.name end
+  ana.profs = nil
+  check(#p == 2 and table.concat(names, ",") == "Costura,Herboristería", "se leen Costura y Botanica y salen con su nombre unico")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

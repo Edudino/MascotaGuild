@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.28.5
+- Fixed professions on the Spanish client: Tailoring is called "Costura" there (it was not recognised), and "Marroquineria", "Botanica" and "Desollar" are now accepted too. Professions show as Costura, Peleteria, Herboristeria and Desuello.
+- Arregla las profesiones en el cliente en espanol: la Sastreria se llama "Costura" y no se reconocia; tambien se aceptan "Marroquineria", "Botanica" y "Desollar". Se muestran como Costura, Peleteria, Herboristeria y Desuello.
+- `/mascota modelos` adds about 90 more NPC models (humans from Stormwind, tauren, orcs and trolls) to sort by race and sex.
+- `/mascota modelos` anade unos 90 modelos de NPC mas (humanos de Ventormenta, tauren, orcos y trolls) para clasificar por raza y sexo.
+
 ## 1.28.4
 - `/mascota modelos` now lists about 80 NPC models (humans, night elves, dwarves, gnomes, undead, orcs, trolls, tauren) taken from Wowhead Forever. The white player models were removed because the game does not paint them without a skin.
 - `/mascota modelos` ahora lista unos 80 modelos de NPC (humanos, elfos de la noche, enanos, gnomos, no-muertos, orcos, trolls y tauren) sacados de Wowhead Forever. Se quitan los modelos de jugador en blanco, porque el juego no los pinta sin piel.

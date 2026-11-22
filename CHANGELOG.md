@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.9
+- `/mascota huella` also counts records that arrive with an id we already have but different content (two versions of the same play), and shows the last ones.
+- `/mascota huella` tambien cuenta los registros que llegan con un numero que ya tenemos pero con otro contenido (dos versiones de la misma jugada), y muestra los ultimos.
+
 ## 1.28.8
 - `/mascota huella` also lists records and a fingerprint per author, to see whose record is missing when two players see different pets.
 - `/mascota huella` tambien lista los registros y una huella por autor, para ver de quien es el registro que falta cuando dos jugadores ven mascotas distintas.

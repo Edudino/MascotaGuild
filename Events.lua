@@ -62,6 +62,15 @@ function ns.StoreRecord(id, payload, remote)
       local r2 = ns.Sim.Parse(id, payload)
       if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dirty = true; return true end
     end
+    -- mismo numero de registro con otro contenido (dos copias distintas de la misma jugada): se queda la primera,
+    -- pero se anota para el diagnostico (/mascota huella)
+    if remote and payload ~= old then
+      ns.idConflicts = (ns.idConflicts or 0) + 1
+      ns.idConflictLast = ns.idConflictLast or {}
+      local lst = ns.idConflictLast
+      lst[#lst + 1] = id .. " tenia " .. string.sub(old, 1, 40) .. " / llega " .. string.sub(payload, 1, 40)
+      if #lst > 3 then table.remove(lst, 1) end
+    end
     return false
   end
   local r = ns.Sim.Parse(id, payload)

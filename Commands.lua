@@ -328,6 +328,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       aline = aline .. item
     end
     ap[#ap + 1] = aline
+    ns.Print("ids repetidos con otro contenido desde que entraste: " .. tostring(ns.idConflicts or 0))
+    for _, l in ipairs(ns.idConflictLast or {}) do ns.Print("  " .. l) end
     ns.Print("por autor (nombre registros (desde-hasta)/huella):")
     for _, l in ipairs(ap) do ns.Print("  " .. l) end
     local S

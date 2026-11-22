@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.29.2
+- Internal: the checked NPC models (30 or more per race and sex) are saved as profile photos for an upcoming game. Nothing changes for players yet.
+- Interno: los modelos de NPC comprobados (30 o mas por raza y sexo) quedan guardados como fotos de perfil para un juego que viene. Por ahora no cambia nada para los jugadores.
+
 ## 1.29.1
 - `/mascota modelos` adds 215 more models (pages 20 to 30) of every playable race and sex, with the race and sex already known from the game data, only to check they look right.
 - `/mascota modelos` anade 215 modelos mas (paginas 20 a 30) de todas las razas y sexos jugables, con la raza y el sexo ya conocidos por los datos del juego, solo para comprobar que se ven bien.

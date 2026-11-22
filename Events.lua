@@ -276,6 +276,7 @@ end
 ---------------------------------------------------------------------------
 -- Recalculo del estado
 ---------------------------------------------------------------------------
+function ns.ResetIncremental() inc = nil end -- (para las pruebas) obliga al siguiente Recompute a repasar todo
 function ns.Recompute()
   dirty = false
   local g = ns.G()

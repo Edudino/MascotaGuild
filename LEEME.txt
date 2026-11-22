@@ -131,7 +131,7 @@ Novedades 1.22
 
 Novedades 1.20
 - Gemas (Juegos > Gemas): junta 3 o más iguales en un tablero que no se acaba nunca (sigues donde
-  lo dejaste). 1 ficha por cada 500 puntos (hasta 40 fichas al día).
+  lo dejaste). 1 ficha por cada 500 puntos (hasta 100 fichas al día).
 - Blackjack en el casino: la banca se planta en 17, el blackjack paga 3 a 2 y puedes doblar.
 - El casino abre en el deathroll.
 

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.30.1
+- Bigger daily prizes: the chip cap of Gems and La Huida goes from 40 to 100; the Wowdle pays 20 to 120 chips (was 5 to 30); Grindr pays 10 per hit plus 20 for 10/10 (up to 120). Needs everyone on the same version (protocol 38).
+- Premios diarios mas grandes: el tope de fichas de las Gemas y de La Huida sube de 40 a 100; el Wowdle paga de 20 a 120 fichas (antes de 5 a 30); el Grindr paga 10 por acierto y 20 mas si aciertas los 10 (hasta 120). Hace falta que todos tengan la misma version (protocolo 38).
+
 ## 1.30.0
 - New game: **Grindr** (Games > Grindr, or `/mascota grindr`). A daily deck of 10 dating-app profiles, the same for the whole guild: photo, invented name, age and a bio full of attitude for each race. Each day you are looking for something (orcs, women, night elf men under 30...). Swipe LIKE on what fits and NOPE on the rest, and watch out for catfish: profiles whose photo does not match what they say they are. 2 chips per hit, +10 for 10/10, one deck a day; an infinite mode with streaks gives no chips. New achievements: Keen eye and Swiper. Needs everyone on the same version (protocol 37).
 - Nuevo juego: **Grindr** (Juegos > Grindr, o `/mascota grindr`). Una baraja diaria de 10 perfiles de una app de citas, la misma para toda la guild: foto, nombre inventado, edad y una descripcion con mucha chispa segun la raza. Cada dia buscas algo (orcas, mujeres, elfos de la noche de menos de 30...). LIKE a lo que encaje y NOPE al resto, y ojo con los catfish: perfiles cuya foto no cuadra con lo que dicen ser. 2 fichas por acierto, +10 si aciertas los 10, una baraja al dia; el modo infinito, con rachas, no da fichas. Logros nuevos: Ojo clinico y Swipeador. Hace falta que todos tengan la misma version (protocolo 37).

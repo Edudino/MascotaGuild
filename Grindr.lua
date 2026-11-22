@@ -236,8 +236,8 @@ ns.GRINDR_FB = {
 ---------------------------------------------------------------------------
 local floor = math.floor
 ns.GRINDR_N = 10          -- perfiles por baraja
-ns.GRINDR_CHIPS = 2       -- fichas por acierto (+10 si aciertas los 10)
-ns.GRINDR_PERFECT = 10
+ns.GRINDR_CHIPS = 10      -- fichas por acierto (+20 si aciertas los 10: hasta 120)
+ns.GRINDR_PERFECT = 20
 local RACES = { "humano", "enano", "gnomo", "elfo_noche", "orco", "no_muerto", "tauren", "troll" }
 ns.GRINDR_RACES = RACES
 -- como se nombra cada raza: m, f y los dos (para "Hoy buscas: ...")

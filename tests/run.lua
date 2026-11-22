@@ -808,7 +808,7 @@ beto.ns.WordleGuess(wrong); H.Settle(3)
 local okW, solved = beto.ns.WordleGuess(string.lower(word))
 H.Settle(10)
 check(okW and solved, "acierta a la segunda (las minúsculas cuentan igual)")
-check(beto.ns.Chips() >= c0 + 25 and beto.ns.Chips() <= c0 + 45, "gana 25 fichas por acertar en 2 (" .. c0 .. " -> " .. beto.ns.Chips() .. ")")
+check(beto.ns.Chips() >= c0 + 100 and beto.ns.Chips() <= c0 + 140, "gana 100 fichas por acertar en 2 (" .. c0 .. " -> " .. beto.ns.Chips() .. ")")
 local okAgain = beto.ns.WordleGuess(word)
 check(not okAgain, "solo una partida al día")
 check(S(caro).wdl[beto.ns.Sim.WordleDay(H.world.server)][K(beto)] == 2, "la guild ve que Beto lo sacó en 2")
@@ -2039,7 +2039,9 @@ do
   local want = math.min(math.floor(made / C.GEM_PTS), C.GEM_DAY_CAP)
   check(eva.ns.Chips() == c0 + want and eva.ns.GemPointsToday() >= made, "1 ficha por cada " .. C.GEM_PTS .. " puntos (" .. made .. " -> +" .. want .. ")")
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven las mismas gemas")
-  -- tope diario
+  -- tope diario (se baja a 40 en la prueba para no tener que jugar miles de movimientos)
+  for _, cl in ipairs({ ana, beto, caro, eva }) do cl.ns.C.GEM_DAY_CAP = 40 end
+  C.GEM_DAY_CAP = 40
   for _ = 1, 400 do
     local g3 = eva.ns.GemGame()
     local i, j = Sim.GemHint(g3.b)
@@ -2048,6 +2050,8 @@ do
   eva.ns.GemFlush(); eva.ns.Flush(); H.Settle(60)
   check(eva.ns.GemChipsToday() == C.GEM_DAY_CAP, "como mucho " .. C.GEM_DAY_CAP .. " fichas al día (" .. eva.ns.GemChipsToday() .. ")")
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "y siguen todos iguales")
+  for _, cl in ipairs({ ana, beto, caro, eva }) do cl.ns.C.GEM_DAY_CAP = 100; cl.ns.ResetIncremental(); cl.ns.Recompute() end
+  C.GEM_DAY_CAP = 100
   -- un registro con movimientos raros no rompe nada
   check(Sim.Parse("Player-X#1", "GM;1000;12z;~5") == nil and Sim.Parse("Player-X#1", "GM;1000;12r") == nil, "registros de gemas mal hechos se descartan")
 

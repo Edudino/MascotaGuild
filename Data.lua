@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.30.0"
-ns.PROTO = 37
+ns.VERSION = "1.30.1"
+ns.PROTO = 38
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -59,13 +59,13 @@ ns.C = {
   MAX_BET = 1000,
   GEM_MOVES = 20,                 -- gemas: movimientos por partida
   GEM_PTS = 500,                  -- gemas: 1 ficha por cada tantos puntos
-  GEM_DAY_CAP = 40,
+  GEM_DAY_CAP = 100,
   RUN_LANES = 3,                  -- la huida: carriles
   RUN_JUMP = 2,                   -- la huida: ticks que dura el salto
   RUN_SLIDE = 2,                  -- la huida: ticks que dura deslizarse
   RUN_COIN_PTS = 5,               -- la huida: puntos por moneda
   RUN_CHIP_PTS = 400,             -- la huida: 1 ficha por cada X puntos
-  RUN_DAY_CAP = 40,               -- la huida: tope de fichas al dia
+  RUN_DAY_CAP = 100,              -- la huida: tope de fichas al dia
   RUN_MAXT = 5000,                -- la huida: tope de ticks de una partida
   GEM_INF_T = 1794962136,         -- gemas: desde aqui el tablero es infinito (antes, partidas de 20 movimientos)
   GEM_SEND = 10,                  -- gemas: se mandan los movimientos de 10 en 10 (o al rato de parar)               -- gemas: como mucho estas fichas al dia
@@ -478,7 +478,7 @@ ns.ALERT_TYPES = {
 -- IMPORTANTE: no reordenar la lista; las palabras nuevas se anaden AL FINAL.
 ns.WOWDLE_EPOCH = 20774     -- dia (hora de Espana) del 17/11/2026 = Wowdle n.1
 ns.WOWDLE_TRIES = 6
-ns.WOWDLE_CHIPS = 5         -- fichas = 5 x (7 - intentos): de 30 (a la primera) a 5 (a la sexta)
+ns.WOWDLE_CHIPS = 20        -- fichas = 20 x (7 - intentos): de 120 (a la primera) a 20 (a la sexta)
 ns.WOWDLE_CODED = {
   "TRFTRD",
   "HNZONUD",

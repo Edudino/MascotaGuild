@@ -134,6 +134,10 @@ function Sim.Parse(id, payload)
     r.target = ns.Unesc(f[3] or "")
     r.acts = f[4] or ""
     if r.target == "" or #r.acts > 12 or string.find(r.acts, "[^hsd]") then return nil end
+  elseif k == "GD" then
+    -- grindr: resultado de la baraja del dia (GD;t;dia;aciertos)
+    r.day, r.score = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1)
+    if r.score < 0 or r.score > ns.GRINDR_N then return nil end
   elseif k == "WG" then
     r.day, r.n = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
     if r.n < 1 or r.n > ns.WOWDLE_TRIES then return nil end
@@ -2508,6 +2512,24 @@ function Sim.Apply(S, r)
         end
       end
     end
+  elseif k == "GD" then
+    -- resultado del Grindr del dia (uno por jugador y dia)
+    if r.day == Sim.WordleDay(T) then
+      local d = S.grd[r.day]
+      if not d then
+        d = {}
+        S.grd[r.day] = d
+        for k2 in pairs(S.grd) do if k2 < r.day - 7 then S.grd[k2] = nil end end
+      end
+      if d[r.a] == nil then
+        d[r.a] = r.score
+        bump(S, r.a, "grd", 1, T)
+        if r.score >= ns.GRINDR_N then award(S, r.a, "ojoclinico", T) end
+        local win = ns.GrindrChips(r.score)
+        if win > 0 then credit(S, r.a, win) end
+        feed(S, T, whoS(r.a) .. " ha sacado " .. r.score .. "/" .. ns.GRINDR_N .. " en el Grindr (+" .. win .. " fichas).", r.a)
+      end
+    end
   elseif k == "CR" then
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
@@ -2814,6 +2836,7 @@ function Sim.Upgrade(S)
   S.crashLog = S.crashLog or {}
   S.wdl = S.wdl or {}
   S.wtry = S.wtry or {}
+  S.grd = S.grd or {}
   S.ps = S.ps or {}
   S.ach = S.ach or {}
   S.diary = S.diary or {}

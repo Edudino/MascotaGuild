@@ -678,13 +678,13 @@ end
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
-  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle" } },
+  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
-  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle",
+  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
@@ -4184,6 +4184,148 @@ function UI.HideWordle()
 end
 
 ---------------------------------------------------------------------------
+-- Grindr: foto de un NPC, nombre inventado, edad y descripcion; like (derecha) o nope (izquierda)
+---------------------------------------------------------------------------
+UI.GRINDR_H = 330
+do -- (en un bloque aparte: UI.lua esta cerca del limite de 200 variables locales)
+local gpanel
+local gMode = "daily"
+local gFb -- ultimo comentario { ok, key, seed, i }
+
+local function grindrWho()
+  local g = ns.GrindrState()
+  if not g then return end
+  if gMode == "inf" and ns.GrindrInf() then
+    local p, crit, idx = ns.GrindrInfCurrent()
+    return p, crit, idx, g, true
+  end
+  if g.done then return nil, g.crit, nil, g, false end
+  return ns.GrindrProfile(g.seed, g.crit, g.i), g.crit, g.i, g, false
+end
+
+local function paintGrindr()
+  if not gpanel then return end
+  local p, crit, idx, g, inf = grindrWho()
+  if not g then return end
+  local critTxt = ""
+  if crit then
+    local what, age = ns.GrindrCriterionParts(crit)
+    critTxt = (inf and L("Ahora buscas: ") or L("Hoy buscas: ")) .. c("accent", L(what)) .. (age and (" " .. c("accent", L(age))) or "")
+  end
+  gpanel.crit:SetText(ns.TS(critTxt))
+  local last = (inf and ns.GrindrInf() and ns.GrindrInf().last) or gFb
+  if p then
+    gpanel.mf:Show()
+    local ok = pcall(gpanel.model.SetDisplayInfo, gpanel.model, p.photo)
+    if ok then
+      if gpanel.model.SetPortraitZoom then pcall(gpanel.model.SetPortraitZoom, gpanel.model, 1) end
+      if gpanel.model.SetRotation then pcall(gpanel.model.SetRotation, gpanel.model, 0) end
+      if gpanel.model.SetAnimation then pcall(gpanel.model.SetAnimation, gpanel.model, 0) end
+    end
+    gpanel.name:SetText(p.name)
+    gpanel.sub:SetText(c("muted", L("Soy: ")) .. L(p.decl == "M" and "hombre" or "mujer") .. c("muted", "   -   ") .. p.age .. L(" años"))
+    gpanel.bio:SetText(L(p.bio))
+    gpanel.nope:Show(); gpanel.like:Show()
+    if inf then
+      local st = ns.GrindrInf()
+      gpanel.prog:SetText(c("muted", L("Modo infinito (sin fichas)   Aciertos: ")) .. st.ok .. "/" .. st.n .. c("muted", L("   Racha: ")) .. st.streak .. c("muted", L("   Mejor: ")) .. st.best)
+    else
+      gpanel.prog:SetText(c("muted", L("Perfil ")) .. idx .. "/" .. ns.GRINDR_N .. c("muted", L("   Aciertos: ")) .. g.score)
+    end
+    gpanel.toggle:SetText(inf and L("Volver al diario") or L("Modo infinito"))
+  else
+    gpanel.mf:Hide()
+    gpanel.nope:Hide(); gpanel.like:Hide()
+    gpanel.name:SetText(c("accent", L("Baraja de hoy terminada")))
+    gpanel.sub:SetText(g.score .. "/" .. ns.GRINDR_N .. c("muted", L("   -   fichas: ")) .. ns.GrindrChips(g.score))
+    gpanel.bio:SetText(L("Mañana, otra baraja con otros perfiles. Mientras tanto, puedes seguir en el modo infinito (sin fichas)."))
+    gpanel.prog:SetText("")
+    gpanel.toggle:SetText(L("Modo infinito"))
+  end
+  if last and last.key then
+    gpanel.fb:SetText(c(last.ok and "green" or "red", ns.TS(L(ns.GrindrFeedback(last.key, last.seed, last.i)))))
+  else
+    gpanel.fb:SetText(c("muted", L("Like si encaja con lo que buscas. Nope si no. Ojo con los catfish: si la foto y lo que dice el perfil no cuadran, nope.")))
+  end
+end
+
+local function grindrSwipe(like)
+  local ok, res, key
+  if gMode == "inf" and ns.GrindrInf() then
+    ok, res, key = ns.GrindrInfSwipe(like)
+  else
+    ok, res, key = ns.GrindrSwipe(like)
+    if not ok then ns.Print(res); return end
+    local g = ns.GrindrState()
+    gFb = { ok = res, key = key, seed = g.last and g.last.seed or g.seed, i = g.last and g.last.i or 1 }
+    if g.done then
+      ns.Print(L("Grindr de hoy: ") .. g.score .. "/" .. ns.GRINDR_N .. L(" (+") .. ns.GrindrChips(g.score) .. L(" fichas)."))
+      if g.score >= ns.GRINDR_N then UI.Bounce() end
+    end
+  end
+  sfx(res and "coin" or "lose")
+  UI.RefreshWindow()
+end
+
+local function createGrindr()
+  gpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  gpanel:SetHeight(UI.GRINDR_H)
+  flat(gpanel, T.panel2, T.border)
+  gpanel.crit = font(gpanel, "GameFontNormal", T.text)
+  gpanel.crit:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 12, -10)
+  gpanel.crit:SetPoint("RIGHT", gpanel, "RIGHT", -12, 0)
+  gpanel.crit:SetJustifyH("LEFT")
+  gpanel.mf = CreateFrame("Frame", nil, gpanel, "BackdropTemplate")
+  gpanel.mf:SetSize(192, 232)
+  gpanel.mf:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 12, -34)
+  flat(gpanel.mf, T.bg, T.border)
+  gpanel.model = CreateFrame("PlayerModel", nil, gpanel.mf)
+  gpanel.model:SetPoint("TOPLEFT", gpanel.mf, "TOPLEFT", 2, -2)
+  gpanel.model:SetPoint("BOTTOMRIGHT", gpanel.mf, "BOTTOMRIGHT", -2, 2)
+  gpanel.name = font(gpanel, "GameFontNormalLarge", T.text)
+  gpanel.name:SetPoint("TOPLEFT", gpanel.mf, "TOPRIGHT", 16, -4)
+  gpanel.name:SetPoint("RIGHT", gpanel, "RIGHT", -12, 0)
+  gpanel.name:SetJustifyH("LEFT")
+  gpanel.sub = font(gpanel, "GameFontHighlight", T.text)
+  gpanel.sub:SetPoint("TOPLEFT", gpanel.name, "BOTTOMLEFT", 0, -6)
+  gpanel.sub:SetJustifyH("LEFT")
+  gpanel.bio = font(gpanel, "GameFontHighlight", T.text)
+  gpanel.bio:SetPoint("TOPLEFT", gpanel.sub, "BOTTOMLEFT", 0, -12)
+  gpanel.bio:SetPoint("RIGHT", gpanel, "RIGHT", -12, 0)
+  gpanel.bio:SetJustifyH("LEFT"); gpanel.bio:SetWordWrap(true); gpanel.bio:SetHeight(76)
+  gpanel.bio:SetJustifyV("TOP")
+  gpanel.fb = font(gpanel, "GameFontHighlight", T.text)
+  gpanel.fb:SetPoint("TOPLEFT", gpanel.bio, "BOTTOMLEFT", 0, -10)
+  gpanel.fb:SetPoint("RIGHT", gpanel, "RIGHT", -12, 0)
+  gpanel.fb:SetJustifyH("LEFT"); gpanel.fb:SetWordWrap(true); gpanel.fb:SetHeight(48)
+  gpanel.fb:SetJustifyV("TOP")
+  gpanel.prog = font(gpanel, "GameFontHighlightSmall", T.muted)
+  gpanel.prog:SetPoint("BOTTOMLEFT", gpanel.mf, "BOTTOMRIGHT", 16, 4)
+  gpanel.nope = button(gpanel, 92, 30, "NOPE", "danger", function() grindrSwipe(false) end)
+  gpanel.nope:SetPoint("TOPLEFT", gpanel.mf, "BOTTOMLEFT", 0, -8)
+  gpanel.like = button(gpanel, 92, 30, "LIKE", "success", function() grindrSwipe(true) end)
+  gpanel.like:SetPoint("TOPRIGHT", gpanel.mf, "BOTTOMRIGHT", 0, -8)
+  gpanel.toggle = button(gpanel, 140, 26, L("Modo infinito"), "ghost", function()
+    if gMode == "inf" then gMode = "daily"; ns.GrindrInfStop()
+    else gMode = "inf"; ns.GrindrInfStart() end
+    gFb = nil
+    UI.RefreshWindow()
+  end)
+  gpanel.toggle:SetPoint("BOTTOMRIGHT", gpanel, "BOTTOMRIGHT", -12, 8)
+end
+
+function UI.ShowGrindr(top)
+  if not gpanel then createGrindr() end
+  gpanel:ClearAllPoints()
+  gpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  gpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  paintGrindr()
+  gpanel:Show()
+end
+function UI.HideGrindr() if gpanel then gpanel:Hide() end end
+end
+
+---------------------------------------------------------------------------
 -- Gemas: juntar 3 o mas iguales (tableros al azar, se puede repetir)
 ---------------------------------------------------------------------------
 UI.GEMS_H = 8 * 34 + 44
@@ -4749,6 +4891,24 @@ local function tabGemas(S, out)
   add(out, c("muted", L("Los movimientos se mandan a la guild de %d en %d (o al poco de parar), y ahí se suman los puntos.", C.GEM_SEND, C.GEM_SEND)))
 end
 
+function UI.TabGrindr(S, out, inp)
+  local g = ns.GrindrState()
+  if not g then return end
+  header(out, "Grindr")
+  add(out, c("muted", L("Una baraja de 10 perfiles al día, la misma para toda la guild. Desliza a la derecha (LIKE) lo que encaje con lo que buscas hoy y a la izquierda (NOPE) lo demás.")))
+  add(out, c("muted", L("Ojo: la foto, la edad y lo que dice el perfil tienen que cuadrar. Un perfil que dice una cosa y enseña otra es un catfish: siempre nope.")))
+  add(out, c("muted", L("Premio: ") .. ns.GRINDR_CHIPS .. L(" fichas por acierto, y ") .. ns.GRINDR_PERFECT .. L(" más si aciertas los 10. Una baraja al día por cuenta; el modo infinito no da fichas.")))
+  gap(out); header(out, L("Hoy en la guild"))
+  local today = S.grd and S.grd[g.day] or {}
+  local list = {}
+  for a, sc in pairs(today) do list[#list + 1] = { a = a, sc = sc } end
+  table.sort(list, function(x, y) if x.sc ~= y.sc then return x.sc > y.sc end return x.a < y.a end)
+  if #list == 0 then add(out, c("muted", L("Nadie ha deslizado todavía. ¡Sé el primero!"))) end
+  for _, e in ipairs(list) do
+    add(out, nm(e.a) .. "   " .. c(e.sc >= ns.GRINDR_N and "green" or "white", e.sc .. "/" .. ns.GRINDR_N))
+  end
+end
+
 local function tabWowdle(S, out, inp)
   local w, word = ns.WordleState()
   if not w then return end
@@ -4902,6 +5062,7 @@ function UI.RefreshWindow()
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
+    elseif currentTab == "grindr" then UI.TabGrindr(S, out, inp)
     elseif currentTab == "gemas" then tabGemas(S, out)
     elseif currentTab == "huida" then UI.RunTabRender(S, out)
     elseif currentTab == "torneo" then tabTorneo(S, out)
@@ -4985,6 +5146,12 @@ function UI.RefreshWindow()
     top = top - UI.WORDLE_H - 10
   else
     UI.HideWordle()
+  end
+  if currentTab == "grindr" and S then
+    UI.ShowGrindr(top)
+    top = top - UI.GRINDR_H - 10
+  else
+    UI.HideGrindr()
   end
   win.scroll:ClearAllPoints()
   win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)

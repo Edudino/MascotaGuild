@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.30.0
+- New game: **Grindr** (Games > Grindr, or `/mascota grindr`). A daily deck of 10 dating-app profiles, the same for the whole guild: photo, invented name, age and a bio full of attitude for each race. Each day you are looking for something (orcs, women, night elf men under 30...). Swipe LIKE on what fits and NOPE on the rest, and watch out for catfish: profiles whose photo does not match what they say they are. 2 chips per hit, +10 for 10/10, one deck a day; an infinite mode with streaks gives no chips. New achievements: Keen eye and Swiper. Needs everyone on the same version (protocol 37).
+- Nuevo juego: **Grindr** (Juegos > Grindr, o `/mascota grindr`). Una baraja diaria de 10 perfiles de una app de citas, la misma para toda la guild: foto, nombre inventado, edad y una descripcion con mucha chispa segun la raza. Cada dia buscas algo (orcas, mujeres, elfos de la noche de menos de 30...). LIKE a lo que encaje y NOPE al resto, y ojo con los catfish: perfiles cuya foto no cuadra con lo que dicen ser. 2 fichas por acierto, +10 si aciertas los 10, una baraja al dia; el modo infinito, con rachas, no da fichas. Logros nuevos: Ojo clinico y Swipeador. Hace falta que todos tengan la misma version (protocolo 37).
+
 ## 1.29.2
 - Internal: the checked NPC models (30 or more per race and sex) are saved as profile photos for an upcoming game. Nothing changes for players yet.
 - Interno: los modelos de NPC comprobados (30 o mas por raza y sexo) quedan guardados como fotos de perfil para un juego que viene. Por ahora no cambia nada para los jugadores.

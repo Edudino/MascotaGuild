@@ -71,6 +71,7 @@ add("(.-) reta a (.-) a un deathroll por (%d+) fichas%.", "%1 challenges %2 to a
 add("(.-) retira su reto a (.-)%.", "%1 withdraws their challenge to %2.")
 add("(.-) resuelve el Wowdle #(%d+) en (%d+)/(%d+) %(%+(%d+) fichas%)%.", "%1 solves Wowdle #%2 in %3/%4 (+%5 chips).")
 add("(.-) no ha sacado el Wowdle #(%d+)%.", "%1 didn't get Wowdle #%2.")
+add("(.-) ha sacado (%d+)/(%d+) en el Grindr %(%+(%d+) fichas%)%.", "%1 got %2/%3 in Grindr (+%4 chips).")
 add("Premio del casino de esta semana: (.-) %(lo pone (.-)%)%. ¡Gana quien tenga más fichas el domingo por la noche!", "This week's casino prize: %1 (set by %2). Whoever has the most chips on Sunday night wins!")
 -- apuestas de aventura
 add("Apuestas de la aventura devueltas %((.-)%)%.", "Adventure bets refunded (%1).")

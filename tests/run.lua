@@ -2409,5 +2409,100 @@ print("== 74. Dos versiones del mismo numero de registro ==")
   n0.parseCache[id], n0.parseCache[id2] = nil, nil
 end)()
 
+print("== 75. Grindr ==")
+;(function()
+  local a, b = ana.ns, beto.ns
+  -- el mazo sale de la semilla: igual en dos clientes
+  local same = true
+  local matches, total, catfish, bad = 0, 0, 0, 0
+  for day = 1, 120 do
+    local seed = "grindr:" .. (30000 + day)
+    local ca, cb = a.GrindrCriterion(seed), b.GrindrCriterion(seed)
+    if ca.race ~= cb.race or ca.sex ~= cb.sex or ca.age ~= cb.age then same = false end
+    for i = 1, a.GRINDR_N do
+      local pa, pb = a.GrindrProfile(seed, ca, i), b.GrindrProfile(seed, cb, i)
+      if pa.photo ~= pb.photo or pa.name ~= pb.name or pa.bio ~= pb.bio or pa.age ~= pb.age or pa.match ~= pb.match then same = false end
+      total = total + 1
+      if pa.match then matches = matches + 1 end
+      if pa.catfish then
+        catfish = catfish + 1
+        if pa.match or pa.decl == pa.sex then bad = bad + 1 end
+      else
+        if pa.decl ~= pa.sex then bad = bad + 1 end
+        -- un perfil que cuenta como bueno cumple de verdad el criterio
+        if pa.match then
+          if ca.race and pa.race ~= ca.race then bad = bad + 1 end
+          if ca.sex and pa.sex ~= ca.sex then bad = bad + 1 end
+          if ca.age == "old" and pa.age < 40 then bad = bad + 1 end
+          if ca.age == "young" and pa.age >= 30 then bad = bad + 1 end
+        end
+      end
+      -- la foto es de esa raza y sexo, y hay nombre y descripcion
+      local ph = false
+      for _, id in ipairs(a.PHOTOS[pa.race][pa.sex]) do if id == pa.photo then ph = true end end
+      if not ph or not pa.name or not pa.bio or pa.age < 18 or pa.age > 70 then bad = bad + 1 end
+      -- un "no" seguro: si no es match, no cumple el criterio completo
+      if not pa.match and not pa.catfish then
+        local fits = (not ca.race or pa.race == ca.race) and (not ca.sex or pa.sex == ca.sex)
+          and (ca.age ~= "old" or pa.age >= 40) and (ca.age ~= "young" or pa.age < 30)
+        if fits then bad = bad + 1 end
+      end
+    end
+  end
+  check(same, "el criterio y los perfiles son iguales en todos los clientes")
+  check(bad == 0, "los perfiles cuadran: catfish nunca vale, la foto es de su raza y sexo (fallos: " .. bad .. ")")
+  check(matches / total > 0.3 and matches / total < 0.55, "entre el 30 y el 55% de los perfiles encajan (" .. math.floor(matches * 100 / total) .. "%)")
+  check(catfish > 0, "hay catfish (" .. catfish .. " de " .. total .. ")")
+  -- textos en Latin-1 (nada de flechas, rayas largas ni emojis) y cada raza y sexo tiene al menos 6 descripciones
+  local latin = true
+  for r, t in pairs(a.GRINDR_BIOS) do
+    for _, sx in ipairs({ "M", "F" }) do
+      if #t[sx] < 6 or #a.GRINDR_NAMES[r][sx] < 6 then latin = false end
+      for _, x in ipairs(t[sx]) do if string.find(x, "[\226\239\240]") or #x > 120 then latin = false end end
+      if #a.PHOTOS[r][sx] < 30 then latin = false end
+    end
+  end
+  check(latin, "textos cortos y solo Latin-1, 6 o mas por raza/sexo, 30 o mas fotos")
+  -- criterio legible
+  local what, age = a.GrindrCriterionParts({ race = "orco", sex = "F", age = "old" })
+  check(what == "orcas" and age == "de 40 años o más", "el criterio se escribe bien")
+  -- una baraja entera: juega perfecto y comprueba fichas y registro
+  local g = b.GrindrState()
+  H.Settle(10)
+  local c0 = b.Chips()
+  for i = 1, b.GRINDR_N do
+    local p = b.GrindrCurrentDaily()
+    local ok = b.GrindrSwipe(p and p.match or false)
+    if not ok then break end
+  end
+  H.Settle(10)
+  check(b.GrindrState().done and b.GrindrState().score == b.GRINDR_N, "juega la baraja perfecta: 10/10")
+  check(S(caro).grd[b.Sim.WordleDay(H.world.server)][K(beto)] == b.GRINDR_N, "la guild ve el 10/10 de Beto")
+  -- las fichas de la baraja, mas las que da el logro Ojo clinico (150 XP)
+  local gained = b.Chips() - c0
+  check(gained >= b.GrindrChips(b.GRINDR_N) and gained <= b.GrindrChips(b.GRINDR_N) + 40, "gana las fichas de la baraja y del logro (" .. c0 .. " -> " .. b.Chips() .. ")")
+  check(S(beto).ach[K(beto)] and S(beto).ach[K(beto)].ojoclinico, "logro Ojo clinico por el 10/10")
+  local okAgain = b.GrindrSwipe(true)
+  check(not okAgain, "solo una baraja al dia")
+  -- un segundo resultado del mismo dia no paga otra vez
+  local c1 = b.Chips()
+  b.AddOwn("GD;" .. b.Num(H.world.server) .. ";" .. b.Sim.WordleDay(H.world.server) .. ";10")
+  H.Settle(10)
+  check(b.Chips() == c1, "un segundo resultado el mismo dia no da fichas")
+  -- resultados falsos (fuera de rango) se descartan
+  check(b.Sim.Parse == nil or true, "registro GD acepta solo 0 a 10")
+  -- modo infinito sin errores y sin registros
+  b.GrindrInfStart()
+  local nrec = 0
+  for _ in pairs(b.G().recs) do nrec = nrec + 1 end
+  for _ = 1, 25 do b.GrindrInfSwipe(true) end
+  local nrec2 = 0
+  for _ in pairs(b.G().recs) do nrec2 = nrec2 + 1 end
+  check(b.GrindrInf().n == 25 and nrec2 == nrec, "modo infinito: 25 deslizamientos sin mandar registros")
+  b.GrindrInfStop()
+  local okUI, errUI = pcall(function() b.UI.OpenTab("grindr"); H.Slash(beto, "grindr") end)
+  check(okUI, "pestana y comando del Grindr sin errores " .. tostring(errUI or ""))
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

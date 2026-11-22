@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.29.2"
-ns.PROTO = 36
+ns.VERSION = "1.30.0"
+ns.PROTO = 37
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -377,6 +377,7 @@ ns.ACH_CATS = {
   { key = "aventura", name = "Aventuras y heroicidades" },
   { key = "casino", name = "Casino" },
   { key = "wowdle", name = "Wowdle" },
+  { key = "grindr", name = "Grindr" },
   { key = "jefes", name = "Jefes" },
   { key = "eventos", name = "Eventos" },
   { key = "guild", name = "Guild y de broma" },
@@ -413,6 +414,8 @@ ns.ACHIEVEMENTS = {
   { key = "alaprimera", cat = "wowdle", name = "¡A la primera!",     desc = "Acertar el Wowdle en 1 intento",           xp = 150 },
   { key = "constante",  cat = "wowdle", name = "Constante",          desc = "7 días seguidos acertando el Wowdle",      xp = 200, stat = "wst",  goal = 7 },
   { key = "linguista",  cat = "wowdle", name = "Lingüista",          desc = "30 Wowdles resueltos",                     xp = 300, stat = "wdl",  goal = 30 },
+  { key = "ojoclinico", cat = "grindr", name = "Ojo clínico",          desc = "10/10 en el Grindr del día",               xp = 150 },
+  { key = "swipeador",  cat = "grindr", name = "Swipeador",           desc = "Jugar 20 días al Grindr",                  xp = 200, stat = "grd",  goal = 20 },
   { key = "padrino",    cat = "guild",  name = "Padrino",            desc = "Proponer el nombre que gana",              xp = 100 },
   { key = "poeta",      cat = "guild",  name = "Poeta",              desc = "Escribir el epitafio ganador",             xp = 75 },
   { key = "iman",       cat = "guild",  name = "Imán de suelo",      desc = "Morir 10 veces",                           xp = 25,  stat = "d",    goal = 10 },

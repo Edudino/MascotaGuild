@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.6
+- New command `/mascota estado`: prints the record counts and hashes per kind and per pet field, so two players can compare and find why one sees "same data but a different pet".
+- Nuevo comando `/mascota estado`: muestra los registros y su huella por tipo y por campo de la mascota, para que dos jugadores comparen y se vea por que uno "ve otra mascota con los mismos datos".
+
 ## 1.28.5
 - Fixed professions on the Spanish client: Tailoring is called "Costura" there (it was not recognised), and "Marroquineria", "Botanica" and "Desollar" are now accepted too. Professions show as Costura, Peleteria, Herboristeria and Desuello.
 - Arregla las profesiones en el cliente en espanol: la Sastreria se llama "Costura" y no se reconocia; tambien se aceptan "Marroquineria", "Botanica" y "Desollar". Se muestran como Costura, Peleteria, Herboristeria y Desuello.

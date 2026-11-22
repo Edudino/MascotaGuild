@@ -299,6 +299,8 @@ end)()
 ;(function()
   local okM, errM = pcall(function() H.Slash(ana, "modelos") end)
   check(okM, "/mascota modelos no falla " .. tostring(errM or ""))
+  local okE, errE = pcall(function() H.Slash(ana, "estado") end)
+  check(okE, "/mascota estado no falla " .. tostring(errE or ""))
 end)()
 
 print("== 15. Aventuras votadas ==")

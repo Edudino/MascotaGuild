@@ -282,6 +282,54 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "modelos" then
     local pg, zm = string.match(rest or "", "^(%d+)%s*([%d%.]*)")
     ns.UI.ModelTest(tonumber(pg), tonumber(zm))
+  elseif cmd == "estado" then
+    -- diagnostico para comparar con otro jugador cuando "ve otra mascota": mismos numeros = mismos datos
+    local g = ns.G()
+    if not g then ns.Print("estado: sin datos de guild") return end
+    local C = ns.C
+    local G = math.floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
+    local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
+    local upto, kinds, ids = {}, {}, {}
+    for _, r in ipairs(list) do
+      if r.t <= G then
+        upto[#upto + 1] = r
+        local k = kinds[r.k]
+        if not k then k = { n = 0, ids = {} } kinds[r.k] = k end
+        k.n = k.n + 1
+        k.ids[#k.ids + 1] = r.id .. "=" .. tostring(g.recs[r.id])
+        ids[#ids + 1] = r.id .. "=" .. tostring(g.recs[r.id])
+      end
+    end
+    ns.Print("estado v" .. ns.VERSION .. " proto " .. ns.PROTO .. " · hasta " .. G .. " · registros " .. #upto ..
+      " (snapshot " .. tostring(g.snap and g.snap.count or 0) .. ", dia " .. tostring(g.snap and g.snap.day or 0) .. ", hash " .. tostring(g.snap and g.snap.hash or 0) .. ")" ..
+      " · todos: " .. (ns.Hash(table.concat(ids, "|")) % 1000000))
+    local names = {}
+    for k in pairs(kinds) do names[#names + 1] = k end
+    table.sort(names)
+    local parts = {}
+    for _, k in ipairs(names) do parts[#parts + 1] = k .. ":" .. kinds[k].n .. "/" .. (ns.Hash(table.concat(kinds[k].ids, "|")) % 10000) end
+    ns.Print("por tipo: " .. table.concat(parts, "  "))
+    local S
+    if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
+    if S and S.t <= G then
+      ns.Sim.Run(S, upto, G)
+      S.t = nil
+      local keys = {}
+      for k in pairs(S) do keys[#keys + 1] = tostring(k) end
+      table.sort(keys)
+      local out, line = {}, ""
+      for _, k in ipairs(keys) do
+        local v = S[k]
+        if v == nil then v = S[tonumber(k)] end
+        local item = k .. "=" .. (ns.Hash(ns.Serialize(v)) % 10000) .. "  "
+        if #line + #item > 200 then out[#out + 1] = line line = "" end
+        line = line .. item
+      end
+      out[#out + 1] = line
+      ns.Print("estado de la mascota por campo (compara con otro jugador):")
+      for _, l in ipairs(out) do ns.Print("  " .. l) end
+      if type(S.xp) == "number" then ns.Print("  xp " .. S.xp) end
+    end
   elseif cmd == "debug" then
     ns.debug = not ns.debug
     local g = ns.G()

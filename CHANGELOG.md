@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.27.6
+- Wowdle: replaced a word that was not a real WoW term (day 6) with ZULGURUB. Everyone needs to update to get the same word.
+- Wowdle: cambiada una palabra que no era un termino real de WoW (dia 6) por ZULGURUB. Hay que actualizar todos para tener la misma palabra.
+
 ## 1.27.5
 - Fixed the send queue getting stuck for hours ("wait a moment: data is still being sent to the guild"): a message the game kept refusing blocked everything behind it. After 5 minutes it is now dropped (the guild re-sends what is missing) and the queue moves on. `/mascota debug` shows the last send result.
 - Corregida la cola de envio que se quedaba atascada horas ("espera un momento: todavia se estan enviando datos a la guild"): un mensaje que el juego rechazaba una y otra vez bloqueaba todo lo de detras. Ahora, a los 5 minutos se descarta (la guild vuelve a mandar lo que falte) y la cola sigue. `/mascota debug` muestra el ultimo resultado de envio.

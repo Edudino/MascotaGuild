@@ -296,6 +296,11 @@ print("== 14b. Bloqueo largo: la cola no se queda atascada ==")
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "y lo descartado se recupera por la sincronizacion")
 end)()
 
+;(function()
+  local okM, errM = pcall(function() H.Slash(ana, "modelos") end)
+  check(okM, "/mascota modelos no falla " .. tostring(errM or ""))
+end)()
+
 print("== 15. Aventuras votadas ==")
 local all4 = { ana, beto, caro, eva }
 local function hatch() if S(ana).stage == 0 then quests(ana, 40); ana.ns.Flush(); H.Settle(5) end end

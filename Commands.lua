@@ -279,6 +279,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Flush()
     ns.Comm.SendSummary()
     ns.Print(L("Sincronizando con la guild..."))
+  elseif cmd == "modelos" then
+    ns.UI.ModelTest(tonumber(rest))
   elseif cmd == "debug" then
     ns.debug = not ns.debug
     local g = ns.G()

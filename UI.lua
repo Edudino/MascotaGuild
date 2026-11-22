@@ -1166,6 +1166,49 @@ function UI.CheckRaid()
   end
 end
 
+-- prueba de modelos 3D de razas (para el juego de perfiles): /mascota modelos [zoom]
+-- Cada recuadro lleva el displayID y el nombre; se ven los que el cliente sabe pintar.
+UI.MODEL_TEST = {
+  { "Humano M", 49 }, { "Humana F", 50 }, { "Orco M", 51 }, { "Orca F", 52 },
+  { "Enano M", 53 }, { "Enana F", 54 }, { "Elfo noche M", 55 }, { "Elfa noche F", 56 },
+  { "No-muerto M", 57 }, { "No-muerta F", 58 }, { "Tauren M", 59 }, { "Taurena F", 60 },
+  { "Gnomo M", 1563 }, { "Gnoma F", 1564 }, { "Troll M", 1478 }, { "Trolla F", 1479 },
+  { "Elfo sangre M", 15476 }, { "Elfa sangre F", 15475 }, { "Draenei M", 16125 }, { "Draenei F", 16126 },
+}
+function UI.ModelTest(zoom)
+  local f = UI.modelTest
+  if not f then
+    f = CreateFrame("Frame", "MascotaGuildModelTest", UIParent, "BackdropTemplate")
+    UI.modelTest = f
+    f:SetSize(5 * 112 + 20, 4 * 132 + 40)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    flat(f, T.bg, T.border)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    f.cells = {}
+    for i, e in ipairs(UI.MODEL_TEST) do
+      local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
+      local m = CreateFrame("PlayerModel", nil, f)
+      m:SetSize(104, 104)
+      m:SetPoint("TOPLEFT", 10 + col * 112, -26 - row * 132)
+      local lbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+      lbl:SetPoint("TOP", m, "BOTTOM", 0, -2)
+      lbl:SetText(e[1] .. " " .. e[2])
+      f.cells[i] = m
+    end
+  end
+  for i, e in ipairs(UI.MODEL_TEST) do
+    local m = f.cells[i]
+    local ok = pcall(m.SetDisplayInfo, m, e[2])
+    if ok and m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, zoom or 1) end
+    if ok and m.SetRotation then pcall(m.SetRotation, m, 0) end
+  end
+  f:Show()
+end
+
 function UI.Toggle()
   UI.CreateWindow()
   if win:IsShown() then win:Hide() else win:Show() end

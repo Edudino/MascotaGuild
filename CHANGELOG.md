@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.1
+- New `/mascota modelos` command: shows the 3D race models (portrait) the game can draw. It is a test for an upcoming profiles game.
+- Nuevo comando `/mascota modelos`: muestra los modelos 3D de razas (retrato) que el juego sabe dibujar. Es una prueba para un proximo juego de perfiles.
+
 ## 1.28.0
 - Wowdle: the word list is now in Spanish (without accents), 4 to 8 letters, themed on WoW. The word of every day changes, so everyone needs to update to play the same word. Results already recorded are not affected.
 - Wowdle: la lista de palabras pasa a espanol (sin tildes), de 4 a 8 letras y con tema de WoW. Cambia la palabra de todos los dias, asi que hay que actualizar todos para jugar la misma. Los resultados ya registrados no se ven afectados.

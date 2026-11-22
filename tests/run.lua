@@ -1309,7 +1309,7 @@ do
   local txt = f:read("*a"); f:close()
   local word = eva.ns.Sim.WordleWord(eva.ns.Sim.WordleDay(H.world.server))
   check(not txt:find('"' .. word .. '"', 1, true) and not txt:find('"GUARDIAN"', 1, true), "la palabra del día no está a la vista en el archivo")
-  check(eva.ns.WOWDLE_WORDS[1] == "GUARDIAN" and #eva.ns.WOWDLE_WORDS == 479, "pero el addon la descifra igual que antes")
+  check(eva.ns.WOWDLE_WORDS[1] == "PIRATA" and #eva.ns.WOWDLE_WORDS == 532, "pero el addon la descifra igual que antes")
   check(allEqual(H.Hashes({ beto, caro, eva })), "todos coinciden al final")
 end
 

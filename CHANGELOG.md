@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.0
+- Wowdle: the word list is now in Spanish (without accents), 4 to 8 letters, themed on WoW. The word of every day changes, so everyone needs to update to play the same word. Results already recorded are not affected.
+- Wowdle: la lista de palabras pasa a espanol (sin tildes), de 4 a 8 letras y con tema de WoW. Cambia la palabra de todos los dias, asi que hay que actualizar todos para jugar la misma. Los resultados ya registrados no se ven afectados.
+
 ## 1.27.7
 - Wowdle: four more words that were not real WoW terms replaced (RAGEFIRE, SHATTRAH, SUNWELL, STONARD). Everyone needs to update to get the same words.
 - Wowdle: cambiadas otras cuatro palabras que no eran terminos reales de WoW (RAGEFIRE, SHATTRAH, SUNWELL, STONARD). Hay que actualizar todos para tener las mismas palabras.

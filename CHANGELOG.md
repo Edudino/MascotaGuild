@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.2
+- `/mascota modelos` now also shows gnome, troll, worgen and warrior models found in the display ID list, to pick the right ones.
+- `/mascota modelos` ahora tambien muestra modelos de gnomo, troll, huargen y guerreros sacados de la lista de display IDs, para elegir los correctos.
+
 ## 1.28.1
 - New `/mascota modelos` command: shows the 3D race models (portrait) the game can draw. It is a test for an upcoming profiles game.
 - Nuevo comando `/mascota modelos`: muestra los modelos 3D de razas (retrato) que el juego sabe dibujar. Es una prueba para un proximo juego de perfiles.

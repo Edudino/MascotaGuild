@@ -1169,18 +1169,23 @@ end
 -- prueba de modelos 3D de razas (para el juego de perfiles): /mascota modelos [zoom]
 -- Cada recuadro lleva el displayID y el nombre; se ven los que el cliente sabe pintar.
 UI.MODEL_TEST = {
+  -- confirmados por el nombre del modelo (humanmale, orcfemale...)
   { "Humano M", 49 }, { "Humana F", 50 }, { "Orco M", 51 }, { "Orca F", 52 },
   { "Enano M", 53 }, { "Enana F", 54 }, { "Elfo noche M", 55 }, { "Elfa noche F", 56 },
   { "No-muerto M", 57 }, { "No-muerta F", 58 }, { "Tauren M", 59 }, { "Taurena F", 60 },
-  { "Gnomo M", 1563 }, { "Gnoma F", 1564 }, { "Troll M", 1478 }, { "Trolla F", 1479 },
-  { "Elfo sangre M", 15476 }, { "Elfa sangre F", 15475 }, { "Draenei M", 16125 }, { "Draenei F", 16126 },
+  -- raza conocida, sexo por comprobar
+  { "Gnomo ?", 352 }, { "Troll ?", 42 }, { "Troll lucha ?", 298 }, { "Huargen ?", 202 }, { "Huargen ?", 203 },
+  { "Humano guerrero M", 104 }, { "No-muerto guerr. ?", 158 },
+  -- de memoria, sin confirmar
+  { "Gnomo M?", 1563 }, { "Gnoma F?", 1564 }, { "Troll M?", 1478 }, { "Trolla F?", 1479 },
+  { "Elfo sangre M?", 15476 }, { "Elfa sangre F?", 15475 }, { "Draenei M?", 16125 }, { "Draenei F?", 16126 },
 }
 function UI.ModelTest(zoom)
   local f = UI.modelTest
   if not f then
     f = CreateFrame("Frame", "MascotaGuildModelTest", UIParent, "BackdropTemplate")
     UI.modelTest = f
-    f:SetSize(5 * 112 + 20, 4 * 132 + 40)
+    f:SetSize(5 * 112 + 20, math.ceil(#UI.MODEL_TEST / 5) * 132 + 40)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")

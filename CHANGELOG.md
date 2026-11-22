@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.10
+- `/mascota modelos` adds about 210 more NPC models from Durotar and Dun Morogh (orcs, trolls, dwarves, gnomes) to sort by race and sex.
+- `/mascota modelos` anade unos 210 modelos de NPC mas de Durotar y Dun Morogh (orcos, trolls, enanos, gnomos) para clasificar por raza y sexo.
+
 ## 1.28.9
 - `/mascota huella` also counts records that arrive with an id we already have but different content (two versions of the same play), and shows the last ones.
 - `/mascota huella` tambien cuenta los registros que llegan con un numero que ya tenemos pero con otro contenido (dos versiones de la misma jugada), y muestra los ultimos.

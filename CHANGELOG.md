@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.28.4
+- `/mascota modelos` now lists about 80 NPC models (humans, night elves, dwarves, gnomes, undead, orcs, trolls, tauren) taken from Wowhead Forever. The white player models were removed because the game does not paint them without a skin.
+- `/mascota modelos` ahora lista unos 80 modelos de NPC (humanos, elfos de la noche, enanos, gnomos, no-muertos, orcos, trolls y tauren) sacados de Wowhead Forever. Se quitan los modelos de jugador en blanco, porque el juego no los pinta sin piel.
+
 ## 1.28.3
 - `/mascota modelos [page] [zoom]` is now paged and adds 24 candidate NPC models taken from Wowhead.
 - `/mascota modelos [pagina] [zoom]` ahora va por paginas y anade 24 modelos candidatos de NPCs sacados de Wowhead.

@@ -49,6 +49,7 @@ local HELP = {
   "|cffffcc00/mascota minimizar|r / |cffffcc00desplegar|r - mascota en icono pequeño",
   "|cffffcc00/mascota mostrar|r - muestra u oculta el marco pequeño",
   "|cffffcc00/mascota tamaño ventana 120|r · |cffffcc00/mascota tamaño mascota 80|r - en % (60-160)",
+  "|cffffcc00/mascota compacto|r - cuadro de la mascota pequeño y transparente (otra vez: completo)",
   "|cffffcc00/mascota reset|r - vuelve al tamaño y posición iniciales",
   "|cffffcc00/mascota sync|r - fuerza la sincronización con la guild",
   "Oficiales: |cffffcc00/mascota vetar <Nombre>|r · |cffffcc00/mascota frase <texto>|r",
@@ -79,6 +80,7 @@ local HELP_EN = {
   "|cffffcc00/mascota minimize|r / |cffffcc00expand|r - pet as a small icon",
   "|cffffcc00/mascota show|r - shows or hides the small frame",
   "|cffffcc00/mascota size window 120|r · |cffffcc00/mascota size pet 80|r - in % (60-160)",
+  "|cffffcc00/mascota compact|r - small see-through pet frame (again: full)",
   "|cffffcc00/mascota reset|r - back to the initial size and position",
   "|cffffcc00/mascota sync|r - forces a sync with the guild",
   "Officers: |cffffcc00/mascota veto <Name>|r · |cffffcc00/mascota phrase <text>|r",
@@ -266,6 +268,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if what == "ventana" then ns.UI.CreateWindow(); ns.UI.SetWinScale(n / 100)
     elseif what == "mascota" then ns.UI.SetPetScale(n / 100); ns.Print(L("Tamaño de la mascota: ") .. n .. "%")
     else ns.Print(L("Elige 'ventana' o 'mascota'.")) end
+  elseif cmd == "compacto" or cmd == "compact" then
+    ns.UI.SetPetCompact(not ns.db.ui.petCompact)
+    ns.Print(ns.db.ui.petCompact and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
   elseif cmd == "minimizar" or cmd == "mini" then

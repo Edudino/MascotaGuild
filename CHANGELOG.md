@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.35.0
+- New compact pet frame (Tu > Ajustes, or `/mascota compact`): 180x64 instead of 250x116, with the portrait, name, three thin bars (hunger, happiness, adventure) and the XP as a line along the bottom edge. Its background is 55% see-through and turns solid when you hover it; the exact numbers show in the tooltip. The full frame is still the default. Interface only.
+- Nuevo cuadro compacto de la mascota (Tu > Ajustes, o `/mascota compacto`): 180x64 en vez de 250x116, con el retrato, el nombre, tres barras finas (hambre, felicidad, aventura) y la experiencia como una raya en el borde inferior. El fondo es transparente al 55% y se solidifica al pasar el raton; los numeros exactos salen en el tooltip. El cuadro completo sigue siendo el de por defecto. Solo interfaz.
+
 ## 1.34.1
 - The game cards and the "Today" panel now only read the shared state to show "Available / Done today / Solved", instead of touching your local game state. Interface only.
 - Las tarjetas de juegos y el panel "Lo de hoy" ahora solo leen el estado compartido para mostrar "Disponible / Hecho hoy / Resuelto", en vez de tocar el estado local de tus juegos. Solo interfaz.

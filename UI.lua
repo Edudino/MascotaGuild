@@ -344,6 +344,7 @@ function UI.Create()
     ring:AddMaskTexture(m)
   end)
   pet.ring = ring
+  pet.portrait = portrait
   local icon = roundIcon(portrait, 62)
   icon:SetPoint("CENTER", portrait, "CENTER", 0, 0)
   pet.icon = icon
@@ -413,6 +414,7 @@ function UI.Create()
     v:SetPoint("LEFT", b, "RIGHT", 4, 0)
     v:SetWidth(24)
     b.val = v
+    b.lbl = l
     return b
   end
   pet.barH = row(-37, T.hunger, L("Hambre"))
@@ -427,10 +429,12 @@ function UI.Create()
   pet.xptext:SetWidth(200)
 
   local open = button(pet, 18, 14, "+", "ghost", function() UI.Toggle() end)
+  pet.openBtn = open
   open:SetPoint("BOTTOMRIGHT", pet.xpbar, "TOPRIGHT", 0, 3)
   -- minimizar a un icono
   local minBtn = button(pet, 18, 14, "-", "ghost", function() UI.SetMini(true) end)
   minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
+  pet.minBtn = minBtn
   minBtn:SetScript("OnEnter", function(self)
     local k = self.kind; self:SetBackdropColor(k.hover[1], k.hover[2], k.hover[3], 1)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L("Minimizar")); GameTooltip:Show()
@@ -490,9 +494,93 @@ function UI.Create()
   bubble.text:SetJustifyH("CENTER")
   bubble:Hide()
 
+  UI.ApplyPetLayout()
   if ns.db.ui.hidden then pet:Hide()
   elseif ns.db.ui.mini then pet:Hide(); mini:Show() end
   UI.Refresh()
+end
+
+do
+-- cuadro de la mascota: completo (250x116) o compacto (180x64, fondo al 55% que se solidifica con el raton)
+local PET_FADE = 0.55
+local function petAlpha(a)
+  pet.alphaNow = a
+  local bg, br = T.bg, T.border
+  pet:SetBackdropColor(bg[1], bg[2], bg[3], (bg[4] or 1) * a)
+  pet:SetBackdropBorderColor(br[1], br[2], br[3], (br[4] or 1) * a)
+end
+function UI.ApplyPetLayout()
+  if not pet or not pet.portrait then return end
+  local p = pet.portrait
+  local compact = ns.db.ui.petCompact and true or false
+  if compact then
+    pet:SetSize(180, 64)
+    p:SetSize(40, 40); p:ClearAllPoints(); p:SetPoint("LEFT", pet, "LEFT", 9, 1)
+    pet.ring:SetSize(44, 44); pet.icon:SetSize(38, 38)
+    pet.badge:SetSize(14, 14); pet.acc:SetSize(16, 16); pet.crown:SetSize(12, 12)
+    pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, 2); pet.name:SetWidth(104)
+    pet.sub:Hide(); pet.pill:Hide(); pet.xptext:Hide(); pet.openBtn:Hide()
+    pet.minBtn:SetSize(14, 12); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -4, -4)
+    local y = -20
+    for _, b in ipairs({ pet.barH, pet.barF, pet.barA }) do
+      b.lbl:Hide(); b.val:Hide()
+      b:SetSize(112, 4); b:ClearAllPoints(); b:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, y + 20 - 14)
+      y = y - 8
+    end
+    pet.xpbar:SetSize(176, 2); pet.xpbar:ClearAllPoints(); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 2, 2)
+    pet.xpbar:SetPoint("BOTTOMRIGHT", pet, "BOTTOMRIGHT", -2, 2)
+    petAlpha(PET_FADE)
+  else
+    pet:SetSize(250, 116)
+    p:SetSize(64, 64); p:ClearAllPoints(); p:SetPoint("TOPLEFT", pet, "TOPLEFT", 10, -12)
+    pet.ring:SetSize(70, 70); pet.icon:SetSize(62, 62)
+    pet.badge:SetSize(22, 22); pet.acc:SetSize(26, 26); pet.crown:SetSize(18, 18)
+    pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, -2); pet.name:SetWidth(134)
+    pet.sub:Show(); pet.pill:Show(); pet.xptext:Show(); pet.openBtn:Show()
+    pet.minBtn:SetSize(18, 14); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
+    local ys = { -37, -49, -61 }
+    for i, b in ipairs({ pet.barH, pet.barF, pet.barA }) do
+      b.lbl:Show(); b.val:Show()
+      b.lbl:ClearAllPoints(); b.lbl:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, ys[i])
+      b:SetSize(76, 5); b:ClearAllPoints(); b:SetPoint("LEFT", b.lbl, "RIGHT", 2, 0)
+    end
+    pet.xpbar:ClearAllPoints(); pet.xpbar:SetSize(230, 4); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 10, 10)
+    petAlpha(1)
+  end
+  if not pet.fadeHooked then
+    pet.fadeHooked = true
+    local acc = 0
+    pet:SetScript("OnUpdate", function(self, el)
+      acc = acc + (el or 0)
+      if acc < 0.1 then return end
+      acc = 0
+      if not ns.db.ui.petCompact then if self.alphaNow ~= 1 then petAlpha(1) end return end
+      local a = self:IsMouseOver() and 1 or PET_FADE
+      if self.alphaNow ~= a then petAlpha(a) end
+    end)
+  end
+end
+
+function UI.SetPetCompact(on)
+  ns.db.ui.petCompact = on and true or nil
+  UI.ApplyPetLayout()
+  UI.Refresh()
+end
+
+end
+
+do -- en modo compacto los numeros salen en el tooltip
+local baseTip = UI.Tooltip
+function UI.Tooltip(owner)
+  baseTip(owner)
+  local S = ns.S
+  if ns.db.ui.petCompact and S and S.stage and S.stage >= 1 then
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L("Hambre ") .. floor(S.H + 0.5) .. "  ·  " .. L("Felicidad ") .. floor(S.F + 0.5) .. "  ·  " .. L("Aventura ") .. floor(S.A + 0.5), 1, 1, 1)
+    if pet and pet.xptext then GameTooltip:AddLine(pet.xptext:GetText() or "", 0.7, 0.7, 0.75) end
+    GameTooltip:Show()
+  end
+end
 end
 
 function UI.Bounce()
@@ -1150,6 +1238,8 @@ function UI.ResetLayout()
   ns.db.ui.winScale, ns.db.ui.petScale, ns.db.ui.winSize = nil, nil, nil
   ns.db.ui.win, ns.db.ui.pet, ns.db.ui.mini, ns.db.ui.miniPos = nil, nil, nil, nil
   if mini then mini:Hide(); ns.db.ui.mini = nil end
+  ns.db.ui.petCompact = nil
+  UI.ApplyPetLayout()
   if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
   if win then win:SetScale(1); win:SetSize(780, 520); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end
   ns.Print(L("Tamaño y posición restablecidos."))
@@ -2268,6 +2358,8 @@ local function tabAjustes(S, out)
   gap(out)
   intro(out, L("Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo."))
   header(out, "General")
+  add(out, L("Cuadro de la mascota compacto ") .. c("muted", L("(más pequeño y transparente hasta que pasas el ratón)")),
+    yesno(ns.db.ui.petCompact), function() UI.SetPetCompact(not ns.db.ui.petCompact); UI.RefreshWindow() end, kind(ns.db.ui.petCompact))
   add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))

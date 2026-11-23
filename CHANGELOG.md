@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.33.2
+- ClueWoW: the suspects now sit at a real table. Five seats in a row, from left to right, each with its number, name and detail; click a suspect to cross them out (a red X) and use the Accuse button under each seat. Interface only.
+- ClueWoW: los sospechosos se sientan ahora en una mesa de verdad. Cinco sitios en fila, de izquierda a derecha, cada uno con su numero, nombre y detalle; haz clic en un sospechoso para tacharlo (una X roja) y usa el boton Acusar bajo cada sitio. Solo interfaz.
+
 ## 1.33.1
 - Long sentences now wrap onto the next line when they do not fit, instead of being cut off at the edge of the window. Interface only.
 - Las frases largas pasan ahora a la fila siguiente cuando no caben, en vez de cortarse en el borde de la ventana. Solo interfaz.

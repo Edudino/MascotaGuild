@@ -5008,6 +5008,131 @@ function UI.TabGrindr(S, out, inp)
   end
 end
 
+do -- la mesa del ClueWoW: 5 sitios en fila con su sospechoso y su detalle
+local cpanel
+UI.CLUE_H = 196
+local function marksFor(day)
+  ns.db.clueMarks = ns.db.clueMarks or {}
+  if ns.db.clueMarks.day ~= day then ns.db.clueMarks = { day = day } end
+  return ns.db.clueMarks
+end
+local function layoutClue(self)
+  local w = (self:GetWidth() or 540) - 24
+  local sw = math.max(90, floor((w - 4 * 8) / 5))
+  for i, s in ipairs(self.seats) do
+    s:SetSize(sw, 120)
+    s:ClearAllPoints()
+    s:SetPoint("TOPLEFT", self, "TOPLEFT", 12 + (i - 1) * (sw + 8), -26)
+    s.acc:SetWidth(sw - 12)
+  end
+  self.table:ClearAllPoints()
+  self.table:SetPoint("TOPLEFT", self, "TOPLEFT", 6, -152)
+  self.table:SetPoint("RIGHT", self, "RIGHT", -6, 0)
+end
+local function paintClue()
+  if not cpanel then return end
+  local info = ns.ClueToday()
+  if not info then return end
+  local case = info.case
+  local marks = marksFor(info.day)
+  cpanel.l:SetText(c("muted", L("izquierda")))
+  cpanel.r:SetText(c("muted", L("derecha")))
+  for i, s in ipairs(cpanel.seats) do
+    local crossed = marks[i]
+    s.num:SetText(i)
+    s.name:SetText(ns.ClueName(case.sus[i]))
+    s.det:SetText(L(ns.CLUE_DETAILS[case.det[i]]))
+    local col = crossed and T.muted or T.text
+    s.name:SetTextColor(col[1], col[2], col[3])
+    s.det:SetTextColor(T.muted[1], T.muted[2], T.muted[3])
+    s.x:SetShown(crossed and true or false)
+    local bg, br = T.panel2, T.border
+    s.mark:SetText("")
+    if info.acc then
+      if i == case.cul then br = T.green; s.mark:SetText(c("green", L("el culpable")))
+      elseif i == info.acc then br = T.red; s.mark:SetText(c("red", L("tu acusación"))) end
+    elseif crossed then bg = T.bg end
+    s:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+    s:SetBackdropBorderColor(br[1], br[2], br[3], 1)
+    s.base = br
+    s.acc:SetShown(not info.acc)
+    s.accIdx = i
+    s.acc.fn = function()
+      local ok, e = ns.ClueAccuse(i)
+      if not ok and e then ns.Print(e) end
+      UI.RefreshWindow()
+    end
+    s.click = function()
+      marks[i] = (not marks[i]) or nil
+      UI.RefreshWindow()
+    end
+  end
+end
+local function createClue()
+  cpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  cpanel:SetHeight(UI.CLUE_H)
+  flat(cpanel, T.panel, T.border)
+  cpanel.l = font(cpanel, "GameFontDisableSmall", T.muted)
+  cpanel.l:SetPoint("TOPLEFT", cpanel, "TOPLEFT", 12, -8)
+  cpanel.r = font(cpanel, "GameFontDisableSmall", T.muted)
+  cpanel.r:SetPoint("TOPRIGHT", cpanel, "TOPRIGHT", -12, -8)
+  cpanel.title = font(cpanel, "GameFontNormalSmall", T.accent)
+  cpanel.title:SetPoint("TOP", cpanel, "TOP", 0, -8)
+  cpanel.title:SetText(L("La mesa"))
+  cpanel.seats = {}
+  for i = 1, 5 do
+    local s = CreateFrame("Button", nil, cpanel, "BackdropTemplate")
+    flat(s, T.panel2, T.border)
+    s.num = font(s, "GameFontNormalLarge", T.accent)
+    s.num:SetPoint("TOP", s, "TOP", 0, -8)
+    s.name = font(s, "GameFontNormal", T.text)
+    s.name:SetPoint("TOP", s.num, "BOTTOM", 0, -6)
+    s.name:SetPoint("LEFT", s, "LEFT", 4, 0)
+    s.name:SetPoint("RIGHT", s, "RIGHT", -4, 0)
+    s.name:SetJustifyH("CENTER")
+    s.name:SetWordWrap(false)
+    s.det = font(s, "GameFontDisableSmall", T.muted)
+    s.det:SetPoint("TOP", s.name, "BOTTOM", 0, -4)
+    s.det:SetPoint("LEFT", s, "LEFT", 4, 0)
+    s.det:SetPoint("RIGHT", s, "RIGHT", -4, 0)
+    s.det:SetJustifyH("CENTER")
+    s.mark = font(s, "GameFontDisableSmall", T.text)
+    s.mark:SetPoint("TOP", s.det, "BOTTOM", 0, -6)
+    s.mark:SetPoint("LEFT", s, "LEFT", 4, 0)
+    s.mark:SetPoint("RIGHT", s, "RIGHT", -4, 0)
+    s.x = s:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    s.x:SetPoint("CENTER", s, "CENTER", 0, 14)
+    s.x:SetText(c("red", "X"))
+    s.x:Hide()
+    s.acc = button(s, 80, 18, L("Acusar"), "danger", function(self) if self.fn then self.fn() end end)
+    s.acc:SetPoint("BOTTOM", s, "BOTTOM", 0, 6)
+    s:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
+    s:SetScript("OnLeave", function(self) local b = self.base or T.border; self:SetBackdropBorderColor(b[1], b[2], b[3], 1) end)
+    s:SetScript("OnClick", function(self) if self.click then self.click() end end)
+    cpanel.seats[i] = s
+  end
+  cpanel.table = CreateFrame("Frame", nil, cpanel)
+  cpanel.table:SetHeight(16)
+  cpanel.table.tex = cpanel.table:CreateTexture(nil, "ARTWORK")
+  cpanel.table.tex:SetAllPoints(cpanel.table)
+  cpanel.table.tex:SetColorTexture(0.36, 0.25, 0.13, 1)
+  cpanel.table.lbl = font(cpanel.table, "GameFontDisableSmall", { 0.95, 0.85, 0.65 })
+  cpanel.table.lbl:SetPoint("CENTER", cpanel.table, "CENTER", 0, 0)
+  cpanel.table.lbl:SetText(L("haz clic en un sospechoso para tacharlo"))
+  cpanel:SetScript("OnSizeChanged", layoutClue)
+end
+function UI.ShowClue(top)
+  if not cpanel then createClue() end
+  cpanel:ClearAllPoints()
+  cpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  cpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  layoutClue(cpanel)
+  paintClue()
+  cpanel:Show()
+end
+function UI.HideClue() if cpanel then cpanel:Hide() end end
+end
+
 function UI.TabClue(S, out, inp)
   local info = ns.ClueToday()
   if not info then return end
@@ -5015,32 +5140,6 @@ function UI.TabClue(S, out, inp)
   header(out, "ClueWoW")
   add(out, c("white", L(ns.CLUE_CRIMES[case.crime])))
   add(out, c("muted", L("Hay 5 sospechosos sentados en fila y uno es el culpable. Cada pista cuesta %d fichas (hasta %d al día) y es una declaración sobre el culpable: descarta tú a quien no encaje, con tus propias deducciones. Si aciertas, ganas %d fichas. Solo puedes acusar una vez al día.", ns.CLUE_COST, ns.CLUE_MAX, ns.CLUE_PRIZE)))
-  gap(out); header(out, L("Sospechosos (de izquierda a derecha)"))
-  -- tachas hechas a mano (solo para ti)
-  ns.db.clueMarks = ns.db.clueMarks or {}
-  if ns.db.clueMarks.day ~= info.day then ns.db.clueMarks = { day = info.day } end
-  local marks = ns.db.clueMarks
-  for i, key in ipairs(case.sus) do
-    local crossed = marks[i]
-    local nmTxt = ns.ClueName(key)
-    local left = c("muted", i .. ".  ") .. (crossed and c("muted", nmTxt .. L("  (tachado)")) or c("white", nmTxt))
-      .. c("muted", "   " .. L("con ") .. L(ns.CLUE_DETAILS[case.det[i]]))
-    if info.acc then
-      local mark = ""
-      if i == case.cul then mark = c("green", L("   <- el culpable")) end
-      if i == info.acc then mark = mark .. c(i == case.cul and "green" or "red", L("   (tu acusación)")) end
-      add(out, left .. mark)
-    else
-      add(out, left, crossed and L("Quitar tacha") or L("Tachar"), function()
-        marks[i] = (not marks[i]) or nil
-        UI.RefreshWindow()
-      end, "ghost", L("Acusar"), function()
-        local ok, e = ns.ClueAccuse(i)
-        if not ok and e then ns.Print(e) end
-        UI.RefreshWindow()
-      end, "danger")
-    end
-  end
   gap(out); header(out, L("Pistas"))
   for k = 1, info.n do add(out, c("accent", L("Pista ") .. k .. ": ") .. ns.ClueText(case, k)) end
   if info.n == 0 then add(out, c("muted", L("Todavía no has comprado ninguna pista."))) end
@@ -5319,6 +5418,12 @@ function UI.RefreshWindow()
     top = top - UI.HUB_H - 10
   else
     UI.HideHub()
+  end
+  if currentTab == "cluewow" and S then
+    UI.ShowClue(top)
+    top = top - UI.CLUE_H - 10
+  else
+    UI.HideClue()
   end
   if currentTab == "grindr" and S then
     UI.ShowGrindr(top)

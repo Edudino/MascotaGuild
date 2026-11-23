@@ -30,14 +30,12 @@ ns.CLUE_CONF = {
   "Era una broma. Una broma que me ha salido muy bien.",
   "Yo no he sido. Es mentira, he sido yo.",
 }
--- rasgos: { corto (en la ficha), frase de la pista }
-ns.CLUE_ATTRS = {
-  { "capa", "llevaba capa" },
-  { "huele a queso", "olía a queso" },
-  { "tararea", "tarareaba una canción" },
-  { "descalzo", "iba descalzo" },
-  { "sombrero ridículo", "llevaba un sombrero ridículo" },
-  { "sudoroso", "estaba sudando" },
+-- detalles que lleva cada sospechoso
+ns.CLUE_DETAILS = {
+  "una capa",
+  "un sombrero ridículo",
+  "una bufanda enorme",
+  "unas botas de agua",
 }
 ns.CLUE_NPCS = {
   "El Conserje de Dalaran",
@@ -48,19 +46,40 @@ ns.CLUE_NPCS = {
 }
 
 ---------------------------------------------------------------------------
--- Caso del dia: 5 sospechosos (jugadores de la guild que ya existian antes de que empezara el dia;
--- si faltan, personajes ficticios). Sale solo de la semilla del dia y del estado compartido.
+-- Caso del dia: 5 sospechosos sentados en fila (jugadores de la guild que ya existian antes de que
+-- empezara el dia; si faltan, personajes ficticios). Cada uno lleva un detalle. Las pistas son
+-- relaciones sobre el culpable (vecinos, extremos, izquierda/derecha...) y el que deduce eres tu.
 ---------------------------------------------------------------------------
 local floor = math.floor
 local Sim = ns.Sim
 local NSUS = 5
 
-local function hsort(list, seed)
+local function hsort(list, seed, key)
+  local function kf(v) if key then return v[key] end return v end
   table.sort(list, function(x, y)
-    local hx, hy = ns.Hash(seed .. x), ns.Hash(seed .. y)
+    local hx, hy = ns.Hash(seed .. kf(x)), ns.Hash(seed .. kf(y))
     if hx ~= hy then return hx < hy end
-    return x < y
+    return kf(x) < kf(y)
   end)
+end
+
+-- se cumple la pista cl para el sospechoso i?
+local function holds(case, cl, i)
+  local det, t = case.det, cl.t
+  if t == "has" then return det[i] == cl.d
+  elseif t == "hasnt" then return det[i] ~= cl.d
+  elseif t == "near" or t == "nonear" then
+    local n = (i > 1 and det[i - 1] == cl.d) or (i < NSUS and det[i + 1] == cl.d)
+    if t == "near" then return n and true or false end
+    return not n
+  elseif t == "ext" then return i == 1 or i == NSUS
+  elseif t == "mid" then return i > 1 and i < NSUS
+  elseif t == "left" then return i < cl.p
+  elseif t == "right" then return i > cl.p
+  elseif t == "between" then return i == cl.p + 1
+  elseif t == "endnext" then return (cl.p == 2 and i == 1) or (cl.p == NSUS - 1 and i == NSUS)
+  end
+  return false
 end
 
 function ns.ClueCase(S, day)
@@ -87,45 +106,85 @@ function ns.ClueCase(S, day)
   hsort(npcs, day .. ":n:")
   local j = 0
   while #sus < NSUS do j = j + 1; sus[#sus + 1] = npcs[j] end
+  hsort(sus, day .. ":m:") -- orden en la mesa, de izquierda a derecha
   local seed = "clue:" .. day
   local cul = ns.Rand(seed .. ":c", NSUS)
-  -- rasgos: 4 de pista (el culpable los tiene todos) y el resto de relleno
-  local ids = {}
-  for i = 1, #ns.CLUE_ATTRS do ids[i] = i end
-  table.sort(ids, function(x, y)
-    local hx, hy = ns.Hash(seed .. ":a" .. x), ns.Hash(seed .. ":a" .. y)
-    if hx ~= hy then return hx < hy end
-    return x < y
-  end)
-  local A = { ids[1], ids[2], ids[3], ids[4] }
-  local vis = {}
-  for i = 1, NSUS do
-    local v = {}
-    for _, id in ipairs(ids) do v[id] = (ns.Rand(seed .. ":v" .. i .. ":" .. id, 2) == 1) end
-    if i == cul then
-      for _, id in ipairs(A) do v[id] = true end
+  local det = {}
+  for i = 1, NSUS do det[i] = ns.Rand(seed .. ":d" .. i, #ns.CLUE_DETAILS) end
+  local case = { day = day, sus = sus, cul = cul, det = det,
+    crime = ns.Rand(seed .. ":k", #ns.CLUE_CRIMES), conf = ns.Rand(seed .. ":f", #ns.CLUE_CONF) }
+  -- pistas verdaderas sobre el culpable
+  local pool = {}
+  local function add(cl) pool[#pool + 1] = cl end
+  for d = 1, #ns.CLUE_DETAILS do
+    if det[cul] == d then add({ t = "has", d = d }) else add({ t = "hasnt", d = d }) end
+    local cl = { t = "near", d = d }
+    if holds(case, cl, cul) then add(cl) else add({ t = "nonear", d = d }) end
+  end
+  add({ t = (cul == 1 or cul == NSUS) and "ext" or "mid" })
+  for p = 1, NSUS do
+    if p > cul then add({ t = "left", p = p }) elseif p < cul then add({ t = "right", p = p }) end
+  end
+  for n, cl in ipairs(pool) do cl.n = n end
+  hsort(pool, seed .. ":p:", "n")
+  local alive = {}
+  for i = 1, NSUS do alive[i] = true end
+  local function count() local n = 0; for i = 1, NSUS do if alive[i] then n = n + 1 end end; return n end
+  local clues = {}
+  for k = 1, ns.CLUE_MAX do
+    local pick
+    if k == ns.CLUE_MAX and count() > 1 then
+      -- ultima pista: identifica al culpable sin dudas
+      if cul == 1 then pick = { t = "endnext", p = 2 }
+      elseif cul == NSUS then pick = { t = "endnext", p = NSUS - 1 }
+      else pick = { t = "between", p = cul - 1, p2 = cul + 1 } end
     else
-      -- cae en la pista e: tiene los rasgos de las pistas anteriores y le falta el de la pista e
-      local e = ns.Rand(seed .. ":e" .. i, ns.CLUE_MAX)
-      for n = 1, ns.CLUE_MAX do
-        if n < e then v[A[n]] = true elseif n == e then v[A[n]] = false end
+      for _, cl in ipairs(pool) do
+        if not cl.used then
+          local kills = false
+          for i = 1, NSUS do if alive[i] and not holds(case, cl, i) then kills = true end end
+          if kills then pick = cl; break end
+        end
+      end
+      if not pick then
+        for _, cl in ipairs(pool) do if not cl.used then pick = cl; break end end
       end
     end
-    vis[i] = v
+    pick.used = true
+    clues[k] = pick
+    for i = 1, NSUS do if alive[i] and not holds(case, pick, i) then alive[i] = false end end
   end
-  return { day = day, sus = sus, cul = cul, A = A, vis = vis,
-    crime = ns.Rand(seed .. ":k", #ns.CLUE_CRIMES), conf = ns.Rand(seed .. ":f", #ns.CLUE_CONF) }
+  case.clues = clues
+  return case
 end
 
 -- el sospechoso i sigue en pie despues de las n primeras pistas?
 function ns.ClueAlive(case, i, n)
-  for k = 1, n do if not case.vis[i][case.A[k]] then return false end end
+  for k = 1, math.min(n, #case.clues) do
+    if not holds(case, case.clues[k], i) then return false end
+  end
   return true
 end
 
--- texto en español de la pista k
+-- texto de la pista k (en el idioma elegido)
 function ns.ClueText(case, k)
-  return "Un testigo vio que el culpable " .. ns.CLUE_ATTRS[case.A[k]][2] .. "."
+  local cl = case.clues[k]
+  if not cl then return "" end
+  local t = cl.t
+  local function nmAt(p) return ns.ClueName(case.sus[p]) end
+  local function dt(d) return ns.L(ns.CLUE_DETAILS[d]) end
+  if t == "has" then return ns.L("Un testigo vio que el culpable llevaba %s.", dt(cl.d))
+  elseif t == "hasnt" then return ns.L("Un testigo jura que el culpable no llevaba %s.", dt(cl.d))
+  elseif t == "near" then return ns.L("El culpable estaba sentado justo al lado de alguien con %s.", dt(cl.d))
+  elseif t == "nonear" then return ns.L("El culpable no tenía al lado a nadie con %s.", dt(cl.d))
+  elseif t == "ext" then return ns.L("El culpable estaba en un extremo de la mesa.")
+  elseif t == "mid" then return ns.L("El culpable no estaba en ningún extremo de la mesa.")
+  elseif t == "left" then return ns.L("El culpable estaba sentado más a la izquierda que %s.", nmAt(cl.p))
+  elseif t == "right" then return ns.L("El culpable estaba sentado más a la derecha que %s.", nmAt(cl.p))
+  elseif t == "between" then return ns.L("El culpable estaba sentado entre %s y %s.", nmAt(cl.p), nmAt(cl.p2))
+  elseif t == "endnext" then return ns.L("El culpable estaba en un extremo, junto a %s.", nmAt(cl.p))
+  end
+  return ""
 end
 
 -- nombre de un sospechoso (real o ficticio)

@@ -2518,15 +2518,19 @@ print("== 76. ClueWoW ==")
   local same = ca.cul == cb.cul and ca.crime == cb.crime and #ca.sus == 5
   for i = 1, 5 do if ca.sus[i] ~= cb.sus[i] then same = false end end
   check(same, "el caso del dia es igual en dos clientes")
-  -- el culpable sobrevive a las 4 pistas; con todas las pistas queda solo uno o mas
+  -- el culpable nunca se descarta; con las 4 pistas solo queda el
   local alive = 0
   for i = 1, 5 do if b.ClueAlive(cb, i, b.CLUE_MAX) then alive = alive + 1 end end
-  check(b.ClueAlive(cb, cb.cul, b.CLUE_MAX) and alive >= 1, "el culpable pasa todas las pistas")
+  check(b.ClueAlive(cb, cb.cul, b.CLUE_MAX) and alive == 1, "con todas las pistas solo queda el culpable")
+  check(b.ClueAlive(cb, cb.cul, 0) and b.ClueAlive(cb, 1, 0), "sin pistas nadie esta descartado")
   -- varios dias: siempre un culpable que encaja y textos Latin-1
   local good = true
   for d = day, day + 60 do
     local c = b.ClueCase(S(beto), d)
     if not b.ClueAlive(c, c.cul, b.CLUE_MAX) or #c.sus ~= 5 then good = false end
+    local left = 0
+    for i = 1, 5 do if b.ClueAlive(c, i, b.CLUE_MAX) then left = left + 1 end end
+    if left ~= 1 then good = false end
     for k = 1, 4 do local tx = b.ClueText(c, k); if string.find(tx, "[\226\239\240]") then good = false end end
   end
   check(good, "60 dias de casos validos y Latin-1")

@@ -4915,35 +4915,35 @@ function UI.TabClue(S, out, inp)
   local case = info.case
   header(out, "ClueWoW")
   add(out, c("white", L(ns.CLUE_CRIMES[case.crime])))
-  add(out, c("muted", L("Hay 5 sospechosos y uno es el culpable. Cada pista cuesta %d fichas (hasta %d al día) y descarta a quien no encaje. Si aciertas, ganas %d fichas. Solo puedes acusar una vez al día.", ns.CLUE_COST, ns.CLUE_MAX, ns.CLUE_PRIZE)))
-  gap(out); header(out, L("Sospechosos"))
-  -- rasgos que cada uno tiene a la vista
+  add(out, c("muted", L("Hay 5 sospechosos sentados en fila y uno es el culpable. Cada pista cuesta %d fichas (hasta %d al día) y es una declaración sobre el culpable: descarta tú a quien no encaje, con tus propias deducciones. Si aciertas, ganas %d fichas. Solo puedes acusar una vez al día.", ns.CLUE_COST, ns.CLUE_MAX, ns.CLUE_PRIZE)))
+  gap(out); header(out, L("Sospechosos (de izquierda a derecha)"))
+  -- tachas hechas a mano (solo para ti)
+  ns.db.clueMarks = ns.db.clueMarks or {}
+  if ns.db.clueMarks.day ~= info.day then ns.db.clueMarks = { day = info.day } end
+  local marks = ns.db.clueMarks
   for i, key in ipairs(case.sus) do
-    -- solo se ven los rasgos que las pistas compradas ya han revelado
-    local feats = {}
-    for k = 1, info.n do
-      if case.vis[i][case.A[k]] then feats[#feats + 1] = L(ns.CLUE_ATTRS[case.A[k]][1]) end
-    end
-    local alive = ns.ClueAlive(case, i, info.n)
-    local left = (alive and c("white", ns.ClueName(key)) or c("muted", ns.ClueName(key) .. L("  (descartado)")))
-      .. c("muted", "   " .. table.concat(feats, ", "))
+    local crossed = marks[i]
+    local nmTxt = ns.ClueName(key)
+    local left = c("muted", i .. ".  ") .. (crossed and c("muted", nmTxt .. L("  (tachado)")) or c("white", nmTxt))
+      .. c("muted", "   " .. L("con ") .. L(ns.CLUE_DETAILS[case.det[i]]))
     if info.acc then
       local mark = ""
       if i == case.cul then mark = c("green", L("   <- el culpable")) end
       if i == info.acc then mark = mark .. c(i == case.cul and "green" or "red", L("   (tu acusación)")) end
       add(out, left .. mark)
-    elseif alive then
-      add(out, left, L("Acusar"), function()
+    else
+      add(out, left, crossed and L("Quitar tacha") or L("Tachar"), function()
+        marks[i] = (not marks[i]) or nil
+        UI.RefreshWindow()
+      end, "ghost", L("Acusar"), function()
         local ok, e = ns.ClueAccuse(i)
         if not ok and e then ns.Print(e) end
         UI.RefreshWindow()
       end, "danger")
-    else
-      add(out, left)
     end
   end
   gap(out); header(out, L("Pistas"))
-  for k = 1, info.n do add(out, c("accent", L("Pista ") .. k .. ": ") .. L(ns.ClueText(case, k))) end
+  for k = 1, info.n do add(out, c("accent", L("Pista ") .. k .. ": ") .. ns.ClueText(case, k)) end
   if info.n == 0 then add(out, c("muted", L("Todavía no has comprado ninguna pista."))) end
   if info.acc then
     if info.solved then

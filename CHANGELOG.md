@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.32.0
+- ClueWoW reworked into a deduction game: 5 suspects sit in a row, each with a detail (cape, silly hat, scarf, rain boots). Each clue is a statement about the culprit (who sat next to him, whether he was at an end of the table, who was to his left or right...) and you work out who fits; some clues rule out several suspects, others almost none, so you can gamble and accuse early. The 4th clue always settles it. You can cross suspects out by hand. Needs everyone on the same version (protocol 41).
+- ClueWoW rehecho como juego de deduccion: 5 sospechosos sentados en fila, cada uno con un detalle (capa, sombrero ridiculo, bufanda, botas de agua). Cada pista es una declaracion sobre el culpable (quien se sento a su lado, si estaba en un extremo de la mesa, quien quedaba a su izquierda o derecha...) y eres tu quien deduce a quien le encaja; algunas pistas descartan a varios y otras a casi nadie, asi que puedes jugartela y acusar pronto. La 4a pista siempre lo resuelve. Puedes tachar sospechosos a mano. Hace falta que todos tengan la misma version (protocolo 41).
+
 ## 1.31.1
 - ClueWoW fixes: the same person can no longer appear twice among the suspects, and the suspect cards no longer give away free information: traits only show up as you buy clues. Needs everyone on the same version (protocol 40).
 - Arreglos del ClueWoW: la misma persona ya no puede salir dos veces entre los sospechosos, y las fichas de los sospechosos ya no regalan informacion: los rasgos solo aparecen segun compras pistas. Hace falta que todos tengan la misma version (protocolo 40).

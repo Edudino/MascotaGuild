@@ -1925,6 +1925,7 @@ end
 
 function UI.OpenTab(key)
   UI.CreateWindow()
+  if key == "bis" then UI.bisRetry, UI.bisRetryMain = 0, 0 end -- (los reintentos de carga de objetos empiezan de nuevo)
   currentTab = key
   win:Show()
   UI.RefreshWindow()
@@ -2428,7 +2429,7 @@ do
         addc(me)
         for c2 in pairs(S.roster or {}) do addc(c2) end
         for c2 in pairs(S.gear or {}) do addc(c2) end
-        table.sort(opts, function(x, y) return x.text < y.text end)
+        table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
         return opts
       end,
       fn = function(o) UI.bisChar = o.value; UI.bisSpec = nil; UI.bisSlot = nil; UI.RefreshWindow() end }

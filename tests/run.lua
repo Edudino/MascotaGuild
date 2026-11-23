@@ -2840,5 +2840,22 @@ print("== 81. Trabajo repartido en fotogramas ==")
   check(r2 and r2[1] and same(r2[2], fresh(snapDay + 1)), "ordenar los registros repartido da el mismo orden")
 end)()
 
+;(function()
+if os.getenv("AUDIT") then
+  local leaked, miss = {}, {}
+  for _, c0 in ipairs({ ana, beto, caro, eva }) do
+    if c0.env then for k in pairs(c0.env) do if not c0.envKeys0[k] and type(k) == "string" then leaked[k] = true end end end
+  end
+  local l = {}
+  for k in pairs(leaked) do l[#l + 1] = k end
+  table.sort(l)
+  print("AUDIT globales escritas por el addon: " .. table.concat(l, ", "))
+  local m = {}
+  for k, n in pairs(H.missing or {}) do m[#m + 1] = k .. "(" .. n .. ")" end
+  table.sort(m)
+  print("AUDIT globales leidas sin existir: " .. table.concat(m, ", "))
+end
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

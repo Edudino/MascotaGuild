@@ -52,6 +52,15 @@ end
 
 local function makeEnv(cl)
   local env = setmetatable({}, { __index = _G })
+  if os.getenv("AUDIT") then -- auditoria: anota los nombres globales que se leen sin existir
+    H.missing = H.missing or {}
+    getmetatable(env).__index = function(_, k)
+      local v = _G[k]
+      if v == nil then H.missing[k] = (H.missing[k] or 0) + 1 end
+      if v == nil and os.getenv("AUDIT_TRACE") == k and (H.missing[k] or 0) <= 2 then print("TRACE " .. k .. ": " .. debug.traceback("", 2)) end
+      return v
+    end
+  end
   cl.timers, cl.frames, cl.chat = {}, {}, {}
   env.GetServerTime = function() return math.floor(world.server) end
   env.GetLocale = function() return cl.locale or "esES" end
@@ -185,6 +194,8 @@ function H.Login(cl)
     end
     chunk("MascotaGuild", ns)
   end
+  cl.envKeys0 = {}
+  if os.getenv("AUDIT") then for k in pairs(env) do cl.envKeys0[k] = true end end
   if world.caps then ns.HOUR_CAPS = world.caps end
   if os.getenv("SLICE_STRESS") then ns.SliceBudget = -1; ns.SliceSync = true end -- prueba de estres: todo el trabajo repartido al maximo
   cl.env, cl.ns, cl.online = env, ns, true

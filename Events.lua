@@ -169,8 +169,6 @@ local function addRaw(g, me, payload)
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then
     ns.Comm.BroadcastRecord(id, payload)
-    -- las jugadas salen en el acto: el resultado no se ve antes de que el mensaje haya salido
-    if kind and PUMP_KINDS[kind] then ns.Comm.Pump() end
     return true
   end
   return false
@@ -238,7 +236,7 @@ function ns.MyChars()
   for g, a in pairs(S.acct) do
     if a == key then list[#list + 1] = { g = g, name = S.names[g] or "?", isMe = (g == ns.Me()) } end
   end
-  table.sort(list, function(x, y) return x.name < y.name end)
+  table.sort(list, function(x, y) if x.name ~= y.name then return x.name < y.name end return x.g < y.g end)
   return list
 end
 
@@ -329,6 +327,8 @@ function ns.AddOwn(payload)
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then
     ns.Comm.BroadcastRecord(id, payload)
+    -- las jugadas salen en el acto: el resultado no se ve antes de que el mensaje haya salido
+    if kind and PUMP_KINDS[kind] then ns.Comm.Pump() end
     return true
   end
   return false

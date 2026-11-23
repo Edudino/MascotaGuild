@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.34.0
+- New "Today" panel at the top of Pet > Home: your chips, the daily games you have done (ClueWoW, Grindr, Wowdle), how much of the daily chip cap you have used in Gems and The Escape, and the latest news from the guild. Click a row to open that game. Interface only.
+- Nuevo panel "Lo de hoy" arriba de Mascota > Inicio: tus fichas, los juegos diarios que llevas hechos (ClueWoW, Grindr, Wowdle), cuanto del tope diario de fichas has usado en las Gemas y La Huida, y lo ultimo que ha pasado en la guild. Haz clic en una fila para abrir ese juego. Solo interfaz.
+
 ## 1.33.2
 - ClueWoW: the suspects now sit at a real table. Five seats in a row, from left to right, each with its number, name and detail; click a suspect to cross them out (a red X) and use the Accuse button under each seat. Interface only.
 - ClueWoW: los sospechosos se sientan ahora en una mesa de verdad. Cinco sitios en fila, de izquierda a derecha, cada uno con su numero, nombre y detalle; haz clic en un sospechoso para tacharlo (una X roja) y usa el boton Acusar bajo cada sitio. Solo interfaz.

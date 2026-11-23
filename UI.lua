@@ -4417,6 +4417,117 @@ function UI.ShowHub(top)
   hpanel:Show()
 end
 function UI.HideHub() if hpanel then hpanel:Hide() end end
+UI.CardStatus = cardStatus
+end
+
+do -- "Lo de hoy": fichas, juegos diarios y lo ultimo de la guild (arriba de Inicio)
+local tpanel
+UI.TODAY_H = 206
+local ROWS = {
+  { "cluewow", "g_cluewow", "ClueWoW" },
+  { "grindr", "g_grindr", "Grindr" },
+  { "wowdle", "g_wowdle", "Wowdle" },
+  { "gemas", "g_gemas", "Gemas" },
+  { "huida", "g_huida", "La Huida" },
+}
+local function todayUsed(S, me, key)
+  local day = ns.Sim.DayIndex(GetServerTime())
+  local t = (key == "gemas") and S.gemc or S.runc
+  local cap = (key == "gemas") and ns.C.GEM_DAY_CAP or ns.C.RUN_DAY_CAP
+  local used = (t and t.d == day and t.u and t.u[me]) or 0
+  return min(used, cap), cap
+end
+local function createToday()
+  tpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  tpanel:SetHeight(UI.TODAY_H)
+  flat(tpanel, T.panel, T.border)
+  tpanel.hi = font(tpanel, "GameFontNormalLarge", T.text)
+  tpanel.hi:SetPoint("TOPLEFT", tpanel, "TOPLEFT", 12, -10)
+  tpanel.sub = font(tpanel, "GameFontDisableSmall", T.muted)
+  tpanel.sub:SetPoint("TOPLEFT", tpanel.hi, "BOTTOMLEFT", 0, -2)
+  tpanel.chips = font(tpanel, "GameFontNormalLarge", T.accent)
+  tpanel.chips:SetPoint("TOPRIGHT", tpanel, "TOPRIGHT", -12, -10)
+  tpanel.rows = {}
+  for i, def in ipairs(ROWS) do
+    local r = CreateFrame("Button", nil, tpanel, "BackdropTemplate")
+    r:SetHeight(22)
+    r:SetPoint("TOPLEFT", tpanel, "TOPLEFT", 10, -48 - (i - 1) * 24)
+    r:SetPoint("RIGHT", tpanel, "RIGHT", -10, 0)
+    r:SetBackdrop({ bgFile = WHITE })
+    r:SetBackdropColor(1, 1, 1, 0.03)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", r, "LEFT", 4, 0)
+    r.icon:SetTexture(RART_HUB .. def[2])
+    r.name = font(r, "GameFontHighlightSmall", T.text)
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+    r.name:SetText(L(def[3]))
+    r.val = font(r, "GameFontHighlightSmall", T.muted)
+    r.val:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    r.val:SetJustifyH("RIGHT")
+    r.back = r:CreateTexture(nil, "BORDER")
+    r.back:SetColorTexture(1, 1, 1, 0.08)
+    r.back:SetHeight(6)
+    r.back:SetPoint("LEFT", r, "LEFT", 150, 0)
+    r.back:SetPoint("RIGHT", r, "RIGHT", -90, 0)
+    r.fill = r:CreateTexture(nil, "ARTWORK")
+    r.fill:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
+    r.fill:SetHeight(6)
+    r.fill:SetPoint("LEFT", r.back, "LEFT", 0, 0)
+    r:SetScript("OnEnter", function(self) self:SetBackdropColor(1, 1, 1, 0.08) end)
+    r:SetScript("OnLeave", function(self) self:SetBackdropColor(1, 1, 1, 0.03) end)
+    r:SetScript("OnClick", function() ns.Sfx("click"); UI.OpenTab(def[1]) end)
+    tpanel.rows[i] = r
+  end
+  tpanel.news = font(tpanel, "GameFontDisableSmall", T.muted)
+  tpanel.news:SetPoint("BOTTOMLEFT", tpanel, "BOTTOMLEFT", 12, 10)
+  tpanel.news:SetPoint("RIGHT", tpanel, "RIGHT", -12, 0)
+  tpanel.news:SetJustifyH("LEFT")
+  tpanel.news:SetWordWrap(false)
+end
+function UI.ShowToday(top, S)
+  if not tpanel then createToday() end
+  tpanel:ClearAllPoints()
+  tpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  tpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  local me = ns.MyKey()
+  tpanel.hi:SetText(L("Lo de hoy"))
+  local done = 0
+  for i, def in ipairs(ROWS) do
+    local r = tpanel.rows[i]
+    local frac, txt
+    if def[1] == "gemas" or def[1] == "huida" then
+      local used, cap = todayUsed(S, me, def[1])
+      frac, txt = used / cap, used .. " / " .. cap
+    else
+      local st = UI.CardStatus(def[1])
+      local fin = (st ~= "Disponible")
+      if fin then done = done + 1 end
+      frac, txt = fin and 1 or 0, L(st)
+    end
+    r.val:SetText(txt)
+    local w = r.back:GetWidth() or 0
+    r.fill:SetWidth(max(1, w * min(1, frac)))
+    if frac >= 1 then r.fill:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)
+    else r.fill:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1) end
+    r.fill:SetShown(frac > 0)
+    r.frac = frac
+  end
+  local function refit()
+    for _, r in ipairs(tpanel.rows) do
+      local w = r.back:GetWidth() or 0
+      if w > 0 then r.fill:SetWidth(max(1, w * min(1, r.frac or 0))) end
+    end
+  end
+  tpanel:SetScript("OnSizeChanged", refit)
+  if C_Timer and C_Timer.After then C_Timer.After(0, refit) end
+  tpanel.sub:SetText(L("Juegos diarios hechos: ") .. done .. " / 3")
+  tpanel.chips:SetText(ns.Chips() .. L(" fichas"))
+  local f = S.feed and S.feed[#S.feed]
+  tpanel.news:SetText(f and (L("Última hora: ") .. ns.TS(f.x)) or "")
+  tpanel:Show()
+end
+function UI.HideToday() if tpanel then tpanel:Hide() end end
 end
 
 ---------------------------------------------------------------------------
@@ -5418,6 +5529,12 @@ function UI.RefreshWindow()
     top = top - UI.HUB_H - 10
   else
     UI.HideHub()
+  end
+  if currentTab == "inicio" and S then
+    UI.ShowToday(top, S)
+    top = top - UI.TODAY_H - 10
+  else
+    UI.HideToday()
   end
   if currentTab == "cluewow" and S then
     UI.ShowClue(top)

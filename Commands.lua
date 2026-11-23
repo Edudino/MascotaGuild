@@ -53,7 +53,7 @@ local HELP = {
   "|cffffcc00/mascota reset|r - vuelve al tamaño y posición iniciales",
   "|cffffcc00/mascota sync|r - fuerza la sincronización con la guild",
   "Oficiales: |cffffcc00/mascota vetar <Nombre>|r · |cffffcc00/mascota frase <texto>|r",
-  "Oficiales: |cffffcc00/mascota premio <texto>|r (premio semanal del casino) · |cffffcc00/mascota entregado|r",
+  "Oficiales: |cffffcc00/mascota premio <texto>|r (premio semanal del casino) · |cffffcc00/mascota premio quitar|r · |cffffcc00/mascota entregado|r",
 }
 
 local HELP_EN = {
@@ -253,6 +253,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local pos, n = ns.ChipRank()
     ns.Print(L("Tienes ") .. ns.Chips() .. L(" fichas · vas ") .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana.") ..
       (ns.S and ns.S.prize and (L(" Premio: ") .. ns.S.prize) or ""))
+  elseif cmd == "premio" and (rest == "quitar" or rest == "borrar" or rest == "remove") then
+    local ok, err = ns.ClearPrize()
+    if ok then ns.Print(L("Premio de la semana retirado.")) else ns.Print(err) end
   elseif cmd == "premio" then
     local ok, res = ns.SetPrize(rest)
     if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end

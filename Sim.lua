@@ -11,7 +11,7 @@ local Sim = {}
 ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
-local OFFICER_KINDS = { X = true, Z = true, U = true, GB = true, Y = true }
+local OFFICER_KINDS = { X = true, Z = true, ZQ = true, U = true, GB = true, Y = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -100,6 +100,8 @@ function Sim.Parse(id, payload)
   elseif k == "Z" then
     r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 80)
     if r.text == "" then return nil end
+  elseif k == "ZQ" then
+    r.quit = true -- retirar el premio de la semana (ZQ;t;0;rango)
   elseif k == "U" then
     r.week = tonumber(f[3])
     if not r.week then return nil end
@@ -1224,6 +1226,7 @@ local function endSeason(S, T)
     feed(S, T, txt)
   end
   S.chips, S.paid = {}, {}
+  S.prize = nil -- el premio vale solo para la semana en que se pone
   if #list > 0 then for _, a in ipairs(winners) do award(S, a, "magnate", T) end end
   S.casinoWeek = Sim.WeekIndex(T)
   S.lastDayWarned = nil
@@ -2799,6 +2802,11 @@ function Sim.Apply(S, r)
     if byOfficer(r) then
       S.prize = r.text
       album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. whoS(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
+    end
+  elseif k == "ZQ" then
+    if byOfficer(r) and S.prize then
+      album(S, T, "prize", "El premio del casino de esta semana (" .. S.prize .. ") lo ha retirado " .. whoS(r.a) .. ".")
+      S.prize = nil
     end
   elseif k == "U" then
     if byOfficer(r) then

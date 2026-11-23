@@ -554,6 +554,13 @@ function ns.SetPrize(text)
   return true, txt
 end
 
+function ns.ClearPrize()
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden quitar el premio") end
+  if not (ns.S and ns.S.prize) then return false, L("no hay premio puesto") end
+  ns.AddOwn("ZQ;" .. ns.Num(GetServerTime()) .. ";0" .. ns.RankTag())
+  return true
+end
+
 function ns.MarkDelivered(week)
   if not ns.AmOfficer() then return false, L("solo los oficiales") end
   local S = ns.S

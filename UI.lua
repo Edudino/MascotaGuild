@@ -2798,6 +2798,13 @@ local function tabFichas(S, out, inp)
       add(out, txt)
     end
   end
+  if officer and S.prize then
+    add(out, c("muted", L("Oficiales: el premio se borra solo al empezar la semana. También puedes quitarlo ahora.")), L("Quitar premio"), function()
+      local ok, err = ns.ClearPrize()
+      if not ok and err then ns.Print(err) end
+      UI.RefreshWindow()
+    end, "danger")
+  end
   if officer then
     inp[#inp + 1] = { label = L("Oficiales: premio de esta semana (p. ej. 500 de oro, una montura...)"), btn = L("Poner premio"), fn = function(txt)
       local ok, res = ns.SetPrize(txt)

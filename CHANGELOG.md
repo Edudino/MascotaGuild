@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.36.0
+- The weekly casino prize now only lasts for the week it is set: it is cleared when the new week starts. Officers can also remove it by hand (button "Remove prize" in the casino tab, or `/mascota premio quitar`). Needs everyone on the same version (protocol 42).
+- El premio semanal del casino ahora solo vale para la semana en que se pone: se borra al empezar la semana nueva. Los oficiales tambien pueden quitarlo a mano (boton "Quitar premio" en la pestana del casino, o `/mascota premio quitar`). Hace falta que todos tengan la misma version (protocolo 42).
+
 ## 1.35.1
 - The compact pet frame is now the default (switch back to the full one in Tu > Ajustes or with `/mascota compact`), and its icon now shrinks with it instead of keeping the big size. Interface only.
 - El cuadro compacto de la mascota es ahora el de por defecto (para volver al completo: Tu > Ajustes o `/mascota compacto`), y su icono ya se encoge con el cuadro en vez de quedarse del tamano grande. Solo interfaz.

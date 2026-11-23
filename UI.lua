@@ -4344,18 +4344,22 @@ local CARDS = {
   { "cluewow", "g_cluewow", "ClueWoW", "Hasta 100 fichas" },
 }
 local function cardStatus(key)
+  -- solo lee la simulacion compartida: no toca el estado local de los juegos
+  local S, me = ns.S, ns.MyKey()
+  if not S or not me then return "Abrir", "gray" end
+  local day = ns.Sim.WordleDay(GetServerTime())
   if key == "cluewow" then
-    local i = ns.ClueToday()
-    if i and i.acc then return (i.solved and "Resuelto" or "Fallado"), "green" end
-    if i then return "Disponible", "gold" end
+    local cu = S.clu and S.clu[day]
+    local acc = cu and cu.acc and cu.acc[me]
+    if acc then return ((cu.res and cu.res[me]) and "Resuelto" or "Fallado"), "green" end
+    return "Disponible", "gold"
   elseif key == "grindr" then
-    local g = ns.GrindrState()
-    if g and g.done then return "Hecho hoy", "green" end
-    if g then return "Disponible", "gold" end
+    if S.grd and S.grd[day] and S.grd[day][me] ~= nil then return "Hecho hoy", "green" end
+    return "Disponible", "gold"
   elseif key == "wowdle" then
-    local w = ns.WordleState()
-    if w and w.done then return (w.won and "Resuelto" or "Fallado"), "green" end
-    if w then return "Disponible", "gold" end
+    local fin = S.wdl and S.wdl[day] and S.wdl[day][me]
+    if fin ~= nil then return (fin > 0 and "Resuelto" or "Fallado"), "green" end
+    return "Disponible", "gold"
   end
   return "Abrir", "gray"
 end

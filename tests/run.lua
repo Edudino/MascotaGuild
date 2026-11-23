@@ -2476,8 +2476,8 @@ print("== 75. Grindr ==")
   local c0 = b.Chips()
   for i = 1, b.GRINDR_N do
     local p = b.GrindrCurrentDaily()
-    local ok = b.GrindrSwipe(p and p.match or false)
-    if not ok then break end
+    local ok, why = b.GrindrSwipe(p and p.match or false)
+    if not ok then print("     swipe " .. i .. " rechazado: " .. tostring(why)); break end
   end
   H.Settle(10)
   check(b.GrindrState().done and b.GrindrState().score == b.GRINDR_N, "juega la baraja perfecta: 10/10")

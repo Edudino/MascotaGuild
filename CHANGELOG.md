@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.34.1
+- The game cards and the "Today" panel now only read the shared state to show "Available / Done today / Solved", instead of touching your local game state. Interface only.
+- Las tarjetas de juegos y el panel "Lo de hoy" ahora solo leen el estado compartido para mostrar "Disponible / Hecho hoy / Resuelto", en vez de tocar el estado local de tus juegos. Solo interfaz.
+
 ## 1.34.0
 - New "Today" panel at the top of Pet > Home: your chips, the daily games you have done (ClueWoW, Grindr, Wowdle), how much of the daily chip cap you have used in Gems and The Escape, and the latest news from the guild. Click a row to open that game. Interface only.
 - Nuevo panel "Lo de hoy" arriba de Mascota > Inicio: tus fichas, los juegos diarios que llevas hechos (ClueWoW, Grindr, Wowdle), cuanto del tope diario de fichas has usado en las Gemas y La Huida, y lo ultimo que ha pasado en la guild. Haz clic en una fila para abrir ese juego. Solo interfaz.

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.40.1
+- Recipe list: the item level is gone. If the addon LibProfessionDB is installed (optional, only on your PC), each recipe shows the profession skill it requires, in orange next to its name. No protocol change.
+- Lista de recetas: se quita el nivel del objeto. Si tienes instalado el addon LibProfessionDB (opcional, solo en tu PC), cada receta enseña el nivel de profesion que pide, en naranja junto al nombre. El protocolo no cambia.
+
 ## 1.40.0
 - Recipes now carry the item they craft: the recipe list shows the item's own icon, its name and its required level ("lvl 25") next to it. Everybody has to open their profession window once after updating so their recipes are shared again with the items. Needs everyone on the same version (protocol 45).
 - Las recetas ahora llevan el objeto que fabrican: la lista enseña el icono del propio objeto, su nombre y el nivel que pide ("nv 25") a su lado. Cada uno tiene que abrir su ventana de profesion una vez tras actualizar para que se compartan otra vez sus recetas con los objetos. Hace falta que todos tengan la misma version (protocolo 45).

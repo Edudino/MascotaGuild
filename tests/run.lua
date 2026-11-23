@@ -2634,11 +2634,21 @@ print("== 77. Recetas de profesion ==")
   end
   check(recBtn, "Profesiones: cada persona con recetas tiene su boton Recetas")
   if recBtn then
+    -- LibProfessionDB (opcional): da el nivel de profesion que pide la receta
+    eva.env.LibStub = function() return {
+      IsReady = function() return true end,
+      GetRecipe = function(self, line, id) if line == 164 and id == 2660 then return { requiredSkill = 125 } end end,
+    } end
     local okR, errR = pcall(function() recBtn.fn(); eva.ns.UI.RefreshWindow() end)
     local rl = eva.ns.UI.RecipeList() or {}
     local hasName = false
     for _, nm in ipairs(rl) do if nm == "Barra de bronce" then hasName = true end end
     check(okR and hasName and #rl == 383, "al pulsarlo salen sus recetas como iconos con nombre (" .. #rl .. ") " .. tostring(errR or ""))
+    local labs = eva.ns.UI.RecipeLabels() or {}
+    local has125 = false
+    for _, lb in ipairs(labs) do if lb:find("Barra de bronce", 1, true) and lb:find("125", 1, true) then has125 = true end end
+    check(has125, "con LibProfessionDB instalado sale el nivel de profesion de la receta")
+    eva.env.LibStub = nil
     eva.ns.UI.recipeView = nil
   end
   local searchInp

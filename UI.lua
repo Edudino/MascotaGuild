@@ -2392,7 +2392,7 @@ do
     if mineChar then cls = ns.MyClassLevel() or cls end
     local names = ns.SPEC_NAMES[cls or ""] or {}
     local spec = UI.bisSpec or (mineChar and ns.MySpec() or 1)
-    if spec < 1 or spec > 3 then spec = 1 end
+    if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = 1 end
     local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
 
     inp[#inp + 1] = { kind = "picker", label = L("Ver el BiS de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
@@ -2432,6 +2432,9 @@ do
       def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), function() UI.bisSpec = sp; UI.RefreshWindow() end, (sp == spec) and "primary" or "ghost"
     end
     out[#out + 1] = def
+    if names[4] then -- variante extra (Shockadin, Feral tanque, Supervivencia cuerpo a cuerpo)
+      out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = function() UI.bisSpec = 4; UI.RefreshWindow() end, kind = (spec == 4) and "primary" or "ghost" }
+    end
 
     local have, total = 0, 0
     local rows = {}

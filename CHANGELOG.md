@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.42.1
+- BiS tab: a 4th "Variant" button for the specs that have one: Shockadin (Paladin), Melee Survival (Hunter) and Feral Tank (Druid), each with its own pre-raid base list. Needs everyone on the same version (protocol 47).
+- Pestana BiS: un 4o boton "Variante" para las specs que la tienen: Shockadin (Paladin), Supervivencia cuerpo a cuerpo (Cazador) y Feral tanque (Druida), cada una con su lista base pre-raid. Hace falta que todos tengan la misma version (protocolo 47).
+
 ## 1.42.0
 - BiS tab: the base list is now filled in. Every class and spec (except Death Knight) starts from the pre-raid best-in-slot item of each slot, taken from the wowtbc.gg lists for WoW Forever (via the OneForAll addon data). Paladin = Holy/Protection/Retribution, Hunter = Beast Mastery/Marksmanship/Survival, Feral druid = Feral DPS. You can still change any slot for your own character. No protocol change.
 - Pestana BiS: la lista base ya viene rellena. Cada clase y spec (menos Caballero de la Muerte) parte del objeto BiS pre-raid de cada hueco, sacado de las listas de wowtbc.gg para WoW Forever (con los datos del addon OneForAll). Paladin = Sagrado/Proteccion/Reprension, Cazador = Bestias/Punteria/Supervivencia, Druida feral = Feral DPS. Sigues pudiendo cambiar cualquier hueco de tu personaje. El protocolo no cambia.

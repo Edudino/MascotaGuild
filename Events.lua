@@ -1705,7 +1705,7 @@ function ns.SetBis(spec, slot, item)
   spec, slot, item = tonumber(spec), tonumber(slot), tonumber(item)
   local okSlot = false
   for _, sl in ipairs(ns.GEAR_SLOTS) do if sl == slot then okSlot = true end end
-  if not spec or spec < 1 or spec > 3 or not okSlot or not item or item < 0 then return false, L("hueco u objeto no válido") end
+  if not spec or spec < 1 or spec > 4 or not okSlot or not item or item < 0 then return false, L("hueco u objeto no válido") end
   local cur = ns.S.bis and ns.S.bis[ns.Me()] and ns.S.bis[ns.Me()][tostring(spec)]
   if (cur and cur["s" .. slot] or 0) == item then return true end
   ns.AddOwn("BL;" .. ns.Num(GetServerTime()) .. ";" .. spec .. ";" .. slot .. ";" .. item)

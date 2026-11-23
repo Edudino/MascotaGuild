@@ -1,14 +1,14 @@
 -- Guild Helper - lista base de BiS (mejor equipo) por clase y spec: pre-raid de Forever, un objeto por hueco.
 -- Formato: ns.BIS_BASE[CLASE][spec][hueco] = id del objeto
---   spec: 1, 2 o 3 (el orden de ns.SPEC_NAMES en Data.lua)
+--   spec: 1 a 4 (el orden de ns.SPEC_NAMES en Data.lua; la 4 es una variante: Shockadin, Feral tanque, Supervivencia cuerpo a cuerpo)
 --   hueco: el numero de hueco de equipo de ns.GEAR_SLOTS (1 cabeza, 2 cuello, 3 hombros, 15 espalda, 5 pecho,
 --          9 muñecas, 10 manos, 6 cintura, 7 piernas, 8 pies, 11 y 12 anillos, 13 y 14 abalorios,
 --          16 mano derecha, 17 mano izquierda, 18 a distancia). Si falta un hueco, esa spec no lleva nada ahi
 --          (p. ej. mano izquierda con arma a dos manos).
 -- Cada jugador puede cambiar cualquier hueco para su personaje desde Guild > BiS; esta lista es solo el punto de partida.
 -- Origen: el objeto marcado como BiS (pre-raid) de las listas de wowtbc.gg para WoW Forever, tomadas de los datos del
--- addon OneForAll - Forever (smoergi, GPL-3.0). Specs: Paladin = Sagrado/Protección/Reprensión (sin Shockadin),
--- Cazador = Bestias/Puntería/Supervivencia (a distancia), Druida Feral = Feral DPS (sin Feral tanque).
+-- addon OneForAll - Forever (smoergi, GPL-3.0). Feral = Feral DPS y
+-- Supervivencia = a distancia; las variantes Shockadin, Feral tanque y Supervivencia cuerpo a cuerpo son la spec 4.
 -- Caballero de la Muerte no tiene lista. Se puede revisar cuando salga la lista de raid.
 local ADDON, ns = ...
 ns.BIS_BASE = ns.BIS_BASE or {}
@@ -22,11 +22,13 @@ ns.BIS_BASE.PALADIN = {
   [1] = { [1]=252561, [2]=13141, [3]=226979, [15]=18510, [5]=226984, [9]=226977, [10]=226982, [6]=226978, [7]=250600, [8]=226983, [11]=16058, [12]=22334, [13]=272439, [14]=18472, [16]=22315, [17]=19312, [18]=272436 },  -- Holy
   [2] = { [1]=250599, [2]=22403, [3]=226969, [15]=272411, [5]=226992, [9]=226985, [10]=226990, [6]=226971, [7]=226988, [8]=226991, [11]=19325, [12]=22339, [13]=272437, [14]=13965, [16]=22383, [17]=19321, [18]=23203 },  -- Protection
   [3] = { [1]=226976, [2]=15411, [3]=226969, [15]=272411, [5]=252484, [9]=226970, [10]=12632, [6]=18405, [7]=250598, [8]=226974, [11]=19325, [12]=22433, [13]=13213, [14]=19120, [16]=12592, [18]=23203 },  -- Retribution
+  [4] = { [1]=250599, [2]=22403, [3]=226969, [15]=272411, [5]=226973, [9]=226970, [10]=226975, [6]=226971, [7]=252486, [8]=226974, [11]=272406, [12]=19325, [13]=272438, [14]=13965, [16]=22333, [18]=23203 },  -- Shockadin
 }
 ns.BIS_BASE.HUNTER = {
   [1] = { [1]=252605, [2]=15411, [3]=18686, [15]=272414, [5]=252483, [9]=18296, [10]=15063, [6]=22232, [7]=15062, [8]=226881, [11]=19325, [12]=272408, [13]=13965, [14]=22321, [16]=274419, [18]=13023 },  -- Beast Mastery
   [2] = { [1]=252605, [2]=15411, [3]=18686, [15]=13340, [5]=252483, [9]=18296, [10]=15063, [6]=22232, [7]=15062, [8]=13967, [11]=19325, [12]=272408, [13]=13965, [14]=22321, [16]=280021, [17]=286613, [18]=13023 },  -- Marksmanship
   [3] = { [1]=252605, [2]=15411, [3]=18742, [15]=13340, [5]=252483, [9]=18375, [10]=15063, [6]=272397, [7]=15062, [8]=226881, [11]=19325, [12]=272408, [13]=22321, [14]=13965, [16]=13285, [18]=19107 },  -- Survival
+  [4] = { [1]=252605, [2]=15411, [3]=18686, [15]=13340, [5]=252483, [9]=18375, [10]=15063, [6]=272397, [7]=15062, [8]=226881, [11]=19325, [12]=272408, [13]=22321, [14]=13965, [16]=6622, [17]=18392, [18]=12653 },  -- Survival Melee
 }
 ns.BIS_BASE.ROGUE = {
   [1] = { [1]=226829, [2]=15411, [3]=15058, [15]=13340, [5]=226825, [9]=226830, [10]=21278, [6]=272395, [7]=15057, [8]=226831, [11]=19325, [12]=272408, [13]=22321, [14]=13965, [16]=12590, [17]=18392, [18]=19107 },  -- Assassination
@@ -57,4 +59,5 @@ ns.BIS_BASE.DRUID = {
   [1] = { [1]=226773, [2]=22403, [3]=226778, [15]=272411, [5]=226776, [9]=226775, [10]=226777, [6]=18405, [7]=252486, [8]=226774, [11]=22339, [12]=272406, [13]=13968, [14]=272438, [16]=13964, [17]=19315, [18]=272430 },  -- Balance
   [2] = { [1]=226792, [2]=15411, [3]=16708, [15]=13340, [5]=252484, [9]=16710, [10]=19049, [6]=272396, [7]=15065, [8]=16711, [11]=19325, [12]=272408, [13]=13965, [14]=280065, [16]=19323, [18]=272427 },  -- Feral DPS
   [3] = { [1]=252561, [2]=10829, [3]=226785, [15]=18350, [5]=12462, [9]=226782, [10]=226784, [6]=272398, [7]=16694, [8]=226781, [11]=275740, [12]=284079, [13]=1713, [14]=280060, [16]=13360, [17]=15805, [18]=272429 },  -- Restoration
+  [4] = { [1]=13404, [2]=275736, [3]=226798, [15]=272415, [5]=226804, [9]=226796, [10]=226802, [6]=287040, [7]=226799, [8]=226803, [11]=15855, [12]=260216, [13]=272437, [14]=22321, [16]=18531, [18]=23198 },  -- Feral Tank
 }

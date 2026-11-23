@@ -204,7 +204,7 @@ function Sim.Parse(id, payload)
   elseif k == "BL" then
     -- BiS de un personaje: BL;t;spec;hueco;objeto (objeto 0 = volver a la lista base)
     r.spec, r.slot, r.item = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0), floor(tonumber(f[5]) or -1)
-    if r.spec < 1 or r.spec > 3 or r.slot < 1 or r.slot > 19 or r.item < 0 or r.item > 9999999 then return nil end
+    if r.spec < 1 or r.spec > 4 or r.slot < 1 or r.slot > 19 or r.item < 0 or r.item > 9999999 then return nil end
   elseif k == "EQ" then
     -- equipo: EQ;t;id.calidad.nivel,id.calidad.nivel... en el orden de ns.GEAR_SLOTS (0 = vacio)
     local list, n = {}, 0

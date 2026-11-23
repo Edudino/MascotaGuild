@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.42.0"
-ns.PROTO = 46
+ns.VERSION = "1.42.1"
+ns.PROTO = 47
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -1146,11 +1146,11 @@ ns.PROF_ALIAS = { ["Sastrería"] = "Costura", ["Marroquinería"] = "Peletería",
 
 -- Nombres de las 3 especializaciones de cada clase (el numero de spec es el de la lista; SOLO AÑADIR, no reordenar)
 ns.SPEC_NAMES = {
-  WARRIOR = { "Armas", "Furia", "Protección" }, PALADIN = { "Sagrado", "Protección", "Reprensión" },
-  HUNTER = { "Bestias", "Puntería", "Supervivencia" }, ROGUE = { "Asesinato", "Combate", "Sutileza" },
+  WARRIOR = { "Armas", "Furia", "Protección" }, PALADIN = { "Sagrado", "Protección", "Reprensión", "Shockadin" },
+  HUNTER = { "Bestias", "Puntería", "Supervivencia", "Supervivencia cuerpo a cuerpo" }, ROGUE = { "Asesinato", "Combate", "Sutileza" },
   PRIEST = { "Disciplina", "Sagrado", "Sombras" }, SHAMAN = { "Elemental", "Mejora", "Restauración" },
   MAGE = { "Arcano", "Fuego", "Escarcha" }, WARLOCK = { "Aflicción", "Demonología", "Destrucción" },
-  DRUID = { "Equilibrio", "Feral", "Restauración" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" },
+  DRUID = { "Equilibrio", "Feral", "Restauración", "Feral tanque" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" },
 }
 
 -- Profesiones con recetas compartidas: el registro RC lleva el numero de esta lista. SOLO AÑADIR AL FINAL.

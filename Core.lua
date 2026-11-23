@@ -268,9 +268,88 @@ end
 
 function ns.DeepCopy(v)
   if type(v) ~= "table" then return v end
+  local tk = ns.activeTick -- dentro de un trabajo repartido (ns.RunSliced) cede el turno si se pasa de tiempo
+  if tk then tk() end
   local t = {}
   for k, x in pairs(v) do t[k] = ns.DeepCopy(x) end
   return t
+end
+
+---------------------------------------------------------------------------
+-- Trabajo repartido en fotogramas. WoW corta con "script ran too long" cualquier trozo de codigo que tarde
+-- demasiado de golpe. ns.RunSliced(fn, onDone) ejecuta fn(tick) en una corrutina: las funciones que lo saben
+-- (DeepCopy, Serialize, Deserialize, SortedRecords...) llaman a ns.activeTick y la corrutina cede el turno
+-- cuando se pasa del presupuesto (25 ms); sigue en el fotograma siguiente. Si todo cabe en un solo trozo, termina
+-- antes de devolver el control (h.done). onDone(ok, ...) recibe lo que devuelva fn (o el error).
+-- tick(true) fuerza la comprobacion del reloj (para llamar una vez por lote). ns.SliceBudget (pruebas) lo cambia.
+---------------------------------------------------------------------------
+local unpack = unpack or table.unpack
+local sliceClock = debugprofilestop or function() return os.clock() * 1000 end
+function ns.RunSliced(fn, onDone, budget, onYield)
+  local h = { done = false }
+  local n, t0 = 0, 0
+  local co
+  local function tick(force)
+    n = n + 1
+    if force or n >= 64 then
+      n = 0
+      if sliceClock() - t0 > (ns.SliceBudget or budget or 25) then coroutine.yield() end
+    end
+  end
+  local function step()
+    if h.cancelled or h.done then return end
+    t0 = sliceClock()
+    local prev = ns.activeTick
+    ns.activeTick = tick
+    local r = { coroutine.resume(co, tick) }
+    ns.activeTick = prev
+    if not r[1] then
+      h.done, h.err = true, r[2]
+      if ns.Debug then ns.Debug("Trabajo repartido con error: " .. tostring(r[2])) end
+      if onDone then onDone(false, r[2]) end
+    elseif coroutine.status(co) == "dead" then
+      h.done = true
+      if onDone then onDone(true, unpack(r, 2)) end
+    else
+      if onYield then onYield(h) end
+      if ns.SliceSync then return step() end -- (pruebas) se reanuda al instante: todo sigue siendo sincrono
+      C_Timer.After(0.02, step)
+    end
+  end
+  co = coroutine.create(fn)
+  h.step = step
+  step()
+  return h
+end
+
+-- ordena list con less; dentro de un trabajo repartido usa una ordenacion por mezcla que puede ceder el turno
+-- (table.sort no puede). Con un orden total (sin empates) el resultado es el mismo.
+function ns.SortList(list, less)
+  local tk = ns.activeTick
+  if not tk then table.sort(list, less); return list end
+  local n = #list
+  if n < 2 then return list end
+  local src, dst, width = list, {}, 1
+  while width < n do
+    local i = 1
+    while i <= n do
+      local mid = i + width; if mid > n + 1 then mid = n + 1 end
+      local hi = i + 2 * width; if hi > n + 1 then hi = n + 1 end
+      local a, b, k = i, mid, i
+      while a < mid and b < hi do
+        if less(src[b], src[a]) then dst[k] = src[b]; b = b + 1 else dst[k] = src[a]; a = a + 1 end
+        k = k + 1
+        tk()
+      end
+      while a < mid do dst[k] = src[a]; a = a + 1; k = k + 1 end
+      while b < hi do dst[k] = src[b]; b = b + 1; k = k + 1 end
+      i = i + 2 * width
+    end
+    src, dst = dst, src
+    width = width * 2
+  end
+  if src ~= list then for i = 1, n do list[i] = src[i] end end
+  return list
 end
 
 ---------------------------------------------------------------------------
@@ -311,6 +390,8 @@ end
 
 local function deser(s, i, depth)
   if depth > 40 then error("demasiado profundo") end
+  local tk = ns.activeTick
+  if tk then tk() end
   local c = string.sub(s, i, i)
   if c == "n" then
     local j = string.find(s, ";", i, true)
@@ -339,13 +420,33 @@ end
 
 function ns.Serialize(v)
   local out, n = {}, 0
-  ser(v, function(s) n = n + 1; out[n] = s end)
+  local tk = ns.activeTick
+  if tk then
+    ser(v, function(s) n = n + 1; out[n] = s; tk() end)
+  else
+    ser(v, function(s) n = n + 1; out[n] = s end)
+  end
   return table.concat(out)
+end
+-- hash de una cadena larga (igual que ns.Hash) repartido en trozos si se llama dentro de un trabajo repartido
+function ns.HashSliced(s)
+  local tk = ns.activeTick
+  if not tk or #s < 20000 then return ns.Hash(s) end
+  local st, i, n = ns.HashNew(), 1, #s
+  while i <= n do
+    ns.HashAdd(st, string.sub(s, i, i + 15999))
+    i = i + 16000
+    tk(true)
+  end
+  return ns.HashEnd(st)
 end
 -- igual pero entrega cada trozo a emit(s) (para repartirlo en el tiempo con una corrutina)
 function ns.SerializeTo(v, emit) ser(v, emit) end
 
 function ns.Deserialize(s)
+  -- dentro de un trabajo repartido no se puede usar pcall (en Lua 5.1 no se puede ceder el turno a traves de el):
+  -- un error corta el trabajo y lo recibe onDone
+  if ns.activeTick then return (deser(s, 1, 0)) end
   local ok, v = pcall(deser, s, 1, 0)
   if ok then return v end
   return nil

@@ -2786,5 +2786,59 @@ print("== 80. BiS por personaje y spec ==")
   check(okSel, "el selector se pinta sin errores " .. tostring(errSel or ""))
 end)()
 
+print("== 81. Trabajo repartido en fotogramas ==")
+;(function()
+  local ns = ana.ns
+  local function runAll(fn)
+    local out
+    local h = ns.RunSliced(fn, function(ok, ...) out = { ok, ... } end)
+    local n = 0
+    while not h.done and n < 3000 do H.Settle(0.1, 0.05); n = n + 1 end
+    return out
+  end
+  local big = {}
+  for i = 1, 300 do big["k" .. i] = { a = i, b = { "x" .. i, i * 2, true }, c = "texto;con;puntos" .. i } end
+  local direct = ns.Serialize(big)
+  ns.SliceBudget = -1
+  local r = runAll(function(tick)
+    local cp = ns.DeepCopy(big)
+    local s = ns.Serialize(big)
+    local back = ns.Deserialize(s)
+    local nums = {}
+    for i = 1, 500 do nums[i] = (i * 7919) % 1009 end
+    ns.SortList(nums, function(x, y) return x < y end)
+    return s, ns.Serialize(cp), ns.Serialize(back), nums, ns.HashSliced(string.rep("abcdefghij", 5000))
+  end)
+  ns.SliceBudget = nil
+  check(r and r[1] == true, "el trabajo repartido termina")
+  check(r and r[2] == direct and r[3] == direct and r[4] == direct, "copiar, serializar y leer repartidos dan lo mismo que de golpe")
+  local sorted = true
+  for i = 2, 500 do if r[5][i - 1] > r[5][i] then sorted = false end end
+  check(sorted, "la ordenacion por mezcla ordena")
+  check(r and r[6] == ns.Hash(string.rep("abcdefghij", 5000)), "el hash repartido de una cadena larga da lo mismo")
+
+  -- lista ordenada de registros: la de la cache (con registros nuevos insertados) = la de ordenar desde cero
+  local g = ns.G()
+  local snapDay = g.snap and g.snap.day or 0
+  local function fresh(minT)
+    local l = {}
+    for id, p in pairs(g.recs) do local rr = ns.ParsedRecord(id, p); if rr and rr.t >= minT then l[#l + 1] = rr end end
+    table.sort(l, ns.Sim.Less)
+    return l
+  end
+  local function same(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do if a[i] ~= b[i] then return false end end
+    return true
+  end
+  check(same(ns.SortedRecords(g, snapDay), fresh(snapDay)), "la lista ordenada coincide con ordenar desde cero")
+  ns.SetBis(1, 5, 4242); H.Settle(2)
+  check(same(ns.SortedRecords(g, snapDay), fresh(snapDay)), "tras un registro nuevo la lista de la cache sigue igual que la de cero")
+  ns.SliceBudget = -1
+  local r2 = runAll(function(tick) return ns.SortedRecords(g, snapDay + 1) end)
+  ns.SliceBudget = nil
+  check(r2 and r2[1] and same(r2[2], fresh(snapDay + 1)), "ordenar los registros repartido da el mismo orden")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

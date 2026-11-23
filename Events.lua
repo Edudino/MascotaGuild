@@ -30,24 +30,84 @@ local function parsed(id, payload)
   return r
 end
 
+function ns.ParsedRecord(id, payload) return parsed(id, payload) end
+
+-- Lista ordenada de registros, en cache: solo se rehace del todo si se borran o cambian registros; si solo llegan
+-- nuevos se insertan en su sitio (la lista devuelta no se debe modificar).
+local sortCache, sortAdded, recVer = nil, {}, 0
+local function noteAdded(id)
+  recVer = recVer + 1
+  if sortCache then sortAdded[#sortAdded + 1] = id end
+end
+local function dropSortCache() recVer = recVer + 1; sortCache = nil; sortAdded = {} end
+
 function ns.SortedRecords(g, minT)
-  local list = {}
-  for id, payload in pairs(g.recs) do
-    local r = parsed(id, payload)
-    if r and r.t >= minT then list[#list + 1] = r end
+  local cc = sortCache
+  if cc and cc.g == g and cc.minT == minT then
+    if #sortAdded == 0 then return cc.list end
+    local src, list = cc.list, {}
+    for i = 1, #src do list[i] = src[i] end
+    for _, id in ipairs(sortAdded) do
+      local payload = g.recs[id]
+      local r = payload and parsed(id, payload)
+      if r and r.t >= minT then
+        local lo, hi = 1, #list + 1
+        while lo < hi do
+          local mid = floor((lo + hi) / 2)
+          if ns.Sim.Less(list[mid], r) then lo = mid + 1 else hi = mid end
+        end
+        table.insert(list, lo, r)
+      end
+    end
+    sortAdded = {}
+    sortCache = { g = g, minT = minT, list = list }
+    return list
   end
-  table.sort(list, ns.Sim.Less)
+  local v0 = recVer
+  local list = {}
+  local tk = ns.activeTick
+  if tk then
+    -- dentro de un trabajo repartido: primero las claves (otros registros pueden llegar mientras se cede el turno)
+    local ids, n = {}, 0
+    for id in pairs(g.recs) do n = n + 1; ids[n] = id end
+    for i = 1, n do
+      local payload = g.recs[ids[i]]
+      if payload then
+        local r = parsed(ids[i], payload)
+        if r and r.t >= minT then list[#list + 1] = r end
+      end
+      tk()
+    end
+  else
+    for id, payload in pairs(g.recs) do
+      local r = parsed(id, payload)
+      if r and r.t >= minT then list[#list + 1] = r end
+    end
+  end
+  ns.SortList(list, ns.Sim.Less)
+  if recVer == v0 then sortCache = { g = g, minT = minT, list = list }; sortAdded = {} end
   return list
 end
 
-function ns.PruneBefore(g, day)
-  for id, payload in pairs(g.recs) do
-    local t = ns.RecTime(payload)
-    if not t or t < day then
-      g.recs[id] = nil
-      ns.parseCache[id] = nil
+-- borra los registros anteriores al dia (repartido en fotogramas); after() se llama al acabar
+function ns.PruneBefore(g, day, after)
+  dropSortCache()
+  ns.RunSliced(function(tick)
+    local ids, n = {}, 0
+    for id in pairs(g.recs) do n = n + 1; ids[n] = id end
+    for i = 1, n do
+      local id = ids[i]
+      local payload = g.recs[id]
+      if payload then
+        local t = ns.RecTime(payload)
+        if not t or t < day then
+          g.recs[id] = nil
+          ns.parseCache[id] = nil
+        end
+      end
+      tick()
     end
-  end
+  end, function() dropSortCache(); if after then after() end end)
 end
 
 -- guarda un registro (propio o recibido). Devuelve true si es nuevo.
@@ -60,7 +120,7 @@ function ns.StoreRecord(id, payload, remote)
     -- Si llega la version completa de un registro que tenemos cortado, se cambia por la buena.
     if remote and #payload > #old and string.sub(payload, 1, #old) == old and string.find(payload, ",", 1, true) then
       local r2 = ns.Sim.Parse(id, payload)
-      if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dirty = true; return true end
+      if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dropSortCache(); dirty = true; return true end
     end
     -- mismo numero de registro con otro contenido (dos copias distintas de la misma jugada, p. ej. tras
     -- un cierre del juego que no guardo los datos): gana siempre la misma en todos los PCs (la de hora
@@ -74,7 +134,7 @@ function ns.StoreRecord(id, payload, remote)
       local to, tn = ns.RecTime(old), ns.RecTime(payload)
       if to and tn and (tn < to or (tn == to and payload < old)) then
         local r3 = ns.Sim.Parse(id, payload)
-        if r3 then g.recs[id] = payload; ns.parseCache[id] = r3; dirty = true; return true end
+        if r3 then g.recs[id] = payload; ns.parseCache[id] = r3; dropSortCache(); dirty = true; return true end
       elseif ns.Comm.RepairSend then
         ns.Comm.RepairSend(id, old) -- la mia gana: se la mando a quien tenga la otra
       end
@@ -95,6 +155,7 @@ function ns.StoreRecord(id, payload, remote)
   local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
   if r.s <= base then return false end
   g.recs[id] = payload
+  noteAdded(id)
   ns.parseCache[id] = r
   ns.UpdateContig(g, r.a)
   dirty = true
@@ -280,81 +341,85 @@ function ns.ResetIncremental() inc = nil end -- (para las pruebas) obliga al sig
 -- El calculo completo (al entrar al juego, con mucho historial) se reparte en trozos de unos 25 ms en
 -- varios fotogramas: si no, WoW lo corta con "script ran too long". RunPart en varios trozos da lo mismo.
 local recJob
-local rclock = debugprofilestop or function() return os.clock() * 1000 end
-local function recFinish(g, list, base)
-  inc = { g = g, snap = g.snap, n = #list, list = list, base = base }
-  local S = ns.DeepCopy(base)
-  ns.Sim.Finish(S, max(GetServerTime(), S.t))
+-- avance (0-99) del calculo en curso, o nil
+function ns.RecomputePct()
+  local j = recJob
+  if not j then return nil end
+  local total = j.fresh and #j.fresh or 0
+  return math.min(99, math.floor(((j.i or 1) - 1) * 100 / math.max(1, total)))
+end
+local function recDone(j, ok, base, S)
+  recJob = nil
+  if not ok or ns.G() ~= j.g or j.g.snap ~= j.snap then
+    inc = nil -- el estado guardado pudo quedar a medias
+    dirty = true
+    return
+  end
+  if not base then -- nada que calcular
+    inc = nil
+    ns.S = nil
+    if ns.UI then ns.UI.Refresh() end
+    return
+  end
+  inc = { g = j.g, snap = j.snap, n = #j.list, list = j.list, base = base }
   ns.S = S
   ns.CheckAlerts()
   ns.CheckCasino()
   ns.CheckBossTour()
   if ns.UI then ns.UI.Refresh() end
 end
--- avance (0-99) del calculo completo en curso, o nil
-function ns.RecomputePct()
-  local j = recJob
-  if not j then return nil end
-  return math.min(99, math.floor((j.i - 1) * 100 / math.max(1, #j.fresh)))
-end
-local function recStep(j)
-  if recJob ~= j then return false end
-  local t0, budget, list = rclock(), ns.RecomputeBudget or 25, j.fresh
-  while j.i <= #list do
-    local batch, k = {}, 0
-    while j.i <= #list and k < 25 do k = k + 1; batch[k] = list[j.i]; j.i = j.i + 1 end
-    ns.Sim.RunPart(j.base, batch)
-    if j.i <= #list and rclock() - t0 > budget then
-      if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end
-      C_Timer.After(0.05, function() recStep(j) end)
-      return false
-    end
-  end
-  recJob = nil
-  if ns.G() == j.g and j.g.snap == j.snap then recFinish(j.g, j.list, j.base) end
-  return true
-end
 
+-- Todo el calculo (ordenar los registros, copiar el estado, aplicarlos, avanzar hasta ahora) es un trabajo repartido
+-- en trozos de unos 25 ms en varios fotogramas: si no, WoW lo corta con "script ran too long". Si cabe en un
+-- solo trozo termina antes de volver. RunPart en varios trozos da lo mismo que de golpe.
 function ns.Recompute()
-  if recJob then dirty = true; return end -- terminando un calculo completo repartido en fotogramas
+  if recJob then dirty = true; return end -- terminando un calculo repartido en fotogramas
   dirty = false
   local g = ns.G()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
-  local snapDay = g.snap and g.snap.day or 0
-  local list = ns.SortedRecords(g, snapDay)
-  -- Recompute incremental: si los registros anteriores son exactamente los mismos (mismas tablas, mismo
-  -- orden) y solo se han anadido otros al final, se sigue desde el estado guardado tras el ultimo
-  -- registro en vez de repasar todo el historial. El resultado es identico al calculo completo.
-  local n, base = #list, nil
-  if inc and inc.g == g and inc.snap == g.snap and inc.n <= n then
-    local same, old = true, inc.list
-    for i = 1, inc.n do if list[i] ~= old[i] then same = false; break end end
-    if same then base = inc.base end
-  end
-  local from = 0
-  ns.lastRecompute = base and "incremental" or "completo"
-  if base then
-    from = inc.n
-  elseif g.snap then
-    base = ns.DeepCopy(g.snap.state)
-  elseif n > 0 then
-    base = ns.Sim.NewState(list[1].t)
-  else
-    inc = nil
-    ns.S = nil
-    if ns.UI then ns.UI.Refresh() end
-    return
-  end
-  local fresh = list
-  if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
-  if from == 0 then
-    local j = { g = g, snap = g.snap, list = list, base = base, fresh = fresh, i = 1 }
-    recJob = j
-    recStep(j)
-    return
-  end
-  ns.Sim.RunPart(base, fresh)
-  recFinish(g, list, base)
+  local j = { g = g, snap = g.snap, i = 1 }
+  recJob = j
+  ns.RunSliced(function(tick)
+    local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
+    j.list = list
+    -- Recompute incremental: si los registros anteriores son exactamente los mismos (mismas tablas, mismo
+    -- orden) y solo se han anadido otros al final, se sigue desde el estado guardado tras el ultimo
+    -- registro en vez de repasar todo el historial. El resultado es identico al calculo completo.
+    local n, base = #list, nil
+    if inc and inc.g == g and inc.snap == g.snap and inc.n <= n then
+      local same, old = true, inc.list
+      for i = 1, inc.n do
+        if list[i] ~= old[i] then same = false; break end
+        if i % 512 == 0 then tick() end
+      end
+      if same then base = inc.base end
+    end
+    local from = 0
+    ns.lastRecompute = base and "incremental" or "completo"
+    if base then
+      from = inc.n
+    elseif g.snap then
+      base = ns.DeepCopy(g.snap.state)
+    elseif n > 0 then
+      base = ns.Sim.NewState(list[1].t)
+    else
+      return nil
+    end
+    local fresh = list
+    if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
+    j.fresh = fresh
+    local k = #fresh
+    while j.i <= k do
+      local batch, m = {}, 0
+      while j.i <= k and m < 25 do m = m + 1; batch[m] = fresh[j.i]; j.i = j.i + 1 end
+      ns.Sim.RunPart(base, batch)
+      tick(true)
+    end
+    local S = ns.DeepCopy(base)
+    ns.Sim.Finish(S, max(GetServerTime(), S.t))
+    return base, S
+  end, function(ok, base, S) recDone(j, ok, base, S) end, ns.RecomputeBudget,
+  function() if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end end)
 end
 
 local LOW_ALERT = { ach = true, cosmetic = true, diary = true, event = true }

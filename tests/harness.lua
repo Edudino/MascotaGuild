@@ -186,6 +186,7 @@ function H.Login(cl)
     chunk("MascotaGuild", ns)
   end
   if world.caps then ns.HOUR_CAPS = world.caps end
+  if os.getenv("SLICE_STRESS") then ns.SliceBudget = -1; ns.SliceSync = true end -- prueba de estres: todo el trabajo repartido al maximo
   cl.env, cl.ns, cl.online = env, ns, true
   H.Fire(cl, "ADDON_LOADED", "MascotaGuild")
   H.Fire(cl, "PLAYER_LOGIN")

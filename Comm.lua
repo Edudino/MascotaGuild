@@ -224,86 +224,57 @@ end
 local printCache = {}
 local printJob
 local PRINT_BUDGET = 25 -- ms por trozo: WoW corta ("script ran too long") lo que tarda de golpe
-local clock = debugprofilestop or function() return os.clock() * 1000 end
 
--- Calcula la huella en trozos (RunPart repartido + Finish da lo mismo que Run de golpe). Devuelve true al acabar.
-local function printWork(j, budget)
-  budget = Comm.PrintBudget or budget -- (las pruebas lo ponen a -1 para obligar a trocear)
-  local t0 = clock()
-  while j.phase == 1 do
-    local batch, n = {}, 0
-    while j.i <= #j.upto and n < 25 do n = n + 1; batch[n] = j.upto[j.i]; j.i = j.i + 1 end
-    if n > 0 then ns.Sim.RunPart(j.S, batch) end
-    if j.i > #j.upto then j.phase = 2 end
-    if j.phase == 1 and clock() - t0 > budget then return false end
-  end
-  if j.phase == 2 then
-    ns.Sim.Finish(j.S, j.G)
-    j.phase = 3
-    if clock() - t0 > budget then return false end
-  end
-  local S = j.S
-  -- fase 3: serializar el estado y sacar el hash, repartido en el tiempo (una corrutina cede el turno cada cierto
-  -- numero de trozos si se pasa el presupuesto). El resultado es el mismo que ns.Hash(ns.Serialize(S)).
-  if not j.co then
-    S.t = nil
-    local st, pieces, np = ns.HashNew(), {}, 0
-    j.hs = st
-    j.co = coroutine.create(function()
-      ns.SerializeTo(S, function(s)
-        np = np + 1; pieces[np] = s
-        if np >= 256 then
-          ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0
-          if clock() - j.t0 > j.budget then coroutine.yield() end
-        end
-      end)
-      if np > 0 then ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0 end
-    end)
-  end
-  j.t0, j.budget = clock(), budget
-  local okc = coroutine.resume(j.co)
-  if not okc then
-    printCache = { key = j.key, value = j.G .. ":" .. j.count .. ":0" }
-    printJob = nil
-    return true
-  end
-  if coroutine.status(j.co) ~= "dead" then return false end
-  local h = ns.HashEnd(j.hs) % 1000000
-  printCache = { key = j.key, value = j.G .. ":" .. j.count .. ":" .. h }
-  printJob = nil
-  return true
-end
-
-local function printTick(j)
-  if printJob ~= j then return end -- ya hay otro calculo mas nuevo
-  if not printWork(j, PRINT_BUDGET) and printJob == j then C_Timer.After(0.05, function() printTick(j) end) end
-end
-
+-- La huella se calcula como un trabajo repartido en fotogramas (ns.RunSliced): ordenar los registros, copiar el estado,
+-- aplicarlos por lotes, avanzar y serializar + hash. El resultado es el mismo que de golpe. Mientras tanto se
+-- devuelve la huella anterior (que nadie compara si no es del mismo instante).
 function Comm.MyPrint()
   local g = ns.G()
   if not g then return "0:0:0" end
   local G = floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
-  local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
-  local upto = {}
-  for _, r in ipairs(list) do if r.t <= G then upto[#upto + 1] = r end end
-  local count = (g.snap and g.snap.count or 0) + #upto
+  local snapDay = g.snap and g.snap.day or 0
+  -- clave barata (sin ordenar nada): instante + registros hasta ese instante + copia; si no ha cambiado se devuelve la ya calculada
+  local nrec = 0
+  for id, payload in pairs(g.recs) do
+    local r = ns.ParsedRecord(id, payload)
+    if r and r.t >= snapDay and r.t <= G then nrec = nrec + 1 end
+  end
+  local count = (g.snap and g.snap.count or 0) + nrec
   local key = G .. ":" .. count .. ":" .. (g.snap and g.snap.hash or 0)
   if printCache.key == key then return printCache.value end
-  if not printJob or printJob.key ~= key then
+  if printJob and printJob.key == key then return printCache.value or "0:0:0" end
+  if printJob then printJob.cancelled = true; if printJob.h then printJob.h.cancelled = true end; printJob = nil end
+  local j = { key = key }
+  printJob = j
+  j.h = ns.RunSliced(function(tick)
+    local list = ns.SortedRecords(g, snapDay)
+    local upto = {}
+    for _, r in ipairs(list) do if r.t <= G then upto[#upto + 1] = r end end
     local S
     if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
-    if not S or S.t > G then
-      printCache = { key = key, value = G .. ":" .. count .. ":0" }
-      printJob = nil
-      return printCache.value
+    if not S or S.t > G then return G .. ":" .. #upto + (g.snap and g.snap.count or 0) .. ":0" end
+    local i = 1
+    while i <= #upto do
+      local batch, n = {}, 0
+      while i <= #upto and n < 25 do n = n + 1; batch[n] = upto[i]; i = i + 1 end
+      ns.Sim.RunPart(S, batch)
+      tick(true)
     end
-    printJob = { key = key, S = S, upto = upto, i = 1, phase = 1, G = G, count = count }
-  end
-  -- si cabe en el tiempo se acaba ahora mismo; si no, sigue en los siguientes fotogramas y mientras
-  -- tanto se devuelve la huella anterior (que nadie compara si no es del mismo instante)
-  local j = printJob
-  if printWork(j, PRINT_BUDGET) then return printCache.value end
-  C_Timer.After(0.05, function() printTick(j) end)
+    ns.Sim.Finish(S, G)
+    S.t = nil
+    local st, pieces, np = ns.HashNew(), {}, 0
+    ns.SerializeTo(S, function(x)
+      np = np + 1; pieces[np] = x
+      if np >= 256 then ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0; tick(true) end
+    end)
+    if np > 0 then ns.HashAdd(st, table.concat(pieces, "", 1, np)) end
+    return G .. ":" .. #upto + (g.snap and g.snap.count or 0) .. ":" .. (ns.HashEnd(st) % 1000000)
+  end, function(ok, value)
+    if printJob == j then printJob = nil end
+    if j.cancelled then return end
+    printCache = { key = key, value = ok and value or (G .. ":0:0") }
+  end, Comm.PrintBudget or PRINT_BUDGET)
+  if printCache.key == key then return printCache.value end
   return printCache.value or "0:0:0"
 end
 
@@ -668,35 +639,54 @@ function onQuery(sender, f, viaGuild)
   local key = viaGuild and "GUILD" or sender
   if sendingSnap[key] and t - sendingSnap[key] < (viaGuild and 120 or 30) then return end
   sendingSnap[key] = t
-  local str = snapPayload(g.snap)
-  local size = 215
-  local n = math.ceil(#str / size)
-  for i = 1, n do
-    local chunk = string.sub(str, (i - 1) * size + 1, i * size)
-    if viaGuild then
-      Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(g.snap.hash) .. ";" .. chunk, "GUILD", nil, true)
-    else
-      Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(g.snap.hash) .. ";" .. chunk, "WHISPER", sender, true)
+  local snap = g.snap
+  -- serializar la copia es pesado: se reparte en fotogramas y luego se envia
+  ns.RunSliced(function(tick)
+    return snapPayload(snap)
+  end, function(ok, str)
+    if not ok or type(str) ~= "string" or g.snap ~= snap then return end
+    local size = 215
+    local n = math.ceil(#str / size)
+    for i = 1, n do
+      local chunk = string.sub(str, (i - 1) * size + 1, i * size)
+      if viaGuild then
+        Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(snap.hash) .. ";" .. chunk, "GUILD", nil, true)
+      else
+        Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(snap.hash) .. ";" .. chunk, "WHISPER", sender, true)
+      end
     end
-  end
+  end)
 end
 
+-- Adopta una copia compactada recibida (hash ya comprobado). Deserializar es pesado: se reparte en fotogramas.
+-- Devuelve true si ya esta adoptada al volver (cabe en un trozo) o queda en marcha; false si no vale.
+local adopting = false
 function Comm.AdoptSnapshot(str, hash, sender)
   local g = ns.G()
   if not g then return false end
-  local obj = ns.Deserialize(str)
-  if type(obj) ~= "table" or type(obj.state) ~= "table" or type(obj.day) ~= "number" then return false end
-  if type(obj.state.gen) ~= "number" or type(obj.state.album) ~= "table" then return false end
-  if Comm.CompareSnap(obj.day, obj.count or 0, hash, g.snap) <= 0 then return false end
-  g.snap = { day = obj.day, count = obj.count or 0, hash = hash, seqAt = obj.seqAt or {}, state = obj.state }
-  ns.PruneBefore(g, obj.day)
-  for a, s in pairs(g.snap.seqAt) do
-    if s > (g.maxSeq[a] or 0) then g.maxSeq[a] = s end
-  end
-  for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
-  if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. (ns.StripRealm(sender) or "?")) end
-  ns.MarkDirty()
-  Comm.ScheduleSummary(3)
+  if adopting then return false end
+  adopting = true
+  local h = ns.RunSliced(function(tick)
+    return ns.Deserialize(str)
+  end, function(ok, obj)
+    adopting = false
+    if not ok then return end
+    if type(obj) ~= "table" or type(obj.state) ~= "table" or type(obj.day) ~= "number" then return end
+    if type(obj.state.gen) ~= "number" or type(obj.state.album) ~= "table" then return end
+    if ns.G() ~= g then return end
+    if Comm.CompareSnap(obj.day, obj.count or 0, hash, g.snap) <= 0 then return end
+    g.snap = { day = obj.day, count = obj.count or 0, hash = hash, seqAt = obj.seqAt or {}, state = obj.state }
+    for a, s2 in pairs(g.snap.seqAt) do
+      if s2 > (g.maxSeq[a] or 0) then g.maxSeq[a] = s2 end
+    end
+    ns.PruneBefore(g, obj.day, function()
+      for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
+      ns.MarkDirty()
+    end)
+    if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. (ns.StripRealm(sender) or "?")) end
+    ns.MarkDirty()
+    Comm.ScheduleSummary(3)
+  end)
   return true
 end
 
@@ -711,11 +701,15 @@ local function onSnapPart(sender, f)
   if b.got == b.n then
     snapBuf[key] = nil
     local str = table.concat(b.parts)
-    if ns.Hash(str) == hash then Comm.AdoptSnapshot(str, hash, sender) end
+    -- el hash de una copia grande tambien se reparte en fotogramas
+    ns.RunSliced(function(tick) return ns.HashSliced(str) end, function(ok, hv)
+      if ok and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
+    end)
   end
 end
 
 -- crea un snapshot propio de los datos de hace mas de SNAP_LAG_DAYS dias
+local creatingSnap = false
 function Comm.MaybeCreateSnapshot()
   local g = ns.G()
   if not g then return end
@@ -727,28 +721,47 @@ function Comm.MaybeCreateSnapshot()
   local target = floor(serverNow / C.DAY) * C.DAY - C.SNAP_LAG_DAYS * C.DAY
   local cur = g.snap and g.snap.day or 0
   if cur >= target then return end
-  local list = ns.SortedRecords(g, cur)
-  local before = {}
-  for _, r in ipairs(list) do
-    if r.t < target then before[#before + 1] = r else break end
-  end
-  if #before == 0 then return end
-  local S
-  if g.snap then S = ns.DeepCopy(g.snap.state) else S = ns.Sim.NewState(before[1].t) end
-  ns.Sim.Run(S, before, target)
-  local seqAt = {}
-  if g.snap then for a, s in pairs(g.snap.seqAt) do seqAt[a] = s end end
-  for _, r in ipairs(before) do
-    if r.s > (seqAt[r.a] or 0) then seqAt[r.a] = r.s end
-  end
-  local obj = { day = target, count = (g.snap and g.snap.count or 0) + #before, seqAt = seqAt, state = S }
-  local str = ns.Serialize(obj)
-  local hash = ns.Hash(str)
-  local parsed = ns.Deserialize(str)
-  g.snap = { day = target, count = obj.count, hash = hash, seqAt = parsed.seqAt, state = parsed.state }
-  ns.PruneBefore(g, target)
-  for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
-  ns.MarkDirty()
+  if creatingSnap then return end
+  creatingSnap = true
+  -- todo el trabajo (ordenar, copiar, aplicar, serializar, hash, deserializar) se reparte en fotogramas
+  ns.RunSliced(function(tick)
+    local list = ns.SortedRecords(g, cur)
+    local before = {}
+    for _, r in ipairs(list) do
+      if r.t < target then before[#before + 1] = r else break end
+    end
+    if #before == 0 then return nil end
+    local S
+    if g.snap then S = ns.DeepCopy(g.snap.state) else S = ns.Sim.NewState(before[1].t) end
+    local i = 1
+    while i <= #before do
+      local batch, n = {}, 0
+      while i <= #before and n < 25 do n = n + 1; batch[n] = before[i]; i = i + 1 end
+      ns.Sim.RunPart(S, batch)
+      tick(true)
+    end
+    ns.Sim.Finish(S, target)
+    local seqAt = {}
+    if g.snap then for a, s2 in pairs(g.snap.seqAt) do seqAt[a] = s2 end end
+    for _, r in ipairs(before) do
+      if r.s > (seqAt[r.a] or 0) then seqAt[r.a] = r.s end
+    end
+    local obj = { day = target, count = (g.snap and g.snap.count or 0) + #before, seqAt = seqAt, state = S }
+    local str = ns.Serialize(obj)
+    local hash = ns.HashSliced(str)
+    local parsed = ns.Deserialize(str)
+    return obj.count, hash, parsed
+  end, function(ok, count, hash, parsed)
+    creatingSnap = false
+    if not ok or not count or ns.G() ~= g then return end
+    if (g.snap and g.snap.day or 0) ~= cur then return end -- mientras tanto llego otra copia
+    g.snap = { day = target, count = count, hash = hash, seqAt = parsed.seqAt, state = parsed.state }
+    ns.PruneBefore(g, target, function()
+      for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
+      ns.MarkDirty()
+    end)
+    ns.MarkDirty()
+  end)
 end
 
 function Comm.CleanBuffers()

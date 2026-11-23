@@ -2311,12 +2311,26 @@ local function tabProfesiones(S, out, inp)
   -- quien sabe una receta (cuando lo escrito coincide con alguna)
   local hitOrder, hits = {}, {}
   if profFilter then
+    -- la busqueda recorre las recetas de todos: se guardan las listas ya leidas y los nombres en minusculas
+    -- para que cada letra que se escribe no repita todo el trabajo
+    UI.rcpParsed, UI.rcpLower = UI.rcpParsed or {}, UI.rcpLower or {}
+    local nParsed = 0
+    for _ in pairs(UI.rcpParsed) do nParsed = nParsed + 1 end
+    if nParsed > 400 then UI.rcpParsed = {} end
     for ch, byCode in pairs(S.rcp or {}) do
       for _, e in pairs(byCode) do
-        local ids2, imap2 = ns.ParseRecipes(e.s)
+        local pe = UI.rcpParsed[e.s]
+        if not pe then
+          local a, b = ns.ParseRecipes(e.s)
+          pe = { a, b }
+          UI.rcpParsed[e.s] = pe
+        end
+        local ids2, imap2 = pe[1], pe[2]
         for _, id in ipairs(ids2) do
           local nm = ns.RecipeName(id, imap2[id])
-          if string.find(string.lower(nm), profFilter, 1, true) then
+          local lw = UI.rcpLower[nm]
+          if not lw then lw = string.lower(nm); UI.rcpLower[nm] = lw end
+          if string.find(lw, profFilter, 1, true) then
             local h = hits[id]
             if not h then h = { name = nm, who = {} }; hits[id] = h; hitOrder[#hitOrder + 1] = id end
             h.who[#h.who + 1] = charName(S, ch)

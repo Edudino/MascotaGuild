@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.44.3
+- Fix for "script ran too long" in every heavy path, not just one: recalculating the state, ordering the records, the guild check hash, and creating, sending and receiving the compacted copy (serialize, hash, deserialize, delete old records) now run in small slices over several frames and give exactly the same results. The sorted record list is cached and new records are only inserted, so the work is repeated much less. The recipe search also caches what it has read. No protocol change.
+- Arreglo de "script ran too long" en todos los trabajos pesados, no solo uno: recalcular el estado, ordenar los registros, la huella de la guild y crear, enviar y recibir la copia compactada (serializar, hash, deserializar, borrar registros viejos) se hacen ahora en trozos pequenos repartidos en varios fotogramas y dan exactamente los mismos resultados. La lista ordenada de registros se guarda en cache y solo se insertan los nuevos, asi se repite mucho menos trabajo. La busqueda de recetas tambien guarda lo que ya ha leido. El protocolo no cambia.
+
 ## 1.44.2
 - Fix: "script ran too long" in Core.lua (Serialize) in the middle of a dungeon. The guild check hash serialized the whole state in one go, and the state has grown. It is now serialized and hashed in small slices over several frames; the result is exactly the same, so there is no protocol change.
 - Arreglo: "script ran too long" en Core.lua (Serialize) a mitad de una mazmorra. La huella de la guild serializaba todo el estado de golpe y el estado ha crecido. Ahora se serializa y se calcula el hash en trozos pequenos repartidos en varios fotogramas; el resultado es exactamente el mismo, asi que el protocolo no cambia.

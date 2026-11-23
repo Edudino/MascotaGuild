@@ -612,6 +612,61 @@ function ns.RaidLocked()
   return (IsInRaid and IsInRaid()) and true or false
 end
 
+-- Oficiales: invitar al grupo/banda a todos los conectados con rango Raider o superior.
+local function pcall1(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a = pcall(f, ...)
+  if ok then return a end
+  return nil
+end
+-- indice del rango "Raider" (el de mas arriba que lleve ese nombre) y su nombre
+function ns.RaiderRank()
+  local n = pcall1(GuildControlGetNumRanks) or 0
+  for i = 1, n do
+    local nm = pcall1(GuildControlGetRankName, i)
+    if type(nm) == "string" and string.find(string.lower(nm), "raider", 1, true) then return i - 1, nm end
+  end
+  return nil
+end
+
+-- lista de quienes se invitarian: { { full, name, rank } ... } o nil y el motivo
+function ns.RaiderInviteList()
+  local idx, rname = ns.RaiderRank()
+  if not idx then return nil, L("No encuentro ningún rango llamado «Raider» en la guild.") end
+  local me, list = ns.Me(), {}
+  for guid, inf in pairs(ns.rosterInfo or {}) do
+    if guid ~= me and inf.online and inf.rank and inf.rank <= idx and inf.full then
+      local inGroup = pcall1(UnitInParty, inf.name) or pcall1(UnitInRaid, inf.name)
+      if not inGroup then list[#list + 1] = { full = inf.full, name = inf.name, rank = inf.rank } end
+    end
+  end
+  table.sort(list, function(x, y) if x.rank ~= y.rank then return x.rank < y.rank end return x.name < y.name end)
+  return list, rname
+end
+
+-- manda las invitaciones (una cada medio segundo; pasado de 5 el grupo se convierte en banda)
+function ns.InviteRaiders()
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden invitar a la banda") end
+  local list, rname = ns.RaiderInviteList()
+  if not list then return false, rname end
+  if #list == 0 then return false, L("No hay nadie más conectado con rango ") .. rname .. L(" o superior (o ya están en tu grupo).") end
+  local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+  local convert = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid
+  local i = 0
+  local function step()
+    i = i + 1
+    local p = list[i]
+    if not p then return end
+    if #list >= 5 and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and (GetNumGroupMembers and (GetNumGroupMembers() or 0) >= 2) then
+      pcall1(convert)
+    end
+    pcall1(invite, p.full)
+    if list[i + 1] then C_Timer.After(0.5, step) end
+  end
+  step()
+  return true, #list, rname
+end
+
 function ns.MarkDelivered(week)
   if not ns.AmOfficer() then return false, L("solo los oficiales") end
   local S = ns.S

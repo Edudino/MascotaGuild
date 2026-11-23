@@ -397,7 +397,7 @@ function ns.UpdateRoster()
       if type(guid) == "string" and guid ~= "" then
         byGuid[guid] = rankIndex
         if info[9] == true then online[guid] = true end
-        info2[guid] = { name = name, level = info[4], class = info[11], online = info[9] == true }
+        info2[guid] = { name = name, full = info[1], rank = rankIndex, level = info[4], class = info[11], online = info[9] == true }
         ns.names[guid] = ns.names[guid] or name
       end
     end

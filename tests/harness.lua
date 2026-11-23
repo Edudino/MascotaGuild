@@ -72,6 +72,9 @@ local function makeEnv(cl)
     for _, c2 in pairs(world.clients) do if c2.guid == m.guid and c2.online then on = true end end
     return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", on, 0, "WARRIOR", 0, 0, false, false, 0, m.guid
   end
+  env.GuildControlGetNumRanks = function() return 5 end
+  env.GuildControlGetRankName = function(i) return ({ "Jefe", "Oficial", "Veterano", "Raider", "Miembro" })[i] end
+  env.InviteUnit = function(name) cl.invited = cl.invited or {}; table.insert(cl.invited, name) end
   env.C_GuildInfo = { GuildRoster = function() end }
   -- azar reproducible (igual en Lua 5.1 y 5.3) para que las pruebas no dependan de la suerte
   env.math = setmetatable({ random = function(a, b)

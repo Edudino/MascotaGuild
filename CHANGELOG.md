@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.39.0
+- Officers: new "Invite" button in the Roster tab (or `/mascota invite`) that invites to your group every online guild member with the Raider rank or higher; past 5 people the group is turned into a raid. Interface only (no protocol change).
+- Oficiales: nuevo boton "Invitar" en la pestana Roster (o `/mascota invitar`) que invita a tu grupo a todos los conectados con rango Raider o superior; pasados 5, el grupo se convierte en banda. Solo interfaz (el protocolo no cambia).
+
 ## 1.38.0
 - The addon can be opened in a raid again. New for officers: a button in Tu > Ajustes (or `/mascota banda`) closes the addon for everyone else while they are in a raid, so nobody gets distracted; officers can still open it, and the guild activity says who turned it on or off. Games and the recruit ad stay paused in raids as before. Needs everyone on the same version (protocol 44).
 - El addon se puede abrir otra vez en banda. Novedad para oficiales: un boton en Tu > Ajustes (o `/mascota banda`) cierra el addon para todos los demas mientras estan en banda, para que nadie se distraiga; los oficiales lo siguen pudiendo abrir, y la actividad de la guild dice quien lo activa o desactiva. Los juegos y el anuncio de reclutar siguen parados en banda como antes. Hace falta que todos tengan la misma version (protocolo 44).

@@ -2697,5 +2697,26 @@ print("== 78. Cerrar el addon en banda (oficiales) ==")
   beto.raid = false
 end)()
 
+print("== 79. Invitar a los Raider (oficiales) ==")
+;(function()
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(30)
+  beto.ns.UpdateRoster()
+  local okE, errE = eva.ns.InviteRaiders()
+  check(not okE and errE, "un miembro normal no puede invitar")
+  local idx, rn = beto.ns.RaiderRank()
+  check(idx == 3 and rn == "Raider", "encuentra el rango Raider (" .. tostring(idx) .. ")")
+  local list = beto.ns.RaiderInviteList()
+  local names = {}
+  for _, p in ipairs(list or {}) do names[#names + 1] = p.name end
+  check(list and #list >= 2 and not table.concat(names, ","):find("Beto", 1, true), "la lista son los conectados Raider o superior, sin uno mismo: " .. table.concat(names, ","))
+  beto.invited = nil
+  local ok, n = beto.ns.InviteRaiders()
+  H.Settle(10)
+  check(ok and beto.invited and #beto.invited == n, "se invita a todos los de la lista (" .. tostring(n) .. ")")
+  local okUI, errUI = pcall(function() beto.ns.UI.OpenTab("roster"); H.Slash(beto, "invitar"); H.Settle(10) end)
+  check(okUI, "boton del Roster y comando /mascota invitar sin errores " .. tostring(errUI or ""))
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

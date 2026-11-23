@@ -2093,6 +2093,20 @@ local function tabRoster(S, out, inp)
   local mine = roster[me]
   local cls, lvl = ns.MyClassLevel()
   intro(out, L("Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos."))
+  if ns.AmOfficer() then
+    header(out, L("Oficiales"))
+    local list, rn = ns.RaiderInviteList()
+    if list then
+      add(out, L("Invitar al grupo a los conectados con rango ") .. c("white", rn) .. L(" o superior ") .. c("muted", "(" .. #list .. ")"),
+        L("Invitar"), function()
+          local ok, a1, a2 = ns.InviteRaiders()
+          if ok then ns.Print(L("Invitando a ") .. a1 .. L(" personas (rango ") .. a2 .. L(" o superior).")) else ns.Print(a1) end
+        end, (#list > 0) and "primary" or "ghost")
+    else
+      add(out, c("muted", rn))
+    end
+    gap(out)
+  end
   header(out, L("Este personaje"))
   add(out, classColor(cls, ns.MyName() or "?") .. c("muted", "  ·  " .. className(cls) .. L("  ·  nivel ") .. lvl) ..
     (mine and ("  ·  " .. c("accent", ns.ROLES[mine.role].name) .. c("muted", mine.main and "  ·  main" or L("  ·  alter"))) or c("muted", L("  ·  sin apuntar"))))

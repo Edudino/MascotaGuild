@@ -1723,6 +1723,59 @@ function ns.ItemName(id)
   return "#" .. id
 end
 
+-- icono y calidad de un objeto (nil mientras el juego no lo conozca)
+function ns.ItemIcon(id)
+  if type(GetItemInfoInstant) == "function" then
+    local ok, _, _, _, _, icon = pcall(GetItemInfoInstant, id)
+    if ok and icon and not (issecretvalue and issecretvalue(icon)) then return icon end
+  end
+  return nil
+end
+function ns.ItemQuality(id)
+  if type(GetItemInfo) == "function" then
+    local ok, _, _, q = pcall(GetItemInfo, id)
+    if ok and tonumber(q) then return q end
+  end
+  return nil
+end
+
+-- origen de un objeto de la lista de BiS (BisAlt.lua): devuelve tipo (D, Q, P, J, S, W) y texto, o nil si no se sabe
+function ns.BisSource(id)
+  local v = ns.BIS_SRC and ns.BIS_SRC[id]
+  if not v then return nil end
+  local k, a, b = string.match(v, "^(%a)|?([^|]*)|?(.*)$")
+  if k == "D" then return k, (b ~= "" and (a .. ": " .. b) or a)
+  elseif k == "P" then return k, L(a)
+  elseif k == "W" then return k, L("Drop de mundo (BoE)")
+  else return k, a end
+end
+
+-- opciones de un hueco para el selector: lista de { id, bis = true/nil, kind, src }. Primero los BiS de la lista base
+-- y luego las alternativas, agrupadas por origen (mazmorra, mision, oficio, JcJ, conjunto, mundo, otros).
+local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6 }
+function ns.BisOptions(cls, spec, slot)
+  local key = (slot == 12 and 11) or (slot == 14 and 13) or slot
+  local list = cls and ns.BIS_ALT[cls] and ns.BIS_ALT[cls][spec] and ns.BIS_ALT[cls][spec][key]
+  if not list then return {} end
+  local base = ns.BIS_BASE[cls] and ns.BIS_BASE[cls][spec] or {}
+  local sib = (key == 11 and 12) or (key == 13 and 14) or nil
+  local picks, alts = {}, {}
+  for pos, id in ipairs(list) do
+    local k, txt = ns.BisSource(id)
+    local o = { id = id, kind = k, src = txt, pos = pos }
+    if base[key] == id or (sib and base[sib] == id) then o.bis = true; picks[#picks + 1] = o else alts[#alts + 1] = o end
+  end
+  table.sort(alts, function(x, y)
+    local rx, ry = KIND_RANK[x.kind or ""] or 7, KIND_RANK[y.kind or ""] or 7
+    if rx ~= ry then return rx < ry end
+    local sx, sy = x.src or "", y.src or ""
+    if sx ~= sy then return sx < sy end
+    return x.pos < y.pos
+  end)
+  for _, o in ipairs(alts) do picks[#picks + 1] = o end
+  return picks
+end
+
 -- id de objeto de un texto: enlace de objeto o numero
 function ns.ParseItemId(txt)
   txt = txt or ""

@@ -852,6 +852,14 @@ local function getRow(i)
   r.btn3 = button(r, 88, 18, "", "ghost")
   r.btn3:SetPoint("RIGHT", r.btn2, "LEFT", -6, 0)
   r.btn3:Hide()
+  r:SetScript("OnEnter", function(self)
+    if self.itemId and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.itemId)
+      GameTooltip:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   rows[i] = r
   return r
 end
@@ -2453,7 +2461,7 @@ do
       if mineChar then
         local sel = (UI.bisSlot == slot)
         row.btn, row.kind = sel and L("Elegido") or L("Elegir"), sel and "primary" or "ghost"
-        row.fn = function() UI.bisSlot = slot; UI.RefreshWindow() end
+        row.fn = function() UI.bisSlot = (UI.bisSlot ~= slot) and slot or nil; UI.bisRetry = 0; UI.RefreshWindow() end
         row.btn2, row.kind2 = L("Llevo"), "ghost"
         row.fn2 = function()
           local eq = ns.EquippedIn(S, ch, slot)
@@ -2467,6 +2475,38 @@ do
         end
       end
       rows[#rows + 1] = row
+      if mineChar and UI.bisSlot == slot then -- selector: el BiS y sus alternativas, agrupadas por origen
+        local opts = ns.BisOptions(cls, spec, slot)
+        if #opts == 0 then
+          rows[#rows + 1] = { text = c("muted", L("   No hay alternativas en el addon para este hueco: usa Mayús+clic en un objeto o su número.")) }
+        else
+          local pending, lastKind = false, "-"
+          for _, o in ipairs(opts) do
+            local grp = o.bis and "B" or (o.kind or "O")
+            if grp ~= lastKind then
+              lastKind = grp
+              local label = (grp == "B") and L("Recomendado (BiS)") or (grp == "D") and L("Mazmorra") or (grp == "Q") and L("Misión") or
+                (grp == "P") and L("Oficio") or (grp == "J") and L("JcJ") or (grp == "S") and L("Conjunto") or
+                (grp == "W") and L("Mundo") or L("Otros (origen desconocido)")
+              rows[#rows + 1] = { text = c("accent", "   " .. label) }
+            end
+            local nm = ns.ItemName(o.id)
+            if string.sub(nm, 1, 1) == "#" then pending = true end
+            local q = ns.ItemQuality(o.id)
+            local ic = ns.ItemIcon(o.id)
+            local t = "   " .. (ic and ("|T" .. ic .. ":14:14|t ") or "") ..
+              (q and ns.QUALITY_COLORS[q] and ("|c" .. ns.QUALITY_COLORS[q] .. nm .. "|r") or nm)
+            if o.src then t = t .. c("muted", "   " .. o.src) end
+            local cur = (id == o.id)
+            rows[#rows + 1] = { text = t, item = o.id, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
+              fn = function() ns.SetBis(spec, slot, o.id); UI.RefreshWindow() end }
+          end
+          if pending and (UI.bisRetry or 0) < 4 then
+            UI.bisRetry = (UI.bisRetry or 0) + 1
+            if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.bisSlot == slot then UI.RefreshWindow() end end) end
+          end
+        end
+      end
     end
     if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
     if next(ns.BIS_BASE) == nil and total == 0 then
@@ -6018,6 +6058,8 @@ function UI.RefreshWindow()
     r.text:SetWordWrap(wrap and true or false)
     r.text:SetText(ns.TS(def.text))
     r.accent:Hide()
+    r.itemId = def.item
+    r:EnableMouse(def.item and true or false)
     if def.header then
       r.bg:SetColorTexture(0, 0, 0, 0)
       r.text:SetFontObject(GameFontNormalSmall)

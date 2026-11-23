@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.43.0
+- BiS tab: pressing "Choose" on a slot now opens a list of options right below it: the recommended BiS first, then alternatives grouped by where they come from (Dungeon with the boss, Quest, Profession, PvP, Set, World drop, Other), each with its icon, name and source. Hover an item to see its tooltip and press "Set" to pick it. Pressing "Chosen" again closes the list. Shift+click and typing a number still work. Dungeon, boss and quest names are in English, as in the source data. No protocol change.
+- Pestana BiS: al pulsar "Elegir" en un hueco se abre debajo una lista de opciones: primero el BiS recomendado y luego alternativas agrupadas por procedencia (Mazmorra con el jefe, Mision, Oficio, JcJ, Conjunto, Drop de mundo, Otros), cada una con su icono, nombre y origen. Pasa el raton por un objeto para ver su tooltip y pulsa "Poner" para elegirlo. Si pulsas "Elegido" otra vez se cierra la lista. Mayus+clic y escribir un numero siguen funcionando. Los nombres de mazmorras, jefes y misiones estan en ingles, como en los datos de origen. El protocolo no cambia.
+
 ## 1.42.1
 - BiS tab: a 4th "Variant" button for the specs that have one: Shockadin (Paladin), Melee Survival (Hunter) and Feral Tank (Druid), each with its own pre-raid base list. Needs everyone on the same version (protocol 47).
 - Pestana BiS: un 4o boton "Variante" para las specs que la tienen: Shockadin (Paladin), Supervivencia cuerpo a cuerpo (Cazador) y Feral tanque (Druida), cada una con su lista base pre-raid. Hace falta que todos tengan la misma version (protocolo 47).

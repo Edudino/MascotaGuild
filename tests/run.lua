@@ -2746,6 +2746,27 @@ print("== 80. BiS por personaje y spec ==")
     eva.ns.UI.bisChar = caro.guid; eva.ns.UI.OpenTab("bis"); eva.ns.UI.RefreshWindow()
   end)
   check(okUI, "la pestana BiS se pinta sin errores " .. tostring(errUI or ""))
+  -- selector de alternativas con origen
+  local opts = caro.ns.BisOptions("DRUID", 1, 1)
+  check(#opts >= 3 and opts[1].bis == true, "el selector da el BiS primero y luego alternativas (" .. #opts .. ")")
+  local rank, okOrd = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6 }, true
+  local last = 0
+  for i = 2, #opts do
+    local r = rank[opts[i].kind or ""] or 7
+    if r < last then okOrd = false end
+    last = r
+  end
+  check(okOrd, "las alternativas van agrupadas por origen")
+  local k, txt = caro.ns.BisSource(18350)
+  check(caro.ns.BisSource(1) == nil, "un objeto sin origen conocido devuelve nil")
+  check(#caro.ns.BisOptions("DRUID", 1, 12) == #caro.ns.BisOptions("DRUID", 1, 11), "el anillo 2 usa la lista del anillo 1")
+  check(#caro.ns.BisOptions("DEATHKNIGHT", 1, 1) == 0, "sin lista para la clase: sin alternativas")
+  local okSel, errSel = pcall(function()
+    caro.ns.UI.bisChar = nil; caro.ns.UI.bisSlot = 1; caro.ns.UI.bisSpec = nil
+    caro.ns.UI.OpenTab("bis"); caro.ns.UI.RefreshWindow()
+    caro.ns.UI.bisSlot = nil
+  end)
+  check(okSel, "el selector se pinta sin errores " .. tostring(errSel or ""))
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

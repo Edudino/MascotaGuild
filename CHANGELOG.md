@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.37.3
+- Recipes now show as a grid of icons (alphabetical): hover one to see the recipe in the game's own tooltip (item and materials), and Shift+click puts it in the chat. The search box also filters the grid. Interface only.
+- Las recetas ahora salen como una cuadricula de iconos (por orden alfabetico): al pasar el raton se ve la receta con el tooltip del propio juego (objeto y materiales), y Mayus+clic la pone en el chat. El buscador tambien filtra la cuadricula. Solo interfaz.
+
 ## 1.37.2
 - Compact pet frame: while the addon is syncing or calculating the guild data, the name line now shows the progress ("Syncing 45%" / "Calculating 60%") instead of "Guild Helper". Interface only.
 - Cuadro compacto de la mascota: mientras el addon sincroniza o calcula los datos de la guild, la linea del nombre muestra el avance ("Sincronizando 45%" / "Calculando 60%") en vez de "Guild Helper". Solo interfaz.

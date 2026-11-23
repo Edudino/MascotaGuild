@@ -2633,7 +2633,10 @@ print("== 77. Recetas de profesion ==")
   check(recBtn, "Profesiones: cada persona con recetas tiene su boton Recetas")
   if recBtn then
     local okR, errR = pcall(function() recBtn.fn(); eva.ns.UI.RefreshWindow() end)
-    check(okR and shown(eva):find("Barra de bronce", 1, true), "al pulsarlo salen sus recetas con nombre " .. tostring(errR or ""))
+    local rl = eva.ns.UI.RecipeList() or {}
+    local hasName = false
+    for _, nm in ipairs(rl) do if nm == "Barra de bronce" then hasName = true end end
+    check(okR and hasName and #rl == 383, "al pulsarlo salen sus recetas como iconos con nombre (" .. #rl .. ") " .. tostring(errR or ""))
     eva.ns.UI.recipeView = nil
   end
   local searchInp

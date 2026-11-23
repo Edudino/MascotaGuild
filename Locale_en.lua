@@ -1143,3 +1143,6 @@ E["Hay más: escribe algo más concreto."] = "There are more: type something mor
 E["Nadie tiene esa profesión ni receta (de quienes tienen el addon)."] = "Nobody has that profession or recipe (among those with the addon)."
 E["Sincronizando"] = "Syncing"
 E["Calculando"] = "Calculating"
+E["  (arriba; pasa el ratón por un icono para ver el objeto y los materiales)"] = "  (above; hover an icon to see the item and materials)"
+E["  (filtradas por la búsqueda)"] = "  (filtered by the search)"
+E["  ·  pasa el ratón por un icono"] = "  ·  hover an icon"

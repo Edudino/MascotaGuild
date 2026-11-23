@@ -2268,13 +2268,9 @@ local function tabProfesiones(S, out, inp)
   local rv = UI.recipeView
   if rv and not (S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]) then rv = nil; UI.recipeView = nil end
   if rv then
-    local names = {}
-    for i, id in ipairs(ns.ParseRecipes(S.rcp[rv.c][rv.code].s)) do names[i] = ns.RecipeName(id) end
-    table.sort(names)
     gap(out)
-    add(out, L("Recetas de ") .. c("white", charName(S, rv.c)) .. c("muted", "  -  " .. L(ns.RECIPE_PROFS[rv.code]) .. " (" .. #names .. ")"),
+    add(out, L("Recetas de ") .. c("white", charName(S, rv.c)) .. c("muted", "  -  " .. L(ns.RECIPE_PROFS[rv.code]) .. L("  (arriba; pasa el ratón por un icono para ver el objeto y los materiales)")),
       L("Cerrar"), function() UI.recipeView = nil; UI.RefreshWindow() end, "ghost")
-    para(out, table.concat(names, c("muted", "  ·  ")))
     gap(out)
   end
 
@@ -4210,6 +4206,110 @@ function UI.HideFicha() if fpanel then fpanel:Hide() end end
 function UI.FichaChar() return fichaChar end
 
 ---------------------------------------------------------------------------
+-- Recetas de una persona: cuadricula de iconos; al pasar el raton sale la receta (objeto y materiales)
+---------------------------------------------------------------------------
+do
+  local rpanel
+  local SIZE, GAPX = 36, 6
+
+  local function spellIcon(id)
+    local tex
+    if C_Spell and C_Spell.GetSpellTexture then local ok, v = pcall(C_Spell.GetSpellTexture, id); if ok then tex = v end end
+    if not tex and type(GetSpellTexture) == "function" then local ok, v = pcall(GetSpellTexture, id); if ok then tex = v end end
+    return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
+  end
+
+  -- enlace de la receta para el chat: |Henchant:id| es el que usa el cliente clasico
+  local function recipeLink(id, name)
+    return "|cffffd000|Henchant:" .. id .. "|h[" .. name .. "]|h|r"
+  end
+
+  local function showTip(self)
+    if not GameTooltip or not self.rid then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "enchant:" .. self.rid)
+    if not ok or (GameTooltip.NumLines and GameTooltip:NumLines() == 0) then
+      ok = GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, self.rid)
+      if not ok or (GameTooltip.NumLines and GameTooltip:NumLines() == 0) then
+        pcall(GameTooltip.SetHyperlink, GameTooltip, "spell:" .. self.rid)
+      end
+    end
+    if GameTooltip.NumLines and GameTooltip:NumLines() == 0 then GameTooltip:SetText(self.rname or "?") end
+    GameTooltip:Show()
+  end
+
+  local function makeSlot(i)
+    local b = CreateFrame("Button", nil, rpanel, "BackdropTemplate")
+    b:SetSize(SIZE, SIZE)
+    flat(b, T.panel, T.border)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b:SetScript("OnEnter", showTip)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    -- Mayus + clic pone la receta en el chat
+    b:SetScript("OnClick", function(self)
+      if self.rid and IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then
+        pcall(ChatEdit_InsertLink, recipeLink(self.rid, self.rname or "?"))
+      end
+    end)
+    rpanel.slots[i] = b
+    return b
+  end
+
+  -- devuelve el alto del panel
+  function UI.ShowRecipes(top, rv)
+    local S = ns.S
+    local e = S and S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]
+    if not e then UI.HideRecipes(); return 0 end
+    if not rpanel then
+      rpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+      flat(rpanel, T.panel2, T.border)
+      rpanel.title = font(rpanel, "GameFontNormal", T.text)
+      rpanel.title:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -10)
+      rpanel.sub = font(rpanel, "GameFontHighlightSmall", T.muted)
+      rpanel.sub:SetPoint("LEFT", rpanel.title, "RIGHT", 10, 0)
+      rpanel.slots = {}
+    end
+    local list = {}
+    for _, id in ipairs(ns.ParseRecipes(e.s)) do
+      local nm = ns.RecipeName(id)
+      if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, name = nm } end
+    end
+    table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
+    rpanel.list = {}
+    for i, it in ipairs(list) do rpanel.list[i] = it.name end
+    rpanel.title:SetText(c("white", charName(S, rv.c)))
+    rpanel.sub:SetText(L(ns.RECIPE_PROFS[rv.code]) .. "  ·  " .. #list .. L(" recetas") ..
+      (profFilter and L("  (filtradas por la búsqueda)") or "") .. L("  ·  pasa el ratón por un icono"))
+    local w = (win.content.GetWidth and win.content:GetWidth()) or 540
+    if w < 200 then w = 540 end
+    local cols = math.max(1, math.floor((w - 22 - 24) / (SIZE + GAPX)))
+    local rows = math.max(1, math.ceil(#list / cols))
+    local h = 36 + rows * (SIZE + GAPX) + 6
+    rpanel:ClearAllPoints()
+    rpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+    rpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+    rpanel:SetHeight(h)
+    for i, it in ipairs(list) do
+      local b = rpanel.slots[i] or makeSlot(i)
+      local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12 + col * (SIZE + GAPX), -34 - row * (SIZE + GAPX))
+      b.rid, b.rname = it.id, it.name
+      b.icon:SetTexture(spellIcon(it.id))
+      b:Show()
+    end
+    for i = #list + 1, #rpanel.slots do rpanel.slots[i].rid = nil; rpanel.slots[i]:Hide() end
+    rpanel:Show()
+    return h
+  end
+
+  function UI.HideRecipes() if rpanel then rpanel:Hide() end end
+  function UI.RecipeList() return rpanel and rpanel:IsShown() and rpanel.list or nil end
+end
+
+---------------------------------------------------------------------------
 -- Combate contra un jefe: escenario con barras y botones de accion
 ---------------------------------------------------------------------------
 UI.BOSS_H = 196
@@ -5654,6 +5754,12 @@ function UI.RefreshWindow()
     top = top - UI.FICHA_H - 10
   else
     UI.HideFicha()
+  end
+  local rview = UI.recipeView
+  if currentTab == "profesiones" and S and rview and S.rcp and S.rcp[rview.c] and S.rcp[rview.c][rview.code] then
+    top = top - UI.ShowRecipes(top, rview) - 10
+  else
+    UI.HideRecipes()
   end
   if currentTab == "aventuras" and S and S.boss and S.boss.state ~= "vote" then
     UI.ShowBoss(top)

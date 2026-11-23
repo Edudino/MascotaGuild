@@ -2567,6 +2567,8 @@ print("== 76. ClueWoW ==")
   check(okW and a.ClueToday().solved == false and a.Chips() == ca0, "acusar al equivocado no da fichas")
   local okUI, errUI = pcall(function() b.UI.OpenTab("cluewow"); a.UI.OpenTab("cluewow"); H.Slash(beto, "cluewow") end)
   check(okUI, "pestana y comando del ClueWoW sin errores " .. tostring(errUI or ""))
+  local okHub, errHub = pcall(function() b.UI.OpenTab("hub"); a.UI.OpenTab("hub"); b.UI.OpenTab("jugar"); b.UI.OpenTab("hub") end)
+  check(okHub, "pestana Todos los juegos (tarjetas) sin errores " .. tostring(errHub or ""))
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

@@ -83,6 +83,7 @@ local STATUS_COL = {
   dormida = T.purple, aventura = T.blue, luchando = T.red,
 }
 
+local RART_HUB = "Interface\\AddOns\\MascotaGuild\\art\\"
 local function flat(f, bg, border)
   if not f.SetBackdrop then return end
   f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
@@ -678,13 +679,13 @@ end
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
-  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
+  { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
-  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
+  hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
@@ -1003,7 +1004,11 @@ function UI.CreateWindow()
     b.mark:SetWidth(3)
     b.mark:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
     b.label = font(b, "GameFontNormal", T.muted)
-    b.label:SetPoint("LEFT", b, "LEFT", 22, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(20, 20)
+    b.icon:SetPoint("LEFT", b, "LEFT", 14, 0)
+    b.icon:SetTexture(RART_HUB .. "sec_" .. sec.key)
+    b.label:SetPoint("LEFT", b, "LEFT", 42, 0)
     b.label:SetText(sec.label)
     b.dot = b:CreateTexture(nil, "OVERLAY")
     b.dot:SetSize(7, 7)
@@ -4325,6 +4330,95 @@ end
 function UI.HideGrindr() if gpanel then gpanel:Hide() end end
 end
 
+do -- tarjetas de los juegos (pestana "Todos los juegos")
+local hpanel
+UI.HUB_H = 250
+local CARDS = {
+  { "jugar", "g_jugar", "Casino", "Fichas y mesas" },
+  { "gemas", "g_gemas", "Gemas", "Tope diario 100" },
+  { "huida", "g_huida", "La Huida", "Tope diario 100" },
+  { "torneo", "g_torneo", "Torneo", "Premios de la guild" },
+  { "fichas", "g_fichas", "Fichas y premio", "Tu cartera" },
+  { "wowdle", "g_wowdle", "Wowdle", "Hasta 120 fichas" },
+  { "grindr", "g_grindr", "Grindr", "Hasta 120 fichas" },
+  { "cluewow", "g_cluewow", "ClueWoW", "Hasta 100 fichas" },
+}
+local function cardStatus(key)
+  if key == "cluewow" then
+    local i = ns.ClueToday()
+    if i and i.acc then return (i.solved and "Resuelto" or "Fallado"), "green" end
+    if i then return "Disponible", "gold" end
+  elseif key == "grindr" then
+    local g = ns.GrindrState()
+    if g and g.done then return "Hecho hoy", "green" end
+    if g then return "Disponible", "gold" end
+  elseif key == "wowdle" then
+    local w = ns.WordleState()
+    if w and w.done then return (w.won and "Resuelto" or "Fallado"), "green" end
+    if w then return "Disponible", "gold" end
+  end
+  return "Abrir", "gray"
+end
+local function layoutHub(self)
+  local w = ((self:GetWidth() or 540) - 24)
+  local cw = math.max(110, floor((w - 30) / 4))
+  for i, card in ipairs(self.cards) do
+    local col, row = (i - 1) % 4, floor((i - 1) / 4)
+    card:SetSize(cw, 104)
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", self, "TOPLEFT", 12 + col * (cw + 10), -12 - row * 114)
+  end
+end
+local function createHub()
+  hpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  hpanel:SetHeight(UI.HUB_H)
+  flat(hpanel, T.panel, T.border)
+  hpanel.cards = {}
+  for i, def in ipairs(CARDS) do
+    local card = CreateFrame("Button", nil, hpanel, "BackdropTemplate")
+    flat(card, T.panel2, T.border)
+    card.icon = card:CreateTexture(nil, "ARTWORK")
+    card.icon:SetSize(40, 40)
+    card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -10)
+    card.icon:SetTexture(RART_HUB .. def[2])
+    card.title = font(card, "GameFontNormal", T.text)
+    card.title:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -6)
+    card.title:SetText(L(def[3]))
+    card.sub = font(card, "GameFontDisableSmall", T.muted)
+    card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -2)
+    card.sub:SetText(L(def[4]))
+    card.pill = card:CreateTexture(nil, "ARTWORK")
+    card.pill:SetSize(78, 20)
+    card.pill:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -10)
+    card.pt = font(card, "GameFontDisableSmall", T.text)
+    card.pt:SetPoint("CENTER", card.pill, "CENTER", 0, 0)
+    card:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
+    card:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end)
+    card:SetScript("OnClick", function() ns.Sfx("click"); UI.OpenTab(def[1]) end)
+    hpanel.cards[i] = card
+  end
+  hpanel:SetScript("OnSizeChanged", layoutHub)
+end
+local PILL = { gold = "pill_gold", green = "pill_green", gray = "pill_gray" }
+local PCOL = { gold = T.accent, green = T.green, gray = T.muted }
+function UI.ShowHub(top)
+  if not hpanel then createHub() end
+  hpanel:ClearAllPoints()
+  hpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  hpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  for i, def in ipairs(CARDS) do
+    local card = hpanel.cards[i]
+    local txt, kind = cardStatus(def[1])
+    card.pill:SetTexture(RART_HUB .. PILL[kind])
+    card.pt:SetText(L(txt))
+    card.pt:SetTextColor(PCOL[kind][1], PCOL[kind][2], PCOL[kind][3])
+  end
+  layoutHub(hpanel)
+  hpanel:Show()
+end
+function UI.HideHub() if hpanel then hpanel:Hide() end end
+end
+
 ---------------------------------------------------------------------------
 -- Gemas: juntar 3 o mas iguales (tableros al azar, se puede repetir)
 ---------------------------------------------------------------------------
@@ -4891,6 +4985,11 @@ local function tabGemas(S, out)
   add(out, c("muted", L("Los movimientos se mandan a la guild de %d en %d (o al poco de parar), y ahí se suman los puntos.", C.GEM_SEND, C.GEM_SEND)))
 end
 
+function UI.TabHub(S, out, inp)
+  header(out, L("Todos los juegos"))
+  add(out, c("muted", L("Elige un juego. Los marcados como disponibles tienen premio hoy.")))
+end
+
 function UI.TabGrindr(S, out, inp)
   local g = ns.GrindrState()
   if not g then return end
@@ -5128,6 +5227,7 @@ function UI.RefreshWindow()
     elseif currentTab == "historia" then tabHistoria(S, out)
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
+    elseif currentTab == "hub" then UI.TabHub(S, out, inp)
     elseif currentTab == "grindr" then UI.TabGrindr(S, out, inp)
     elseif currentTab == "cluewow" then UI.TabClue(S, out, inp)
     elseif currentTab == "gemas" then tabGemas(S, out)
@@ -5213,6 +5313,12 @@ function UI.RefreshWindow()
     top = top - UI.WORDLE_H - 10
   else
     UI.HideWordle()
+  end
+  if currentTab == "hub" and S then
+    UI.ShowHub(top)
+    top = top - UI.HUB_H - 10
+  else
+    UI.HideHub()
   end
   if currentTab == "grindr" and S then
     UI.ShowGrindr(top)

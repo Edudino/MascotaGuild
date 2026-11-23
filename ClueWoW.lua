@@ -71,6 +71,14 @@ function ns.ClueCase(S, day)
       if not seenAt or Sim.DayIndex(seenAt) < day then cands[#cands + 1] = k end
     end
   end
+  -- sin repetidos: dos claves con el mismo nombre visible son la misma persona
+  table.sort(cands)
+  local byName, uniq = {}, {}
+  for _, k in ipairs(cands) do
+    local nmv = Sim.Who(S, k)
+    if nmv ~= "Alguien" and not byName[nmv] then byName[nmv] = true; uniq[#uniq + 1] = k end
+  end
+  cands = uniq
   hsort(cands, day .. ":s:")
   local sus = {}
   for i = 1, math.min(NSUS, #cands) do sus[i] = cands[i] end

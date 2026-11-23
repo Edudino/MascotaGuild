@@ -4919,9 +4919,10 @@ function UI.TabClue(S, out, inp)
   gap(out); header(out, L("Sospechosos"))
   -- rasgos que cada uno tiene a la vista
   for i, key in ipairs(case.sus) do
+    -- solo se ven los rasgos que las pistas compradas ya han revelado
     local feats = {}
-    for id = 1, #ns.CLUE_ATTRS do
-      if case.vis[i][id] then feats[#feats + 1] = L(ns.CLUE_ATTRS[id][1]) end
+    for k = 1, info.n do
+      if case.vis[i][case.A[k]] then feats[#feats + 1] = L(ns.CLUE_ATTRS[case.A[k]][1]) end
     end
     local alive = ns.ClueAlive(case, i, info.n)
     local left = (alive and c("white", ns.ClueName(key)) or c("muted", ns.ClueName(key) .. L("  (descartado)")))

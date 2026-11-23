@@ -2530,6 +2530,12 @@ print("== 76. ClueWoW ==")
     for k = 1, 4 do local tx = b.ClueText(c, k); if string.find(tx, "[\226\239\240]") then good = false end end
   end
   check(good, "60 dias de casos validos y Latin-1")
+  local uniq = true
+  for d = day, day + 30 do
+    local c, seen = b.ClueCase(S(beto), d), {}
+    for i = 1, 5 do local n = b.ClueName(c.sus[i]); if seen[n] then uniq = false end; seen[n] = true end
+  end
+  check(uniq, "los 5 sospechosos nunca se repiten")
   -- comprar pistas cuesta fichas
   local c0 = b.Chips()
   local ok1 = b.ClueBuy()

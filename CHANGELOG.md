@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.31.1
+- ClueWoW fixes: the same person can no longer appear twice among the suspects, and the suspect cards no longer give away free information: traits only show up as you buy clues. Needs everyone on the same version (protocol 40).
+- Arreglos del ClueWoW: la misma persona ya no puede salir dos veces entre los sospechosos, y las fichas de los sospechosos ya no regalan informacion: los rasgos solo aparecen segun compras pistas. Hace falta que todos tengan la misma version (protocolo 40).
+
 ## 1.31.0
 - New game: **ClueWoW** (Games > ClueWoW, or `/mascota cluewow`). A daily whodunit, the same for the whole guild: something has gone wrong and one of 5 suspects (guild members, or silly NPCs if the guild is small) is the culprit. Each clue costs 10 chips (up to 4 a day) and rules out whoever does not fit. Accuse once a day: 100 chips if you are right. New achievements: No clues needed and Detective. Needs everyone on the same version (protocol 39).
 - Nuevo juego: **ClueWoW** (Juegos > ClueWoW, o `/mascota cluewow`). Un misterio diario del culpable, el mismo para toda la guild: ha pasado algo y uno de los 5 sospechosos (miembros de la guild, o NPCs absurdos si la guild es pequena) es el culpable. Cada pista cuesta 10 fichas (hasta 4 al dia) y descarta a quien no encaje. Acusas una vez al dia: 100 fichas si aciertas. Logros nuevos: Sin pistas y Detective. Hace falta que todos tengan la misma version (protocolo 39).

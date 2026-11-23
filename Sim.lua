@@ -134,6 +134,13 @@ function Sim.Parse(id, payload)
     r.target = ns.Unesc(f[3] or "")
     r.acts = f[4] or ""
     if r.target == "" or #r.acts > 12 or string.find(r.acts, "[^hsd]") then return nil end
+  elseif k == "CL" then
+    -- cluewow: comprar la siguiente pista del dia (CL;t;dia)
+    r.day = floor(tonumber(f[3]) or 0)
+  elseif k == "CA" then
+    -- cluewow: acusar al sospechoso idx (1 a 5) del dia (CA;t;dia;idx)
+    r.day, r.idx = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
+    if r.idx < 1 or r.idx > 5 then return nil end
   elseif k == "GD" then
     -- grindr: resultado de la baraja del dia (GD;t;dia;aciertos)
     r.day, r.score = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1)
@@ -2258,6 +2265,7 @@ function Sim.Apply(S, r)
   local k = r.k
   if k == "I" then
     S.names[r.a] = r.text
+    do local P0 = pkey(S, r.a); if not S.seen[P0] then S.seen[P0] = T end end
     if r.acct then
       local new = resolve(S, r.acct)
       local old = pkey(S, r.a)
@@ -2269,6 +2277,7 @@ function Sim.Apply(S, r)
   end
   local char = r.a
   local P = pkey(S, char)
+  if not S.seen[P] then S.seen[P] = T end
   if k == "M" then
     local last = S.nickT[P]
     if last and T < last + C.DAY then return end
@@ -2509,6 +2518,40 @@ function Sim.Apply(S, r)
         else
           ps.wst, ps.wlast = 0, r.day
           feed(S, T, whoS(r.a) .. " no ha sacado el Wowdle #" .. n .. ".", r.a)
+        end
+      end
+    end
+  elseif k == "CL" or k == "CA" then
+    -- ClueWoW: un caso al dia; cada pista cuesta fichas y acertar al culpable da el premio
+    if r.day == Sim.WordleDay(T) then
+      local cu = S.clu[r.day]
+      if not cu then
+        cu = { n = {}, acc = {}, res = {} }
+        S.clu[r.day] = cu
+        for k2 in pairs(S.clu) do if k2 < r.day - 7 then S.clu[k2] = nil end end
+      end
+      local P = pkey(S, r.a)
+      if cu.acc[P] == nil then
+        if k == "CL" then
+          wallet(S, P)
+          local n = cu.n[P] or 0
+          if n < ns.CLUE_MAX and (S.chips[P] or 0) >= ns.CLUE_COST then
+            S.chips[P] = S.chips[P] - ns.CLUE_COST
+            cu.n[P] = n + 1
+          end
+        else
+          local case = ns.ClueCase(S, r.day)
+          cu.acc[P] = r.idx
+          local ok = (r.idx == case.cul)
+          cu.res[P] = ok
+          if ok then
+            bump(S, P, "clw", 1, T)
+            if (cu.n[P] or 0) == 0 then award(S, P, "sinpistas", T) end
+            credit(S, P, ns.CLUE_PRIZE)
+            feed(S, T, whoS(P) .. " ha resuelto el ClueWoW de hoy con " .. (cu.n[P] or 0) .. " pistas (+" .. ns.CLUE_PRIZE .. " fichas).", P)
+          else
+            feed(S, T, whoS(P) .. " ha acusado a la persona equivocada en el ClueWoW de hoy.", P)
+          end
         end
       end
     end
@@ -2837,6 +2880,8 @@ function Sim.Upgrade(S)
   S.wdl = S.wdl or {}
   S.wtry = S.wtry or {}
   S.grd = S.grd or {}
+  S.clu = S.clu or {}
+  S.seen = S.seen or {}
   S.ps = S.ps or {}
   S.ach = S.ach or {}
   S.diary = S.diary or {}

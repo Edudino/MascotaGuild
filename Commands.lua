@@ -41,6 +41,7 @@ local HELP = {
   "|cffffcc00/mascota torneo|r - te apunta al torneo semanal de deathroll · |cffffcc00/mascota torneo listo|r - tu combate de hoy",
   "|cffffcc00/mascota wowdle <palabra>|r - juega al Wowdle del día (o ábrelo sin palabra)",
   "|cffffcc00/mascota grindr|r - abre el Grindr: desliza perfiles, like o nope",
+  "|cffffcc00/mascota cluewow|r - abre el ClueWoW: el misterio del culpable del día",
   "|cffffcc00/mascota fichas|r - tus fichas",
   "|cffffcc00/mascota apodo <nombre>|r - tu nombre visible (una vez al día)",
   "|cffffcc00/mascota apostar bien|herida|muerta <fichas>|r - apuesta a cómo vuelve de la aventura",
@@ -70,6 +71,7 @@ local HELP_EN = {
   "|cffffcc00/mascota tournament|r - signs you up for the weekly deathroll tournament · |cffffcc00/mascota tournament ready|r - your match today",
   "|cffffcc00/mascota wowdle <word>|r - plays the daily Wowdle (or opens it with no word)",
   "|cffffcc00/mascota grindr|r - opens Grindr: swipe profiles, like or nope",
+  "|cffffcc00/mascota cluewow|r - opens ClueWoW: the culprit mystery of the day",
   "|cffffcc00/mascota chips|r - your chips",
   "|cffffcc00/mascota nickname <name>|r - your visible name (once a day)",
   "|cffffcc00/mascota bet fine|hurt|dead <chips>|r - bet on how she comes back from the adventure",
@@ -222,6 +224,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local map = { bien = "bien", herida = "herida", muerta = "muerta", muere = "muerta", ["novuelve"] = "muerta" }
     local ok, err = ns.BetAdventure(map[outcome or ""] or outcome, bet)
     if ok then ns.Print(L("Apuesta hecha.")) else ns.Print(err) end
+  elseif cmd == "cluewow" then
+    ns.UI.OpenTab("cluewow")
   elseif cmd == "grindr" then
     ns.UI.OpenTab("grindr")
   elseif cmd == "wowdle" then

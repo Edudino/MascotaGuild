@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.31.0
+- New game: **ClueWoW** (Games > ClueWoW, or `/mascota cluewow`). A daily whodunit, the same for the whole guild: something has gone wrong and one of 5 suspects (guild members, or silly NPCs if the guild is small) is the culprit. Each clue costs 10 chips (up to 4 a day) and rules out whoever does not fit. Accuse once a day: 100 chips if you are right. New achievements: No clues needed and Detective. Needs everyone on the same version (protocol 39).
+- Nuevo juego: **ClueWoW** (Juegos > ClueWoW, o `/mascota cluewow`). Un misterio diario del culpable, el mismo para toda la guild: ha pasado algo y uno de los 5 sospechosos (miembros de la guild, o NPCs absurdos si la guild es pequena) es el culpable. Cada pista cuesta 10 fichas (hasta 4 al dia) y descarta a quien no encaje. Acusas una vez al dia: 100 fichas si aciertas. Logros nuevos: Sin pistas y Detective. Hace falta que todos tengan la misma version (protocolo 39).
+
 ## 1.30.1
 - Bigger daily prizes: the chip cap of Gems and La Huida goes from 40 to 100; the Wowdle pays 20 to 120 chips (was 5 to 30); Grindr pays 10 per hit plus 20 for 10/10 (up to 120). Needs everyone on the same version (protocol 38).
 - Premios diarios mas grandes: el tope de fichas de las Gemas y de La Huida sube de 40 a 100; el Wowdle paga de 20 a 120 fichas (antes de 5 a 30); el Grindr paga 10 por acierto y 20 mas si aciertas los 10 (hasta 120). Hace falta que todos tengan la misma version (protocolo 38).

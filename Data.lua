@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.30.1"
-ns.PROTO = 38
+ns.VERSION = "1.31.0"
+ns.PROTO = 39
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -378,6 +378,7 @@ ns.ACH_CATS = {
   { key = "casino", name = "Casino" },
   { key = "wowdle", name = "Wowdle" },
   { key = "grindr", name = "Grindr" },
+  { key = "cluewow", name = "ClueWoW" },
   { key = "jefes", name = "Jefes" },
   { key = "eventos", name = "Eventos" },
   { key = "guild", name = "Guild y de broma" },
@@ -416,6 +417,8 @@ ns.ACHIEVEMENTS = {
   { key = "linguista",  cat = "wowdle", name = "Lingüista",          desc = "30 Wowdles resueltos",                     xp = 300, stat = "wdl",  goal = 30 },
   { key = "ojoclinico", cat = "grindr", name = "Ojo clínico",          desc = "10/10 en el Grindr del día",               xp = 150 },
   { key = "swipeador",  cat = "grindr", name = "Swipeador",           desc = "Jugar 20 días al Grindr",                  xp = 200, stat = "grd",  goal = 20 },
+  { key = "sinpistas",  cat = "cluewow", name = "Sin pistas",         desc = "Acertar al culpable del ClueWoW sin comprar pistas", xp = 200 },
+  { key = "detective",  cat = "cluewow", name = "Detective",          desc = "Resolver 10 casos del ClueWoW",            xp = 250, stat = "clw",  goal = 10 },
   { key = "padrino",    cat = "guild",  name = "Padrino",            desc = "Proponer el nombre que gana",              xp = 100 },
   { key = "poeta",      cat = "guild",  name = "Poeta",              desc = "Escribir el epitafio ganador",             xp = 75 },
   { key = "iman",       cat = "guild",  name = "Imán de suelo",      desc = "Morir 10 veces",                           xp = 25,  stat = "d",    goal = 10 },

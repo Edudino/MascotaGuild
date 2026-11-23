@@ -678,13 +678,13 @@ end
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
-  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr" } },
+  { key = "juegos", label = "Juegos", tabs = { "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
-  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr",
+  jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
@@ -4909,6 +4909,71 @@ function UI.TabGrindr(S, out, inp)
   end
 end
 
+function UI.TabClue(S, out, inp)
+  local info = ns.ClueToday()
+  if not info then return end
+  local case = info.case
+  header(out, "ClueWoW")
+  add(out, c("white", L(ns.CLUE_CRIMES[case.crime])))
+  add(out, c("muted", L("Hay 5 sospechosos y uno es el culpable. Cada pista cuesta %d fichas (hasta %d al día) y descarta a quien no encaje. Si aciertas, ganas %d fichas. Solo puedes acusar una vez al día.", ns.CLUE_COST, ns.CLUE_MAX, ns.CLUE_PRIZE)))
+  gap(out); header(out, L("Sospechosos"))
+  -- rasgos que cada uno tiene a la vista
+  for i, key in ipairs(case.sus) do
+    local feats = {}
+    for id = 1, #ns.CLUE_ATTRS do
+      if case.vis[i][id] then feats[#feats + 1] = L(ns.CLUE_ATTRS[id][1]) end
+    end
+    local alive = ns.ClueAlive(case, i, info.n)
+    local left = (alive and c("white", ns.ClueName(key)) or c("muted", ns.ClueName(key) .. L("  (descartado)")))
+      .. c("muted", "   " .. table.concat(feats, ", "))
+    if info.acc then
+      local mark = ""
+      if i == case.cul then mark = c("green", L("   <- el culpable")) end
+      if i == info.acc then mark = mark .. c(i == case.cul and "green" or "red", L("   (tu acusación)")) end
+      add(out, left .. mark)
+    elseif alive then
+      add(out, left, L("Acusar"), function()
+        local ok, e = ns.ClueAccuse(i)
+        if not ok and e then ns.Print(e) end
+        UI.RefreshWindow()
+      end, "danger")
+    else
+      add(out, left)
+    end
+  end
+  gap(out); header(out, L("Pistas"))
+  for k = 1, info.n do add(out, c("accent", L("Pista ") .. k .. ": ") .. L(ns.ClueText(case, k))) end
+  if info.n == 0 then add(out, c("muted", L("Todavía no has comprado ninguna pista."))) end
+  if info.acc then
+    if info.solved then
+      add(out, c("green", L("¡Caso resuelto! +") .. ns.CLUE_PRIZE .. L(" fichas.")) .. "  " .. c("muted", L(ns.CLUE_CONF[case.conf])))
+    else
+      add(out, c("red", L("Has acusado a la persona equivocada.")) .. c("muted", L("   El culpable era ")) .. c("white", ns.ClueName(case.sus[case.cul])) .. c("muted", ". " .. L(ns.CLUE_CONF[case.conf])))
+    end
+    add(out, c("muted", L("Mañana, otro caso.")))
+  elseif info.n < ns.CLUE_MAX then
+    add(out, L("Siguiente pista: ") .. c("white", ns.CLUE_COST .. L(" fichas")), L("Comprar pista"), function()
+      local ok, e = ns.ClueBuy()
+      if not ok and e then ns.Print(e) end
+      UI.RefreshWindow()
+    end, "primary")
+  else
+    add(out, c("muted", L("Ya tienes todas las pistas de hoy. Acusa a quien quede.")))
+  end
+  gap(out); header(out, L("Hoy en la guild"))
+  local list = {}
+  for a, res in pairs(info.cu and info.cu.res or {}) do list[#list + 1] = { a = a, ok = res, n = info.cu.n[a] or 0 } end
+  table.sort(list, function(x, y)
+    if x.ok ~= y.ok then return x.ok end
+    if x.n ~= y.n then return x.n < y.n end
+    return x.a < y.a
+  end)
+  if #list == 0 then add(out, c("muted", L("Nadie ha acusado todavía. ¡Sé el primero!"))) end
+  for _, e in ipairs(list) do
+    add(out, nm(e.a) .. "   " .. (e.ok and c("green", L("resuelto con ") .. e.n .. L(" pistas")) or c("red", L("se ha equivocado"))))
+  end
+end
+
 local function tabWowdle(S, out, inp)
   local w, word = ns.WordleState()
   if not w then return end
@@ -5063,6 +5128,7 @@ function UI.RefreshWindow()
     elseif currentTab == "jugar" then tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
     elseif currentTab == "grindr" then UI.TabGrindr(S, out, inp)
+    elseif currentTab == "cluewow" then UI.TabClue(S, out, inp)
     elseif currentTab == "gemas" then tabGemas(S, out)
     elseif currentTab == "huida" then UI.RunTabRender(S, out)
     elseif currentTab == "torneo" then tabTorneo(S, out)

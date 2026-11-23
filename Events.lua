@@ -249,7 +249,7 @@ function ns.SetReady()
   ns.MarkDirty()
 end
 
-local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, RN = true, L = true, H = true, J = true, O = true, WG = true, WD = true, GD = true, TE = true, TJ = true }
+local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, RN = true, L = true, H = true, J = true, O = true, WG = true, WD = true, GD = true, CL = true, CA = true, TE = true, TJ = true }
 local NONCE_KINDS = { EV = true, G = true, CR = true, GM = true, BJ = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
   local kind = string.match(payload, "^(%a+);")

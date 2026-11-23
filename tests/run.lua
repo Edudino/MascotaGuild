@@ -2508,5 +2508,56 @@ print("== 75. Grindr ==")
   check(okUI, "pestana y comando del Grindr sin errores " .. tostring(errUI or ""))
 end)()
 
+print("== 76. ClueWoW ==")
+;(function()
+  local a, b = ana.ns, beto.ns
+  H.Settle(10)
+  local day = b.Sim.WordleDay(H.world.server)
+  -- el caso sale de la simulacion compartida: igual en dos clientes
+  local ca, cb = a.ClueCase(S(ana), day), b.ClueCase(S(beto), day)
+  local same = ca.cul == cb.cul and ca.crime == cb.crime and #ca.sus == 5
+  for i = 1, 5 do if ca.sus[i] ~= cb.sus[i] then same = false end end
+  check(same, "el caso del dia es igual en dos clientes")
+  -- el culpable sobrevive a las 4 pistas; con todas las pistas queda solo uno o mas
+  local alive = 0
+  for i = 1, 5 do if b.ClueAlive(cb, i, b.CLUE_MAX) then alive = alive + 1 end end
+  check(b.ClueAlive(cb, cb.cul, b.CLUE_MAX) and alive >= 1, "el culpable pasa todas las pistas")
+  -- varios dias: siempre un culpable que encaja y textos Latin-1
+  local good = true
+  for d = day, day + 60 do
+    local c = b.ClueCase(S(beto), d)
+    if not b.ClueAlive(c, c.cul, b.CLUE_MAX) or #c.sus ~= 5 then good = false end
+    for k = 1, 4 do local tx = b.ClueText(c, k); if string.find(tx, "[\226\239\240]") then good = false end end
+  end
+  check(good, "60 dias de casos validos y Latin-1")
+  -- comprar pistas cuesta fichas
+  local c0 = b.Chips()
+  local ok1 = b.ClueBuy()
+  H.Settle(10)
+  check(ok1 and b.ClueToday().n == 1 and b.Chips() == c0 - b.CLUE_COST, "una pista cuesta " .. b.CLUE_COST .. " fichas (" .. c0 .. " -> " .. b.Chips() .. ")")
+  -- acusar al culpable paga el premio una sola vez
+  local c1 = b.Chips()
+  local info = b.ClueToday()
+  local okA = b.ClueAccuse(info.case.cul)
+  H.Settle(10)
+  local gained = b.Chips() - c1
+  check(okA and b.ClueToday().solved and gained >= b.CLUE_PRIZE and gained <= b.CLUE_PRIZE + 40, "acertar paga el premio (" .. gained .. ")")
+  check(S(caro).clu[day].res[K(beto)] == true, "la guild ve el acierto de Beto")
+  local c2 = b.Chips()
+  check(not b.ClueAccuse(1) and not b.ClueBuy(), "solo una acusacion al dia")
+  b.AddOwn("CA;" .. b.Num(H.world.server) .. ";" .. day .. ";" .. info.case.cul)
+  H.Settle(10)
+  check(b.Chips() == c2, "una segunda acusacion no paga otra vez")
+  -- sin fichas no hay pista; una acusacion fallida no paga
+  local info2 = a.ClueToday()
+  local wrong = (info2.case.cul % 5) + 1
+  local ca0 = a.Chips()
+  local okW = a.ClueAccuse(wrong)
+  H.Settle(10)
+  check(okW and a.ClueToday().solved == false and a.Chips() == ca0, "acusar al equivocado no da fichas")
+  local okUI, errUI = pcall(function() b.UI.OpenTab("cluewow"); a.UI.OpenTab("cluewow"); H.Slash(beto, "cluewow") end)
+  check(okUI, "pestana y comando del ClueWoW sin errores " .. tostring(errUI or ""))
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

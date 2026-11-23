@@ -200,7 +200,7 @@ function Sim.Parse(id, payload)
     r.pcode, r.ridx, r.rtot, r.chunk = floor(tonumber(f[3]) or 0), tonumber(f[4]), tonumber(f[5]), f[6] or ""
     if r.pcode < 1 or r.pcode > ns.RECIPE_PROF_N or not r.ridx or not r.rtot then return nil end
     if r.ridx < 1 or r.rtot < 1 or r.ridx > r.rtot or r.rtot > ns.RECIPE_MAX_CHUNKS then return nil end
-    if #r.chunk > 200 or string.find(r.chunk, "[^0-9a-z%.]") then return nil end
+    if #r.chunk > 200 or string.find(r.chunk, "[^0-9a-z:%.]") then return nil end
   elseif k == "EQ" then
     -- equipo: EQ;t;id.calidad.nivel,id.calidad.nivel... en el orden de ns.GEAR_SLOTS (0 = vacio)
     local list, n = {}, 0

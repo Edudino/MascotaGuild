@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.40.0
+- Recipes now carry the item they craft: the recipe list shows the item's own icon, its name and its required level ("lvl 25") next to it. Everybody has to open their profession window once after updating so their recipes are shared again with the items. Needs everyone on the same version (protocol 45).
+- Las recetas ahora llevan el objeto que fabrican: la lista enseña el icono del propio objeto, su nombre y el nivel que pide ("nv 25") a su lado. Cada uno tiene que abrir su ventana de profesion una vez tras actualizar para que se compartan otra vez sus recetas con los objetos. Hace falta que todos tengan la misma version (protocolo 45).
+
 ## 1.39.0
 - Officers: new "Invite" button in the Roster tab (or `/mascota invite`) that invites to your group every online guild member with the Raider rank or higher; past 5 people the group is turned into a raid. Interface only (no protocol change).
 - Oficiales: nuevo boton "Invitar" en la pestana Roster (o `/mascota invitar`) que invita a tu grupo a todos los conectados con rango Raider o superior; pasados 5, el grupo se convierte en banda. Solo interfaz (el protocolo no cambia).

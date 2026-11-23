@@ -2592,11 +2592,13 @@ print("== 77. Recetas de profesion ==")
   end
   caro.profs = { { "Herrería", 245, 300 }, { "Minería", 260, 300 } }
   caro.spells = { [2660] = "Barra de bronce", [2663] = "Cinturón de cobre", [9964] = "Rompecabezas de mitril" }
-  caro.trade = { line = "Herrería", recipes = { 2660, 2663 } }
+  caro.trade = { line = "Herrería", recipes = { 2660, 2663 }, items = { [2660] = 2841 } }
   eva.spells = caro.spells
   caro.ns.SendProfGear(); caro.ns.SendRecipes(); H.Settle(15)
   local rc = S(eva).rcp and S(eva).rcp[caro.guid] and S(eva).rcp[caro.guid][2]
   local ids = rc and eva.ns.ParseRecipes(rc.s) or {}
+  local _, imap = eva.ns.ParseRecipes(rc and rc.s)
+  check(imap[2660] == 2841 and imap[2663] == nil, "con cada receta llega el objeto que fabrica (cuando se sabe)")
   check(#ids == 2 and ids[1] == 2660 and ids[2] == 2663, "las recetas de la ventana abierta las ve toda la guild (" .. table.concat(ids, ",") .. ")")
   check(eva.ns.ParseRecipes(eva.ns.EncodeRecipes({ 5, 1, 300000, 5 }))[3] == 300000 and #eva.ns.ParseRecipes(eva.ns.EncodeRecipes({ 5, 1, 300000, 5 })) == 3, "codificar y leer ids da lo mismo (sin repetidos)")
   local function countRC()

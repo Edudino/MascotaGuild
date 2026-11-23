@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.39.0"
-ns.PROTO = 44
+ns.VERSION = "1.40.0"
+ns.PROTO = 45
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -1148,7 +1148,7 @@ ns.PROF_ALIAS = { ["Sastrería"] = "Costura", ["Marroquinería"] = "Peletería",
 ns.RECIPE_PROFS = { "Alquimia", "Herrería", "Encantamiento", "Ingeniería", "Peletería", "Minería", "Costura", "Joyería",
   "Inscripción", "Cocina", "Primeros auxilios", "Herboristería", "Desuello", "Pesca", "Arqueología" }
 ns.RECIPE_PROF_N = 15 -- (la simulacion no puede leer ns.RECIPE_PROFS: se traduce con el idioma)
-ns.RECIPE_CHUNK, ns.RECIPE_MAX_CHUNKS = 170, 8 -- letras por registro y registros por profesion
+ns.RECIPE_CHUNK, ns.RECIPE_MAX_CHUNKS = 170, 24 -- letras por registro y registros por profesion
 
 -- Huecos de equipo que se comparten (en este orden). Camisa y tabardo no cuentan.
 ns.GEAR_SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }

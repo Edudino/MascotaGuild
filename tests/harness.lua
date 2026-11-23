@@ -124,6 +124,11 @@ local function makeEnv(cl)
     local id = cl.trade and cl.trade.recipes[i - 1]
     return id and ("|cffffd000|Henchant:" .. id .. "|h[x]|h|r") or nil
   end
+  env.GetTradeSkillItemLink = function(i)
+    local id = cl.trade and cl.trade.recipes[i - 1]
+    local it = id and cl.trade.items and cl.trade.items[id]
+    return it and ("|cffffffff|Hitem:" .. it .. "::::::::60:::::|h[x]|h|r") or nil
+  end
   env.GetSpellInfo = function(id) return cl.spells and cl.spells[id] or nil end
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) assert(#p <= 16); return 0 end,

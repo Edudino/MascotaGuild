@@ -1422,8 +1422,8 @@ local function canonProf(name)
   return ns.PROF_ALIAS[name] or ns.PROF_ES[name] or name
 end
 
--- lista de ids -> "delta." "delta." ... (ordenados y sin repetir)
-function ns.EncodeRecipes(ids)
+-- ids de receta (y, si se sabe, el id del objeto que fabrican) -> "delta." o "delta:objeto." (ordenados por receta, sin repetir)
+function ns.EncodeRecipes(ids, items)
   local list, seen = {}, {}
   for _, id in ipairs(ids) do
     id = tonumber(id)
@@ -1431,22 +1431,37 @@ function ns.EncodeRecipes(ids)
   end
   table.sort(list)
   local out, prev = {}, 0
-  for i, id in ipairs(list) do out[i] = toB36(id - prev) .. "."; prev = id end
+  for i, id in ipairs(list) do
+    local it = items and tonumber(items[id])
+    out[i] = toB36(id - prev) .. ((it and it > 0) and (":" .. toB36(it)) or "") .. "."
+    prev = id
+  end
   return table.concat(out)
 end
 
+-- devuelve la lista de ids de receta y un mapa receta -> objeto que fabrica
 function ns.ParseRecipes(s)
-  local out, cur = {}, 0
-  for tok in string.gmatch(s or "", "([0-9a-z]+)%.") do
+  local out, items, cur = {}, {}, 0
+  for tok, it in string.gmatch(s or "", "([0-9a-z]+):?([0-9a-z]*)%.") do
     cur = cur + (tonumber(tok, 36) or 0)
     out[#out + 1] = cur
+    if it ~= "" then items[cur] = tonumber(it, 36) end
   end
-  return out
+  return out, items
 end
 
 -- nombre de una receta (el del idioma del cliente); en cache porque se pide muchas veces
-local recipeNames = {}
-function ns.RecipeName(id)
+local recipeNames, itemNames = {}, {}
+-- nombre de una receta: el del objeto que fabrica si el juego ya lo conoce; si no, el del hechizo de la receta
+function ns.RecipeName(id, item)
+  if item and item > 0 then
+    local n = itemNames[item]
+    if not n and type(GetItemInfo) == "function" then
+      local ok, v = pcall(GetItemInfo, item)
+      if ok and type(v) == "string" and v ~= "" and not (issecretvalue and issecretvalue(v)) then n = v; itemNames[item] = v end
+    end
+    if n then return n end
+  end
   local n = recipeNames[id]
   if n then return n end
   if C_Spell and C_Spell.GetSpellName then n = call(C_Spell.GetSpellName, id) end
@@ -1463,10 +1478,14 @@ end
 function ns.ReadRecipes()
   if call(IsTradeSkillLinked) then return nil end
   if C_TradeSkillUI and (call(C_TradeSkillUI.IsTradeSkillLinked) or call(C_TradeSkillUI.IsTradeSkillGuild)) then return nil end
-  local prof, ids, seen = nil, {}, {}
-  local function addId(id)
+  local prof, ids, seen, items = nil, {}, {}, {}
+  local function addId(id, link)
     id = tonumber(id)
-    if id and id > 0 and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+    if id and id > 0 and not seen[id] then
+      seen[id] = true; ids[#ids + 1] = id
+      local it = tonumber(string.match(link or "", "item:(%d+)"))
+      if it then items[id] = it end
+    end
   end
   -- cliente moderno
   if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeInfo then
@@ -1474,7 +1493,10 @@ function ns.ReadRecipes()
     if type(info) == "table" then prof = canonProf(info.parentProfessionName) or canonProf(info.professionName) end
     for _, id in ipairs(call(C_TradeSkillUI.GetAllRecipeIDs) or {}) do
       local ri = call(C_TradeSkillUI.GetRecipeInfo, id)
-      if type(ri) == "table" and ri.learned then addId(id) end
+      if type(ri) == "table" and ri.learned then
+        local sch = call(C_TradeSkillUI.GetRecipeSchematic, id, false)
+        addId(id, (type(sch) == "table" and sch.outputItemID) and ("item:" .. sch.outputItemID) or nil)
+      end
     end
   end
   -- cliente clasico: ventana de profesion
@@ -1484,7 +1506,7 @@ function ns.ReadRecipes()
       local _, typ = call(GetTradeSkillInfo, i)
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetTradeSkillRecipeLink, i)
-        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"))
+        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetTradeSkillItemLink, i))
       end
     end
   end
@@ -1495,12 +1517,12 @@ function ns.ReadRecipes()
       local _, _, typ = call(GetCraftInfo, i)
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetCraftRecipeLink, i)
-        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"))
+        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetCraftItemLink, i))
       end
     end
   end
   if not prof or #ids == 0 then return nil end
-  return prof, ids
+  return prof, ids, items
 end
 
 function ns.RecipeProfCode(name)
@@ -1511,19 +1533,20 @@ end
 -- manda las recetas de la profesion abierta si hay alguna nueva respecto a lo ya compartido
 function ns.SendRecipes()
   if not ns.ready or not ns.S or not ns.cdb then return end
-  local prof, ids = ns.ReadRecipes()
+  local prof, ids, items = ns.ReadRecipes()
   if not prof then return end
   local code = ns.RecipeProfCode(prof)
   if not code then return end
   ns.cdb.recipes = ns.cdb.recipes or {}
-  for _, id in ipairs(ns.ParseRecipes(ns.cdb.recipes[prof])) do ids[#ids + 1] = id end
-  local enc = ns.EncodeRecipes(ids)
+  local oldIds, oldItems = ns.ParseRecipes(ns.cdb.recipes[prof])
+  for _, id in ipairs(oldIds) do ids[#ids + 1] = id; if not items[id] then items[id] = oldItems[id] end end
+  local enc = ns.EncodeRecipes(ids, items)
   ns.cdb.recipes[prof] = enc
   local cur = ns.S.rcp and ns.S.rcp[ns.Me()] and ns.S.rcp[ns.Me()][code]
   if cur and cur.s == enc then return end
   -- trozos de ns.RECIPE_CHUNK letras como mucho, cortados entre ids
   local chunks, buf = {}, ""
-  for tok in string.gmatch(enc, "[0-9a-z]+%.") do
+  for tok in string.gmatch(enc, "[0-9a-z:]+%.") do
     if #buf + #tok > ns.RECIPE_CHUNK then chunks[#chunks + 1] = buf; buf = "" end
     buf = buf .. tok
   end

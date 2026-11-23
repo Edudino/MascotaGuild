@@ -2305,8 +2305,9 @@ local function tabProfesiones(S, out, inp)
   if profFilter then
     for ch, byCode in pairs(S.rcp or {}) do
       for _, e in pairs(byCode) do
-        for _, id in ipairs(ns.ParseRecipes(e.s)) do
-          local nm = ns.RecipeName(id)
+        local ids2, imap2 = ns.ParseRecipes(e.s)
+        for _, id in ipairs(ids2) do
+          local nm = ns.RecipeName(id, imap2[id])
           if string.find(string.lower(nm), profFilter, 1, true) then
             local h = hits[id]
             if not h then h = { name = nm, who = {} }; hits[id] = h; hitOrder[#hitOrder + 1] = id end
@@ -4237,7 +4238,25 @@ function UI.FichaChar() return fichaChar end
 ---------------------------------------------------------------------------
 do
   local rpanel
-  local SIZE, GAPX = 36, 6
+  local ICON, ROWH, CELLGAP = 26, 30, 6
+  local itemCache = {} -- id de objeto -> { icon, name, link, lvl } (solo cuando el juego ya sabe su nombre)
+
+  -- datos del objeto que fabrica la receta: icono (siempre), nombre y nivel (cuando el juego ya lo tiene en cache)
+  local function itemData(id)
+    if not id then return nil end
+    local c0 = itemCache[id]
+    if c0 then return c0 end
+    local icon
+    if C_Item and C_Item.GetItemIconByID then local ok, v = pcall(C_Item.GetItemIconByID, id); if ok then icon = v end end
+    if not icon and type(GetItemIcon) == "function" then local ok, v = pcall(GetItemIcon, id); if ok then icon = v end end
+    if not icon and type(GetItemInfoInstant) == "function" then local ok, _, _, _, _, ic = pcall(GetItemInfoInstant, id); if ok then icon = ic end end
+    local d = { icon = icon }
+    if type(GetItemInfo) == "function" then
+      local ok, n, link, _, _, minLvl = pcall(GetItemInfo, id)
+      if ok and n then d.name, d.link, d.lvl = n, link, tonumber(minLvl); itemCache[id] = d end
+    end
+    return d
+  end
 
   local function spellIcon(id)
     local tex
@@ -4245,7 +4264,6 @@ do
     if not tex and type(GetSpellTexture) == "function" then local ok, v = pcall(GetSpellTexture, id); if ok then tex = v end end
     return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
   end
-
   -- enlace de la receta para el chat: |Henchant:id| es el que usa el cliente clasico
   local function recipeLink(id, name)
     return "|cffffd000|Henchant:" .. id .. "|h[" .. name .. "]|h|r"
@@ -4261,17 +4279,26 @@ do
         pcall(GameTooltip.SetHyperlink, GameTooltip, "spell:" .. self.rid)
       end
     end
+    -- si el juego no sabe enseñar la receta, se enseña el objeto que fabrica
+    if GameTooltip.NumLines and GameTooltip:NumLines() == 0 then
+      if self.ritem then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.ritem) end
+    end
     if GameTooltip.NumLines and GameTooltip:NumLines() == 0 then GameTooltip:SetText(self.rname or "?") end
     GameTooltip:Show()
   end
 
   local function makeSlot(i)
     local b = CreateFrame("Button", nil, rpanel, "BackdropTemplate")
-    b:SetSize(SIZE, SIZE)
+    b:SetHeight(ROWH - 2)
     flat(b, T.panel, T.border)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
-    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.icon:SetSize(ICON, ICON)
+    b.icon:SetPoint("LEFT", b, "LEFT", 3, 0)
+    b.label = font(b, "GameFontHighlightSmall", T.text)
+    b.label:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+    b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    if b.label.SetJustifyH then b.label:SetJustifyH("LEFT") end
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
     b:SetScript("OnEnter", showTip)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     -- Mayus + clic pone la receta en el chat
@@ -4299,36 +4326,52 @@ do
       rpanel.slots = {}
     end
     local list = {}
-    for _, id in ipairs(ns.ParseRecipes(e.s)) do
-      local nm = ns.RecipeName(id)
-      if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, name = nm } end
+    local ids, imap = ns.ParseRecipes(e.s)
+    for _, id in ipairs(ids) do
+      local nm = ns.RecipeName(id, imap[id])
+      if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, item = imap[id], name = nm } end
     end
     table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
     rpanel.list = {}
     for i, it in ipairs(list) do rpanel.list[i] = it.name end
     rpanel.title:SetText(c("white", charName(S, rv.c)))
     rpanel.sub:SetText(L(ns.RECIPE_PROFS[rv.code]) .. "  ·  " .. #list .. L(" recetas") ..
-      (profFilter and L("  (filtradas por la búsqueda)") or "") .. L("  ·  pasa el ratón por un icono"))
+      (profFilter and L("  (filtradas por la búsqueda)") or "") .. L("  ·  pasa el ratón por una receta"))
     local w = (win.content.GetWidth and win.content:GetWidth()) or 540
     if w < 200 then w = 540 end
-    local cols = math.max(1, math.floor((w - 22 - 24) / (SIZE + GAPX)))
+    local inner = w - 22 - 24
+    local cols = math.max(1, math.floor(inner / 230))
+    local cellW = math.floor((inner - (cols - 1) * CELLGAP) / cols)
     local rows = math.max(1, math.ceil(#list / cols))
-    local h = 36 + rows * (SIZE + GAPX) + 6
+    local h = 36 + rows * ROWH + 6
     rpanel:ClearAllPoints()
     rpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
     rpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
     rpanel:SetHeight(h)
+    local key = rv.c .. ":" .. rv.code
+    if rpanel.key ~= key then rpanel.key, rpanel.tries = key, 0 end
+    local pending = false
     for i, it in ipairs(list) do
       local b = rpanel.slots[i] or makeSlot(i)
       local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12 + col * (SIZE + GAPX), -34 - row * (SIZE + GAPX))
+      b:SetWidth(cellW)
+      b:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12 + col * (cellW + CELLGAP), -34 - row * ROWH)
       b.rid, b.rname = it.id, it.name
-      b.icon:SetTexture(spellIcon(it.id))
+      b.ritem = it.item
+      local d = itemData(it.item)
+      if d and not d.name then pending = true end
+      b.icon:SetTexture((d and d.icon) or spellIcon(it.id))
+      b.label:SetText(it.name .. ((d and d.lvl and d.lvl > 1) and ("  " .. c("muted", L("nv ") .. d.lvl)) or ""))
       b:Show()
     end
     for i = #list + 1, #rpanel.slots do rpanel.slots[i].rid = nil; rpanel.slots[i]:Hide() end
     rpanel:Show()
+    -- el juego tarda un momento en dar el nombre y el nivel de los objetos que no conoce: se repinta unas veces
+    if pending and (rpanel.tries or 0) < 4 and C_Timer then
+      rpanel.tries = (rpanel.tries or 0) + 1
+      C_Timer.After(1.5, function() if UI.recipeView then UI.RefreshWindow() end end)
+    end
     return h
   end
 

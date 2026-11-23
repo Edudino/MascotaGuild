@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.37.0
+- Professions tab: press "Recipes" next to anyone to see the recipes they know, and search a recipe name to see who can craft it. Recipes are read when you open your profession window in the game (they are added to the ones already known, since the window filters can hide some) and shared with the guild. Needs everyone on the same version (protocol 43).
+- Fix: "script ran too long" error when a guildmate with a lot of history received a summary. The guild fingerprint is now calculated in small slices over several frames instead of all at once. Game rules unchanged.
+- Pestana Profesiones: pulsa "Recetas" junto a cualquiera para ver las recetas que sabe, y busca el nombre de una receta para ver quien la sabe hacer. Las recetas se leen al abrir la ventana de tu profesion en el juego (se suman a las ya conocidas, porque los filtros de la ventana pueden esconder alguna) y se comparten con la guild. Hace falta que todos tengan la misma version (protocolo 43).
+- Arreglo: error "script ran too long" cuando alguien con mucho historial recibia un resumen. La huella de la guild ahora se calcula en trocitos repartidos en varios fotogramas, en vez de todo de golpe. Las reglas del juego no cambian.
+
 ## 1.36.0
 - The weekly casino prize now only lasts for the week it is set: it is cleared when the new week starts. Officers can also remove it by hand (button "Remove prize" in the casino tab, or `/mascota premio quitar`). Needs everyone on the same version (protocol 42).
 - El premio semanal del casino ahora solo vale para la semana en que se pone: se borra al empezar la semana nueva. Los oficiales tambien pueden quitarlo a mano (boton "Quitar premio" en la pestana del casino, o `/mascota premio quitar`). Hace falta que todos tengan la misma version (protocolo 42).

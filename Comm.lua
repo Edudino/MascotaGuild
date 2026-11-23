@@ -222,6 +222,39 @@ end
 -- (la ultima hora "en punto de 10 min" de hace al menos 10 min) con los registros hasta entonces.
 -- Formato: instante:registros:huella. Solo se comparan huellas del mismo instante y con los mismos registros.
 local printCache = {}
+local printJob
+local PRINT_BUDGET = 25 -- ms por trozo: WoW corta ("script ran too long") lo que tarda de golpe
+local clock = debugprofilestop or function() return os.clock() * 1000 end
+
+-- Calcula la huella en trozos (RunPart repartido + Finish da lo mismo que Run de golpe). Devuelve true al acabar.
+local function printWork(j, budget)
+  budget = Comm.PrintBudget or budget -- (las pruebas lo ponen a -1 para obligar a trocear)
+  local t0 = clock()
+  while j.phase == 1 do
+    local batch, n = {}, 0
+    while j.i <= #j.upto and n < 25 do n = n + 1; batch[n] = j.upto[j.i]; j.i = j.i + 1 end
+    if n > 0 then ns.Sim.RunPart(j.S, batch) end
+    if j.i > #j.upto then j.phase = 2 end
+    if j.phase == 1 and clock() - t0 > budget then return false end
+  end
+  if j.phase == 2 then
+    ns.Sim.Finish(j.S, j.G)
+    j.phase = 3
+    if clock() - t0 > budget then return false end
+  end
+  local S = j.S
+  S.t = nil
+  local h = ns.Hash(ns.Serialize(S)) % 1000000
+  printCache = { key = j.key, value = j.G .. ":" .. j.count .. ":" .. h }
+  printJob = nil
+  return true
+end
+
+local function printTick(j)
+  if printJob ~= j then return end -- ya hay otro calculo mas nuevo
+  if not printWork(j, PRINT_BUDGET) and printJob == j then C_Timer.After(0.05, function() printTick(j) end) end
+end
+
 function Comm.MyPrint()
   local g = ns.G()
   if not g then return "0:0:0" end
@@ -231,18 +264,23 @@ function Comm.MyPrint()
   for _, r in ipairs(list) do if r.t <= G then upto[#upto + 1] = r end end
   local count = (g.snap and g.snap.count or 0) + #upto
   local key = G .. ":" .. count .. ":" .. (g.snap and g.snap.hash or 0)
-  if printCache.key ~= key then
+  if printCache.key == key then return printCache.value end
+  if not printJob or printJob.key ~= key then
     local S
     if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
-    local h = 0
-    if S and S.t <= G then
-      ns.Sim.Run(S, upto, G)
-      S.t = nil
-      h = ns.Hash(ns.Serialize(S)) % 1000000
+    if not S or S.t > G then
+      printCache = { key = key, value = G .. ":" .. count .. ":0" }
+      printJob = nil
+      return printCache.value
     end
-    printCache = { key = key, value = G .. ":" .. count .. ":" .. h }
+    printJob = { key = key, S = S, upto = upto, i = 1, phase = 1, G = G, count = count }
   end
-  return printCache.value
+  -- si cabe en el tiempo se acaba ahora mismo; si no, sigue en los siguientes fotogramas y mientras
+  -- tanto se devuelve la huella anterior (que nadie compara si no es del mismo instante)
+  local j = printJob
+  if printWork(j, PRINT_BUDGET) then return printCache.value end
+  C_Timer.After(0.05, function() printTick(j) end)
+  return printCache.value or "0:0:0"
 end
 
 function Comm.SendSummary()

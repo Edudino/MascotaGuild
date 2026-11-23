@@ -1293,6 +1293,151 @@ function ns.ReadProfessions()
   return out
 end
 
+---------------------------------------------------------------------------
+-- Recetas: solo se pueden leer con la ventana de la profesion abierta. Lo leido se junta con lo que
+-- ya se tenia guardado de este personaje (los filtros de la ventana esconden recetas y las recetas no
+-- se olvidan) y se manda si cambia. Van como ids de hechizo en deltas base 36.
+---------------------------------------------------------------------------
+local B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+local function toB36(n)
+  if n == 0 then return "0" end
+  local s = ""
+  while n > 0 do
+    local d = n % 36
+    s = string.sub(B36, d + 1, d + 1) .. s
+    n = (n - d) / 36
+  end
+  return s
+end
+
+local function canonProf(name)
+  if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return nil end
+  if not ns.PROFESSIONS[name] then return nil end
+  return ns.PROF_ALIAS[name] or ns.PROF_ES[name] or name
+end
+
+-- lista de ids -> "delta." "delta." ... (ordenados y sin repetir)
+function ns.EncodeRecipes(ids)
+  local list, seen = {}, {}
+  for _, id in ipairs(ids) do
+    id = tonumber(id)
+    if id and id > 0 and not seen[id] then seen[id] = true; list[#list + 1] = id end
+  end
+  table.sort(list)
+  local out, prev = {}, 0
+  for i, id in ipairs(list) do out[i] = toB36(id - prev) .. "."; prev = id end
+  return table.concat(out)
+end
+
+function ns.ParseRecipes(s)
+  local out, cur = {}, 0
+  for tok in string.gmatch(s or "", "([0-9a-z]+)%.") do
+    cur = cur + (tonumber(tok, 36) or 0)
+    out[#out + 1] = cur
+  end
+  return out
+end
+
+-- nombre de una receta (el del idioma del cliente); en cache porque se pide muchas veces
+local recipeNames = {}
+function ns.RecipeName(id)
+  local n = recipeNames[id]
+  if n then return n end
+  if C_Spell and C_Spell.GetSpellName then n = call(C_Spell.GetSpellName, id) end
+  if not n and type(GetSpellInfo) == "function" then
+    n = call(GetSpellInfo, id)
+    if type(n) == "table" then n = n.name end
+  end
+  if type(n) ~= "string" or n == "" or (issecretvalue and issecretvalue(n)) then return "#" .. id end
+  recipeNames[id] = n
+  return n
+end
+
+-- lee la ventana de profesion abierta: devuelve nombre de la profesion y lista de ids, o nil
+function ns.ReadRecipes()
+  if call(IsTradeSkillLinked) then return nil end
+  if C_TradeSkillUI and (call(C_TradeSkillUI.IsTradeSkillLinked) or call(C_TradeSkillUI.IsTradeSkillGuild)) then return nil end
+  local prof, ids, seen = nil, {}, {}
+  local function addId(id)
+    id = tonumber(id)
+    if id and id > 0 and not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+  end
+  -- cliente moderno
+  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeInfo then
+    local info = call(C_TradeSkillUI.GetBaseProfessionInfo)
+    if type(info) == "table" then prof = canonProf(info.parentProfessionName) or canonProf(info.professionName) end
+    for _, id in ipairs(call(C_TradeSkillUI.GetAllRecipeIDs) or {}) do
+      local ri = call(C_TradeSkillUI.GetRecipeInfo, id)
+      if type(ri) == "table" and ri.learned then addId(id) end
+    end
+  end
+  -- cliente clasico: ventana de profesion
+  if #ids == 0 and type(GetNumTradeSkills) == "function" then
+    prof = canonProf((call(GetTradeSkillLine)))
+    for i = 1, call(GetNumTradeSkills) or 0 do
+      local _, typ = call(GetTradeSkillInfo, i)
+      if typ ~= "header" and typ ~= "subheader" then
+        local link = call(GetTradeSkillRecipeLink, i)
+        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"))
+      end
+    end
+  end
+  -- cliente clasico: ventana de "creaciones" (encantamiento)
+  if #ids == 0 and type(GetNumCrafts) == "function" then
+    prof = canonProf((call(GetCraftDisplaySkillLine)))
+    for i = 1, call(GetNumCrafts) or 0 do
+      local _, _, typ = call(GetCraftInfo, i)
+      if typ ~= "header" and typ ~= "subheader" then
+        local link = call(GetCraftRecipeLink, i)
+        addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"))
+      end
+    end
+  end
+  if not prof or #ids == 0 then return nil end
+  return prof, ids
+end
+
+function ns.RecipeProfCode(name)
+  for i, n in ipairs(ns.RECIPE_PROFS) do if n == name then return i end end
+  return nil
+end
+
+-- manda las recetas de la profesion abierta si hay alguna nueva respecto a lo ya compartido
+function ns.SendRecipes()
+  if not ns.ready or not ns.S or not ns.cdb then return end
+  local prof, ids = ns.ReadRecipes()
+  if not prof then return end
+  local code = ns.RecipeProfCode(prof)
+  if not code then return end
+  ns.cdb.recipes = ns.cdb.recipes or {}
+  for _, id in ipairs(ns.ParseRecipes(ns.cdb.recipes[prof])) do ids[#ids + 1] = id end
+  local enc = ns.EncodeRecipes(ids)
+  ns.cdb.recipes[prof] = enc
+  local cur = ns.S.rcp and ns.S.rcp[ns.Me()] and ns.S.rcp[ns.Me()][code]
+  if cur and cur.s == enc then return end
+  -- trozos de ns.RECIPE_CHUNK letras como mucho, cortados entre ids
+  local chunks, buf = {}, ""
+  for tok in string.gmatch(enc, "[0-9a-z]+%.") do
+    if #buf + #tok > ns.RECIPE_CHUNK then chunks[#chunks + 1] = buf; buf = "" end
+    buf = buf .. tok
+  end
+  if buf ~= "" then chunks[#chunks + 1] = buf end
+  while #chunks > ns.RECIPE_MAX_CHUNKS do chunks[#chunks] = nil end -- (muchisimas recetas: se quedan las primeras)
+  local tot = #chunks
+  if tot == 0 then return end
+  local t = ns.Num(GetServerTime())
+  for i = 1, tot do
+    ns.AddOwn("RC;" .. t .. ";" .. code .. ";" .. i .. ";" .. tot .. ";" .. chunks[i])
+  end
+end
+
+local recipesDue
+function ns.QueueRecipes(delay)
+  if recipesDue then return end
+  recipesDue = true
+  C_Timer.After(delay or 2, function() recipesDue = nil; ns.SendRecipes() end)
+end
+
 local function itemInfo(link)
   local id = tonumber(string.match(link or "", "item:(%d+)"))
   if not id then return nil end
@@ -1812,6 +1957,8 @@ ev:RegisterEvent("PLAYER_LOGOUT")
 pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
 pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_LIST_UPDATE")
+pcall(ev.RegisterEvent, ev, "TRADE_SKILL_SHOW")
+pcall(ev.RegisterEvent, ev, "CRAFT_SHOW")
 
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   if event == "ADDON_LOADED" then
@@ -1835,6 +1982,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.AddPending("q", 1)
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then
     ns.QueueProfGear(15)
+    if event == "TRADE_SKILL_LIST_UPDATE" then ns.QueueRecipes(3) end
+  elseif event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
+    ns.QueueRecipes(3)
   elseif event == "PLAYER_LEVEL_UP" then
     ns.AddPending("l", 1)
     C_Timer.After(3, ns.RosterAutoUpdate)

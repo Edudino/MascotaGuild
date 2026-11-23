@@ -2250,13 +2250,29 @@ end
 local function tabProfesiones(S, out, inp)
   local me = ns.Me()
   if inp then
-    inp[#inp + 1] = { label = L("Buscar profesión (p. ej. herrería; vacío = todas)"), btn = L("Buscar"), fn = function(txt)
+    inp[#inp + 1] = { label = L("Buscar profesión o receta (p. ej. herrería; vacío = todas)"), btn = L("Buscar"), fn = function(txt)
       profFilter = (txt and txt ~= "") and string.lower(txt) or nil
       UI.RefreshWindow()
       return true
     end }
   end
-  intro(out, L("Se leen solas del juego. Busca quién tiene una profesión para pedirle algo."))
+  intro(out, L("Se leen solas del juego. Busca quién tiene una profesión o sabe una receta, y pulsa Recetas para ver las de cada uno."))
+  intro(out, L("Las recetas se comparten al abrir la ventana de tu profesión en el juego."))
+
+  -- recetas de una persona (se abre con el boton Recetas de cada una)
+  local rv = UI.recipeView
+  if rv and not (S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]) then rv = nil; UI.recipeView = nil end
+  if rv then
+    local names = {}
+    for i, id in ipairs(ns.ParseRecipes(S.rcp[rv.c][rv.code].s)) do names[i] = ns.RecipeName(id) end
+    table.sort(names)
+    gap(out)
+    add(out, L("Recetas de ") .. c("white", charName(S, rv.c)) .. c("muted", "  -  " .. L(ns.RECIPE_PROFS[rv.code]) .. " (" .. #names .. ")"),
+      L("Cerrar"), function() UI.recipeView = nil; UI.RefreshWindow() end, "ghost")
+    para(out, table.concat(names, c("muted", "  ·  ")))
+    gap(out)
+  end
+
   local myProf = S.prof and S.prof[me]
   header(out, L("Las tuyas"))
   if myProf then
@@ -2266,6 +2282,34 @@ local function tabProfesiones(S, out, inp)
   else
     add(out, c("muted", L("Se comparten solas al rato de entrar (y cuando suben).")))
   end
+
+  -- quien sabe una receta (cuando lo escrito coincide con alguna)
+  local hitOrder, hits = {}, {}
+  if profFilter then
+    for ch, byCode in pairs(S.rcp or {}) do
+      for _, e in pairs(byCode) do
+        for _, id in ipairs(ns.ParseRecipes(e.s)) do
+          local nm = ns.RecipeName(id)
+          if string.find(string.lower(nm), profFilter, 1, true) then
+            local h = hits[id]
+            if not h then h = { name = nm, who = {} }; hits[id] = h; hitOrder[#hitOrder + 1] = id end
+            h.who[#h.who + 1] = charName(S, ch)
+          end
+        end
+      end
+    end
+    table.sort(hitOrder, function(x, y) if hits[x].name ~= hits[y].name then return hits[x].name < hits[y].name end return x < y end)
+    if #hitOrder > 0 then
+      gap(out); header(out, L("Recetas: «") .. profFilter .. "»")
+      for i = 1, math.min(30, #hitOrder) do
+        local h = hits[hitOrder[i]]
+        table.sort(h.who)
+        para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(h.who, c("muted", ",  ")))
+      end
+      if #hitOrder > 30 then add(out, c("muted", L("Hay más: escribe algo más concreto."))) end
+    end
+  end
+
   -- profesiones de la guild
   local byProf, profNames = {}, {}
   for c2, e in pairs(S.prof or {}) do
@@ -2278,15 +2322,28 @@ local function tabProfesiones(S, out, inp)
     end
   end
   table.sort(profNames)
-  do
-    gap(out); header(out, profFilter and (L("Profesiones: «") .. profFilter .. "»") or L("Profesiones de la guild"))
-    if #profNames == 0 then add(out, c("muted", profFilter and L("Nadie tiene esa profesión (de quienes tienen el addon).") or L("Todavía no ha compartido nadie sus profesiones."))) end
-    for _, pn in ipairs(profNames) do
-      local l2 = byProf[pn]
-      table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
-      local parts = {}
-      for _, it in ipairs(l2) do parts[#parts + 1] = c("white", it.name) .. c("muted", " " .. it.lv) end
-      para(out, c("accent", L(pn)) .. c("muted", " (" .. #l2 .. "):  ") .. table.concat(parts, c("muted", ",  ")))
+  gap(out); header(out, profFilter and (L("Profesiones: «") .. profFilter .. "»") or L("Profesiones de la guild"))
+  if #profNames == 0 and #hitOrder == 0 then
+    add(out, c("muted", profFilter and L("Nadie tiene esa profesión ni receta (de quienes tienen el addon).") or L("Todavía no ha compartido nadie sus profesiones.")))
+  end
+  for _, pn in ipairs(profNames) do
+    local l2 = byProf[pn]
+    table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
+    local code = ns.RecipeProfCode(pn)
+    add(out, c("accent", L(pn)) .. c("muted", " (" .. #l2 .. ")"))
+    for _, it in ipairs(l2) do
+      local e = code and S.rcp and S.rcp[it.c] and S.rcp[it.c][code]
+      local txt = "   " .. c("white", it.name) .. c("muted", " " .. it.lv .. "/" .. it.mx .. (e and ("  ·  " .. #ns.ParseRecipes(e.s) .. L(" recetas")) or ""))
+      if e then
+        local on = rv and rv.c == it.c and rv.code == code
+        add(out, txt, L("Recetas"), function()
+          UI.recipeView = (not on) and { c = it.c, code = code } or nil
+          win.scroll:SetVerticalScroll(0)
+          UI.RefreshWindow()
+        end, on and "primary" or "ghost")
+      else
+        add(out, txt)
+      end
     end
   end
 end

@@ -2581,5 +2581,82 @@ print("== 76. ClueWoW ==")
   check(okCp and not b.UI.PetCompact(), "cuadro compacto y completo sin errores " .. tostring(errCp or ""))
 end)()
 
+print("== 77. Recetas de profesion ==")
+;(function()
+  for _, cl in ipairs({ caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(20)
+  local function shown(cl)
+    local all = {}
+    for _, r in ipairs(cl.ns.UI._rows) do if r._shown then all[#all + 1] = r.text._text or "" end end
+    return table.concat(all, "\n")
+  end
+  caro.profs = { { "Herrería", 245, 300 }, { "Minería", 260, 300 } }
+  caro.spells = { [2660] = "Barra de bronce", [2663] = "Cinturón de cobre", [9964] = "Rompecabezas de mitril" }
+  caro.trade = { line = "Herrería", recipes = { 2660, 2663 } }
+  eva.spells = caro.spells
+  caro.ns.SendProfGear(); caro.ns.SendRecipes(); H.Settle(15)
+  local rc = S(eva).rcp and S(eva).rcp[caro.guid] and S(eva).rcp[caro.guid][2]
+  local ids = rc and eva.ns.ParseRecipes(rc.s) or {}
+  check(#ids == 2 and ids[1] == 2660 and ids[2] == 2663, "las recetas de la ventana abierta las ve toda la guild (" .. table.concat(ids, ",") .. ")")
+  check(eva.ns.ParseRecipes(eva.ns.EncodeRecipes({ 5, 1, 300000, 5 }))[3] == 300000 and #eva.ns.ParseRecipes(eva.ns.EncodeRecipes({ 5, 1, 300000, 5 })) == 3, "codificar y leer ids da lo mismo (sin repetidos)")
+  local function countRC()
+    local n = 0
+    for id, pl in pairs(caro.ns.G().recs) do if pl:find("^RC;") then n = n + 1 end end
+    return n
+  end
+  local n0 = countRC()
+  caro.ns.SendRecipes(); H.Settle(5)
+  check(countRC() == n0, "si no hay recetas nuevas no se vuelve a mandar")
+  -- el filtro de la ventana esconde una receta: no se pierde la que ya se sabia
+  caro.trade = { line = "Herrería", recipes = { 9964 } }
+  caro.ns.SendRecipes(); H.Settle(15)
+  ids = eva.ns.ParseRecipes(S(eva).rcp[caro.guid][2].s)
+  check(#ids == 3, "las recetas se suman a las ya conocidas (" .. #ids .. ")")
+  -- muchas recetas: varios registros, ninguno pasa de 255 bytes (el entorno de pruebas lo comprueba)
+  local many = {}
+  for i = 1, 380 do many[i] = 1000 + i * 37 end
+  caro.trade = { line = "Herrería", recipes = many }
+  caro.ns.SendRecipes(); H.Settle(20)
+  ids = eva.ns.ParseRecipes(S(eva).rcp[caro.guid][2].s)
+  check(#ids == 383, "380 recetas llegan enteras en varios registros (" .. #ids .. ")")
+  -- ventana ajena o sin ventana: no se manda nada
+  caro.trade = nil
+  local n1 = countRC()
+  caro.ns.SendRecipes(); H.Settle(5)
+  check(countRC() == n1, "sin la ventana de la profesion abierta no se lee nada")
+  -- interfaz: boton Recetas, lista y busqueda por receta
+  eva.ns.UI.OpenTab("profesiones"); eva.ns.UI.RefreshWindow()
+  local recBtn
+  for _, r in ipairs(eva.ns.UI._rows) do
+    if not recBtn and r._shown and (r.text._text or ""):find("Caro", 1, true) and r.btn and r.btn.fn and r.btn:IsShown() then recBtn = r.btn end
+  end
+  check(recBtn, "Profesiones: cada persona con recetas tiene su boton Recetas")
+  if recBtn then
+    local okR, errR = pcall(function() recBtn.fn(); eva.ns.UI.RefreshWindow() end)
+    check(okR and shown(eva):find("Barra de bronce", 1, true), "al pulsarlo salen sus recetas con nombre " .. tostring(errR or ""))
+    eva.ns.UI.recipeView = nil
+  end
+  local searchInp
+  for _, w in ipairs(eva.ns.UI._inputs) do
+    if w.def and w.def.label and w.def.label:find("Buscar profesión", 1, true) then searchInp = w end
+  end
+  if searchInp then
+    searchInp.def.fn("mitril"); eva.ns.UI.RefreshWindow()
+    local txt = shown(eva)
+    check(txt:find("Rompecabezas de mitril", 1, true) and txt:find("Caro", 1, true), "buscar una receta dice quien la sabe")
+    searchInp.def.fn("")
+  end
+  -- la huella de la guild se calcula en trozos (para que WoW no corte el script) y da lo mismo que de golpe
+  ana.ns.Comm.PrintBudget = -1
+  H.Settle(650); H.Settle(20)
+  local vs, vb = ana.ns.Comm.MyPrint(), nil
+  H.Settle(10)
+  vs = ana.ns.Comm.MyPrint()
+  beto.ns.Comm.PrintBudget = nil
+  vb = beto.ns.Comm.MyPrint()
+  ana.ns.Comm.PrintBudget = nil
+  check(vs == vb and vs ~= "0:0:0", "la huella troceada da lo mismo que la de golpe (" .. tostring(vs) .. " / " .. tostring(vb) .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

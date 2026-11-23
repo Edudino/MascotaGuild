@@ -113,6 +113,15 @@ local function makeEnv(cl)
     return p[1] and 1 or nil, p[2] and 2 or nil, nil, p[3] and 3 or nil, p[4] and 4 or nil
   end
   env.GetProfessionInfo = function(i) local e = (cl.profs or {})[i]; if e then return e[1], 0, e[2], e[3] end end
+  -- ventana de profesion (cliente clasico): cl.trade = { line = "Herrería", recipes = { ids } }
+  env.GetTradeSkillLine = function() return cl.trade and cl.trade.line or "UNKNOWN", 1, 300 end
+  env.GetNumTradeSkills = function() return cl.trade and (#cl.trade.recipes + 1) or 0 end
+  env.GetTradeSkillInfo = function(i) if i == 1 then return "Cabecera", "header" end return "Receta", "optimal" end
+  env.GetTradeSkillRecipeLink = function(i)
+    local id = cl.trade and cl.trade.recipes[i - 1]
+    return id and ("|cffffd000|Henchant:" .. id .. "|h[x]|h|r") or nil
+  end
+  env.GetSpellInfo = function(id) return cl.spells and cl.spells[id] or nil end
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function(p) assert(#p <= 16); return 0 end,
     SendAddonMessage = function(prefix, text, chan, target)

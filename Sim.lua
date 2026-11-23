@@ -192,6 +192,13 @@ function Sim.Parse(id, payload)
       end
     end
     r.prof = table.concat(list, ",")
+  elseif k == "RC" then
+    -- recetas: RC;t;profesion;trozo;total;ids. Los ids van en deltas base 36 y cada uno acaba en "."; un envio son
+    -- varios registros con el mismo t (un mensaje no puede pasar de 255 bytes). Se recomponen al aplicar.
+    r.pcode, r.ridx, r.rtot, r.chunk = floor(tonumber(f[3]) or 0), tonumber(f[4]), tonumber(f[5]), f[6] or ""
+    if r.pcode < 1 or r.pcode > ns.RECIPE_PROF_N or not r.ridx or not r.rtot then return nil end
+    if r.ridx < 1 or r.rtot < 1 or r.ridx > r.rtot or r.rtot > ns.RECIPE_MAX_CHUNKS then return nil end
+    if #r.chunk > 200 or string.find(r.chunk, "[^0-9a-z%.]") then return nil end
   elseif k == "EQ" then
     -- equipo: EQ;t;id.calidad.nivel,id.calidad.nivel... en el orden de ns.GEAR_SLOTS (0 = vacio)
     local list, n = {}, 0
@@ -2816,6 +2823,28 @@ function Sim.Apply(S, r)
     end
   elseif k == "PF" then
     S.prof[r.char] = (r.prof ~= "") and { s = r.prof, t = T } or nil
+  elseif k == "RC" then
+    S.rcbuf = S.rcbuf or {}
+    local day = Sim.DayIndex(T)
+    local bkey = r.char .. ":" .. r.pcode .. ":" .. r.t
+    local buf = S.rcbuf[bkey]
+    if not buf then
+      -- poda: fuera los buffers de hace mas de 2 dias
+      for k2, b2 in pairs(S.rcbuf) do if (b2.day or day) < day - 2 then S.rcbuf[k2] = nil end end
+      buf = { tot = r.rtot, parts = {}, n = 0, day = day }; S.rcbuf[bkey] = buf
+    end
+    if not buf.done and not buf.parts[r.ridx] and r.rtot == buf.tot then
+      buf.parts[r.ridx] = r.chunk
+      buf.n = buf.n + 1
+      if buf.n >= buf.tot then
+        buf.done = true
+        local str = table.concat(buf.parts)
+        buf.parts = nil
+        S.rcp[r.char] = S.rcp[r.char] or {}
+        local cur = S.rcp[r.char][r.pcode]
+        if not cur or T >= cur.t then S.rcp[r.char][r.pcode] = { s = str, t = T } end
+      end
+    end
   elseif k == "EQ" then
     S.gear[r.char] = { s = r.gear, t = T }
   elseif k == "RO" then
@@ -2899,6 +2928,7 @@ function Sim.Upgrade(S)
   S.evUnlocked = S.evUnlocked or {}
   S.roster = S.roster or {}
   S.prof = S.prof or {}
+  S.rcp = S.rcp or {}
   S.gear = S.gear or {}
   S.evLog = S.evLog or {}
   S.letters = S.letters or {}

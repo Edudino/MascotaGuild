@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.44.2
+- Fix: "script ran too long" in Core.lua (Serialize) in the middle of a dungeon. The guild check hash serialized the whole state in one go, and the state has grown. It is now serialized and hashed in small slices over several frames; the result is exactly the same, so there is no protocol change.
+- Arreglo: "script ran too long" en Core.lua (Serialize) a mitad de una mazmorra. La huella de la guild serializaba todo el estado de golpe y el estado ha crecido. Ahora se serializa y se calcula el hash en trozos pequenos repartidos en varios fotogramas; el resultado es exactamente el mismo, asi que el protocolo no cambia.
+
 ## 1.44.1
 - BiS tab: the items of the list now look like items, as on the character sheet: icon, name in the colour of its quality, and the item tooltip when you hover. The game is asked for the item data, so names no longer stay as a bare number. No protocol change.
 - Pestana BiS: los objetos de la lista se ven como objetos, igual que en la ficha del personaje: icono, nombre con el color de su calidad y el tooltip del objeto al pasar el raton. Se le pide al juego los datos del objeto, asi que los nombres ya no se quedan en un numero. El protocolo no cambia.

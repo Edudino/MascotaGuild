@@ -27,6 +27,25 @@ function ns.Hash(s)
   return h
 end
 
+-- Hash por trozos: HashNew / HashAdd(st, s)... / HashEnd(st) da lo mismo que ns.Hash de la cadena entera.
+function ns.HashNew() return { h = 5381, buf = "" } end
+function ns.HashAdd(st, s)
+  s = st.buf .. s
+  local h, n, i = st.h, #s, 1
+  while i + 3 <= n do
+    local a, b, c, d = sbyte(s, i, i + 3)
+    h = (h * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 2147483647
+    i = i + 4
+  end
+  st.h = h
+  st.buf = string.sub(s, i)
+end
+function ns.HashEnd(st)
+  local h, s = st.h, st.buf
+  for i = 1, #s do h = (h * 33 + sbyte(s, i)) % 2147483647 end
+  return h
+end
+
 -- mezclador no lineal (multiplicacion modular exacta en doubles de 53 bits)
 local P = 2147483647
 local function mulmod(a, b)
@@ -263,16 +282,16 @@ local function keyLess(a, b)
   return a < b
 end
 
-local function ser(v, out)
+local function ser(v, emit)
   local tv = type(v)
   if tv == "number" then
-    out[#out + 1] = "n" .. ns.Num(v) .. ";"
+    emit("n" .. ns.Num(v) .. ";")
   elseif tv == "string" then
-    out[#out + 1] = "s" .. escAll(v) .. ";"
+    emit("s" .. escAll(v) .. ";")
   elseif tv == "boolean" then
-    out[#out + 1] = v and "T" or "F"
+    emit(v and "T" or "F")
   elseif tv == "table" then
-    out[#out + 1] = "{"
+    emit("{")
     local keys = {}
     for k in pairs(v) do
       local tk = type(k)
@@ -283,10 +302,10 @@ local function ser(v, out)
       local x = v[k]
       local tx = type(x)
       if tx == "number" or tx == "string" or tx == "boolean" or tx == "table" then
-        ser(k, out); ser(x, out)
+        ser(k, emit); ser(x, emit)
       end
     end
-    out[#out + 1] = "}"
+    emit("}")
   end
 end
 
@@ -319,10 +338,12 @@ local function deser(s, i, depth)
 end
 
 function ns.Serialize(v)
-  local out = {}
-  ser(v, out)
+  local out, n = {}, 0
+  ser(v, function(s) n = n + 1; out[n] = s end)
   return table.concat(out)
 end
+-- igual pero entrega cada trozo a emit(s) (para repartirlo en el tiempo con una corrutina)
+function ns.SerializeTo(v, emit) ser(v, emit) end
 
 function ns.Deserialize(s)
   local ok, v = pcall(deser, s, 1, 0)

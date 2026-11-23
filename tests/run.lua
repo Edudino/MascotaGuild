@@ -2663,6 +2663,21 @@ print("== 77. Recetas de profesion ==")
   vb = beto.ns.Comm.MyPrint()
   ana.ns.Comm.PrintBudget = nil
   check(vs == vb and vs ~= "0:0:0", "la huella troceada da lo mismo que la de golpe (" .. tostring(vs) .. " / " .. tostring(vb) .. ")")
+  do -- hash y serializador por trozos = los de golpe
+    local obj = { a = 1, b = { x = "hola;mundo", y = { 1, 2, 3 }, z = true }, c = "abc", d = 3.5 }
+    local full = ana.ns.Serialize(obj)
+    local pieces = {}
+    ana.ns.SerializeTo(obj, function(p) pieces[#pieces + 1] = p end)
+    check(table.concat(pieces) == full, "SerializeTo da la misma cadena que Serialize")
+    local okH = true
+    for cut = 1, 9 do
+      local st = ana.ns.HashNew()
+      local i = 1
+      while i <= #full do ana.ns.HashAdd(st, full:sub(i, i + cut - 1)); i = i + cut end
+      if ana.ns.HashEnd(st) ~= ana.ns.Hash(full) then okH = false end
+    end
+    check(okH, "el hash por trozos da lo mismo que ns.Hash para cualquier corte")
+  end
   -- el calculo completo del estado (al entrar al juego) tambien se trocea y da lo mismo
   ana.ns.RecomputeBudget = -1
   ana.ns.ResetIncremental(); ana.ns.Recompute()

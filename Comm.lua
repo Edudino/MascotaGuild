@@ -243,8 +243,32 @@ local function printWork(j, budget)
     if clock() - t0 > budget then return false end
   end
   local S = j.S
-  S.t = nil
-  local h = ns.Hash(ns.Serialize(S)) % 1000000
+  -- fase 3: serializar el estado y sacar el hash, repartido en el tiempo (una corrutina cede el turno cada cierto
+  -- numero de trozos si se pasa el presupuesto). El resultado es el mismo que ns.Hash(ns.Serialize(S)).
+  if not j.co then
+    S.t = nil
+    local st, pieces, np = ns.HashNew(), {}, 0
+    j.hs = st
+    j.co = coroutine.create(function()
+      ns.SerializeTo(S, function(s)
+        np = np + 1; pieces[np] = s
+        if np >= 256 then
+          ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0
+          if clock() - j.t0 > j.budget then coroutine.yield() end
+        end
+      end)
+      if np > 0 then ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0 end
+    end)
+  end
+  j.t0, j.budget = clock(), budget
+  local okc = coroutine.resume(j.co)
+  if not okc then
+    printCache = { key = j.key, value = j.G .. ":" .. j.count .. ":0" }
+    printJob = nil
+    return true
+  end
+  if coroutine.status(j.co) ~= "dead" then return false end
+  local h = ns.HashEnd(j.hs) % 1000000
   printCache = { key = j.key, value = j.G .. ":" .. j.count .. ":" .. h }
   printJob = nil
   return true

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.42.0
+- BiS tab: the base list is now filled in. Every class and spec (except Death Knight) starts from the pre-raid best-in-slot item of each slot, taken from the wowtbc.gg lists for WoW Forever (via the OneForAll addon data). Paladin = Holy/Protection/Retribution, Hunter = Beast Mastery/Marksmanship/Survival, Feral druid = Feral DPS. You can still change any slot for your own character. No protocol change.
+- Pestana BiS: la lista base ya viene rellena. Cada clase y spec (menos Caballero de la Muerte) parte del objeto BiS pre-raid de cada hueco, sacado de las listas de wowtbc.gg para WoW Forever (con los datos del addon OneForAll). Paladin = Sagrado/Proteccion/Reprension, Cazador = Bestias/Punteria/Supervivencia, Druida feral = Feral DPS. Sigues pudiendo cambiar cualquier hueco de tu personaje. El protocolo no cambia.
+
 ## 1.41.0
 - New "BiS" tab (Guild): a best-in-slot list for every character and spec. It starts from a base list built into the addon (BiS.lua, empty for now) and each player can change their own slots: choose a slot, Shift+click an item (or type its number), or press "Worn" to copy what you wear. You can look at anyone's list, and it shows which items they already wear and which are missing. Needs everyone on the same version (protocol 46).
 - Nueva pestana "BiS" (Guild): lista de mejor equipo para cada personaje y spec. Parte de una lista base que lleva el addon (BiS.lua, vacia por ahora) y cada jugador puede cambiar sus huecos: elige un hueco, Mayus+clic en un objeto (o escribe su numero), o pulsa "Llevo" para copiar lo que llevas puesto. Se puede ver la lista de cualquiera y marca que objetos ya lleva y cuales le faltan. Hace falta que todos tengan la misma version (protocolo 46).

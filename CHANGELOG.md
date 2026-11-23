@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.37.2
+- Compact pet frame: while the addon is syncing or calculating the guild data, the name line now shows the progress ("Syncing 45%" / "Calculating 60%") instead of "Guild Helper". Interface only.
+- Cuadro compacto de la mascota: mientras el addon sincroniza o calcula los datos de la guild, la linea del nombre muestra el avance ("Sincronizando 45%" / "Calculando 60%") en vez de "Guild Helper". Solo interfaz.
+
 ## 1.37.1
 - Fix: "script ran too long" error when logging in with a lot of guild history. The first full calculation of the guild state is now split into small slices over several frames (the pet and tabs appear a moment later on a big history, instead of freezing or erroring). Game rules unchanged.
 - Arreglo: error "script ran too long" al entrar al juego con mucho historial de la guild. El primer calculo completo del estado de la guild ahora se reparte en trocitos en varios fotogramas (con mucho historial la mascota y las pestanas aparecen un momento despues, en vez de bloquearse o dar error). Las reglas del juego no cambian.

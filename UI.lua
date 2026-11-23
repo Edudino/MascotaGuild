@@ -694,7 +694,12 @@ local function refreshPet()
     pcall(pet.icon.SetVertexColor, pet.icon, 1, 1, 1, 1)
     if pet.acc then pet.acc:Hide() end
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
-    pet.name:SetText("Guild Helper")
+    -- en el cuadro compacto el nombre lleva el avance (el subtitulo no se ve)
+    local calc = ns.RecomputePct and ns.RecomputePct()
+    local pc0 = syncing and ns.Comm.SyncPct()
+    if UI.PetCompact() and syncing then pet.name:SetText(L("Sincronizando") .. " " .. (pc0 and (pc0 .. "%") or "..."))
+    elseif UI.PetCompact() and calc then pet.name:SetText(L("Calculando") .. " " .. calc .. "%")
+    else pet.name:SetText("Guild Helper") end
     if syncing then
       local pc = ns.Comm.SyncPct()
       pet.sub:SetText(L("Sincronizando con la guild...") .. (pc and (" " .. pc .. "%") or ""))
@@ -5931,6 +5936,8 @@ local function reportErr(err)
   refreshErr = true
   ns.Print(L("|cffff5555Error en la interfaz (v") .. ns.VERSION .. "):|r " .. tostring(err) .. L("  -- mándaselo a quien mantiene el addon."))
 end
+function UI.RefreshPet() local ok, err = pcall(refreshPet); if not ok then reportErr(err) end end
+
 function UI.Refresh()
   local ok, err = pcall(refreshPet)
   if not ok then reportErr(err) end

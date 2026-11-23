@@ -291,6 +291,12 @@ local function recFinish(g, list, base)
   ns.CheckBossTour()
   if ns.UI then ns.UI.Refresh() end
 end
+-- avance (0-99) del calculo completo en curso, o nil
+function ns.RecomputePct()
+  local j = recJob
+  if not j then return nil end
+  return math.min(99, math.floor((j.i - 1) * 100 / math.max(1, #j.fresh)))
+end
 local function recStep(j)
   if recJob ~= j then return false end
   local t0, budget, list = rclock(), ns.RecomputeBudget or 25, j.fresh
@@ -299,6 +305,7 @@ local function recStep(j)
     while j.i <= #list and k < 25 do k = k + 1; batch[k] = list[j.i]; j.i = j.i + 1 end
     ns.Sim.RunPart(j.base, batch)
     if j.i <= #list and rclock() - t0 > budget then
+      if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end
       C_Timer.After(0.05, function() recStep(j) end)
       return false
     end

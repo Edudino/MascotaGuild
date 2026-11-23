@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.33.1
+- Long sentences now wrap onto the next line when they do not fit, instead of being cut off at the edge of the window. Interface only.
+- Las frases largas pasan ahora a la fila siguiente cuando no caben, en vez de cortarse en el borde de la ventana. Solo interfaz.
+
 ## 1.33.0
 - New look: icons in the side menu and a new "All games" tab (Games > All games) with a card for each game showing its icon, its prize and whether you can still play it today. Interface only: it does not change the calculation, so you do not need the same version as the rest of the guild.
 - Aspecto nuevo: iconos en el menu lateral y una pestana nueva "Todos los juegos" (Juegos > Todos los juegos) con una tarjeta por juego: su icono, su premio y si todavia puedes jugarlo hoy. Solo interfaz: no cambia el calculo, asi que no hace falta tener la misma version que el resto de la guild.

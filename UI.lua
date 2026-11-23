@@ -5335,7 +5335,9 @@ function UI.RefreshWindow()
     r:ClearAllPoints()
     local h = def.gap and 10 or (def.header and 26 or ROW_H)
     r:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, -y)
-    r.text:SetWordWrap(def.wrap and true or false)
+    -- las frases largas pasan a la fila siguiente (solo cabeceras y huecos no)
+    local wrap = (def.wrap ~= false) and not def.header and not def.gap
+    r.text:SetWordWrap(wrap and true or false)
     r.text:SetText(ns.TS(def.text))
     r.accent:Hide()
     if def.header then
@@ -5355,9 +5357,12 @@ function UI.RefreshWindow()
     end
     local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0) + (def.btn3 and 1 or 0)
     r.text:SetWidth(CONTENT_W - 20 - nb * 94)
-    if def.wrap then
+    if wrap then
       local sh = r.text.GetStringHeight and r.text:GetStringHeight()
-      if not sh or sh <= 0 then sh = 12 * math.ceil(#(def.text or "") / max(20, floor((CONTENT_W - 20) / 6))) end
+      if not sh or sh <= 0 then
+        local plain = string.gsub(string.gsub(def.text or "", "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+        sh = 12 * math.ceil(#plain / max(20, floor((CONTENT_W - 20 - nb * 94) / 6)))
+      end
       h = max(ROW_H, sh + 10)
     end
     r:SetHeight(h)

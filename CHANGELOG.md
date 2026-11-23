@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.44.1
+- BiS tab: the items of the list now look like items, as on the character sheet: icon, name in the colour of its quality, and the item tooltip when you hover. The game is asked for the item data, so names no longer stay as a bare number. No protocol change.
+- Pestana BiS: los objetos de la lista se ven como objetos, igual que en la ficha del personaje: icono, nombre con el color de su calidad y el tooltip del objeto al pasar el raton. Se le pide al juego los datos del objeto, asi que los nombres ya no se quedan en un numero. El protocolo no cambia.
+
 ## 1.44.0
 - Games can now be played inside dungeons and raids. They are only blocked in combat, while the game is blocking chat messages, or when an officer has closed the addon for the raid.
 - BiS selector: a last row "Another item?" with a "Type an ID" button that puts the cursor in the box above, where you can type an item number or paste an item link (Shift+click) for an item that is not in the list. No protocol change.

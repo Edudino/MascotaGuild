@@ -2446,18 +2446,21 @@ do
 
     local have, total = 0, 0
     local rows = {}
+    local pendingMain = false
     for _, slot in ipairs(ns.GEAR_SLOTS) do
       local id, src = ns.BisItem(S, ch, cls, spec, slot)
       local owned = id and ns.EquippedHas(S, ch, slot, id) or false
       if id then total = total + 1; if owned then have = have + 1 end end
       local txt = c("white", L(ns.SLOT_NAMES[slot])) .. "   "
       if id then
-        txt = txt .. ns.ItemName(id) .. c("muted", (src == "mine") and L("  (elegido)") or L("  (base)")) ..
+        local itx, itPending = ns.ItemText(id)
+        if itPending then pendingMain = true end
+        txt = txt .. itx .. c("muted", (src == "mine") and L("  (elegido)") or L("  (base)")) ..
           (S.gear and S.gear[ch] and (owned and c("green", L("   lo lleva")) or c("red", L("   le falta"))) or "")
       else
         txt = txt .. c("muted", L("(sin definir)"))
       end
-      local row = { text = txt }
+      local row = { text = txt, item = id }
       if mineChar then
         local sel = (UI.bisSlot == slot)
         row.btn, row.kind = sel and L("Elegido") or L("Elegir"), sel and "primary" or "ghost"
@@ -2490,12 +2493,9 @@ do
                 (grp == "W") and L("Mundo") or L("Otros (origen desconocido)")
               rows[#rows + 1] = { text = c("accent", "   " .. label) }
             end
-            local nm = ns.ItemName(o.id)
-            if string.sub(nm, 1, 1) == "#" then pending = true end
-            local q = ns.ItemQuality(o.id)
-            local ic = ns.ItemIcon(o.id)
-            local t = "   " .. (ic and ("|T" .. ic .. ":14:14|t ") or "") ..
-              (q and ns.QUALITY_COLORS[q] and ("|c" .. ns.QUALITY_COLORS[q] .. nm .. "|r") or nm)
+            local itx, itPending = ns.ItemText(o.id)
+            if itPending then pending = true end
+            local t = "   " .. itx
             if o.src then t = t .. c("muted", "   " .. o.src) end
             local cur = (id == o.id)
             rows[#rows + 1] = { text = t, item = o.id, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
@@ -2512,6 +2512,12 @@ do
           end
         end
       end
+    end
+    if pendingMain and (UI.bisRetryMain or 0) < 5 then
+      UI.bisRetryMain = (UI.bisRetryMain or 0) + 1
+      if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.RefreshWindow then UI.RefreshWindow() end end) end
+    elseif not pendingMain then
+      UI.bisRetryMain = 0
     end
     if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
     if next(ns.BIS_BASE) == nil and total == 0 then

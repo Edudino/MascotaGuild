@@ -1710,6 +1710,7 @@ end
 local bisNames = {}
 function ns.ItemName(id)
   if bisNames[id] then return bisNames[id] end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   if type(GetItemInfo) == "function" then
     local ok, n = pcall(GetItemInfo, id)
     if ok and type(n) == "string" and n ~= "" and not (issecretvalue and issecretvalue(n)) then bisNames[id] = n; return n end
@@ -1731,6 +1732,18 @@ function ns.ItemQuality(id)
     if ok and tonumber(q) then return q end
   end
   return nil
+end
+
+-- el objeto como se ve en la ficha del personaje: icono y nombre con el color de su calidad. Segundo valor: true si
+-- el juego aun no tiene sus datos (el nombre sale como #id) y conviene volver a pintar en un momento.
+function ns.ItemText(id)
+  local nm = ns.ItemName(id)
+  local ic = ns.ItemIcon(id)
+  local q = ns.ItemQuality(id)
+  local t = nm
+  if q and ns.QUALITY_COLORS[q] then t = "|c" .. ns.QUALITY_COLORS[q] .. nm .. "|r" end
+  if ic then t = "|T" .. ic .. ":16:16|t " .. t end
+  return t, string.sub(nm, 1, 1) == "#"
 end
 
 -- origen de un objeto de la lista de BiS (BisAlt.lua): devuelve tipo (D, Q, P, J, S, W) y texto, o nil si no se sabe

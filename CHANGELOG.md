@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.37.1
+- Fix: "script ran too long" error when logging in with a lot of guild history. The first full calculation of the guild state is now split into small slices over several frames (the pet and tabs appear a moment later on a big history, instead of freezing or erroring). Game rules unchanged.
+- Arreglo: error "script ran too long" al entrar al juego con mucho historial de la guild. El primer calculo completo del estado de la guild ahora se reparte en trocitos en varios fotogramas (con mucho historial la mascota y las pestanas aparecen un momento despues, en vez de bloquearse o dar error). Las reglas del juego no cambian.
+
 ## 1.37.0
 - Professions tab: press "Recipes" next to anyone to see the recipes they know, and search a recipe name to see who can craft it. Recipes are read when you open your profession window in the game (they are added to the ones already known, since the window filters can hide some) and shared with the guild. Needs everyone on the same version (protocol 43).
 - Fix: "script ran too long" error when a guildmate with a lot of history received a summary. The guild fingerprint is now calculated in small slices over several frames instead of all at once. Game rules unchanged.

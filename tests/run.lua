@@ -2656,6 +2656,15 @@ print("== 77. Recetas de profesion ==")
   vb = beto.ns.Comm.MyPrint()
   ana.ns.Comm.PrintBudget = nil
   check(vs == vb and vs ~= "0:0:0", "la huella troceada da lo mismo que la de golpe (" .. tostring(vs) .. " / " .. tostring(vb) .. ")")
+  -- el calculo completo del estado (al entrar al juego) tambien se trocea y da lo mismo
+  ana.ns.RecomputeBudget = -1
+  ana.ns.ResetIncremental(); ana.ns.Recompute()
+  H.Settle(10)
+  ana.ns.Recompute()
+  local h1 = H.StateHash(ana)
+  ana.ns.RecomputeBudget = nil
+  ana.ns.ResetIncremental(); ana.ns.Recompute()
+  check(ana.ns.S ~= nil and h1 == H.StateHash(ana), "el recalculo completo troceado da el mismo estado")
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

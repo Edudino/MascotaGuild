@@ -277,7 +277,39 @@ end
 -- Recalculo del estado
 ---------------------------------------------------------------------------
 function ns.ResetIncremental() inc = nil end -- (para las pruebas) obliga al siguiente Recompute a repasar todo
+-- El calculo completo (al entrar al juego, con mucho historial) se reparte en trozos de unos 25 ms en
+-- varios fotogramas: si no, WoW lo corta con "script ran too long". RunPart en varios trozos da lo mismo.
+local recJob
+local rclock = debugprofilestop or function() return os.clock() * 1000 end
+local function recFinish(g, list, base)
+  inc = { g = g, snap = g.snap, n = #list, list = list, base = base }
+  local S = ns.DeepCopy(base)
+  ns.Sim.Finish(S, max(GetServerTime(), S.t))
+  ns.S = S
+  ns.CheckAlerts()
+  ns.CheckCasino()
+  ns.CheckBossTour()
+  if ns.UI then ns.UI.Refresh() end
+end
+local function recStep(j)
+  if recJob ~= j then return false end
+  local t0, budget, list = rclock(), ns.RecomputeBudget or 25, j.fresh
+  while j.i <= #list do
+    local batch, k = {}, 0
+    while j.i <= #list and k < 25 do k = k + 1; batch[k] = list[j.i]; j.i = j.i + 1 end
+    ns.Sim.RunPart(j.base, batch)
+    if j.i <= #list and rclock() - t0 > budget then
+      C_Timer.After(0.05, function() recStep(j) end)
+      return false
+    end
+  end
+  recJob = nil
+  if ns.G() == j.g and j.g.snap == j.snap then recFinish(j.g, j.list, j.base) end
+  return true
+end
+
 function ns.Recompute()
+  if recJob then dirty = true; return end -- terminando un calculo completo repartido en fotogramas
   dirty = false
   local g = ns.G()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
@@ -308,15 +340,14 @@ function ns.Recompute()
   end
   local fresh = list
   if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
+  if from == 0 then
+    local j = { g = g, snap = g.snap, list = list, base = base, fresh = fresh, i = 1 }
+    recJob = j
+    recStep(j)
+    return
+  end
   ns.Sim.RunPart(base, fresh)
-  inc = { g = g, snap = g.snap, n = n, list = list, base = base }
-  local S = ns.DeepCopy(base)
-  ns.Sim.Finish(S, max(GetServerTime(), S.t))
-  ns.S = S
-  ns.CheckAlerts()
-  ns.CheckCasino()
-  ns.CheckBossTour()
-  if ns.UI then ns.UI.Refresh() end
+  recFinish(g, list, base)
 end
 
 local LOW_ALERT = { ach = true, cosmetic = true, diary = true, event = true }

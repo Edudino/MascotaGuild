@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.40.1"
+ns.VERSION = "1.40.2"
 ns.PROTO = 45
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -1147,8 +1147,6 @@ ns.PROF_ALIAS = { ["Sastrería"] = "Costura", ["Marroquinería"] = "Peletería",
 -- Profesiones con recetas compartidas: el registro RC lleva el numero de esta lista. SOLO AÑADIR AL FINAL.
 ns.RECIPE_PROFS = { "Alquimia", "Herrería", "Encantamiento", "Ingeniería", "Peletería", "Minería", "Costura", "Joyería",
   "Inscripción", "Cocina", "Primeros auxilios", "Herboristería", "Desuello", "Pesca", "Arqueología" }
--- id de "linea de habilidad" de cada profesion de ns.RECIPE_PROFS (para consultar LibProfessionDB, si esta instalado)
-ns.RECIPE_SKILLLINES = { [1] = 171, [2] = 164, [3] = 333, [4] = 202, [5] = 165, [6] = 186, [7] = 197, [8] = 755, [9] = 773, [10] = 185, [11] = 129 }
 ns.RECIPE_PROF_N = 15 -- (la simulacion no puede leer ns.RECIPE_PROFS: se traduce con el idioma)
 ns.RECIPE_CHUNK, ns.RECIPE_MAX_CHUNKS = 170, 24 -- letras por registro y registros por profesion
 

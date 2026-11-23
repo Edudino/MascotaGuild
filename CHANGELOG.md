@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.40.2
+- Recipe list: the LibProfessionDB support is removed. Recipes show only the item's icon and name, with no level or difficulty. No protocol change.
+- Lista de recetas: se quita el soporte de LibProfessionDB. Las recetas solo ensenan el icono y el nombre del objeto, sin nivel ni dificultad. El protocolo no cambia.
+
 ## 1.40.1
 - Recipe list: the item level is gone. If the addon LibProfessionDB is installed (optional, only on your PC), each recipe shows the profession skill it requires, in orange next to its name. No protocol change.
 - Lista de recetas: se quita el nivel del objeto. Si tienes instalado el addon LibProfessionDB (opcional, solo en tu PC), cada receta enseña el nivel de profesion que pide, en naranja junto al nombre. El protocolo no cambia.

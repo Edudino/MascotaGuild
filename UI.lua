@@ -4258,24 +4258,6 @@ do
     return d
   end
 
-  -- nivel de profesion que pide la receta: no lo da el juego, pero el addon LibProfessionDB (opcional, solo en este PC) lo lleva
-  local reqCache = {}
-  local function requiredSkill(code, id)
-    local line = ns.RECIPE_SKILLLINES[code]
-    if not line or type(LibStub) ~= "function" and type(LibStub) ~= "table" then return nil end
-    local key = line .. ":" .. id
-    if reqCache[key] ~= nil then return reqCache[key] or nil end
-    local okL, DB = pcall(LibStub, "LibProfessionDB-1.0", true)
-    if not okL or not DB then return nil end
-    local okR, ready = pcall(DB.IsReady, DB)
-    if not okR or not ready then return nil end
-    local okG, rec = pcall(DB.GetRecipe, DB, line, id)
-    local req = okG and type(rec) == "table" and tonumber(rec.requiredSkill) or nil
-    if req and req <= 0 then req = nil end
-    reqCache[key] = req or false
-    return req
-  end
-
   local function spellIcon(id)
     local tex
     if C_Spell and C_Spell.GetSpellTexture then local ok, v = pcall(C_Spell.GetSpellTexture, id); if ok then tex = v end end
@@ -4350,7 +4332,7 @@ do
       if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, item = imap[id], name = nm } end
     end
     table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
-    rpanel.list, rpanel.labels = {}, {}
+    rpanel.list = {}
     for i, it in ipairs(list) do rpanel.list[i] = it.name end
     rpanel.title:SetText(c("white", charName(S, rv.c)))
     rpanel.sub:SetText(L(ns.RECIPE_PROFS[rv.code]) .. "  ·  " .. #list .. L(" recetas") ..
@@ -4380,10 +4362,7 @@ do
       local d = itemData(it.item)
       if d and not d.name then pending = true end
       b.icon:SetTexture((d and d.icon) or spellIcon(it.id))
-      local req = requiredSkill(rv.code, it.id)
-      local ltxt = it.name .. (req and ("  |cffff8040" .. req .. "|r") or "")
-      b.label:SetText(ltxt)
-      rpanel.labels[i] = ltxt
+      b.label:SetText(it.name)
       b:Show()
     end
     for i = #list + 1, #rpanel.slots do rpanel.slots[i].rid = nil; rpanel.slots[i]:Hide() end
@@ -4398,7 +4377,6 @@ do
 
   function UI.HideRecipes() if rpanel then rpanel:Hide() end end
   function UI.RecipeList() return rpanel and rpanel:IsShown() and rpanel.list or nil end
-  function UI.RecipeLabels() return rpanel and rpanel:IsShown() and rpanel.labels or nil end
 end
 
 ---------------------------------------------------------------------------

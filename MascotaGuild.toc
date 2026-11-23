@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Guild Helper
 ## Notes: Ayudante de la guild: roster, reclutamiento y una mascota compartida por toda la guild que crece, evoluciona, va de aventuras, puede morir y renacer con un nombre elegido entre todos. Incluye casino con fichas.
-## Version: 1.40.2
+## Version: 1.41.0
 ## SavedVariables: MascotaGuildDB
 ## SavedVariablesPerCharacter: MascotaGuildCharDB
 ## X-Curse-Project-ID: 1811149
@@ -13,6 +13,7 @@ Locale_en.lua
 Locale_sim_en.lua
 Core.lua
 Sim.lua
+BiS.lua
 Grindr.lua
 ClueWoW.lua
 Comm.lua

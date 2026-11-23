@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.40.2"
-ns.PROTO = 45
+ns.VERSION = "1.41.0"
+ns.PROTO = 46
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -1143,6 +1143,15 @@ ns.PROF_ES = { Alchemy = "Alquimia", Blacksmithing = "Herrería", Enchanting = "
 -- otros nombres que usa el cliente en espanol (Forever/Classic) -> el nombre que mostramos
 ns.PROF_ALIAS = { ["Sastrería"] = "Costura", ["Marroquinería"] = "Peletería", ["Curtido"] = "Peletería",
   ["Botánica"] = "Herboristería", ["Desollar"] = "Desuello", ["Desollado"] = "Desuello" }
+
+-- Nombres de las 3 especializaciones de cada clase (el numero de spec es el de la lista; SOLO AÑADIR, no reordenar)
+ns.SPEC_NAMES = {
+  WARRIOR = { "Armas", "Furia", "Protección" }, PALADIN = { "Sagrado", "Protección", "Reprensión" },
+  HUNTER = { "Bestias", "Puntería", "Supervivencia" }, ROGUE = { "Asesinato", "Combate", "Sutileza" },
+  PRIEST = { "Disciplina", "Sagrado", "Sombras" }, SHAMAN = { "Elemental", "Mejora", "Restauración" },
+  MAGE = { "Arcano", "Fuego", "Escarcha" }, WARLOCK = { "Aflicción", "Demonología", "Destrucción" },
+  DRUID = { "Equilibrio", "Feral", "Restauración" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" },
+}
 
 -- Profesiones con recetas compartidas: el registro RC lleva el numero de esta lista. SOLO AÑADIR AL FINAL.
 ns.RECIPE_PROFS = { "Alquimia", "Herrería", "Encantamiento", "Ingeniería", "Peletería", "Minería", "Costura", "Joyería",

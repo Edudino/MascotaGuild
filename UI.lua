@@ -774,13 +774,13 @@ end
 -- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
-  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "ranking", "reclutar" } },
+  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
-  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", ranking = "Ranking", reclutar = "Reclutar",
+  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
@@ -2363,6 +2363,113 @@ local function tabProfesiones(S, out, inp)
         add(out, txt)
       end
     end
+  end
+end
+
+---------------------------------------------------------------------------
+-- BiS: lista de mejor equipo por personaje y spec (base del addon + cambios de cada jugador)
+---------------------------------------------------------------------------
+do
+  local hooked = false
+  -- Mayus+clic en un objeto con el cuadro de BiS activo: pone el enlace en el cuadro
+  local function installHook()
+    if hooked or not hooksecurefunc or not ChatEdit_InsertLink then return end
+    hooked = true
+    pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+      local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+      if f and f.mgBis and type(link) == "string" then f:SetText(link) end
+    end)
+  end
+
+  function UI.TabBis(S, out, inp)
+    installHook()
+    local me = ns.Me()
+    local ch = UI.bisChar or me
+    if not (S.roster[ch] or (ns.rosterInfo and ns.rosterInfo[ch]) or (S.gear and S.gear[ch]) or ch == me) then ch = me; UI.bisChar = nil end
+    local mineChar = (ch == me)
+    local e, inf = S.roster[ch], ns.rosterInfo and ns.rosterInfo[ch]
+    local cls = (e and e.class) or (inf and inf.class)
+    if mineChar then cls = ns.MyClassLevel() or cls end
+    local names = ns.SPEC_NAMES[cls or ""] or {}
+    local spec = UI.bisSpec or (mineChar and ns.MySpec() or 1)
+    if spec < 1 or spec > 3 then spec = 1 end
+    local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
+
+    inp[#inp + 1] = { kind = "picker", label = L("Ver el BiS de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
+      options = function()
+        local opts, seen = {}, {}
+        local function addc(c2)
+          if seen[c2] then return end
+          seen[c2] = true
+          opts[#opts + 1] = { value = c2, text = charName(S, c2) }
+        end
+        addc(me)
+        for c2 in pairs(S.roster or {}) do addc(c2) end
+        for c2 in pairs(S.gear or {}) do addc(c2) end
+        table.sort(opts, function(x, y) return x.text < y.text end)
+        return opts
+      end,
+      fn = function(o) UI.bisChar = o.value; UI.bisSpec = nil; UI.bisSlot = nil; UI.RefreshWindow() end }
+    if mineChar then
+      inp[#inp + 1] = { bis = true, label = L("Objeto para el hueco elegido (Mayús+clic en un objeto, o su número)"), btn = L("Poner"), maxLetters = 200, fn = function(txt)
+        local id = ns.ParseItemId(txt)
+        if not id then ns.Print(L("Pon un enlace de objeto (Mayús+clic) o su número.")); return false end
+        if not UI.bisSlot then ns.Print(L("Elige antes el hueco (botón Elegir).")); return false end
+        local ok, err = ns.SetBis(spec, UI.bisSlot, id)
+        if not ok then ns.Print(err) return false end
+        UI.RefreshWindow()
+        return true
+      end }
+    end
+
+    intro(out, L("Lista de mejor equipo (BiS) de cada personaje y spec. Parte de la lista base del addon y cada jugador puede cambiar sus huecos."))
+    header(out, L("BiS de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or ""))
+    local def = { text = L("Spec:") }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, 3 do
+      local sp = 4 - i -- los botones se colocan de derecha a izquierda
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), function() UI.bisSpec = sp; UI.RefreshWindow() end, (sp == spec) and "primary" or "ghost"
+    end
+    out[#out + 1] = def
+
+    local have, total = 0, 0
+    local rows = {}
+    for _, slot in ipairs(ns.GEAR_SLOTS) do
+      local id, src = ns.BisItem(S, ch, cls, spec, slot)
+      local owned = id and ns.EquippedHas(S, ch, slot, id) or false
+      if id then total = total + 1; if owned then have = have + 1 end end
+      local txt = c("white", L(ns.SLOT_NAMES[slot])) .. "   "
+      if id then
+        txt = txt .. ns.ItemName(id) .. c("muted", (src == "mine") and L("  (elegido)") or L("  (base)")) ..
+          (S.gear and S.gear[ch] and (owned and c("green", L("   lo lleva")) or c("red", L("   le falta"))) or "")
+      else
+        txt = txt .. c("muted", L("(sin definir)"))
+      end
+      local row = { text = txt }
+      if mineChar then
+        local sel = (UI.bisSlot == slot)
+        row.btn, row.kind = sel and L("Elegido") or L("Elegir"), sel and "primary" or "ghost"
+        row.fn = function() UI.bisSlot = slot; UI.RefreshWindow() end
+        row.btn2, row.kind2 = L("Llevo"), "ghost"
+        row.fn2 = function()
+          local eq = ns.EquippedIn(S, ch, slot)
+          if not eq then ns.Print(L("Ese hueco está vacío o aún no se ha compartido tu equipo.")); return end
+          ns.SetBis(spec, slot, eq)
+          UI.RefreshWindow()
+        end
+        if src == "mine" then
+          row.btn3, row.kind3 = L("Base"), "ghost"
+          row.fn3 = function() ns.SetBis(spec, slot, 0); UI.RefreshWindow() end
+        end
+      end
+      rows[#rows + 1] = row
+    end
+    if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
+    if next(ns.BIS_BASE) == nil and total == 0 then
+      add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
+    end
+    for _, r in ipairs(rows) do out[#out + 1] = r end
   end
 end
 
@@ -5770,6 +5877,7 @@ function UI.RefreshWindow()
     elseif currentTab == "roster" then tabRoster(S, out, inp)
     elseif currentTab == "personajes" then tabPersonajes(S, out)
     elseif currentTab == "profesiones" then tabProfesiones(S, out, inp)
+    elseif currentTab == "bis" then UI.TabBis(S, out, inp)
     elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then tabAjustes(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)
@@ -5789,6 +5897,7 @@ function UI.RefreshWindow()
     local w, def = inputs[i], inp[i]
     if def then
       w.label:SetText(def.label); w.btn:SetLabel(def.btn); w.box.fn = def.fn; w.box.onChange = def.onChange
+      w.box.mgBis = def.bis or nil
       if def.maxLetters then w.box:SetMaxLetters(def.maxLetters) else w.box:SetMaxLetters(80) end
       if def.kind == "picker" then
         if w.def ~= nil and w.def.kind ~= "picker" then w.value = nil end

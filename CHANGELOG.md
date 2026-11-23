@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.41.0
+- New "BiS" tab (Guild): a best-in-slot list for every character and spec. It starts from a base list built into the addon (BiS.lua, empty for now) and each player can change their own slots: choose a slot, Shift+click an item (or type its number), or press "Worn" to copy what you wear. You can look at anyone's list, and it shows which items they already wear and which are missing. Needs everyone on the same version (protocol 46).
+- Nueva pestana "BiS" (Guild): lista de mejor equipo para cada personaje y spec. Parte de una lista base que lleva el addon (BiS.lua, vacia por ahora) y cada jugador puede cambiar sus huecos: elige un hueco, Mayus+clic en un objeto (o escribe su numero), o pulsa "Llevo" para copiar lo que llevas puesto. Se puede ver la lista de cualquiera y marca que objetos ya lleva y cuales le faltan. Hace falta que todos tengan la misma version (protocolo 46).
+
 ## 1.40.2
 - Recipe list: the LibProfessionDB support is removed. Recipes show only the item's icon and name, with no level or difficulty. No protocol change.
 - Lista de recetas: se quita el soporte de LibProfessionDB. Las recetas solo ensenan el icono y el nombre del objeto, sin nivel ni dificultad. El protocolo no cambia.

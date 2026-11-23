@@ -201,6 +201,10 @@ function Sim.Parse(id, payload)
     if r.pcode < 1 or r.pcode > ns.RECIPE_PROF_N or not r.ridx or not r.rtot then return nil end
     if r.ridx < 1 or r.rtot < 1 or r.ridx > r.rtot or r.rtot > ns.RECIPE_MAX_CHUNKS then return nil end
     if #r.chunk > 200 or string.find(r.chunk, "[^0-9a-z:%.]") then return nil end
+  elseif k == "BL" then
+    -- BiS de un personaje: BL;t;spec;hueco;objeto (objeto 0 = volver a la lista base)
+    r.spec, r.slot, r.item = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0), floor(tonumber(f[5]) or -1)
+    if r.spec < 1 or r.spec > 3 or r.slot < 1 or r.slot > 19 or r.item < 0 or r.item > 9999999 then return nil end
   elseif k == "EQ" then
     -- equipo: EQ;t;id.calidad.nivel,id.calidad.nivel... en el orden de ns.GEAR_SLOTS (0 = vacio)
     local list, n = {}, 0
@@ -2852,6 +2856,12 @@ function Sim.Apply(S, r)
         if not cur or T >= cur.t then S.rcp[r.char][r.pcode] = { s = str, t = T } end
       end
     end
+  elseif k == "BL" then
+    local mine = S.bis[r.char]
+    if not mine then mine = {}; S.bis[r.char] = mine end
+    local sp = mine[tostring(r.spec)]
+    if not sp then sp = {}; mine[tostring(r.spec)] = sp end
+    sp["s" .. r.slot] = (r.item > 0) and r.item or nil
   elseif k == "EQ" then
     S.gear[r.char] = { s = r.gear, t = T }
   elseif k == "RO" then
@@ -2936,6 +2946,7 @@ function Sim.Upgrade(S)
   S.roster = S.roster or {}
   S.prof = S.prof or {}
   S.rcp = S.rcp or {}
+  S.bis = S.bis or {}
   S.gear = S.gear or {}
   S.evLog = S.evLog or {}
   S.letters = S.letters or {}

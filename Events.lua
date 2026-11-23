@@ -1670,6 +1670,85 @@ function ns.ParseProf(s)
 end
 
 ---------------------------------------------------------------------------
+-- BiS: lista base por clase y spec (BiS.lua) + cambios de cada jugador (registro BL, por personaje)
+---------------------------------------------------------------------------
+-- spec que lleva puesta este personaje (1 a 3)
+function ns.MySpec()
+  if type(GetSpecialization) == "function" then
+    local i = call(GetSpecialization)
+    if tonumber(i) and i >= 1 and i <= 3 then return i end
+  end
+  if type(GetTalentTabInfo) == "function" then
+    local best, bi = -1, 1
+    for tab = 1, 3 do
+      local _, _, pts = call(GetTalentTabInfo, tab)
+      pts = tonumber(pts) or 0
+      if pts > best then best, bi = pts, tab end
+    end
+    return bi
+  end
+  return 1
+end
+
+-- objeto de BiS de un hueco: el elegido por el jugador y, si no, el de la lista base. Devuelve id y "mine"/"base"
+function ns.BisItem(S, char, cls, spec, slot)
+  local mine = S and S.bis and S.bis[char] and S.bis[char][tostring(spec)]
+  local id = mine and mine["s" .. slot]
+  if id then return id, "mine" end
+  local base = cls and ns.BIS_BASE[cls] and ns.BIS_BASE[cls][spec]
+  if base and base[slot] then return base[slot], "base" end
+  return nil
+end
+
+function ns.SetBis(spec, slot, item)
+  if not ns.ready or not ns.S then return false, L("todavía no está listo") end
+  spec, slot, item = tonumber(spec), tonumber(slot), tonumber(item)
+  local okSlot = false
+  for _, sl in ipairs(ns.GEAR_SLOTS) do if sl == slot then okSlot = true end end
+  if not spec or spec < 1 or spec > 3 or not okSlot or not item or item < 0 then return false, L("hueco u objeto no válido") end
+  local cur = ns.S.bis and ns.S.bis[ns.Me()] and ns.S.bis[ns.Me()][tostring(spec)]
+  if (cur and cur["s" .. slot] or 0) == item then return true end
+  ns.AddOwn("BL;" .. ns.Num(GetServerTime()) .. ";" .. spec .. ";" .. slot .. ";" .. item)
+  return true
+end
+
+-- nombre de un objeto (el del idioma del juego) o "#id" mientras el juego no lo tenga
+local bisNames = {}
+function ns.ItemName(id)
+  if bisNames[id] then return bisNames[id] end
+  if type(GetItemInfo) == "function" then
+    local ok, n = pcall(GetItemInfo, id)
+    if ok and type(n) == "string" and n ~= "" and not (issecretvalue and issecretvalue(n)) then bisNames[id] = n; return n end
+  end
+  return "#" .. id
+end
+
+-- id de objeto de un texto: enlace de objeto o numero
+function ns.ParseItemId(txt)
+  txt = txt or ""
+  return tonumber(string.match(txt, "item:(%d+)")) or tonumber(string.match(txt, "^%s*(%d+)%s*$"))
+end
+
+-- el personaje lleva puesto ese objeto en ese hueco (los dos anillos y los dos abalorios valen en cualquiera)
+function ns.EquippedHas(S, char, slot, id)
+  local g = S and S.gear and S.gear[char]
+  if not g then return false end
+  local pair = ({ [11] = 12, [12] = 11, [13] = 14, [14] = 13 })[slot]
+  for _, it in ipairs(ns.ParseGear(g.s)) do
+    if it.id == id and (it.slot == slot or it.slot == pair) then return true end
+  end
+  return false
+end
+function ns.EquippedIn(S, char, slot)
+  local g = S and S.gear and S.gear[char]
+  if not g then return nil end
+  for _, it in ipairs(ns.ParseGear(g.s)) do
+    if it.slot == slot and it.id > 0 then return it.id end
+  end
+  return nil
+end
+
+---------------------------------------------------------------------------
 -- Anuncio de reclutamiento. WoW solo deja escribir en canales publicos con un clic o una tecla
 -- del jugador, asi que el addon avisa cuando toca y el anuncio sale al pulsar el boton.
 ---------------------------------------------------------------------------

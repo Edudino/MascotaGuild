@@ -11,7 +11,7 @@ local Sim = {}
 ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
-local OFFICER_KINDS = { X = true, Z = true, ZQ = true, U = true, GB = true, Y = true }
+local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -102,6 +102,8 @@ function Sim.Parse(id, payload)
     if r.text == "" then return nil end
   elseif k == "ZQ" then
     r.quit = true -- retirar el premio de la semana (ZQ;t;0;rango)
+  elseif k == "RL" then
+    r.on = (f[3] == "1") -- cerrar (1) o permitir (0) el addon en banda (RL;t;1;rango)
   elseif k == "U" then
     r.week = tonumber(f[3])
     if not r.week then return nil end
@@ -2814,6 +2816,11 @@ function Sim.Apply(S, r)
     if byOfficer(r) and S.prize then
       album(S, T, "prize", "El premio del casino de esta semana (" .. S.prize .. ") lo ha retirado " .. whoS(r.a) .. ".")
       S.prize = nil
+    end
+  elseif k == "RL" then
+    if byOfficer(r) and (S.raidLock and true or false) ~= r.on then
+      S.raidLock = r.on or nil
+      feed(S, T, whoS(r.a) .. (r.on and " ha cerrado el addon para la banda: no se podrá abrir en banda (los oficiales sí)." or " ha vuelto a permitir abrir el addon en banda."), r.a)
     end
   elseif k == "U" then
     if byOfficer(r) then

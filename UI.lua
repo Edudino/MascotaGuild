@@ -1178,7 +1178,7 @@ function UI.CreateWindow()
 
   win:Hide()
   win:SetScript("OnShow", function()
-    if UI.InRaid() then win:Hide(); ns.Print(L("En banda el addon está cerrado. Se abre al salir de la banda.")); return end
+    if ns.RaidLocked() then win:Hide(); ns.Print(L("Un oficial ha cerrado el addon durante la banda. Se abre al salir de la banda.")); return end
     UI.UpdateSideScroll()
     UI.RefreshWindow()
   end)
@@ -1253,17 +1253,19 @@ function UI.ResetLayout()
   ns.Print(L("Tamaño y posición restablecidos."))
 end
 
--- en banda el addon se cierra (ventana y mascota) y no deja abrirse
+-- en banda el addon se puede abrir y usar como siempre (solo los juegos y el anuncio de reclutar siguen parados)
 function UI.InRaid() return (IsInRaid and IsInRaid()) and true or false end
+
+-- si un oficial ha cerrado el addon para la banda (boton en Ajustes), ventana y mascota se esconden mientras se esta en banda
 local raidHidden = false
 function UI.CheckRaid()
-  local inRaid = UI.InRaid()
-  if inRaid and not raidHidden then
+  local locked = ns.RaidLocked()
+  if locked and not raidHidden then
     raidHidden = true
     if win and win:IsShown() then win:Hide() end
     if pet then pet:Hide() end
     if mini then mini:Hide() end
-  elseif not inRaid and raidHidden then
+  elseif not locked and raidHidden then
     raidHidden = false
     if pet and not ns.db.ui.hidden then UI.SetMini(ns.db.ui.mini) end
   end
@@ -2403,6 +2405,17 @@ local function tabAjustes(S, out)
   local n = ns.Notif()
   local function yesno(v) return v and L("Sí") or "No" end
   local function kind(v) return v and "primary" or "ghost" end
+  if ns.AmOfficer() then
+    header(out, L("Oficiales"))
+    local locked = S and S.raidLock
+    add(out, L("Cerrar el addon en banda para los demás ") .. c("muted", L("(que nadie se distraiga; los oficiales lo siguen pudiendo abrir)")),
+      locked and L("Activado") or L("Desactivado"), function()
+        local ok, err = ns.SetRaidLock(not locked)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, locked and "danger" or "ghost")
+    gap(out)
+  end
   -- idioma: cambia toda la interfaz (hace falta recargarla)
   header(out, "Idioma / Language")
   local function setLang(l)

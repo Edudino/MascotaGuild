@@ -53,7 +53,7 @@ local HELP = {
   "|cffffcc00/mascota reset|r - vuelve al tamaño y posición iniciales",
   "|cffffcc00/mascota sync|r - fuerza la sincronización con la guild",
   "Oficiales: |cffffcc00/mascota vetar <Nombre>|r · |cffffcc00/mascota frase <texto>|r",
-  "Oficiales: |cffffcc00/mascota premio <texto>|r (premio semanal del casino) · |cffffcc00/mascota premio quitar|r · |cffffcc00/mascota entregado|r",
+  "Oficiales: |cffffcc00/mascota premio <texto>|r (premio semanal del casino) · |cffffcc00/mascota premio quitar|r · |cffffcc00/mascota entregado|r · |cffffcc00/mascota banda|r (cierra o abre el addon en banda)",
 }
 
 local HELP_EN = {
@@ -84,7 +84,7 @@ local HELP_EN = {
   "|cffffcc00/mascota reset|r - back to the initial size and position",
   "|cffffcc00/mascota sync|r - forces a sync with the guild",
   "Officers: |cffffcc00/mascota veto <Name>|r · |cffffcc00/mascota phrase <text>|r",
-  "Officers: |cffffcc00/mascota prize <text>|r (weekly casino prize) · |cffffcc00/mascota delivered|r",
+  "Officers: |cffffcc00/mascota prize <text>|r (weekly casino prize) · |cffffcc00/mascota delivered|r · |cffffcc00/mascota raid|r (close or open the addon in raids)",
 }
 
 -- comandos en ingles: se pasan a los de siempre
@@ -93,7 +93,7 @@ local CMD_EN = {
   carry = "llevar", release = "soltar", adventure = "aventura", yes = "si", gift = "regalo", treat = "trato",
   bonfire = "hoguera", grape = "uva", guildbirthday = "cumpleguild", cancel = "cancelar", boss = "jefe",
   fight = "luchar", tournament = "torneo", dice = "dados", slots = "tragaperras", challenge = "reto",
-  accept = "aceptar", roll = "tirar", nickname = "apodo", bet = "apostar", chips = "fichas", prize = "premio",
+  raid = "banda", accept = "aceptar", roll = "tirar", nickname = "apodo", bet = "apostar", chips = "fichas", prize = "premio",
   delivered = "entregado", status = "estado", size = "tamaño", minimize = "minimizar", expand = "desplegar",
   show = "mostrar", recruit = "reclutar", resync = "resincronizar",
 }
@@ -259,6 +259,10 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   elseif cmd == "premio" then
     local ok, res = ns.SetPrize(rest)
     if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end
+  elseif cmd == "banda" then
+    local want = (rest == "on" or rest == "si" or rest == "sí") or (rest ~= "off" and rest ~= "no" and not (ns.S and ns.S.raidLock))
+    local ok, err = ns.SetRaidLock(want)
+    if ok then ns.Print(want and L("Addon cerrado en banda para los demás.") or L("Addon abierto otra vez en banda.")) else ns.Print(err) end
   elseif cmd == "entregado" then
     local ok, err = ns.MarkDelivered()
     if ok then ns.Print(L("Premio marcado como entregado.")) else ns.Print(err) end

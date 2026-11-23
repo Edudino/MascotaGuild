@@ -76,6 +76,8 @@ add("(.-) ha resuelto el ClueWoW de hoy con (%d+) pistas %(%+(%d+) fichas%)%.", 
 add("(.-) ha acusado a la persona equivocada en el ClueWoW de hoy%.", "%1 accused the wrong person in today's ClueWoW.")
 add("El premio del casino de esta semana %((.-)%) lo ha retirado (.-)%.", "This week's casino prize (%1) was removed by %2.")
 add("Premio del casino de esta semana: (.-) %(lo pone (.-)%)%. ¡Gana quien tenga más fichas el domingo por la noche!", "This week's casino prize: %1 (set by %2). Whoever has the most chips on Sunday night wins!")
+add("(.-) ha cerrado el addon para la banda: no se podrá abrir en banda %(los oficiales sí%)%.", "%1 has closed the addon for raids: it can't be opened in a raid (officers can).")
+add("(.-) ha vuelto a permitir abrir el addon en banda%.", "%1 allowed opening the addon in raids again.")
 -- apuestas de aventura
 add("Apuestas de la aventura devueltas %((.-)%)%.", "Adventure bets refunded (%1).")
 add("la aventura no salió", "the adventure didn't happen")

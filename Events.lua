@@ -599,6 +599,19 @@ function ns.ClearPrize()
   return true
 end
 
+-- Oficiales: cerrar el addon en banda para los demas (que nadie se distraiga). Los oficiales lo siguen pudiendo abrir.
+function ns.SetRaidLock(on)
+  if not ns.AmOfficer() then return false, L("solo los oficiales pueden cerrar el addon en banda") end
+  ns.AddOwn("RL;" .. ns.Num(GetServerTime()) .. ";" .. (on and "1" or "0") .. ns.RankTag())
+  return true
+end
+-- true si a esta persona no le toca abrir el addon ahora mismo
+function ns.RaidLocked()
+  if not (ns.S and ns.S.raidLock) then return false end
+  if ns.AmOfficer() then return false end
+  return (IsInRaid and IsInRaid()) and true or false
+end
+
 function ns.MarkDelivered(week)
   if not ns.AmOfficer() then return false, L("solo los oficiales") end
   local S = ns.S

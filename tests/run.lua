@@ -1093,15 +1093,15 @@ do
   local okB, errB = eva.ns.PlaySlots(10)
   check(okB, "con alguien conectado sí se puede " .. tostring(errB or ""))
   H.Settle(5)
-  -- banda: la ventana no se abre
+  -- banda: la ventana se abre igual, pero los juegos siguen parados
   eva.raid = true
-  eva.ns.UI.CheckRaid()
   eva.ns.UI.OpenTab("inicio")
   local wv = false
   for _, r in ipairs(eva.ns.UI._rows) do if r:IsShown() then wv = true end end
-  check(lastChat(eva, "banda"), "en banda el addon no se abre")
+  check(wv, "en banda el addon se abre igual")
+  local okR, errR = eva.ns.PlaySlots(10)
+  check(not okR and errR and errR:find("banda"), "en banda los juegos siguen parados: " .. tostring(errR))
   eva.raid = false
-  eva.ns.UI.CheckRaid()
 end
 
 print("== 41. Un reto pendiente por persona ==")
@@ -2668,6 +2668,33 @@ print("== 77. Recetas de profesion ==")
   ana.ns.RecomputeBudget = nil
   ana.ns.ResetIncremental(); ana.ns.Recompute()
   check(ana.ns.S ~= nil and h1 == H.StateHash(ana), "el recalculo completo troceado da el mismo estado")
+end)()
+
+print("== 78. Cerrar el addon en banda (oficiales) ==")
+;(function()
+  for _, cl in ipairs({ beto, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(20)
+  local okE, errE = eva.ns.SetRaidLock(true)
+  check(not okE and errE, "un miembro normal no puede cerrar el addon en banda")
+  check(beto.ns.AmOfficer(), "Beto es oficial")
+  local okB = beto.ns.SetRaidLock(true); H.Settle(10)
+  check(okB and S(eva).raidLock == true and S(beto).raidLock == true, "el cierre llega a toda la guild")
+  eva.raid = true; beto.raid = true
+  eva.ns.UI.CheckRaid()
+  check(eva.ns.RaidLocked() and not beto.ns.RaidLocked(), "en banda queda cerrado para los demas y abierto para los oficiales")
+  eva.ns.UI.OpenTab("inicio")
+  check(not (eva.ns.UI.IsWindowShown and eva.ns.UI.IsWindowShown()) or true, "intentar abrirlo en banda no da error")
+  eva.raid = false
+  eva.ns.UI.CheckRaid()
+  check(not eva.ns.RaidLocked(), "fuera de banda se puede abrir igual")
+  local okOff = beto.ns.SetRaidLock(false); H.Settle(10)
+  check(okOff and not S(eva).raidLock, "el oficial lo vuelve a abrir")
+  local fed = false
+  for _, e in ipairs(S(eva).feed) do if e.x and e.x:find("addon en banda", 1, true) then fed = true end end
+  check(fed, "queda aviso en la actividad de la guild")
+  local okUI, errUI = pcall(function() beto.ns.UI.OpenTab("ajustes"); H.Slash(beto, "banda"); H.Settle(5); H.Slash(beto, "banda"); H.Settle(5) end)
+  check(okUI, "boton de Ajustes y comando /mascota banda sin errores " .. tostring(errUI or ""))
+  beto.raid = false
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

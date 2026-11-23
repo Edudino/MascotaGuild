@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.44.0
+- Games can now be played inside dungeons and raids. They are only blocked in combat, while the game is blocking chat messages, or when an officer has closed the addon for the raid.
+- BiS selector: a last row "Another item?" with a "Type an ID" button that puts the cursor in the box above, where you can type an item number or paste an item link (Shift+click) for an item that is not in the list. No protocol change.
+- Ya se puede jugar dentro de mazmorras y bandas. Solo se bloquea en combate, mientras el juego bloquea los mensajes de chat, o cuando un oficial ha cerrado el addon en la banda.
+- Selector de BiS: una ultima fila "Otro objeto?" con un boton "Escribir id" que lleva el cursor a la caja de arriba, donde puedes escribir el numero de un objeto o pegar su enlace (Mayus+clic) si no esta en la lista. El protocolo no cambia.
+
 ## 1.43.0
 - BiS tab: pressing "Choose" on a slot now opens a list of options right below it: the recommended BiS first, then alternatives grouped by where they come from (Dungeon with the boss, Quest, Profession, PvP, Set, World drop, Other), each with its icon, name and source. Hover an item to see its tooltip and press "Set" to pick it. Pressing "Chosen" again closes the list. Shift+click and typing a number still work. Dungeon, boss and quest names are in English, as in the source data. No protocol change.
 - Pestana BiS: al pulsar "Elegir" en un hueco se abre debajo una lista de opciones: primero el BiS recomendado y luego alternativas agrupadas por procedencia (Mazmorra con el jefe, Mision, Oficio, JcJ, Conjunto, Drop de mundo, Otros), cada una con su icono, nombre y origen. Pasa el raton por un objeto para ver su tooltip y pulsa "Poner" para elegirlo. Si pulsas "Elegido" otra vez se cierra la lista. Mayus+clic y escribir un numero siguen funcionando. Los nombres de mazmorras, jefes y misiones estan en ingles, como en los datos de origen. El protocolo no cambia.

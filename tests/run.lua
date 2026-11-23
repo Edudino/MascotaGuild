@@ -1073,13 +1073,11 @@ print("== 40. Bloqueos para jugar ==")
 do
   local chips0 = eva.ns.Chips()
   eva.inInstance = true
-  local okI, errI = eva.ns.PlaySlots(10)
-  check(not okI and errI and errI:find("mazmorra"), "no se juega dentro de mazmorras: " .. tostring(errI))
-  local okW = eva.ns.WordleGuess(string.rep("Q", #eva.ns.Sim.WordleWord(eva.ns.Sim.WordleDay(H.world.server))))
-  check(not okW, "ni al Wowdle")
+  local okI, errI = eva.ns.CanPlay()
+  check(okI, "dentro de mazmorras sí se juega: " .. tostring(errI))
   eva.inInstance = false
   eva.combat = true
-  local okC, errC = eva.ns.PlayDice(10, "alto")
+  local okC, errC = eva.ns.CanPlay()
   check(not okC and errC:find("combate"), "ni en combate: " .. tostring(errC))
   eva.combat = false
   -- nadie mas conectado: los demas se desconectan un rato
@@ -1099,8 +1097,12 @@ do
   local wv = false
   for _, r in ipairs(eva.ns.UI._rows) do if r:IsShown() then wv = true end end
   check(wv, "en banda el addon se abre igual")
-  local okR, errR = eva.ns.PlaySlots(10)
-  check(not okR and errR and errR:find("banda"), "en banda los juegos siguen parados: " .. tostring(errR))
+  local okR, errR = eva.ns.CanPlay()
+  check(okR, "en banda sí se juega: " .. tostring(errR))
+  eva.ns.S.raidLock = true
+  local okL, errL = eva.ns.CanPlay()
+  check(not okL and errL and errL:find("oficial"), "si el oficial cierra el addon en banda no se juega: " .. tostring(errL))
+  eva.ns.S.raidLock = false
   eva.raid = false
 end
 

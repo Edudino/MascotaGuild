@@ -535,14 +535,12 @@ function ns.Chips(a)
 end
 
 local lastPlay = 0
--- Solo se puede jugar cuando la partida llega a otros jugadores al momento: fuera de mazmorras
--- y de combate, sin bloqueo de mensajes y con alguien mas conectado con el addon. Asi no sirve
--- de nada cerrar el juego para borrar una mala tirada.
+-- Solo se puede jugar cuando la partida llega a otros jugadores al momento: fuera de combate,
+-- sin bloqueo de mensajes ni cierre de un oficial en banda y con alguien mas conectado con el addon.
+-- (Dentro de mazmorras y bandas si se puede jugar.) Asi no sirve de nada cerrar el juego para borrar una mala tirada.
 function ns.CanPlay()
   if InCombatLockdown() then return false, L("no se puede jugar en combate") end
-  local ok, inInst = pcall(IsInInstance)
-  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
-  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
+  if ns.RaidLocked() then return false, L("un oficial ha cerrado el addon durante la banda") end
   if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
     return false, L("el juego está bloqueando los mensajes ahora mismo; prueba en un momento")
   end
@@ -898,12 +896,10 @@ function ns.GemFlush()
   gemGame.nz = nil
 end
 function ns.GemPending() return #gemPending, gemPendingPts end
--- las gemas no apuestan nada: basta con no estar en combate, mazmorra o banda
+-- las gemas no apuestan nada: basta con no estar en combate ni con el addon cerrado por un oficial
 local function gemCan()
   if InCombatLockdown() then return false, L("no se puede jugar en combate") end
-  local ok, inInst = pcall(IsInInstance)
-  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
-  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
+  if ns.RaidLocked() then return false, L("un oficial ha cerrado el addon durante la banda") end
   if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
   return true
 end
@@ -971,9 +967,7 @@ end
 
 local function runCan()
   if InCombatLockdown() then return false, L("no se puede jugar en combate") end
-  local ok, inInst = pcall(IsInInstance)
-  if ok and inInst and not (issecretvalue and issecretvalue(inInst)) then return false, L("no se puede jugar dentro de mazmorras ni bandas") end
-  if IsInRaid and IsInRaid() then return false, L("no se puede jugar estando en banda") end
+  if ns.RaidLocked() then return false, L("un oficial ha cerrado el addon durante la banda") end
   if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
   return true
 end

@@ -2501,6 +2501,11 @@ do
             rows[#rows + 1] = { text = t, item = o.id, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
               fn = function() ns.SetBis(spec, slot, o.id); UI.RefreshWindow() end }
           end
+          rows[#rows + 1] = { text = c("muted", L("   ¿Otro objeto que no está en la lista? Escribe su número o pega su enlace (Mayús+clic) en la caja de arriba.")),
+            btn = L("Escribir id"), kind = "ghost", fn = function()
+              local f = UI.bisBox
+              if f and f.SetFocus then f:SetFocus() end
+            end }
           if pending and (UI.bisRetry or 0) < 4 then
             UI.bisRetry = (UI.bisRetry or 0) + 1
             if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.bisSlot == slot then UI.RefreshWindow() end end) end
@@ -5941,6 +5946,7 @@ function UI.RefreshWindow()
     if def then
       w.label:SetText(def.label); w.btn:SetLabel(def.btn); w.box.fn = def.fn; w.box.onChange = def.onChange
       w.box.mgBis = def.bis or nil
+      if def.bis then UI.bisBox = w.box end
       if def.maxLetters then w.box:SetMaxLetters(def.maxLetters) else w.box:SetMaxLetters(80) end
       if def.kind == "picker" then
         if w.def ~= nil and w.def.kind ~= "picker" then w.value = nil end

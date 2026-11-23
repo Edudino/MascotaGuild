@@ -269,8 +269,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     elseif what == "mascota" then ns.UI.SetPetScale(n / 100); ns.Print(L("Tamaño de la mascota: ") .. n .. "%")
     else ns.Print(L("Elige 'ventana' o 'mascota'.")) end
   elseif cmd == "compacto" or cmd == "compact" then
-    ns.UI.SetPetCompact(not ns.db.ui.petCompact)
-    ns.Print(ns.db.ui.petCompact and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
+    ns.UI.SetPetCompact(not ns.UI.PetCompact())
+    ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
   elseif cmd == "minimizar" or cmd == "mini" then

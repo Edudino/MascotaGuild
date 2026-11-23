@@ -512,11 +512,12 @@ end
 function UI.ApplyPetLayout()
   if not pet or not pet.portrait then return end
   local p = pet.portrait
-  local compact = ns.db.ui.petCompact and true or false
+  local compact = UI.PetCompact()
   if compact then
     pet:SetSize(180, 64)
     p:SetSize(40, 40); p:ClearAllPoints(); p:SetPoint("LEFT", pet, "LEFT", 9, 1)
     pet.ring:SetSize(44, 44); pet.icon:SetSize(38, 38)
+    UI.lookW[pet.ring], UI.lookW[pet.icon] = 44, 38
     pet.badge:SetSize(14, 14); pet.acc:SetSize(16, 16); pet.crown:SetSize(12, 12)
     pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, 2); pet.name:SetWidth(104)
     pet.sub:Hide(); pet.pill:Hide(); pet.xptext:Hide(); pet.openBtn:Hide()
@@ -534,6 +535,7 @@ function UI.ApplyPetLayout()
     pet:SetSize(250, 116)
     p:SetSize(64, 64); p:ClearAllPoints(); p:SetPoint("TOPLEFT", pet, "TOPLEFT", 10, -12)
     pet.ring:SetSize(70, 70); pet.icon:SetSize(62, 62)
+    UI.lookW[pet.ring], UI.lookW[pet.icon] = 70, 62
     pet.badge:SetSize(22, 22); pet.acc:SetSize(26, 26); pet.crown:SetSize(18, 18)
     pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, -2); pet.name:SetWidth(134)
     pet.sub:Show(); pet.pill:Show(); pet.xptext:Show(); pet.openBtn:Show()
@@ -554,15 +556,16 @@ function UI.ApplyPetLayout()
       acc = acc + (el or 0)
       if acc < 0.1 then return end
       acc = 0
-      if not ns.db.ui.petCompact then if self.alphaNow ~= 1 then petAlpha(1) end return end
+      if not UI.PetCompact() then if self.alphaNow ~= 1 then petAlpha(1) end return end
       local a = self:IsMouseOver() and 1 or PET_FADE
       if self.alphaNow ~= a then petAlpha(a) end
     end)
   end
 end
 
+function UI.PetCompact() return ns.db.ui.petCompact ~= false end -- por defecto, compacto
 function UI.SetPetCompact(on)
-  ns.db.ui.petCompact = on and true or nil
+  ns.db.ui.petCompact = on and true or false
   UI.ApplyPetLayout()
   UI.Refresh()
 end
@@ -574,7 +577,7 @@ local baseTip = UI.Tooltip
 function UI.Tooltip(owner)
   baseTip(owner)
   local S = ns.S
-  if ns.db.ui.petCompact and S and S.stage and S.stage >= 1 then
+  if UI.PetCompact() and S and S.stage and S.stage >= 1 then
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L("Hambre ") .. floor(S.H + 0.5) .. "  ·  " .. L("Felicidad ") .. floor(S.F + 0.5) .. "  ·  " .. L("Aventura ") .. floor(S.A + 0.5), 1, 1, 1)
     if pet and pet.xptext then GameTooltip:AddLine(pet.xptext:GetText() or "", 0.7, 0.7, 0.75) end
@@ -2359,7 +2362,7 @@ local function tabAjustes(S, out)
   intro(out, L("Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo."))
   header(out, "General")
   add(out, L("Cuadro de la mascota compacto ") .. c("muted", L("(más pequeño y transparente hasta que pasas el ratón)")),
-    yesno(ns.db.ui.petCompact), function() UI.SetPetCompact(not ns.db.ui.petCompact); UI.RefreshWindow() end, kind(ns.db.ui.petCompact))
+    yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
   add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))

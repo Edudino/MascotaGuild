@@ -2570,7 +2570,7 @@ print("== 76. ClueWoW ==")
   local okHub, errHub = pcall(function() b.UI.OpenTab("hub"); a.UI.OpenTab("hub"); b.UI.OpenTab("jugar"); b.UI.OpenTab("hub") end)
   check(okHub, "pestana Todos los juegos (tarjetas) sin errores " .. tostring(errHub or ""))
   local okCp, errCp = pcall(function() H.Slash(beto, "compacto"); b.UI.OpenTab("ajustes"); b.UI.SetPetCompact(false); b.UI.SetPetCompact(true); H.Slash(beto, "compacto") end)
-  check(okCp and not b.db.ui.petCompact, "cuadro compacto y completo sin errores " .. tostring(errCp or ""))
+  check(okCp and not b.UI.PetCompact(), "cuadro compacto y completo sin errores " .. tostring(errCp or ""))
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

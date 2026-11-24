@@ -3157,6 +3157,48 @@ local function tabFichas(S, out, inp)
       local ok, res = ns.SetPrize(txt)
       if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end
     end }
+    -- comprobador de suerte (solo oficiales)
+    gap(out); header(out, L("Comprobador de suerte (oficiales)"))
+    add(out, c("muted", L("Marca a quien apuesta mucho más cuando gana que cuando pierde, o tiene resultados que por pura suerte saldrían una vez entre un millón (ganar demasiado en dados y tragaperras, retirarse siempre justo antes de que explote el crash, ganar demasiadas manos de blackjack). Solo cuenta desde esta versión. Es una pista, no una prueba.")))
+    local function oneIn(p)
+      if not p or p <= 0 then return L("menos de 1 entre mil millones") end
+      local n = 1 / p
+      if n >= 1e9 then return L("menos de 1 entre mil millones") end
+      if n >= 1e6 then return L("1 entre ") .. string.format("%.1f", n / 1e6) .. L(" millones") end
+      return L("1 entre ") .. floor(n + 0.5)
+    end
+    local why = {
+      bet = function(st) return L("apuesta mucho más al ganar (t ") .. string.format("%.1f", st.t) .. ")" end,
+      zd = function(st) return L("gana demasiado en dados y tragaperras (") .. oneIn(ns.Sim.NormTail(st.zd)) .. ")" end,
+      zc = function(st) return L("se retira siempre justo antes del crash (") .. oneIn(ns.Sim.NormTail(st.zc)) .. ")" end,
+      zb = function(st) return L("gana demasiadas manos de blackjack (") .. oneIn(ns.Sim.NormTail(st.zb)) .. ")" end,
+    }
+    local rows = {}
+    for a2 in pairs(S.luck or {}) do
+      local st = ns.Sim.LuckStats(S, a2)
+      if st and st.n > 0 then st.a = a2; rows[#rows + 1] = st end
+    end
+    table.sort(rows, function(x, y)
+      if x.flag ~= y.flag then return x.flag end
+      local px, py = x.p or 1, y.p or 1
+      if px ~= py then return px < py end
+      if x.t ~= y.t then return x.t > y.t end
+      return x.a < y.a
+    end)
+    if #rows == 0 then add(out, c("muted", L("Todavía no hay partidas registradas."))) end
+    for i = 1, min(12, #rows) do
+      local st = rows[i]
+      local rtp = st.wag > 0 and floor(st.ret * 100 / st.wag + 0.5) or 0
+      add(out, c(st.flag and "red" or "white", nm(st.a)) .. c("muted", "   " .. st.n .. L(" partidas · apuesta media al ganar ") ..
+        floor((st.avgW or 0) + 0.5) .. L(" / al perder ") .. floor((st.avgL or 0) + 0.5) .. L(" · devuelve el ") .. rtp .. "%"))
+      if st.flag then
+        local parts = {}
+        for _, k in ipairs(st.reasons) do parts[#parts + 1] = why[k](st) end
+        add(out, c("red", L("   SOSPECHOSO: ")) .. c("muted", table.concat(parts, "; ")))
+      elseif st.p and st.zmax >= 3 then
+        add(out, c("muted", L("   mucha suerte, pero dentro de lo posible (") .. oneIn(st.p) .. ")"))
+      end
+    end
   end
 end
 

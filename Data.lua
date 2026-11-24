@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.49.2"
-ns.PROTO = 50
+ns.VERSION = "1.50.0"
+ns.PROTO = 51
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -57,6 +57,12 @@ ns.C = {
   WEEK_OFFSET = 4 * DAY - HOUR,
   CHIPS_PER_XP = 5,               -- 1 ficha por cada 5 XP que das a la mascota
   MAX_BET = 10000,
+  LUCK_MIN_N = 40,                -- comprobador de suerte: partidas minimas para poder marcar a alguien
+  LUCK_MIN_SIDE = 10,             -- ... y como minimo tantas ganadas y tantas perdidas
+  LUCK_T = 5,                     -- ... y a partir de esta t (apuesta media al ganar vs al perder) se marca
+  LUCK_Z = 4.75,                  -- rareza: z a partir de la que se marca (un resultado asi sale 1 vez entre un millon por suerte)
+  LUCK_MIN_ROUNDS = 30,           -- rareza: tiradas (o manos) minimas para calcularla
+  LUCK_MIN_CRASH = 20,            -- rareza del crash: retiradas minimas
   GEM_MOVES = 20,                 -- gemas: movimientos por partida
   GEM_PTS = 50,                   -- gemas: 1 ficha por cada tantos puntos
   GEM_DAY_CAP = 100,

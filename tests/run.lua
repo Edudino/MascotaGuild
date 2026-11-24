@@ -2946,5 +2946,83 @@ print("== 82. Un registro ajeno no valido no deja la sincronizacion colgada ==")
   check((g.contig[a] or 0) == base + 2, "dos seguidos tampoco bloquean")
 end)()
 
+print("== 83. Comprobador de suerte ==")
+;(function()
+  local Sim = eva.ns.Sim
+  local LS = { luck = {} }
+  -- limpio: la apuesta no depende de como sale la ronda
+  for i = 1, 200 do
+    local bet = ({ 10, 50, 100, 250 })[(i * 7) % 4 + 1]
+    Sim.LuckNote(LS, "limpio", bet, bet, (i * 13) % 3 == 0 and bet * 2 or 0)
+  end
+  local sl = Sim.LuckStats(LS, "limpio")
+  check(sl and sl.n == 200 and not sl.flag, "jugar limpio no se marca (t " .. string.format("%.2f", sl and sl.t or 0) .. ")")
+  -- tramposo: mucho mas cuando gana
+  for i = 1, 200 do
+    local win = (i * 13) % 3 == 0
+    local bet = win and (900 + (i % 5) * 20) or (10 + (i % 4) * 5)
+    Sim.LuckNote(LS, "truco", bet, bet, win and bet * 2 or 0)
+  end
+  local st = Sim.LuckStats(LS, "truco")
+  check(st and st.flag and st.t >= eva.ns.C.LUCK_T, "apostar fuerte solo al ganar se marca (t " .. string.format("%.1f", st and st.t or 0) .. ")")
+  -- apuesta siempre igual: no hay senal
+  for i = 1, 100 do Sim.LuckNote(LS, "fijo", 100, 100, i % 2 == 0 and 200 or 0) end
+  check(not Sim.LuckStats(LS, "fijo").flag and Sim.LuckStats(LS, "fijo").t == 0, "apostar siempre lo mismo no se marca")
+  -- pocas partidas: nunca se marca
+  for i = 1, 5 do Sim.LuckNote(LS, "poco", i % 2 == 0 and 1000 or 1, 1, 0) end
+  check(not Sim.LuckStats(LS, "poco").flag, "con pocas partidas no se marca")
+  -- rareza: cola de la normal y esperanza de las tiradas
+  local p475 = Sim.NormTail(4.75)
+  check(p475 > 0.8e-6 and p475 < 1.3e-6 and math.abs(Sim.NormTail(0) - 0.5) < 1e-9, "la cola de la normal en 4,75 es cerca de 1 entre un millon (" .. p475 .. ")")
+  local mu = Sim.GameStats("dados", "alto", 0)
+  check(math.abs(mu - 2 * 15 / 36) < 1e-9, "esperanza de los dados altos = 2 x 15/36 (" .. mu .. ")")
+  local mu2 = Sim.GameStats("tragaperras", nil, eva.ns.SLOT_V2_T + 1)
+  check(mu2 > 0.5 and mu2 < 1.1, "esperanza de la tragaperras entre 0,5 y 1,1 (" .. string.format("%.3f", mu2) .. ")")
+  -- dados: un jugador normal (aciertos al ritmo esperado) y uno que gana siempre
+  local honest, seed = 0, 12345
+  for i = 1, 300 do
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    local hit = (seed / 2147483648) < 15 / 36
+    Sim.LuckDice(LS, "dado_ok", 100, hit and 200 or 0, "dados", "alto", 0)
+  end
+  check(not Sim.LuckStats(LS, "dado_ok").flag, "dados al ritmo esperado no se marcan (z " .. string.format("%.2f", Sim.LuckStats(LS, "dado_ok").zd or 0) .. ")")
+  for i = 1, 60 do Sim.LuckDice(LS, "dado_truco", 100, 500, "dados", "siete", 0) end
+  local sd = Sim.LuckStats(LS, "dado_truco")
+  check(sd.flag and sd.zd >= eva.ns.C.LUCK_Z, "ganar 60 de 60 al siete se marca (z " .. string.format("%.1f", sd.zd or 0) .. ")")
+  -- crash: retirarse en un punto sin mirar la explosion reparte uniforme; pegarse siempre a ella no
+  local sc = 777
+  for i = 1, 200 do
+    sc = (sc * 1103515245 + 12345) % 2147483648
+    local v = (sc % 1000 + 0.5) / 1000
+    Sim.LuckCrash(LS, "cr_ok", 200, math.floor(200 / v))
+  end
+  check(not Sim.LuckStats(LS, "cr_ok").flag, "retiradas normales en el crash no se marcan (z " .. string.format("%.2f", Sim.LuckStats(LS, "cr_ok").zc or 0) .. ")")
+  for i = 1, 40 do Sim.LuckCrash(LS, "cr_truco", 300 + i, 300 + i + 3) end
+  local sk = Sim.LuckStats(LS, "cr_truco")
+  check(sk.flag and sk.zc >= eva.ns.C.LUCK_Z, "retirarse siempre justo antes de explotar se marca (z " .. string.format("%.1f", sk.zc or 0) .. ")")
+  -- blackjack: 45 % de ganadas no es nada, ganar casi todas si
+  for i = 1, 100 do Sim.LuckBJ(LS, "bj_ok", i <= 45, i > 45) end
+  check(not Sim.LuckStats(LS, "bj_ok").flag, "45 manos ganadas de 100 no se marca")
+  for i = 1, 60 do Sim.LuckBJ(LS, "bj_truco", i <= 58, i > 58) end
+  check(Sim.LuckStats(LS, "bj_truco").flag, "58 manos ganadas de 60 se marca (z " .. string.format("%.1f", Sim.LuckStats(LS, "bj_truco").zb or 0) .. ")")
+  -- el blackjack doblado cuenta la apuesta inicial, no la doblada
+  local LS2 = { luck = {} }
+  Sim.LuckNote(LS2, "bj", 100, 200, 400)
+  check(LS2.luck.bj.ws == 100 and LS2.luck.bj.wag == 200, "al doblar se compara la apuesta inicial (" .. LS2.luck.bj.ws .. ")")
+  -- en una partida real todos los clientes llevan lo mismo
+  for _, cl in ipairs({ ana, beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(10)
+  local c0 = eva.ns.Chips()
+  if c0 < 20 then quests(eva, 40); eva.ns.Flush(); H.Settle(5) end
+  local okD = eva.ns.PlayDice(10, "alto"); H.Settle(8)
+  local mine = S(eva).luck and S(eva).luck[K(eva)]
+  check(okD and mine and mine.w + mine.l >= 0 and mine.wag == 10 or (mine and mine.wag > 0), "una tirada real queda anotada")
+  for _, cl in ipairs({ ana, beto, caro, eva }) do
+    local okU, errU = pcall(function() cl.ns.UI.OpenTab("fichas"); cl.ns.UI.RefreshWindow() end)
+    check(okU, "la pestaña Fichas se pinta (" .. tostring(cl.name or "?") .. (okU and "" or ": " .. tostring(errU)) .. ")")
+  end
+  check(allEqual((function() local t = {} for _, cl in ipairs({ ana, beto, caro, eva }) do local x = S(cl).luck and S(cl).luck[K(eva)]; t[#t + 1] = x and (x.wag .. ":" .. x.ret .. ":" .. x.w .. ":" .. x.l) or "nada" end return t end)()), "todos los clientes ven lo mismo")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

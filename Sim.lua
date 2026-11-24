@@ -1081,13 +1081,132 @@ function Sim.RunScore(seed, moves)
 end
 function Sim.RunChips(score) return floor(score / C.RUN_CHIP_PTS) end
 
+-- Comprobador de suerte: por jugador, cuanto se apuesta en las rondas que gana y en las que pierde.
+-- Jugando limpio la cantidad apostada no depende de como sale la ronda (se elige antes), asi que
+-- apostar mucho mas justo cuando se gana es la huella de un cliente que mira la semilla antes.
+-- bet = lo apostado al empezar (sin doblar), stake = lo arriesgado en total, win = lo cobrado.
+function Sim.LuckNote(S, a, bet, stake, win)
+  if not a or bet < 1 then return end
+  local x = Sim.LuckEntry(S, a)
+  x.wag = x.wag + stake
+  x.ret = x.ret + win
+  if win > stake then x.w, x.ws, x.wq = x.w + 1, x.ws + bet, x.wq + bet * bet
+  elseif win < stake then x.l, x.ls, x.lq = x.l + 1, x.ls + bet, x.lq + bet * bet end
+end
+
+-- media y varianza del pago (en veces lo apostado) de una tirada de dados o tragaperras, contando todos los resultados posibles
+local gameStatCache = {}
+function Sim.GameStats(game, choice, t)
+  local key = game .. ":" .. tostring(choice) .. ":" .. ((t or 0) >= ns.SLOT_V2_T and "2" or "1")
+  local c0 = gameStatCache[key]
+  if c0 then return c0[1], c0[2] end
+  local sum, sum2, n = 0, 0, 0
+  local function add(m) sum = sum + m; sum2 = sum2 + m * m; n = n + 1 end
+  if game == "dados" then
+    for d1 = 1, 6 do for d2 = 1, 6 do
+      local sm = d1 + d2
+      local win = (choice == "alto" and sm >= 8) or (choice == "bajo" and sm <= 6) or (choice == "siete" and sm == 7)
+      add(win and SD.DICE[choice].mult or 0)
+    end end
+  else
+    local trip = ((t or 0) >= ns.SLOT_V2_T) and ns.SLOT_TRIPLE or ns.SLOT_TRIPLE_OLD
+    local pair = ((t or 0) >= ns.SLOT_V2_T) and ns.SLOT_PAIR or 1
+    for a1 = 1, 6 do for a2 = 1, 6 do for a3 = 1, 6 do
+      if a1 == a2 and a2 == a3 then add(trip[a1])
+      elseif a1 == a2 or a2 == a3 or a1 == a3 then add(pair)
+      else add(0) end
+    end end end
+  end
+  local mu = sum / n
+  local var = sum2 / n - mu * mu
+  gameStatCache[key] = { mu, var }
+  return mu, var
+end
+
+function Sim.LuckEntry(S, a)
+  S.luck = S.luck or {}
+  local x = S.luck[a]
+  if not x then x = { wag = 0, ret = 0, w = 0, ws = 0, wq = 0, l = 0, ls = 0, lq = 0 }; S.luck[a] = x end
+  return x
+end
+
+-- dados y tragaperras: lo cobrado de verdad frente a lo que se espera de la tirada (sin bote, bonus ni eventos)
+function Sim.LuckDice(S, a, bet, ret0, game, choice, t)
+  if not a or bet < 1 then return end
+  local mu, var = Sim.GameStats(game, choice, t)
+  local x = Sim.LuckEntry(S, a)
+  x.dn = (x.dn or 0) + 1
+  x.dr = (x.dr or 0) + ret0
+  x.dm = (x.dm or 0) + bet * mu
+  x.dv = (x.dv or 0) + bet * bet * var
+end
+
+-- crash: dado que te retiras en m y el punto de explosion es cp, m/cp reparte uniforme entre 0 y 1 si no se mira cp de antemano.
+-- Quien se retira siempre justo antes de explotar da valores pegados a 1. Todo en enteros (milesimas).
+function Sim.LuckCrash(S, a, m, cp)
+  if not a or not m or not cp or cp <= 0 or m >= cp then return end
+  local x = Sim.LuckEntry(S, a)
+  x.ck = (x.ck or 0) + 1
+  x.cs = (x.cs or 0) + floor(m * 1000 / cp)
+end
+
+-- blackjack: la parte de manos ganadas sobre las decididas (sin empates) no puede pasar del 50 % jugando limpio
+function Sim.LuckBJ(S, a, won, lost)
+  if not a then return end
+  local x = Sim.LuckEntry(S, a)
+  if won then x.bw = (x.bw or 0) + 1 elseif lost then x.bl = (x.bl or 0) + 1 end
+end
+
+-- cola de la normal (probabilidad de pasarse de z por pura suerte)
+function Sim.NormTail(z)
+  if z <= 0 then return 0.5 end
+  if z < 3 then
+    local t = 1 / (1 + 0.2316419 * z)
+    local d = 0.3989422804 * math.exp(-z * z / 2)
+    return d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+  end
+  local z2 = z * z
+  return 0.3989422804 * math.exp(-z2 / 2) / z * (1 - 1 / z2 + 3 / (z2 * z2) - 15 / (z2 * z2 * z2))
+end
+
+-- resultado del comprobador de un jugador: t (apuesta al ganar vs al perder) y z de cada tipo de rareza
+function Sim.LuckStats(S, a)
+  local x = S.luck and S.luck[a]
+  if not x then return nil end
+  local n = x.w + x.l
+  local res = { n = n, wins = x.w, losses = x.l, wag = x.wag, ret = x.ret, t = 0, reasons = {} }
+  if x.w > 0 then res.avgW = x.ws / x.w end
+  if x.l > 0 then res.avgL = x.ls / x.l end
+  if x.w >= C.LUCK_MIN_SIDE and x.l >= C.LUCK_MIN_SIDE then
+    local vw = max(0, x.wq / x.w - (x.ws / x.w) ^ 2) * x.w / (x.w - 1)
+    local vl = max(0, x.lq / x.l - (x.ls / x.l) ^ 2) * x.l / (x.l - 1)
+    local den = math.sqrt(vw / x.w + vl / x.l)
+    if den > 0 then res.t = (res.avgW - res.avgL) / den end
+  end
+  if (x.dn or 0) >= C.LUCK_MIN_ROUNDS and (x.dv or 0) > 0 then res.zd = (x.dr - x.dm) / math.sqrt(x.dv) end
+  if (x.ck or 0) >= C.LUCK_MIN_CRASH then res.zc = (x.cs - x.ck * 500) / (1000 * math.sqrt(x.ck / 12)) end
+  local nb = (x.bw or 0) + (x.bl or 0)
+  if nb >= C.LUCK_MIN_ROUNDS then res.zb = ((x.bw or 0) - nb / 2) / (math.sqrt(nb) / 2) end
+  if n >= C.LUCK_MIN_N and res.t >= C.LUCK_T then res.reasons[#res.reasons + 1] = "bet" end
+  local zmax, which = 0, nil
+  for _, k in ipairs({ "zd", "zc", "zb" }) do
+    local z = res[k]
+    if z and z > zmax then zmax, which = z, k end
+    if z and z >= C.LUCK_Z then res.reasons[#res.reasons + 1] = k end
+  end
+  res.zmax, res.which = zmax, which
+  if zmax > 0 then res.p = Sim.NormTail(zmax) end
+  res.flag = #res.reasons > 0
+  return res
+end
+
 local function playGame(S, r)
   local bal = S.chips[r.a]
   local res = { id = r.id, a = r.a, t = r.t, game = r.game, bet = r.bet, choice = r.choice, win = 0 }
   if r.bet > bal then
     res.rejected = true
   else
-    local mult = 0
+    local mult, m0 = 0, 0
     if r.game == "dados" then
       local d1, d2 = roll("dados" .. r.seed, 6, 1), roll("dados" .. r.seed, 6, 2)
       local sum = d1 + d2
@@ -1095,6 +1214,7 @@ local function playGame(S, r)
       res.d = { d1, d2 }
       if (r.choice == "alto" and sum >= 8) or (r.choice == "bajo" and sum <= 6) or (r.choice == "siete" and sum == 7) then
         mult = SD.DICE[r.choice].mult
+        m0 = mult
         if Sim.EventActive(S, r.t, "cerveza") then mult = mult * 1.1; res.hip = true end
       end
     else
@@ -1104,11 +1224,13 @@ local function playGame(S, r)
       res.s = { a1, a2, a3 }
       if a1 == a2 and a2 == a3 then
         mult = ((r.t >= ns.SLOT_V2_T) and ns.SLOT_TRIPLE or ns.SLOT_TRIPLE_OLD)[a1]
+        m0 = mult
         if mult >= 10 then award(S, r.a, "jackpot", r.t) end
         if a1 == 4 and S.stage > 0 and not S.rescue then S.F = R3(max(0, S.F - 5)) end -- tres calaveras: se asusta
         if a1 == 4 and Sim.EventActive(S, r.t, "inocentes") then mult = 5; res.inocente = true end
       elseif a1 == a2 or a2 == a3 or a1 == a3 then
         mult = (r.t >= ns.SLOT_V2_T) and ns.SLOT_PAIR or 1
+        m0 = mult
       end
     end
     res.win = floor(r.bet * mult)
@@ -1124,6 +1246,8 @@ local function playGame(S, r)
       res.win = res.win + res.bonus
     end
     S.chips[r.a] = bal - r.bet + res.win + (res.pot or 0)
+    Sim.LuckNote(S, r.a, r.bet, r.bet, res.win + (res.pot or 0))
+    Sim.LuckDice(S, r.a, r.bet, floor(r.bet * m0), r.game, r.choice, r.t)
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
     local dl = S.dlog
@@ -1289,6 +1413,8 @@ local function crashEnd(S, id, T, state, m)
   local log = S.crashLog
   log[#log + 1] = g
   while #log > 20 do table.remove(log, 1) end
+  Sim.LuckNote(S, g.a, g.bet, g.bet, state == "cash" and floor(g.bet * m / 100) or 0)
+  if state == "cash" and g.cp then Sim.LuckCrash(S, g.a, m, g.cp) end
   if state == "cash" then
     g.win = floor(g.bet * m / 100)
     credit(S, g.a, g.win)
@@ -1319,6 +1445,8 @@ local function bjEnd(S, id, T, acts)
   log[#log + 1] = g
   while #log > 20 do table.remove(log, 1) end
   local stake = g.bet * (res.doubled and 2 or 1)
+  Sim.LuckNote(S, g.a, g.bet, stake, g.win)
+  Sim.LuckBJ(S, g.a, g.win > stake, g.win < stake)
   if g.win > stake then bump(S, g.a, "bjw", 1, T) end
   local who = whoS(g.a)
   local hand = " (" .. (res.pv or "?") .. " contra " .. (res.dv or "?") .. ")"
@@ -2931,6 +3059,7 @@ function Sim.Upgrade(S)
   S.gemLog = S.gemLog or {}
   S.runLog = S.runLog or {}
   S.crashLog = S.crashLog or {}
+  S.luck = S.luck or {}
   S.wdl = S.wdl or {}
   S.wtry = S.wtry or {}
   S.grd = S.grd or {}

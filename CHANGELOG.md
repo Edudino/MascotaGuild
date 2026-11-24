@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.45.1
+- Item tooltips: if the item is one of the BiS options offered for your class (Guild > BiS selector) but is not your BiS, it shows a blue "Possible BiS" line with the specs.
+- Tooltips de objetos: si el objeto esta entre las opciones de BiS de tu clase (selector de Guild > BiS) pero no es tu BiS, sale una linea azul "Posible BiS" con las especializaciones.
+
 ## 1.45.0
 - BiS alert: when an item from your BiS list (any of your specs, the chosen one or the base one) shows up in the loot window or in a roll, you get a message in chat, a big on-screen notice and a sound. It can be switched off in Settings > "BiS items".
 - Item tooltips now show a green "BiS item" line with the specs it is BiS for.

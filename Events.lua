@@ -2192,11 +2192,49 @@ function ns.BisSpecsOf(id)
   return out
 end
 
--- linea del tooltip de un objeto: texto o nil si no es de tu BiS
-function ns.BisTooltipLine(id)
+-- especializaciones donde el objeto esta entre las opciones de BiS del selector (alternativas), sin contar
+-- aquellas donde ya es tu BiS. Devuelve lista de nombres o nil.
+function ns.BisAltSpecsOf(id)
+  id = tonumber(id)
+  if not id or not ns.ready then return nil end
+  local cls = ns.MyClassLevel()
+  local tbl = ns.BIS_ALT and ns.BIS_ALT[cls]
+  if not tbl then return nil end
+  local names = ns.SPEC_NAMES[cls] or {}
+  local isBis = {}
+  for _, n in ipairs(ns.BisSpecsOf(id) or {}) do isBis[n] = true end
+  local out
+  for spec = 1, 4 do
+    local lists = tbl[spec]
+    local found = false
+    if lists then
+      for slot = 1, 19 do
+        local l = lists[slot]
+        if l then for _, v in ipairs(l) do if v == id then found = true; break end end end
+        if found then break end
+      end
+    end
+    local nm = names[spec] or ("#" .. spec)
+    if found and not isBis[nm] then out = out or {}; out[#out + 1] = nm end
+  end
+  return out
+end
+
+-- lineas del tooltip de un objeto: "Objeto BiS (specs)" y/o "Posible BiS (specs)". Devuelve lista de textos o nil
+function ns.BisTooltipLines(id)
+  local out
   local specs = ns.BisSpecsOf(id)
-  if not specs then return nil end
-  return "|cff00ff96" .. L("Objeto BiS") .. "|r (" .. table.concat(specs, ", ") .. ")"
+  if specs then out = { "|cff00ff96" .. L("Objeto BiS") .. "|r (" .. table.concat(specs, ", ") .. ")" } end
+  local alt = ns.BisAltSpecsOf(id)
+  if alt then
+    out = out or {}
+    out[#out + 1] = "|cff7fd4ff" .. L("Posible BiS") .. "|r (" .. table.concat(alt, ", ") .. ")"
+  end
+  return out
+end
+function ns.BisTooltipLine(id)
+  local l = ns.BisTooltipLines(id)
+  return l and l[1] or nil
 end
 
 -- aviso al caer un objeto de tu BiS (botin o tirada de dados)
@@ -2238,8 +2276,11 @@ do
   local function addLine(tip, data)
     local id = data and data.id
     if not id or not notSecret(id) or not tip or not tip.AddLine then return end
-    local line = ns.BisTooltipLine(id)
-    if line then tip:AddLine(line); if tip.Show then tip:Show() end end
+    local lines = ns.BisTooltipLines(id)
+    if lines then
+      for _, line in ipairs(lines) do tip:AddLine(line) end
+      if tip.Show then tip:Show() end
+    end
   end
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, addLine)

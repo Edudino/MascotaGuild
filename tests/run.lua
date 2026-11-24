@@ -2754,6 +2754,17 @@ print("== 80. BiS por personaje y spec ==")
     local sp = caro.ns.BisSpecsOf(12345)
     check(sp and #sp >= 1, "un objeto de tu BiS se reconoce")
     check(caro.ns.BisSpecsOf(777) == nil, "otro objeto no es BiS")
+    do -- "Posible BiS": un objeto de las alternativas del selector que no es tu BiS
+      local cls = caro.ns.MyClassLevel()
+      local altId
+      local l = caro.ns.BIS_ALT[cls] and caro.ns.BIS_ALT[cls][1] and caro.ns.BIS_ALT[cls][1][1]
+      for _, v in ipairs(l or {}) do if not caro.ns.BisSpecsOf(v) then altId = v; break end end
+      if altId then
+        local ls = caro.ns.BisTooltipLines(altId)
+        check(ls and string.find(ls[#ls], "Posible BiS", 1, true), "una alternativa sale como Posible BiS en el tooltip")
+      end
+      check(caro.ns.BisAltSpecsOf(777) == nil, "un objeto fuera de las listas no es posible BiS")
+    end
     local ln = caro.ns.BisTooltipLine(12345)
     check(ln and string.find(ln, "BiS", 1, true), "el tooltip lleva el texto de BiS")
     check(caro.ns.BisTooltipLine(777) == nil, "sin BiS no hay linea de tooltip")

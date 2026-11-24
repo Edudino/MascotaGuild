@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.49.0
+- Gems and The Escape give 10 times more chips: 1 chip per 50 points in the gems (was 500) and per 40 in The Escape (was 400), and the daily limit goes from 100 to 1000 chips in each.
+- Gemas y La Huida dan 10 veces mas fichas: 1 ficha por cada 50 puntos en las gemas (antes 500) y por cada 40 en La Huida (antes 400), y el tope diario pasa de 100 a 1000 fichas en cada una.
+
 ## 1.48.0
 - Casino and duels: the maximum bet goes from 1000 to 10000 chips (it still cannot be more than the chips you have).
 - Casino y duelos: la apuesta maxima sube de 1000 a 10000 fichas (sigue sin poder ser mas que las fichas que tienes).

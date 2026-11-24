@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.47.0"
-ns.PROTO = 47
+ns.VERSION = "1.48.0"
+ns.PROTO = 48
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -56,7 +56,7 @@ ns.C = {
   -- El 1/1/1970 fue jueves: +4 dias para empezar en lunes, -1 h por la zona horaria.
   WEEK_OFFSET = 4 * DAY - HOUR,
   CHIPS_PER_XP = 5,               -- 1 ficha por cada 5 XP que das a la mascota
-  MAX_BET = 1000,
+  MAX_BET = 10000,
   GEM_MOVES = 20,                 -- gemas: movimientos por partida
   GEM_PTS = 500,                  -- gemas: 1 ficha por cada tantos puntos
   GEM_DAY_CAP = 100,

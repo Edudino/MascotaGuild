@@ -1848,7 +1848,7 @@ do
   check(eb ~= nil, "hay una casilla para escribir otra cantidad")
   eb:SetText("37"); eb:GetScript("OnEnterPressed")(eb)
   check(eva.ns.UI.GetBet() == 37, "se puede apostar una cantidad cualquiera (37)")
-  eb:SetText("5000"); eb:GetScript("OnEnterPressed")(eb)
+  eb:SetText("50000"); eb:GetScript("OnEnterPressed")(eb)
   check(eva.ns.UI.GetBet() == 37, "pero no más del máximo")
   local c0 = eva.ns.Chips()
   if c0 < 37 then quests(eva, 40); eva.ns.Flush(); H.Settle(5); c0 = eva.ns.Chips() end

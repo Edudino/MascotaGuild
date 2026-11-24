@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.48.0
+- Casino and duels: the maximum bet goes from 1000 to 10000 chips (it still cannot be more than the chips you have).
+- Casino y duelos: la apuesta maxima sube de 1000 a 10000 fichas (sigue sin poder ser mas que las fichas que tienes).
+- Fix: in the casino the "Recent activity" list had a scroll bar that did not work, because the game table left almost no room under it. Now the whole casino (table and activity) scrolls together.
+- Arreglo: en el casino la lista "Actividad reciente" tenia una barra que no funcionaba, porque la mesa de juego dejaba casi sin hueco lo de debajo. Ahora todo el casino (mesa y actividad) se desplaza junto.
+
 ## 1.47.0
 - New Guild > Preparation tab (raid prep), only for your own character: for your role (tank, healer, strength melee, agility melee, hunter or caster; chosen from your class and spec, changeable with the buttons) it lists the flask, elixirs, food, weapon oil and potions to bring, and tells you for each one whether it is active, in your bags (with the amount) or missing. It also shows the recommended enchants for your spec and whether each slot has one, and your lowest durability. Item ids come from Method.gg and RankedBoost and the enchants from wowtbc.gg; they could not be tested in game, so `/mascota prepids` lists the ids your client does not recognize.
 - Nueva pestana Guild > Preparacion (preparacion de raid), solo de tu personaje: segun tu rol (tanque, sanador, cuerpo a cuerpo de fuerza o de agilidad, cazador o lanzador de hechizos; se elige por clase y spec y se puede cambiar con los botones) lista el frasco, los elixires, la comida, el aceite de arma y las pociones que hay que llevar, y dice de cada uno si esta puesto, en la mochila (con la cantidad) o te falta. Tambien muestra los encantamientos recomendados para tu spec y si cada hueco lo lleva, y tu durabilidad mas baja. Los ids de los objetos vienen de Method.gg y RankedBoost y los encantamientos de wowtbc.gg; no se han podido probar en el juego, asi que `/mascota prepids` lista los ids que tu cliente no reconoce.

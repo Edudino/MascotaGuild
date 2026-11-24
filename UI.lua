@@ -3874,7 +3874,7 @@ local function stageUpdate()
 end
 
 local function createStage()
-  stage = CreateFrame("Frame", nil, win.content)
+  stage = CreateFrame("Frame", nil, win.child) -- dentro del desplazamiento: todo el casino baja con la rueda
   stage:SetHeight(UI.STAGE_H)
   stage:SetScript("OnUpdate", stageUpdate)
   -- selector de juego
@@ -3960,8 +3960,8 @@ function UI.CasinoMsgText() return stage and stage.msg and (stage.msg._text or s
 function UI.ShowStage(top)
   if not stage then createStage() end
   stage:ClearAllPoints()
-  stage:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  stage:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  stage:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
+  stage:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
   showGame()
   refreshBets()
   if selGame() == "crash" then updateCrash(stage.games.crash) end
@@ -6101,9 +6101,10 @@ function UI.RefreshWindow()
     end
   end
   local top = -(#inp * 48) - (#inp > 0 and 6 or 0)
+  local stageH = 0
   if currentTab == "jugar" and S then
-    UI.ShowStage(top)
-    top = top - UI.STAGE_H - 10
+    UI.ShowStage(0)
+    stageH = UI.STAGE_H + 10 -- la mesa va arriba dentro del desplazamiento y las filas debajo
   else
     UI.HideStage()
   end
@@ -6190,7 +6191,7 @@ function UI.RefreshWindow()
   win.scroll:ClearAllPoints()
   win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
   win.scroll:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", -22, 0)
-  local y, zebra = recipeH, false
+  local y, zebra = recipeH + stageH, false
   for i, def in ipairs(out) do
     local r = getRow(i)
     r:ClearAllPoints()

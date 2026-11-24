@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.50.1
+- `/mascota debug` now also shows how many of your own messages were not sent for being longer than 255 bytes (an addon message cannot be longer). A record that long would never reach the others and would leave them stuck on "Syncing with the guild", so this helps to find out if that is the cause.
+- `/mascota debug` muestra ahora tambien cuantos mensajes tuyos no se han mandado por pasarse de 255 bytes (un mensaje de addon no puede ser mas largo). Un registro asi de largo no llegaria nunca a los demas y les dejaria en "Sincronizando con la guild", asi que sirve para saber si esa es la causa.
+
 ## 1.50.0
 - New luck checker for officers (Guild > Chips, at the bottom). For slots, dice, crash and blackjack it flags anyone who bets much more when winning than when losing (what a tampered client looking at the seed would do) or whose results would only happen about once in a million by pure luck: winning too much at dice and slots (compared with the exact expected return), always cashing out just before the crash explodes, or winning too many blackjack hands (honest play cannot pass 50%). It only shows the table and marks suspects, nothing is sent to anyone. It counts from this version on. It is a hint, not proof.
 - Nuevo comprobador de suerte para oficiales (Guild > Fichas, al final). En tragaperras, dados, crash y blackjack marca a quien apuesta mucho mas cuando gana que cuando pierde (lo que haria un cliente trucado que mira la semilla) o tiene resultados que por pura suerte saldrian una vez entre un millon: ganar demasiado en dados y tragaperras (frente a lo que se espera exactamente), retirarse siempre justo antes de que explote el crash o ganar demasiadas manos de blackjack (jugando limpio no se pasa del 50 %). Solo muestra la tabla y marca a los sospechosos, no avisa a nadie. Cuenta desde esta version. Es una pista, no una prueba.

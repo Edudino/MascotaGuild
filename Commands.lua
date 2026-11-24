@@ -445,6 +445,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       ns.Print("registros de otros no guardados: no validos " .. rj.parse .. " · con hora en el futuro " .. rj.futuro)
       for _, l in ipairs(rj.last) do ns.Print("  " .. l) end
     end
+    local ov = ns.Comm.oversize
+    if ov and ov.n > 0 then
+      ns.Print("mensajes mios descartados por largos (mas de 255 bytes): " .. ov.n)
+      for _, l in ipairs(ov.last) do ns.Print("  " .. l) end
+    end
     for _, d in ipairs(ns.Comm.SyncDetail(5)) do
       ns.Print("  falta de " .. tostring(ns.Short(d.a) or d.a) .. ": ellos " .. d.remote .. " · yo " .. d.mine .. " (faltan " .. d.miss .. ")")
     end

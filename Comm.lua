@@ -42,8 +42,17 @@ local function canSend()
   return true
 end
 
+-- mensajes que no se mandan por pasarse de 255 bytes (para /mascota debug): si un registro propio es demasiado
+-- largo, nadie lo recibe y a los demas les faltaria para siempre
+Comm.oversize = { n = 0, last = {} }
 function Comm.Send(text, channel, target, low, rid)
-  if #text > 255 then return end
+  if #text > 255 then
+    local ov = Comm.oversize
+    ov.n = ov.n + 1
+    ov.last[#ov.last + 1] = #text .. " " .. string.sub(text, 1, 50)
+    if #ov.last > 3 then table.remove(ov.last, 1) end
+    return
+  end
   local q = (channel == "WHISPER") and whisperQ or (low and lowQ or highQ)
   if #q > ((channel == "WHISPER") and 3000 or 600) then return end
   q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid }

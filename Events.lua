@@ -1515,9 +1515,9 @@ local recipeNames, itemNames = {}, {}
 function ns.RecipeName(id, item)
   if item and item > 0 then
     local n = itemNames[item]
-    if not n and type(GetItemInfo) == "function" then
-      local ok, v = pcall(GetItemInfo, item)
-      if ok and type(v) == "string" and v ~= "" and not (issecretvalue and issecretvalue(v)) then n = v; itemNames[item] = v end
+    if not n then
+      local v = ns.ItemInfoName(item)
+      if v then n = v; itemNames[item] = v end
     end
     if n then return n end
   end
@@ -1776,25 +1776,57 @@ local bisNames = {}
 function ns.ItemName(id)
   if bisNames[id] then return bisNames[id] end
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-  if type(GetItemInfo) == "function" then
-    local ok, n = pcall(GetItemInfo, id)
-    if ok and type(n) == "string" and n ~= "" and not (issecretvalue and issecretvalue(n)) then bisNames[id] = n; return n end
-  end
+  local n = ns.ItemInfoName(id)
+  if n then bisNames[id] = n; return n end
   return "#" .. id
 end
 
 -- icono y calidad de un objeto (nil mientras el juego no lo conozca)
+-- Los relojes de datos de objetos cambian entre clientes: se prueba la API C_Item (clientes nuevos) y las
+-- funciones globales (clasicos), lo que exista.
+local function okv(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
+function ns.ItemInfoName(id)
+  if C_Item and C_Item.GetItemNameByID then
+    local ok, n = pcall(C_Item.GetItemNameByID, id)
+    if ok and type(n) == "string" and n ~= "" and okv(n) then return n end
+  end
+  if C_Item and C_Item.GetItemInfo then
+    local ok, n = pcall(C_Item.GetItemInfo, id)
+    if ok and type(n) == "string" and n ~= "" and okv(n) then return n end
+  end
+  if type(GetItemInfo) == "function" then
+    local ok, n = pcall(GetItemInfo, id)
+    if ok and type(n) == "string" and n ~= "" and okv(n) then return n end
+  end
+  return nil
+end
 function ns.ItemIcon(id)
+  if C_Item and C_Item.GetItemIconByID then
+    local ok, icon = pcall(C_Item.GetItemIconByID, id)
+    if ok and icon and okv(icon) then return icon end
+  end
+  if type(GetItemIcon) == "function" then
+    local ok, icon = pcall(GetItemIcon, id)
+    if ok and icon and okv(icon) then return icon end
+  end
+  if C_Item and C_Item.GetItemInfoInstant then
+    local ok, _, _, _, _, icon = pcall(C_Item.GetItemInfoInstant, id)
+    if ok and icon and okv(icon) then return icon end
+  end
   if type(GetItemInfoInstant) == "function" then
     local ok, _, _, _, _, icon = pcall(GetItemInfoInstant, id)
-    if ok and icon and not (issecretvalue and issecretvalue(icon)) then return icon end
+    if ok and icon and okv(icon) then return icon end
   end
   return nil
 end
 function ns.ItemQuality(id)
+  if C_Item and C_Item.GetItemQualityByID then
+    local ok, q = pcall(C_Item.GetItemQualityByID, id)
+    if ok and tonumber(q) and okv(q) then return q end
+  end
   if type(GetItemInfo) == "function" then
     local ok, _, _, q = pcall(GetItemInfo, id)
-    if ok and tonumber(q) then return q end
+    if ok and tonumber(q) and okv(q) then return q end
   end
   return nil
 end
@@ -1807,7 +1839,7 @@ function ns.ItemText(id)
   local q = ns.ItemQuality(id)
   local t = nm
   if q and ns.QUALITY_COLORS[q] then t = "|c" .. ns.QUALITY_COLORS[q] .. nm .. "|r" end
-  if ic then t = "|T" .. ic .. ":16:16|t " .. t end
+  t = "|T" .. (ic or "Interface\\Icons\\INV_Misc_QuestionMark") .. ":16:16|t " .. t -- sin datos aun: interrogacion
   return t, string.sub(nm, 1, 1) == "#"
 end
 

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.45.3
+- Fix: BiS items showed as "#number" with no icon in clients that only have the new item API. Item name, icon and quality are now read with C_Item first and the old global functions as a fallback (the recipe list already did this). While the game has not loaded an item yet, a question-mark icon is shown so the rows stay aligned.
+- Arreglo: los objetos del BiS salian como "#numero" sin icono en clientes que solo tienen la API nueva de objetos. Ahora el nombre, el icono y la calidad se leen primero con C_Item y, si no, con las funciones globales antiguas (la lista de recetas ya lo hacia). Mientras el juego no ha cargado un objeto sale un icono de interrogacion para que las filas queden alineadas.
+
 ## 1.45.2
 - Fix: the recipe list (Guild > Professions > Recipes) no longer spills out of the main window. With many recipes the panel was taller than the window and could not be scrolled; now it sits inside the scrolling area, so you scroll down with the mouse wheel.
 - Arreglo: la lista de recetas (Guild > Profesiones > Recetas) ya no se sale del cuadro principal. Con muchas recetas el panel era mas alto que la ventana y no se podia bajar; ahora va dentro de la zona con desplazamiento y se baja con la rueda del raton.

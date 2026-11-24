@@ -446,6 +446,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       for _, l in ipairs(rj.last) do ns.Print("  " .. l) end
     end
     local ov = ns.Comm.oversize
+    if ov and (ov.full or 0) > 0 then
+      ns.Print("mensajes mios perdidos por cola llena: " .. ov.full)
+    end
     if ov and ov.n > 0 then
       ns.Print("mensajes mios descartados por largos (mas de 255 bytes): " .. ov.n)
       for _, l in ipairs(ov.last) do ns.Print("  " .. l) end

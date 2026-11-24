@@ -54,7 +54,10 @@ function Comm.Send(text, channel, target, low, rid)
     return
   end
   local q = (channel == "WHISPER") and whisperQ or (low and lowQ or highQ)
-  if #q > ((channel == "WHISPER") and 3000 or 600) then return end
+  if #q > ((channel == "WHISPER") and 3000 or 600) then
+    Comm.oversize.full = (Comm.oversize.full or 0) + 1 -- cola llena: se pierde el mensaje (se vuelve a intentar en el siguiente resumen)
+    return
+  end
   q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid }
   if rid then queuedIds[rid] = true end
 end

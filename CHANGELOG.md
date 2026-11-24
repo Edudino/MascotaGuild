@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.50.2
+- `/mascota debug` also counts the messages lost because your send queue was full (the limit is 600 and a full queue drops new messages without warning), to tell apart a congested guild from a record that is not valid.
+- `/mascota debug` cuenta tambien los mensajes perdidos porque tu cola de envio estaba llena (el limite es 600 y una cola llena descarta los nuevos sin avisar), para distinguir una guild congestionada de un registro no valido.
+
 ## 1.50.1
 - `/mascota debug` now also shows how many of your own messages were not sent for being longer than 255 bytes (an addon message cannot be longer). A record that long would never reach the others and would leave them stuck on "Syncing with the guild", so this helps to find out if that is the cause.
 - `/mascota debug` muestra ahora tambien cuantos mensajes tuyos no se han mandado por pasarse de 255 bytes (un mensaje de addon no puede ser mas largo). Un registro asi de largo no llegaria nunca a los demas y les dejaria en "Sincronizando con la guild", asi que sirve para saber si esa es la causa.

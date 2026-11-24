@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.45.5
+- Fix: the same recipe could show a different icon (or the generic logo) depending on whose list you opened. Each player sends the crafted item of each recipe, and sometimes it was missing in one list. Now it is completed with what the rest of the guild sent, so a recipe looks the same everywhere.
+- Arreglo: la misma receta podia salir con distinto icono (o con el logo generico) segun de quien abrieras la lista. Cada jugador manda el objeto que fabrica cada receta y a veces faltaba en una lista. Ahora se completa con lo que han mandado los demas, y una receta se ve igual en todas.
+
 ## 1.45.4
 - Fix: many recipes showed the generic WoW logo as icon. If the game does not give the real icon of the crafted item yet, the icon of the recipe spell is used (usually the same one), the game is asked to load the item data, and the list refreshes when it arrives.
 - Arreglo: muchas recetas salian con el logo generico de WoW como icono. Si el juego aun no da el icono real del objeto que fabrica, se usa el del hechizo de la receta (suele ser el mismo), se le pide al juego que cargue los datos del objeto y la lista se repinta cuando llegan.

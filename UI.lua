@@ -4511,6 +4511,24 @@ do
     end
     local list = {}
     local ids, imap = ns.ParseRecipes(e.s)
+    -- el objeto que fabrica cada receta lo manda cada cliente en su lista y a veces a uno le falta: se completa
+    -- con lo que mandaron los demas (si hay varios, el de menor numero, para que salga igual siempre)
+    local known = {}
+    UI.rcpParsed = UI.rcpParsed or {}
+    for _, byCode in pairs(S.rcp or {}) do
+      for _, e2 in pairs(byCode) do
+        local pe = UI.rcpParsed[e2.s]
+        if not pe then
+          local a2, b2 = ns.ParseRecipes(e2.s)
+          pe = { a2, b2 }
+          UI.rcpParsed[e2.s] = pe
+        end
+        for rid, it in pairs(pe[2]) do
+          if it > 0 and (not known[rid] or it < known[rid]) then known[rid] = it end
+        end
+      end
+    end
+    for _, id in ipairs(ids) do if not (imap[id] and imap[id] > 0) and known[id] then imap[id] = known[id] end end
     for _, id in ipairs(ids) do
       local nm = ns.RecipeName(id, imap[id])
       if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, item = imap[id], name = nm } end

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.47.0
+- New Guild > Preparation tab (raid prep), only for your own character: for your role (tank, healer, strength melee, agility melee, hunter or caster; chosen from your class and spec, changeable with the buttons) it lists the flask, elixirs, food, weapon oil and potions to bring, and tells you for each one whether it is active, in your bags (with the amount) or missing. It also shows the recommended enchants for your spec and whether each slot has one, and your lowest durability. Item ids come from Method.gg and RankedBoost and the enchants from wowtbc.gg; they could not be tested in game, so `/mascota prepids` lists the ids your client does not recognize.
+- Nueva pestana Guild > Preparacion (preparacion de raid), solo de tu personaje: segun tu rol (tanque, sanador, cuerpo a cuerpo de fuerza o de agilidad, cazador o lanzador de hechizos; se elige por clase y spec y se puede cambiar con los botones) lista el frasco, los elixires, la comida, el aceite de arma y las pociones que hay que llevar, y dice de cada uno si esta puesto, en la mochila (con la cantidad) o te falta. Tambien muestra los encantamientos recomendados para tu spec y si cada hueco lo lleva, y tu durabilidad mas baja. Los ids de los objetos vienen de Method.gg y RankedBoost y los encantamientos de wowtbc.gg; no se han podido probar en el juego, asi que `/mascota prepids` lista los ids que tu cliente no reconoce.
+
 ## 1.46.0
 - Item tooltips: BiS and Possible BiS items now also show where they come from (dungeon and boss, quest, profession, PvP, set or world drop) when the addon knows it.
 - Tooltips de objetos: los objetos BiS y Posible BiS dicen ahora tambien de donde salen (mazmorra y jefe, mision, oficio, JcJ, conjunto o drop de mundo) cuando el addon lo sabe.

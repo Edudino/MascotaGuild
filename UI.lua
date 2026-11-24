@@ -774,13 +774,13 @@ end
 -- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
-  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "ranking", "reclutar" } },
+  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
-  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", ranking = "Ranking", reclutar = "Reclutar",
+  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
@@ -1925,6 +1925,7 @@ end
 
 function UI.OpenTab(key)
   UI.CreateWindow()
+  if key == "prep" then UI.prepRetry = 0 end
   if key == "bis" then UI.bisRetry, UI.bisRetryMain = 0, 0 end -- (los reintentos de carga de objetos empiezan de nuevo)
   currentTab = key
   win:Show()
@@ -1939,6 +1940,90 @@ local function add(out, text, btn, fn, kind, btn2, fn2, kind2)
 end
 local function header(out, text) out[#out + 1] = { text = upper(text), header = true } end
 local function gap(out) out[#out + 1] = { text = "", gap = true } end
+
+-- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
+function UI.TabPrep(S, out, inp)
+  local me = ns.Me()
+  local cls = ns.MyClassLevel()
+  local e = S and me and S.roster and S.roster[me]
+  local spec = ns.MySpec()
+  local role = UI.prepRole or ns.PrepRole(cls, spec, e and e.role)
+  add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
+  header(out, L("Preparación de raid"))
+  -- rol (por defecto el de tu clase y spec; se puede cambiar)
+  local labels = {}
+  for i, r in ipairs(ns.PREP_ROLES) do labels[i] = r end
+  for row = 0, 1 do
+    local def = { text = (row == 0) and L("Rol:") or "" }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, 3 do
+      local r = labels[row * 3 + (4 - i)] -- de derecha a izquierda
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = L(ns.PREP_ROLE_NAMES[r]), function() UI.prepRole = r; UI.RefreshWindow() end, (r == role) and "primary" or "ghost"
+    end
+    out[#out + 1] = def
+  end
+  local rows = ns.PrepRows(cls, spec, role)
+  local res = ns.PrepScan(rows)
+  local pending, okCount, total = false, 0, 0
+  for i, r in ipairs(rows) do
+    local st = res[i]
+    local id = st.id
+    local nameTxt, loaded = ns.PrepName(id)
+    if not loaded then pending = true end
+    local ic = ns.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+    local q = ns.ItemQuality(id)
+    local col = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] and ITEM_QUALITY_COLORS[q].hex or nil
+    local itx = "|T" .. ic .. ":16:16|t " .. (col and (col .. nameTxt .. "|r") or nameTxt)
+    local stTxt
+    if st.status == "active" then stTxt = c("green", L("puesto"))
+    elseif st.status == "bag" then stTxt = c("accent", L("en la mochila") .. " x" .. st.count)
+    else stTxt = c("red", L("falta")) end
+    if not r.opt then total = total + 1; if st.status == "active" then okCount = okCount + 1 end end
+    local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
+    out[#out + 1] = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
+  end
+  add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
+  gap(out)
+  header(out, L("Equipo"))
+  local noEnch, lowest, lowSlot = ns.PrepGear()
+  local recEnch = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+  if recEnch then
+    add(out, c("muted", L("Encantamientos recomendados para tu spec (los nombres vienen en inglés):")))
+    for _, k in ipairs(ns.PREP_ENCH_ORDER) do
+      local en = recEnch[k]
+      if en then
+        local slot = ns.PREP_ENCH_SLOT[k]
+        local done = ns.PrepSlotEnchanted(slot)
+        local st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
+        add(out, c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. en .. "   " .. st)
+      end
+    end
+    add(out, c("muted", L("Los kits de armadura y los arcanos de cabeza y piernas cuentan como encantamiento.")))
+  end
+  if noEnch and not recEnch then
+    if #noEnch == 0 then
+      add(out, c("green", L("Todos los huecos habituales llevan encantamiento.")))
+    else
+      local names = {}
+      for _, slot in ipairs(noEnch) do names[#names + 1] = L(ns.SLOT_NAMES[slot] or "?") end
+      add(out, c("red", L("Sin encantar: ")) .. table.concat(names, ", "))
+      add(out, c("muted", L("Algunos objetos no se pueden encantar: si es tu caso, ignora ese hueco.")))
+    end
+  end
+  if lowest then
+    local colr = (lowest < 25) and "red" or ((lowest < 50) and "accent" or "green")
+    add(out, c(colr, L("Durabilidad más baja: ") .. lowest .. "%") .. c("muted", "  (" .. L(ns.SLOT_NAMES[lowSlot] or "?") .. ")"))
+  elseif not noEnch then
+    add(out, c("muted", L("No se puede leer el equipo ahora.")))
+  end
+  if pending and (UI.prepRetry or 0) < 4 then
+    UI.prepRetry = (UI.prepRetry or 0) + 1
+    if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.RefreshWindow and currentTab == "prep" then UI.RefreshWindow() end end) end
+  elseif not pending then
+    UI.prepRetry = 0
+  end
+end
 local function pct(v) return floor(v + 0.5) end
 local casinoBet = 10 -- apuesta elegida (casino y apuestas de aventura)
 local function intro(out, text) out[#out + 1] = { text = c("muted", text) } end
@@ -5976,6 +6061,7 @@ function UI.RefreshWindow()
     elseif currentTab == "personajes" then tabPersonajes(S, out)
     elseif currentTab == "profesiones" then tabProfesiones(S, out, inp)
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
+    elseif currentTab == "prep" then UI.TabPrep(S, out, inp)
     elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then tabAjustes(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)

@@ -2764,6 +2764,43 @@ print("== 80. BiS por personaje y spec ==")
         check(ls and string.find(ls[#ls], "Posible BiS", 1, true), "una alternativa sale como Posible BiS en el tooltip")
       end
       check(caro.ns.BisAltSpecsOf(777) == nil, "un objeto fuera de las listas no es posible BiS")
+      do -- preparacion de raid
+        local P = caro.ns
+        check(P.PrepRole("MAGE", 2) == "caster" and P.PrepRole("WARRIOR", 3) == "tank" and P.PrepRole("ROGUE", 1) == "agi", "rol de preparacion por clase y spec")
+        check(P.PrepRole("PALADIN", 1) == "heal" and P.PrepRole("PALADIN", 3) == "str" and P.PrepRole("DRUID", 4) == "tank", "rol de preparacion de paladin y druida")
+        check(P.PrepRole("SHAMAN", 2) == "str" and P.PrepRole("PRIEST", 3) == "caster" and P.PrepRole("HUNTER", 2) == "hunter", "rol de chaman, sacerdote y cazador")
+        check(P.PrepRole("MAGE", 1, "heal") == "heal" and P.PrepRole("WARRIOR", 1, "tank") == "tank", "el rol del roster manda")
+        local nR = 0
+        for _, role in ipairs(P.PREP_ROLES) do
+          check(P.PREP[role] and #P.PREP[role] >= 4, "el rol " .. role .. " tiene filas")
+          for _, r in ipairs(P.PREP[role]) do
+            nR = nR + 1
+            check(#r.ids >= 1 and r.label and r.kind, "fila de preparacion completa: " .. role .. "/" .. tostring(r.key))
+            for _, id in ipairs(r.ids) do check(P.PREP_NAMES[id], "tiene nombre el objeto " .. id) end
+          end
+        end
+        local rows = P.PrepRows("MAGE", 3, "caster")
+        local hasSchool = false
+        for _, r in ipairs(rows) do if r.key == "school" then hasSchool = (r.ids[1] == 17708) end end
+        check(hasSchool, "el mago de escarcha lleva el elixir de poder de escarcha")
+        local rowsF = P.PrepRows("MAGE", 2, "caster")
+        local fireSchool = false
+        for _, r in ipairs(rowsF) do if r.key == "school" then fireSchool = true end end
+        check(not fireSchool, "el mago de fuego no lleva elixir de escuela")
+        check(#P.PREP.caster == 7, "PrepRows no cambia la tabla original")
+        local res = P.PrepScan(rows)
+        check(#res == #rows and res[1].status == "missing", "sin buffs ni mochila todo falta")
+        check(type(P.PrepUnknown()) == "table", "PrepUnknown devuelve una lista")
+        for cls0, specs in pairs(P.PREP_ENCH) do
+          local names0 = P.SPEC_NAMES[cls0]
+          check(names0 and #specs == #names0, "encantamientos de " .. cls0 .. " para cada spec")
+          for sp0, t0 in ipairs(specs) do
+            check(t0.head and t0.chest and t0.wrist and t0.weapon, "encantamientos completos " .. cls0 .. " " .. sp0)
+            for k0 in pairs(t0) do check(P.PREP_ENCH_SLOT[k0], "hueco conocido " .. k0) end
+          end
+        end
+        check(P.PREP_ENCH.MAGE[2].weapon == "Enchant Weapon - Revelation", "el mago lleva Revelacion en el arma")
+      end
       local withSrc
       for id0 in pairs(caro.ns.BIS_SRC or {}) do if caro.ns.BisSpecsOf(id0) or caro.ns.BisAltSpecsOf(id0) then withSrc = id0; break end end
       if withSrc then
@@ -2792,6 +2829,12 @@ print("== 80. BiS por personaje y spec ==")
     eva.ns.UI.bisChar = caro.guid; eva.ns.UI.OpenTab("bis"); eva.ns.UI.RefreshWindow()
   end)
   check(okUI, "la pestana BiS se pinta sin errores " .. tostring(errUI or ""))
+  local okP, errP = pcall(function()
+    caro.ns.UI.OpenTab("prep"); caro.ns.UI.RefreshWindow()
+    caro.ns.UI.prepRole = "heal"; caro.ns.UI.RefreshWindow(); caro.ns.UI.prepRole = nil
+    eva.ns.UI.OpenTab("prep"); eva.ns.UI.RefreshWindow()
+  end)
+  check(okP, "la pestana Preparacion se pinta sin errores " .. tostring(errP or ""))
   -- selector de alternativas con origen
   local opts = caro.ns.BisOptions("DRUID", 1, 1)
   check(#opts >= 3 and opts[1].bis == true, "el selector da el BiS primero y luego alternativas (" .. #opts .. ")")

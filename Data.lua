@@ -1,8 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.49.0"
-ns.PROTO = 49
+ns.VERSION = "1.49.1"
+ns.PROTO = 50
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
 local HOUR, DAY = 3600, 86400
@@ -59,13 +59,13 @@ ns.C = {
   MAX_BET = 10000,
   GEM_MOVES = 20,                 -- gemas: movimientos por partida
   GEM_PTS = 50,                   -- gemas: 1 ficha por cada tantos puntos
-  GEM_DAY_CAP = 1000,
+  GEM_DAY_CAP = 100,
   RUN_LANES = 3,                  -- la huida: carriles
   RUN_JUMP = 2,                   -- la huida: ticks que dura el salto
   RUN_SLIDE = 2,                  -- la huida: ticks que dura deslizarse
   RUN_COIN_PTS = 5,               -- la huida: puntos por moneda
   RUN_CHIP_PTS = 40,              -- la huida: 1 ficha por cada X puntos
-  RUN_DAY_CAP = 1000,             -- la huida: tope de fichas al dia
+  RUN_DAY_CAP = 100,              -- la huida: tope de fichas al dia
   RUN_MAXT = 5000,                -- la huida: tope de ticks de una partida
   GEM_INF_T = 1794962136,         -- gemas: desde aqui el tablero es infinito (antes, partidas de 20 movimientos)
   GEM_SEND = 10,                  -- gemas: se mandan los movimientos de 10 en 10 (o al rato de parar)               -- gemas: como mucho estas fichas al dia

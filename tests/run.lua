@@ -2060,8 +2060,8 @@ do
   eva.ns.GemFlush(); eva.ns.Flush(); H.Settle(60)
   check(eva.ns.GemChipsToday() == C.GEM_DAY_CAP, "como mucho " .. C.GEM_DAY_CAP .. " fichas al día (" .. eva.ns.GemChipsToday() .. ")")
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "y siguen todos iguales")
-  for _, cl in ipairs({ ana, beto, caro, eva }) do cl.ns.C.GEM_DAY_CAP = 1000; cl.ns.ResetIncremental(); cl.ns.Recompute() end
-  C.GEM_DAY_CAP = 1000
+  for _, cl in ipairs({ ana, beto, caro, eva }) do cl.ns.C.GEM_DAY_CAP = 100; cl.ns.ResetIncremental(); cl.ns.Recompute() end
+  C.GEM_DAY_CAP = 100
   -- un registro con movimientos raros no rompe nada
   check(Sim.Parse("Player-X#1", "GM;1000;12z;~5") == nil and Sim.Parse("Player-X#1", "GM;1000;12r") == nil, "registros de gemas mal hechos se descartan")
 

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.49.1
+- Gems and The Escape: the daily limit goes back to 100 chips per game (1.49.0 raised it to 1000). Chips per point stay 10 times higher, so the limit is reached much sooner.
+- Gemas y La Huida: el tope diario vuelve a 100 fichas por juego (la 1.49.0 lo subio a 1000). Las fichas por punto siguen siendo 10 veces mas, asi que el tope se alcanza mucho antes.
+
 ## 1.49.0
 - Gems and The Escape give 10 times more chips: 1 chip per 50 points in the gems (was 500) and per 40 in The Escape (was 400), and the daily limit goes from 100 to 1000 chips in each.
 - Gemas y La Huida dan 10 veces mas fichas: 1 ficha por cada 50 puntos en las gemas (antes 500) y por cada 40 en La Huida (antes 400), y el tope diario pasa de 100 a 1000 fichas en cada una.

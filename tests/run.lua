@@ -2764,6 +2764,12 @@ print("== 80. BiS por personaje y spec ==")
         check(ls and string.find(ls[#ls], "Posible BiS", 1, true), "una alternativa sale como Posible BiS en el tooltip")
       end
       check(caro.ns.BisAltSpecsOf(777) == nil, "un objeto fuera de las listas no es posible BiS")
+      local withSrc
+      for id0 in pairs(caro.ns.BIS_SRC or {}) do if caro.ns.BisSpecsOf(id0) or caro.ns.BisAltSpecsOf(id0) then withSrc = id0; break end end
+      if withSrc then
+        local ls = caro.ns.BisTooltipLines(withSrc)
+        check(ls and #ls >= 2 and string.find(ls[#ls], ":|r", 1, true), "el tooltip dice de donde sale el objeto")
+      end
     end
     local ln = caro.ns.BisTooltipLine(12345)
     check(ln and string.find(ln, "BiS", 1, true), "el tooltip lleva el texto de BiS")

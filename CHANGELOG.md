@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.46.0
+- Item tooltips: BiS and Possible BiS items now also show where they come from (dungeon and boss, quest, profession, PvP, set or world drop) when the addon knows it.
+- Tooltips de objetos: los objetos BiS y Posible BiS dicen ahora tambien de donde salen (mazmorra y jefe, mision, oficio, JcJ, conjunto o drop de mundo) cuando el addon lo sabe.
+
 ## 1.45.5
 - Fix: the same recipe could show a different icon (or the generic logo) depending on whose list you opened. Each player sends the crafted item of each recipe, and sometimes it was missing in one list. Now it is completed with what the rest of the guild sent, so a recipe looks the same everywhere.
 - Arreglo: la misma receta podia salir con distinto icono (o con el logo generico) segun de quien abrieras la lista. Cada jugador manda el objeto que fabrica cada receta y a veces faltaba en una lista. Ahora se completa con lo que han mandado los demas, y una receta se ve igual en todas.

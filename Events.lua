@@ -2262,6 +2262,14 @@ function ns.BisTooltipLines(id)
     out = out or {}
     out[#out + 1] = "|cff7fd4ff" .. L("Posible BiS") .. "|r (" .. table.concat(alt, ", ") .. ")"
   end
+  if out then -- de donde sale (mazmorra y jefe, mision, oficio...), si se sabe
+    local k, txt = ns.BisSource(tonumber(id))
+    if k and txt and txt ~= "" then
+      local lbl = (k == "D" and L("Mazmorra")) or (k == "Q" and L("Misión")) or (k == "P" and L("Oficio")) or
+        (k == "J" and L("JcJ")) or (k == "S" and L("Conjunto")) or (k == "W" and L("Mundo")) or L("Origen")
+      out[#out + 1] = "|cffb0b0b0" .. lbl .. ":|r " .. txt
+    end
+  end
   return out
 end
 function ns.BisTooltipLine(id)

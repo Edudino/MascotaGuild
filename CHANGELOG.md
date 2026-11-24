@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.45.0
+- BiS alert: when an item from your BiS list (any of your specs, the chosen one or the base one) shows up in the loot window or in a roll, you get a message in chat, a big on-screen notice and a sound. It can be switched off in Settings > "BiS items".
+- Item tooltips now show a green "BiS item" line with the specs it is BiS for.
+- Aviso de BiS: cuando en el botin o en una tirada de dados sale un objeto de tu lista de BiS (de cualquiera de tus especializaciones, el elegido o el base), te avisa con un mensaje en el chat, un aviso grande en pantalla y un sonido. Se puede quitar en Ajustes > "Objetos BiS".
+- Los tooltips de los objetos llevan ahora una linea verde "Objeto BiS" con las especializaciones para las que lo es.
+
 ## 1.44.4
 - Full audit for desyncs and bugs. The simulation (Sim.lua) was reviewed for determinism: no unsorted pairs, random or local data affect the pet state. Fix: the "send my records right away" pump after creating a record never ran (the check used variables that did not exist in that function, since 1.12.0); it now runs when you create the record. Fix: two lists (your characters, dropdown options) could change order between clients with equal names; they now break ties. Fix: opening the BiS tab resets the item-load retries, so items that were slow to load keep refreshing.
 - Auditoria completa de desincronizaciones y fallos. Se ha revisado que la simulacion (Sim.lua) sea determinista: ningun pairs sin ordenar, azar o dato local afecta al estado de la mascota. Arreglo: el envio inmediato de tus registros al crearlos no se ejecutaba nunca (la comprobacion usaba variables que no existian en esa funcion, desde la 1.12.0); ahora se ejecuta al crear el registro. Arreglo: dos listas (tus personajes, opciones de desplegables) podian cambiar de orden entre clientes con nombres iguales; ahora desempatan. Arreglo: al abrir la pestana BiS se reinician los reintentos de carga de objetos, para que los lentos sigan refrescandose.

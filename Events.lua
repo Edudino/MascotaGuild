@@ -2162,17 +2162,94 @@ end
 ---------------------------------------------------------------------------
 -- Eventos del juego
 ---------------------------------------------------------------------------
-local ev = CreateFrame("Frame")
-local lastBoss = {}
-local groupMinutes = 0
-local loginTime
-
 local function safe(fn, ...)
   local ok, a, b, c, d = pcall(fn, ...)
   if ok then return a, b, c, d end
 end
 
 local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
+
+-- ¿es un objeto de tu BiS (de cualquier especializacion de este personaje)? Devuelve la lista de nombres de
+-- especializacion donde lo es, o nil.
+function ns.BisSpecsOf(id)
+  local S = ns.S
+  id = tonumber(id)
+  if not S or not ns.ready or not id then return nil end
+  local cls = ns.MyClassLevel()
+  local me = ns.Me()
+  if not me then return nil end
+  local names = ns.SPEC_NAMES[cls] or {}
+  local out
+  for spec = 1, 4 do
+    for _, slot in ipairs(ns.GEAR_SLOTS) do
+      if ns.BisItem(S, me, cls, spec, slot) == id then
+        out = out or {}
+        out[#out + 1] = names[spec] or ("#" .. spec)
+        break
+      end
+    end
+  end
+  return out
+end
+
+-- linea del tooltip de un objeto: texto o nil si no es de tu BiS
+function ns.BisTooltipLine(id)
+  local specs = ns.BisSpecsOf(id)
+  if not specs then return nil end
+  return "|cff00ff96" .. L("Objeto BiS") .. "|r (" .. table.concat(specs, ", ") .. ")"
+end
+
+-- aviso al caer un objeto de tu BiS (botin o tirada de dados)
+local lastBisAlert = {}
+function ns.BisDrop(link)
+  if type(link) ~= "string" or not notSecret(link) then return false end
+  local id = tonumber(string.match(link, "item:(%d+)"))
+  if not id then return false end
+  local specs = ns.BisSpecsOf(id)
+  if not specs then return false end
+  local now = GetTime()
+  if lastBisAlert[id] and now - lastBisAlert[id] < 20 then return false end
+  lastBisAlert[id] = now
+  local list = table.concat(specs, ", ")
+  if ns.NotifOn("bis", "chat") then
+    ns.Print(L("¡Ha salido un objeto de tu BiS!") .. " " .. link .. " (" .. list .. ")")
+  end
+  if ns.NotifOn("bis", "screen") then
+    local nm = string.match(link, "%[(.-)%]") or ("#" .. id)
+    if RaidNotice_AddMessage and RaidWarningFrame then
+      pcall(RaidNotice_AddMessage, RaidWarningFrame, L("¡BiS!") .. " " .. nm .. " (" .. list .. ")", { r = 0, g = 1, b = 0.59 })
+    end
+    if ns.Sfx then ns.Sfx("jackpot") end
+  end
+  return true
+end
+
+local function lootRollItem(rollID)
+  if GetLootRollItemLink then ns.BisDrop(safe(GetLootRollItemLink, rollID)) end
+end
+local function lootWindow()
+  if not (GetNumLootItems and GetLootSlotLink) then return end
+  local n = safe(GetNumLootItems) or 0
+  for i = 1, n do ns.BisDrop(safe(GetLootSlotLink, i)) end
+end
+
+-- texto "Objeto BiS" en el tooltip de los objetos
+do
+  local function addLine(tip, data)
+    local id = data and data.id
+    if not id or not notSecret(id) or not tip or not tip.AddLine then return end
+    local line = ns.BisTooltipLine(id)
+    if line then tip:AddLine(line); if tip.Show then tip:Show() end end
+  end
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, addLine)
+  end
+end
+
+local ev = CreateFrame("Frame")
+local lastBoss = {}
+local groupMinutes = 0
+local loginTime
 
 local function onZone()
   local zone = safe(GetZoneText) or ""
@@ -2279,6 +2356,7 @@ ev:RegisterEvent("QUEST_TURNED_IN")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
 ev:RegisterEvent("PLAYER_DEAD")
 ev:RegisterEvent("LOOT_OPENED")
+pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
 ev:RegisterEvent("ZONE_CHANGED")
 ev:RegisterEvent("ZONE_CHANGED_INDOORS")
 ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -2332,6 +2410,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     end
   elseif event == "LOOT_OPENED" then
     if IsFishingLoot and safe(IsFishingLoot) then ns.AddPending("fi", 1) end
+    lootWindow()
+  elseif event == "START_LOOT_ROLL" then
+    if notSecret(a1) then lootRollItem(a1) end
   elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
     onZone()
   elseif event == "ENCOUNTER_END" then

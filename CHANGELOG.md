@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.45.2
+- Fix: the recipe list (Guild > Professions > Recipes) no longer spills out of the main window. With many recipes the panel was taller than the window and could not be scrolled; now it sits inside the scrolling area, so you scroll down with the mouse wheel.
+- Arreglo: la lista de recetas (Guild > Profesiones > Recetas) ya no se sale del cuadro principal. Con muchas recetas el panel era mas alto que la ventana y no se podia bajar; ahora va dentro de la zona con desplazamiento y se baja con la rueda del raton.
+
 ## 1.45.1
 - Item tooltips: if the item is one of the BiS options offered for your class (Guild > BiS selector) but is not your BiS, it shows a blue "Possible BiS" line with the specs.
 - Tooltips de objetos: si el objeto esta entre las opciones de BiS de tu clase (selector de Guild > BiS) pero no es tu BiS, sale una linea azul "Posible BiS" con las especializaciones.

@@ -4493,7 +4493,7 @@ do
     local e = S and S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]
     if not e then UI.HideRecipes(); return 0 end
     if not rpanel then
-      rpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+      rpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate") -- dentro del desplazamiento: con muchas recetas se baja con la rueda
       flat(rpanel, T.panel2, T.border)
       rpanel.title = font(rpanel, "GameFontNormal", T.text)
       rpanel.title:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -10)
@@ -4521,7 +4521,7 @@ do
     local rows = math.max(1, math.ceil(#list / cols))
     local h = 36 + rows * ROWH + 6
     rpanel:ClearAllPoints()
-    rpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+    rpanel:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
     rpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
     rpanel:SetHeight(h)
     local key = rv.c .. ":" .. rv.code
@@ -6005,8 +6005,9 @@ function UI.RefreshWindow()
     UI.HideFicha()
   end
   local rview = UI.recipeView
+  local recipeH = 0
   if currentTab == "profesiones" and S and rview and S.rcp and S.rcp[rview.c] and S.rcp[rview.c][rview.code] then
-    top = top - UI.ShowRecipes(top, rview) - 10
+    recipeH = UI.ShowRecipes(0, rview) + 10 -- el panel va arriba dentro del desplazamiento y las filas debajo
   else
     UI.HideRecipes()
   end
@@ -6074,7 +6075,7 @@ function UI.RefreshWindow()
   win.scroll:ClearAllPoints()
   win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
   win.scroll:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", -22, 0)
-  local y, zebra = 0, false
+  local y, zebra = recipeH, false
   for i, def in ipairs(out) do
     local r = getRow(i)
     r:ClearAllPoints()

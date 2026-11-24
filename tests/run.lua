@@ -2929,5 +2929,22 @@ if os.getenv("AUDIT") then
 end
 end)()
 
+print("== 82. Un registro ajeno no valido no deja la sincronizacion colgada ==")
+;(function()
+  if not eva.online then H.Login(eva) end
+  H.Settle(10)
+  local g = eva.ns.G()
+  local a = "Player-9999-000AAAA"
+  local base = (g.contig[a] or 0)
+  local id1, id2 = a .. "#" .. (base + 1), a .. "#" .. (base + 2)
+  local rj0 = eva.ns.rejects.parse
+  check(eva.ns.StoreRecord(id1, "esto no es un registro", true) == false, "el registro no valido no se guarda")
+  check(g.skip and g.skip[id1] == true, "se anota como saltado")
+  check((g.contig[a] or 0) == base + 1, "y no deja un hueco: lo contiguo avanza (" .. tostring(g.contig[a]) .. ")")
+  check(eva.ns.rejects.parse == rj0 + 1, "se cuenta como rechazado para /mascota debug")
+  eva.ns.StoreRecord(id2, "tampoco ~~;;", true)
+  check((g.contig[a] or 0) == base + 2, "dos seguidos tampoco bloquean")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

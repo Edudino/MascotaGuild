@@ -111,6 +111,16 @@ function ns.PruneBefore(g, day, after)
 end
 
 -- guarda un registro (propio o recibido). Devuelve true si es nuevo.
+-- registros de otros que no se han guardado y por que (para /mascota debug)
+ns.rejects = { parse = 0, futuro = 0, last = {} }
+local function noteReject(why, id, payload)
+  local rj = ns.rejects
+  rj[why] = (rj[why] or 0) + 1
+  local lst = rj.last
+  lst[#lst + 1] = why .. " " .. id .. " " .. string.sub(payload or "", 1, 40)
+  if #lst > 4 then table.remove(lst, 1) end
+end
+
 function ns.StoreRecord(id, payload, remote)
   local g = ns.G()
   if not g then return false end
@@ -142,7 +152,22 @@ function ns.StoreRecord(id, payload, remote)
     return false
   end
   local r = ns.Sim.Parse(id, payload)
-  if not r then return false end
+  if not r then
+    -- un registro de otro que esta version no acepta no se guarda, pero tampoco puede dejar un hueco para siempre
+    -- ("Sincronizando" eterno): se anota como saltado (todas las copias con el mismo codigo hacen lo mismo)
+    if remote then
+      noteReject("parse", id, payload)
+      local ra, rs = string.match(id, "^(.+)#(%d+)$")
+      rs = tonumber(rs)
+      if ra and rs then
+        g.skip = g.skip or {}
+        g.skip[id] = true
+        if rs > (g.maxSeq[ra] or 0) then g.maxSeq[ra] = rs end
+        ns.UpdateContig(g, ra)
+      end
+    end
+    return false
+  end
   local snapDay = g.snap and g.snap.day or 0
   if r.s > (g.maxSeq[r.a] or 0) then g.maxSeq[r.a] = r.s end
   if r.t < snapDay then
@@ -151,7 +176,10 @@ function ns.StoreRecord(id, payload, remote)
     ns.UpdateContig(g, r.a)
     return false
   end
-  if r.t > GetServerTime() + 900 then return false end
+  if r.t > GetServerTime() + 900 then
+    if remote then noteReject("futuro", id, payload) end
+    return false
+  end
   local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
   if r.s <= base then return false end
   g.recs[id] = payload

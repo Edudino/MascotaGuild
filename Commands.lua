@@ -440,6 +440,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local miss, total = ns.Comm.SyncMissing()
     ns.Print("sync: faltan " .. miss .. " de " .. total .. " · resumen recibido: " .. tostring(ns.Comm.gotSummary and true or false) ..
       " · modo guild: " .. tostring(ns.Comm.whisperBad and true or false))
+    local rj = ns.rejects
+    if rj and (rj.parse > 0 or rj.futuro > 0) then
+      ns.Print("registros de otros no guardados: no validos " .. rj.parse .. " · con hora en el futuro " .. rj.futuro)
+      for _, l in ipairs(rj.last) do ns.Print("  " .. l) end
+    end
     for _, d in ipairs(ns.Comm.SyncDetail(5)) do
       ns.Print("  falta de " .. tostring(ns.Short(d.a) or d.a) .. ": ellos " .. d.remote .. " · yo " .. d.mine .. " (faltan " .. d.miss .. ")")
     end

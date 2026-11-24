@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.49.2
+- Fix: "Syncing with the guild" could stay forever when someone's record (for example 3 of them) was not valid for your version: it was never saved, so the gap never closed. Now such records are marked as skipped and no longer block the sync. `/mascota debug` also lists the records from others that were not saved and why (not valid, or with a time in the future).
+- Arreglo: "Sincronizando con la guild" podia quedarse para siempre cuando un registro de otro (por ejemplo 3) no era valido para tu version: no se guardaba y el hueco nunca se cerraba. Ahora esos registros se marcan como saltados y ya no bloquean la sincronizacion. `/mascota debug` tambien lista los registros de otros que no se guardaron y por que (no validos, o con hora en el futuro).
+
 ## 1.49.1
 - Gems and The Escape: the daily limit goes back to 100 chips per game (1.49.0 raised it to 1000). Chips per point stay 10 times higher, so the limit is reached much sooner.
 - Gemas y La Huida: el tope diario vuelve a 100 fichas por juego (la 1.49.0 lo subio a 1000). Las fichas por punto siguen siendo 10 veces mas, asi que el tope se alcanza mucho antes.

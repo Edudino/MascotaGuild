@@ -4423,6 +4423,7 @@ do
     local c0 = itemCache[id]
     if c0 then return c0 end
     local icon
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end -- pide los datos al juego
     if C_Item and C_Item.GetItemIconByID then local ok, v = pcall(C_Item.GetItemIconByID, id); if ok then icon = v end end
     if not icon and type(GetItemIcon) == "function" then local ok, v = pcall(GetItemIcon, id); if ok then icon = v end end
     if not icon and type(GetItemInfoInstant) == "function" then local ok, _, _, _, _, ic = pcall(GetItemInfoInstant, id); if ok then icon = ic end end
@@ -4434,10 +4435,17 @@ do
     return d
   end
 
-  local function spellIcon(id)
+  -- el icono de "no se sabe" que da el juego (el logo de WoW o la interrogacion) no vale como icono real
+  local function isPlaceholder(tex)
+    if not tex then return true end
+    if tex == 134400 or tex == 136235 then return true end
+    return type(tex) == "string" and (string.find(string.lower(tex), "questionmark", 1, true) or string.find(string.lower(tex), "icons\\temp", 1, true)) and true or false
+  end
+  local function spellIcon(id, orNil)
     local tex
     if C_Spell and C_Spell.GetSpellTexture then local ok, v = pcall(C_Spell.GetSpellTexture, id); if ok then tex = v end end
     if not tex and type(GetSpellTexture) == "function" then local ok, v = pcall(GetSpellTexture, id); if ok then tex = v end end
+    if orNil then return (not isPlaceholder(tex)) and tex or nil end
     return tex or "Interface\\Icons\\INV_Misc_QuestionMark"
   end
   -- enlace de la receta para el chat: |Henchant:id| es el que usa el cliente clasico
@@ -4537,7 +4545,10 @@ do
       b.ritem = it.item
       local d = itemData(it.item)
       if d and not d.name then pending = true end
-      b.icon:SetTexture((d and d.icon) or spellIcon(it.id))
+      -- el icono del objeto si el juego ya lo da de verdad; si no, el del hechizo de la receta (suele ser el mismo)
+      local ico = d and d.icon
+      if isPlaceholder(ico) then ico = spellIcon(it.id, true) or ico end
+      b.icon:SetTexture(ico or spellIcon(it.id))
       b.label:SetText(it.name)
       b:Show()
     end

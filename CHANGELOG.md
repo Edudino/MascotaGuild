@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.45.4
+- Fix: many recipes showed the generic WoW logo as icon. If the game does not give the real icon of the crafted item yet, the icon of the recipe spell is used (usually the same one), the game is asked to load the item data, and the list refreshes when it arrives.
+- Arreglo: muchas recetas salian con el logo generico de WoW como icono. Si el juego aun no da el icono real del objeto que fabrica, se usa el del hechizo de la receta (suele ser el mismo), se le pide al juego que cargue los datos del objeto y la lista se repinta cuando llegan.
+
 ## 1.45.3
 - Fix: BiS items showed as "#number" with no icon in clients that only have the new item API. Item name, icon and quality are now read with C_Item first and the old global functions as a fallback (the recipe list already did this). While the game has not loaded an item yet, a question-mark icon is shown so the rows stay aligned.
 - Arreglo: los objetos del BiS salian como "#numero" sin icono en clientes que solo tienen la API nueva de objetos. Ahora el nombre, el icono y la calidad se leen primero con C_Item y, si no, con las funciones globales antiguas (la lista de recetas ya lo hacia). Mientras el juego no ha cargado un objeto sale un icono de interrogacion para que las filas queden alineadas.

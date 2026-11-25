@@ -1647,6 +1647,13 @@ function ns.SendRecipes()
   end
 end
 
+local todoDue
+function ns.QueueTodoScan()
+  if todoDue or not ns.TodoScanTradeSkill then return end
+  todoDue = true
+  C_Timer.After(2, function() todoDue = nil; pcall(ns.TodoScanTradeSkill) end)
+end
+
 local recipesDue
 function ns.QueueRecipes(delay)
   if recipesDue then return end
@@ -2476,6 +2483,7 @@ ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_LOGOUT")
 pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
 pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
+pcall(ev.RegisterEvent, ev, "CHAT_MSG_COMBAT_FACTION_CHANGE")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_LIST_UPDATE")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_SHOW")
 pcall(ev.RegisterEvent, ev, "CRAFT_SHOW")
@@ -2500,11 +2508,14 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if ns.UI and (not rosterPaint or tn - rosterPaint >= 5) then rosterPaint = tn; ns.UI.Refresh() end
   elseif event == "QUEST_TURNED_IN" then
     ns.AddPending("q", 1)
+    if ns.TodoOnQuest then ns.TodoOnQuest(a1) end
+  elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
+    if ns.TodoOnFaction then ns.TodoOnFaction(a1) end
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then
     ns.QueueProfGear(15)
-    if event == "TRADE_SKILL_LIST_UPDATE" then ns.QueueRecipes(3) end
+    if event == "TRADE_SKILL_LIST_UPDATE" then ns.QueueRecipes(3); ns.QueueTodoScan() end
   elseif event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
-    ns.QueueRecipes(3)
+    ns.QueueRecipes(3); ns.QueueTodoScan()
   elseif event == "PLAYER_LEVEL_UP" then
     ns.AddPending("l", 1)
     C_Timer.After(3, ns.RosterAutoUpdate)

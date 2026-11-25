@@ -774,13 +774,13 @@ end
 -- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
-  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "ranking", "reclutar" } },
+  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "tareas", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
-  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", ranking = "Ranking", reclutar = "Reclutar",
+  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", tareas = "Tareas", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
 }
@@ -1954,6 +1954,46 @@ local function add(out, text, btn, fn, kind, btn2, fn2, kind2)
 end
 local function header(out, text) out[#out + 1] = { text = upper(text), header = true } end
 local function gap(out) out[#out + 1] = { text = "", gap = true } end
+
+-- Guild > Tareas: diarias y semanales (todo local a tu personaje)
+function UI.TabTareas(S, out, inp)
+  add(out, c("muted", L("Recordatorio de tus tareas diarias y semanales. Solo lo ves tú: no se comparte con nadie. Pulsa una tarea para marcarla o desmarcarla.")))
+  local function fmt(sec) return ns.FmtTime(sec) end
+  header(out, L("Diarias"))
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == "d" then
+      local done = ns.TodoDone(it.key)
+      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
+      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
+    end
+  end
+  local ds = ns.TodoDedicatedStudy()
+  if ds then
+    local st = (ds <= 0) and c("green", L("disponible")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(ds) .. ")"))
+    add(out, c("white", L("Estudio dedicado (Legacy)")) .. "   " .. st)
+  end
+  local pc = ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})
+  for _, e in ipairs(pc) do
+    local st = (e.left <= 0) and c("green", L("listo")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(e.left) .. ")"))
+    add(out, c("white", e.name) .. c("muted", "  [" .. e.prof .. "]") .. "   " .. st)
+  end
+  if #pc == 0 then
+    add(out, c("muted", L("Los cooldowns de profesión aparecen aquí después de abrir la ventana de cada profesión una vez.")))
+  end
+  gap(out)
+  header(out, L("Semanales"))
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == "w" then
+      local done = ns.TodoDone(it.key)
+      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
+      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
+    end
+  end
+  if ns.TodoData().wkApprox then
+    add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
+  end
+  add(out, c("muted", L("La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
+end
 
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
 function UI.TabPrep(S, out, inp)
@@ -6131,6 +6171,7 @@ function UI.RefreshWindow()
     elseif currentTab == "profesiones" then tabProfesiones(S, out, inp)
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
     elseif currentTab == "prep" then UI.TabPrep(S, out, inp)
+    elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
     elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then tabAjustes(S, out)
     elseif currentTab == "historia" then tabHistoria(S, out)

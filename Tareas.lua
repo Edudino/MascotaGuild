@@ -1,0 +1,168 @@
+-- Guild Helper - recordatorio de tareas diarias y semanales (Guild > Tareas).
+-- Todo es local a tu personaje (MascotaGuildCharDB.todo): no se comparte ni entra en la simulacion de la mascota.
+-- Fuentes (WoW Forever): Wowhead y ConquestCapped (Craftsman's Writs: cada orden es una quest diaria; In Demand de
+-- Pix Xizzix y Field of Honor: semanales) y Wowhead/Icy Veins (Dedicated Study: perk de Legacy de cuenta, 23 h).
+local ADDON, ns = ...
+local L = ns.L
+
+ns.DS_SPELL = 1225469 -- Estudio dedicado (Legacy, perk de cuenta: lo puede tener cualquier clase)
+
+local function call(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a, b, c, d = pcall(f, ...)
+  if ok then return a, b, c, d end
+  return nil
+end
+
+local function now() return tonumber(GetServerTime and GetServerTime()) or 0 end
+
+function ns.TodoData()
+  local cdb = ns.cdb or {}
+  cdb.todo = cdb.todo or {}
+  local t = cdb.todo
+  t.done = t.done or {}   -- clave -> hora (servidor) en la que caduca la marca
+  t.pcd = t.pcd or {}     -- cooldowns de profesion leidos: clave -> { prof, name, exp }
+  return t
+end
+
+-- hora del proximo reset diario (la da el propio cliente: no se escribe a mano porque Blizzard no la ha publicado)
+function ns.TodoDailyExpire()
+  local s = tonumber(call(GetQuestResetTime))
+  if s and s > 0 then return now() + s end
+  return now() + 86400
+end
+
+-- proximo reset semanal; si el cliente no tiene la funcion se aproxima (ver ns.TodoWeeklyApprox)
+function ns.TodoWeeklyExpire()
+  local s = tonumber(call(C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset))
+  if s and s > 0 then return now() + s, false end
+  return ns.TodoDailyExpire() + 6 * 86400, true
+end
+
+ns.TODO_ITEMS = {
+  -- key, texto, periodo, si se puede marcar a mano
+  { key = "writ", label = "Craftsman's Writ entregada (cualquiera)", period = "d" },
+  { key = "indemand", label = "In Demand de Pix Xizzix (Booty Bay)", period = "w" },
+  { key = "foh", label = "Field of Honor (Wizzik Dustfizz, Gadgetzan)", period = "w" },
+}
+
+function ns.TodoDone(key)
+  local t = ns.TodoData()
+  return (tonumber(t.done[key]) or 0) > now()
+end
+
+function ns.TodoSet(key, on, period)
+  local t = ns.TodoData()
+  if not on then t.done[key] = nil; return end
+  local exp, approx
+  if period == "w" then exp, approx = ns.TodoWeeklyExpire() else exp = ns.TodoDailyExpire() end
+  t.done[key] = exp
+  t.wkApprox = approx or nil
+end
+
+function ns.TodoToggle(key, period)
+  ns.TodoSet(key, not ns.TodoDone(key), period)
+end
+
+function ns.TodoLeft(key)
+  local t = ns.TodoData()
+  return math.max(0, (tonumber(t.done[key]) or 0) - now())
+end
+
+-- Estudio dedicado: solo se enseña si el personaje tiene la perk aprendida. Devuelve nil, o segundos que faltan (0 = listo)
+function ns.TodoDedicatedStudy()
+  local id = ns.DS_SPELL
+  local known = call(IsPlayerSpell, id) or call(IsSpellKnown, id)
+  if not known then return nil end
+  local start, dur
+  if C_Spell and C_Spell.GetSpellCooldown then
+    local cd = call(C_Spell.GetSpellCooldown, id)
+    if type(cd) == "table" then start, dur = cd.startTime, cd.duration end
+  end
+  if not start and type(GetSpellCooldown) == "function" then start, dur = call(GetSpellCooldown, id) end
+  start, dur = tonumber(start) or 0, tonumber(dur) or 0
+  if dur <= 1.5 or start <= 0 then return 0 end
+  return math.max(0, start + dur - (GetTime and GetTime() or 0))
+end
+
+---------------------------------------------------------------------------
+-- Deteccion automatica
+---------------------------------------------------------------------------
+-- Las writs (y su reputacion) dan reputacion con la Azeroth Commerce Authority / Durotar Supply and Logistics.
+-- Se marca si, justo al entregar una quest, sale un mensaje de reputacion de esas facciones (nombre en minusculas, por trozos
+-- para valer en español e ingles).
+local FACTION_HINTS = { "commerce", "comercia", "supply", "suministr", "logistic", "logístic" }
+local lastQuest = { t = -100 }
+
+function ns.TodoOnQuest(questID)
+  lastQuest.t = GetTime and GetTime() or 0
+  lastQuest.id = tonumber(questID)
+  -- semanales de nombre conocido (cliente en ingles; en otro idioma se marcan a mano)
+  local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and call(C_QuestLog.GetTitleForQuestID, questID)
+  if type(title) == "string" then
+    local lt = string.lower(title)
+    if string.find(lt, "in demand", 1, true) then ns.TodoSet("indemand", true, "w") end
+    if string.find(lt, "field of honor", 1, true) then ns.TodoSet("foh", true, "w") end
+  end
+end
+
+function ns.TodoOnFaction(msg)
+  if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return end
+  local t = GetTime and GetTime() or 0
+  if t - lastQuest.t > 5 then return end
+  local lm = string.lower(msg)
+  for _, h in ipairs(FACTION_HINTS) do
+    if string.find(lm, h, 1, true) then ns.TodoSet("writ", true, "d"); return end
+  end
+end
+
+-- Cooldowns de profesion (transmutaciones, tela de luna...): solo se pueden leer con la ventana de la profesion abierta.
+-- Se guardan con su hora de fin y se enseñan solo si el personaje sigue teniendo esa profesion.
+function ns.TodoScanTradeSkill()
+  local t = ns.TodoData()
+  local prof
+  if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
+    local info = call(C_TradeSkillUI.GetBaseProfessionInfo)
+    if type(info) == "table" then prof = info.parentProfessionName or info.professionName end
+  end
+  local found = 0
+  local function store(name, secs)
+    secs = tonumber(secs)
+    if not name or not secs or secs <= 0 then return end
+    prof = prof or "?"
+    t.pcd[prof .. ":" .. name] = { prof = prof, name = name, exp = now() + secs }
+    found = found + 1
+  end
+  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeCooldown then
+    for _, id in ipairs(call(C_TradeSkillUI.GetAllRecipeIDs) or {}) do
+      local cd = call(C_TradeSkillUI.GetRecipeCooldown, id)
+      if tonumber(cd) and cd > 0 then
+        local ri = call(C_TradeSkillUI.GetRecipeInfo, id)
+        store(type(ri) == "table" and ri.name or ("#" .. id), cd)
+      end
+    end
+  elseif type(GetNumTradeSkills) == "function" and type(GetTradeSkillCooldown) == "function" then
+    prof = prof or call(GetTradeSkillLine)
+    for i = 1, call(GetNumTradeSkills) or 0 do
+      local cd = call(GetTradeSkillCooldown, i)
+      if tonumber(cd) and cd > 0 then store((call(GetTradeSkillInfo, i)), cd) end
+    end
+  end
+  return found
+end
+
+-- cooldowns guardados que siguen ahi y de profesiones que el personaje tiene; lista ordenada por nombre
+function ns.TodoProfCooldowns(profs)
+  local t = ns.TodoData()
+  local has = {}
+  for _, p in ipairs(profs or {}) do has[p.name] = true end
+  local out = {}
+  for k, e in pairs(t.pcd) do
+    if type(e) == "table" and (has[e.prof] or e.prof == "?" or next(has) == nil) then
+      if (tonumber(e.exp) or 0) < now() - 86400 then t.pcd[k] = nil -- ya listo desde hace mas de un dia: se olvida
+      else out[#out + 1] = { prof = e.prof, name = e.name, left = math.max(0, (tonumber(e.exp) or 0) - now()) } end
+    end
+  end
+  table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
+  return out
+end

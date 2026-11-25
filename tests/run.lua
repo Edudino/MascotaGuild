@@ -3135,5 +3135,56 @@ end)()
   check(withNote >= 1, "el arcano de voracidad lleva su aviso (" .. withNote .. ")")
 end)()
 
+-- 87: pestana Tareas (diarias y semanales)
+;(function()
+  print("87. pestana Tareas")
+  local n, env = eva.ns, eva.env
+  n.cdb.todo = nil
+  local resetIn = 7200
+  env.GetQuestResetTime = function() return resetIn end
+  check(not n.TodoDone("writ"), "al principio la writ esta pendiente")
+  n.TodoOnQuest(123)
+  n.TodoOnFaction("Reputación con Autoridad Comercial de Azeroth aumentada en 75.")
+  check(n.TodoDone("writ"), "al entregar y ganar reputacion de comercio se marca la writ")
+  check(n.TodoLeft("writ") > 7000 and n.TodoLeft("writ") <= 7200, "caduca en el proximo reset diario que da el cliente")
+  n.TodoToggle("writ", "d")
+  check(not n.TodoDone("writ"), "se puede desmarcar a mano")
+  n.TodoOnFaction("Reputación con Orgrimmar aumentada en 10.")
+  check(not n.TodoDone("writ"), "otra reputacion no la marca")
+  n.TodoToggle("writ", "d")
+  local realST = env.GetServerTime
+  env.GetServerTime = function() return realST() + 7300 end
+  check(not n.TodoDone("writ"), "pasado el reset vuelve a estar pendiente")
+  env.GetServerTime = realST
+  env.C_DateAndTime = nil
+  n.TodoToggle("foh", "w")
+  check(n.TodoDone("foh") and n.TodoData().wkApprox, "sin funcion de reset semanal se aproxima y se avisa")
+  env.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 100000 end }
+  n.TodoData().wkApprox = nil
+  n.TodoToggle("indemand", "w")
+  check(n.TodoLeft("indemand") > 99000 and not n.TodoData().wkApprox, "con la funcion del cliente usa el reset real")
+  -- estudio dedicado: solo si se tiene la perk
+  env.IsPlayerSpell = function() return false end
+  check(n.TodoDedicatedStudy() == nil, "sin la perk no sale")
+  env.IsPlayerSpell = function(id) return id == n.DS_SPELL end
+  env.C_Spell = { GetSpellCooldown = function() return { startTime = 0, duration = 0 } end }
+  check(n.TodoDedicatedStudy() == 0, "con la perk y sin cooldown esta disponible")
+  env.C_Spell = { GetSpellCooldown = function() return { startTime = env.GetTime() - 100, duration = 82800 } end }
+  local left = n.TodoDedicatedStudy()
+  check(left and left > 82000 and left < 82800, "con cooldown da lo que falta (" .. tostring(left) .. ")")
+  -- cooldowns de profesion guardados
+  n.TodoData().pcd["Alquimia:Transmutar"] = { prof = "Alquimia", name = "Transmutar", exp = env.GetServerTime() + 3600 }
+  local pcs = n.TodoProfCooldowns({ { name = "Alquimia" } })
+  check(#pcs == 1 and pcs[1].left > 3500, "el cooldown de una profesion que tienes se lista")
+  check(#n.TodoProfCooldowns({ { name = "Herrería" } }) == 0, "el de una profesion que no tienes no sale")
+  local out = {}
+  local okT, errT = pcall(n.UI.TabTareas, n.S, out, {})
+  check(okT and #out >= 6, "TabTareas se pinta" .. (okT and "" or ": " .. tostring(errT)))
+  local okW = pcall(function() n.UI.OpenTab("tareas"); n.UI.RefreshWindow() end)
+  check(okW, "la pestana Tareas se abre en la ventana")
+  env.IsPlayerSpell, env.C_Spell, env.C_DateAndTime, env.GetQuestResetTime = nil, nil, nil, nil
+  n.cdb.todo = nil
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -3255,5 +3255,21 @@ end)()
   n.cdb.todo = nil
 end)()
 
+-- 88: los resumenes viejos sin enviar se sustituyen (la cola urgente llegaba a 450 mensajes)
+;(function()
+  print("88. resumenes en cola")
+  local n = eva.ns
+  local C = n.Comm
+  C.SendSummary()
+  local h1 = C.QueueSizes()
+  for i = 1, 8 do C.SendSummary() end
+  local h2 = C.QueueSizes()
+  check(h2 == h1, "pedir 9 resumenes seguidos deja en cola solo el ultimo (" .. h1 .. " -> " .. h2 .. ")")
+  C.Send("R;x;1;aa", "GUILD")
+  C.SendSummary()
+  local th = C.QueueTypes()
+  check(string.find(th, "R=1", 1, true), "los registros propios en cola no se pierden al reemplazar el resumen (" .. th .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

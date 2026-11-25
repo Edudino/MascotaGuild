@@ -435,6 +435,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local h, l, p = ns.Comm.QueueSizes()
     ns.Print("debug " .. (ns.debug and "on" or "off") .. " · v" .. ns.VERSION .. " · yo: " .. tostring(ns.MyName()) .. " (" .. tostring(ns.Me()) .. ") · registros: " .. n ..
       " · snapshot día: " .. tostring(g and g.snap and g.snap.day or 0) .. " · cola: " .. h .. "/" .. l .. "/" .. p)
+    local th, tl = ns.Comm.QueueTypes()
+    ns.Print("  cola urgente: " .. (th ~= "" and th or "vacia") .. " · cola de fondo: " .. (tl ~= "" and tl or "vacia"))
     ns.Print("envio: ultimo resultado " .. tostring(ns.Comm.lastRes) .. " · descartados por bloqueo: " .. (ns.Comm.dropped or 0) ..
       " · combate: " .. tostring(InCombatLockdown() and true or false))
     local miss, total = ns.Comm.SyncMissing()

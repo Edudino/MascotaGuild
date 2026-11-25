@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.52.5
+- Sync: found what filled the urgent send queue (450+ messages, so nothing else could leave and "Syncing" came back). A summary is many messages and a new one was queued every time another player said something, so dozens of old summaries piled up. Now the newest summary replaces the ones still waiting. /mascota debug also shows what each queue holds (S = summaries, R = records, ...).
+- Sincronizacion: encontrado lo que llenaba la cola urgente de envio (450+ mensajes, y por eso no salia nada mas y volvia "Sincronizando"). Un resumen son muchos mensajes y se encolaba uno nuevo cada vez que otro jugador decia algo, asi que se acumulaban decenas de resumenes viejos. Ahora el ultimo resumen sustituye a los que siguen esperando. /mascota debug tambien dice que hay en cada cola (S = resumenes, R = registros, ...).
+
 ## 1.52.4
 - Games no longer say "wait a moment: data is still being sent to the guild" just because the sending budget happened to be empty at that instant: the game message goes to the urgent queue and leaves in under a second. This was also what made the automatic tests fail on GitHub, so versions 1.50.5 to 1.52.3 were never published to CurseForge; this version includes all their changes (sync fixes, enchant tooltips in Preparation, the Tasks tab with login reminders).
 - Los juegos ya no dicen "espera un momento: todavia se estan enviando datos a la guild" solo porque en ese instante no quedara presupuesto de envio: el mensaje de la partida va a la cola urgente y sale en menos de un segundo. Esto tambien era lo que hacia fallar las pruebas automaticas en GitHub, asi que las versiones 1.50.5 a 1.52.3 no llegaron a publicarse en CurseForge; esta incluye todos sus cambios (arreglos de sincronizacion, tooltips de encantamientos en Preparacion, pestana Tareas con avisos al entrar).

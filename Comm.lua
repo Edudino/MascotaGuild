@@ -300,9 +300,43 @@ function Comm.MyPrint()
   return printCache.value or "0:0:0"
 end
 
+-- un resumen son muchos mensajes (2-3 autores por mensaje) y se pedia uno nuevo cada vez que otro jugador decia
+-- algo: la cola urgente llegaba a 450+ mensajes (30 resumenes viejos) y no dejaba salir nada mas. El ultimo resumen
+-- sustituye a los que sigan sin enviarse.
+local function dropQueuedSummaries()
+  local j = 0
+  for i = 1, #highQ do
+    local m = highQ[i]
+    if not (m.channel == "GUILD" and string.sub(m.text, 1, 2) == "S;") then
+      j = j + 1
+      if j ~= i then highQ[j] = m end
+    end
+  end
+  for i = #highQ, j + 1, -1 do highQ[i] = nil end
+end
+
+-- cuantos mensajes de cada tipo hay en cada cola (para /mascota debug)
+function Comm.QueueTypes()
+  local function count(q)
+    local c = {}
+    for _, m in ipairs(q) do
+      local k = string.sub(m.text, 1, 1)
+      c[k] = (c[k] or 0) + 1
+    end
+    local keys = {}
+    for k in pairs(c) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = k .. "=" .. c[k] end
+    return table.concat(out, " ")
+  end
+  return count(highQ), count(lowQ)
+end
+
 function Comm.SendSummary()
   local g = ns.G()
   if not g then return end
+  dropQueuedSummaries()
   lastSummary = now()
   local snap = g.snap
   local head = table.concat({ "S", ns.Num(ns.PROTO), ns.VERSION,

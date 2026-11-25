@@ -420,7 +420,7 @@ check(aAfter + bAfter == aBefore + bBefore and math.abs(aAfter - aBefore) == bet
 check(allEqual(H.Hashes(all4)), "todos ven el mismo deathroll")
 -- duelo abandonado
 local cb, eb = caro.ns.Chips(), eva.ns.Chips()
-H.Slash(caro, "reto Eva 5"); H.Settle(5); H.Slash(eva, "aceptar"); H.Settle(5)
+H.Settle(3); H.Slash(caro, "reto Eva 5"); H.Settle(5); H.Slash(eva, "aceptar"); H.Settle(5)
 local pd
 for _, x in pairs(S(caro).duels) do if x.a == K(caro) and x.b == K(eva) and (not pd or x.t > pd.t) then pd = x end end
 if not pd then

@@ -3307,6 +3307,8 @@ end)()
   local okI, errI = pcall(n.UI.TrinketInit, true)
   check(okI and n.UI.TrinketShown(), "la barra se enciende" .. (okI and "" or ": " .. tostring(errI)))
   check(pcall(n.UI.TrinketRefresh) and pcall(n.UI.TrinketToggleMenu, 13) and pcall(n.UI.TrinketMenuFill), "refresco y menu sin errores")
+  n.db.ui.trinketPos = { "TOPLEFT", "TOPLEFT", 10, -10 }
+  check(pcall(n.UI.TrinketResetPos) and n.db.ui.trinketPos == nil, "reset deja la barra en su sitio")
   pcall(n.UI.TrinketInit, false)
   check(not n.UI.TrinketShown(), "la barra se apaga")
   env.C_Container, env.C_Item, env.GetInventoryItemID, env.GetInventoryItemLink, env.GetInventoryItemTexture = nil, nil, nil, nil, nil

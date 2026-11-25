@@ -2109,26 +2109,35 @@ local function buildTrinketBar()
   if tbar then return true end
   if InCombatLockdown and InCombatLockdown() then return false end -- los botones seguros no se crean en combate
   tbar = CreateFrame("Frame", "MascotaGuildTrinketBar", UIParent, "BackdropTemplate")
-  tbar:SetSize(96, 44)
+  tbar:SetSize(102, 44)
   tbar:SetFrameStrata("MEDIUM")
   tbar:SetMovable(true)
   tbar:SetClampedToScreen(true)
   tbar:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
   tbar:SetBackdropColor(0.05, 0.05, 0.07, 0.8); tbar:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
   restorePos(tbar, "trinketPos", "CENTER", 0, -200)
+  -- se arrastra desde cualquier sitio de la barra (el fondo, el asa de la izquierda o los propios trinkets); en combate no
+  -- se puede mover porque los botones de usar son seguros
+  local function startMove() if not (InCombatLockdown and InCombatLockdown()) then tbar:StartMoving() end end
+  local function stopMove() tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos") end
+  tbar:EnableMouse(true); tbar:RegisterForDrag("LeftButton")
+  tbar:SetScript("OnDragStart", startMove); tbar:SetScript("OnDragStop", stopMove)
   local grip = CreateFrame("Frame", nil, tbar)
-  grip:SetSize(10, 44); grip:SetPoint("LEFT", tbar, "LEFT", 0, 0)
+  grip:SetSize(14, 44); grip:SetPoint("LEFT", tbar, "LEFT", 0, 0)
   grip:EnableMouse(true); grip:RegisterForDrag("LeftButton")
-  grip.t = grip:CreateTexture(nil, "ARTWORK"); grip.t:SetAllPoints(grip); grip.t:SetColorTexture(1, 1, 1, 0.12)
-  grip:SetScript("OnDragStart", function() tbar:StartMoving() end)
-  grip:SetScript("OnDragStop", function() tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos") end)
+  grip.t = grip:CreateTexture(nil, "ARTWORK"); grip.t:SetAllPoints(grip); grip.t:SetColorTexture(1, 0.78, 0.28, 0.35)
+  grip.dots = grip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  grip.dots:SetPoint("CENTER", grip, "CENTER", 0, 0); grip.dots:SetText(":")
+  grip:SetScript("OnDragStart", startMove); grip:SetScript("OnDragStop", stopMove)
   grip:SetScript("OnEnter", function(self) tipOn(self, function() GameTooltip:AddLine(L("Arrastra para mover la barra de trinkets")) end) end)
   grip:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
   tbar.slots = {}
   for i, slot in ipairs(ns.TRINKET_SLOTS) do
     local b = CreateFrame("Button", "MascotaGuildTrinket" .. slot, tbar, "SecureActionButtonTemplate")
     b:SetSize(36, 36)
-    b:SetPoint("LEFT", tbar, "LEFT", 12 + (i - 1) * 40, 0)
+    b:SetPoint("LEFT", tbar, "LEFT", 18 + (i - 1) * 40, 0)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", startMove); b:SetScript("OnDragStop", stopMove)
     b.slotId = slot
     pcall(function()
       b:SetAttribute("type1", "macro")
@@ -2165,6 +2174,11 @@ function UI.TrinketInit(forceOn)
   end
   tbar:Show()
   UI.TrinketRefresh()
+end
+
+function UI.TrinketResetPos()
+  ns.db.ui.trinketPos = nil
+  if tbar and not (InCombatLockdown and InCombatLockdown()) then restorePos(tbar, "trinketPos", "CENTER", 0, -200) end
 end
 
 function UI.TrinketShown() return ns.db and ns.db.ui and ns.db.ui.trinkets and true or false end

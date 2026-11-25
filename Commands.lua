@@ -288,6 +288,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif (cmd == "trinkets" or cmd == "trinket") and rest == "reset" then
+    ns.UI.TrinketResetPos()
+    ns.Print(L("Barra de trinkets: vuelta a su sitio."))
   elseif cmd == "trinkets" or cmd == "trinket" then
     ns.UI.TrinketInit(not ns.UI.TrinketShown())
     ns.Print(ns.UI.TrinketShown() and L("Barra de trinkets: activada. Clic derecho en un trinket para cambiarlo.") or L("Barra de trinkets: desactivada."))

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.1
+- The trinket bar can now be dragged from anywhere: its background, the marked strip on the left, or the trinkets themselves (not in combat). The position is remembered. /mascota trinkets reset puts it back in its default place.
+- La barra de trinkets ahora se arrastra desde cualquier sitio: el fondo, la tira marcada de la izquierda o los propios trinkets (no en combate). Se recuerda la posicion. /mascota trinkets reset la devuelve a su sitio por defecto.
+
 ## 1.53.0
 - New: trinket bar, like TrinketMenu. Turn it on with /mascota trinkets or in Settings ("Trinket bar"). It shows the two trinkets you wear with their cooldown; left click uses one, right click opens a list of the trinkets in your bags and clicking one swaps it into that slot. Drag the strip on the left to move it. Only on your computer: nothing is sent to the guild. Not tested in the game yet: if swapping fails in combat the addon says so.
 - Nuevo: barra de trinkets, como TrinketMenu. Se activa con /mascota trinkets o en Ajustes ("Barra de trinkets"). Enseña los dos trinkets que llevas con su cooldown; clic izquierdo usa el trinket, clic derecho abre la lista de los trinkets de tu mochila y al pulsar uno se pone en ese hueco. Arrastra la tira de la izquierda para moverla. Solo en tu ordenador: no se manda nada a la guild. Aun sin probar en el juego: si el cambio falla en combate, el addon lo dice.

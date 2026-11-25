@@ -42,9 +42,16 @@ end
 ns.TODO_ITEMS = {
   -- key, texto, periodo, si se puede marcar a mano
   { key = "writ", label = "Craftsman's Writ entregada (cualquiera)", period = "d" },
-  { key = "indemand", label = "In Demand de Pix Xizzix (Booty Bay)", period = "w" },
-  { key = "foh", label = "Field of Honor (Wizzik Dustfizz, Gadgetzan)", period = "w" },
+  { key = "indemand", label = "In Demand de Pix Xizzix (Booty Bay)", period = "w", minLevel = 60 },
+  { key = "foh", label = "Field of Honor (Wizzik Dustfizz, Gadgetzan)", period = "w", minLevel = 60 },
 }
+
+-- ¿esta tarea esta disponible para este personaje? (las semanales son solo de nivel 60 segun las guias de Forever)
+function ns.TodoAvailable(it)
+  if not it.minLevel then return true end
+  local lv = tonumber(call(UnitLevel, "player")) or 0
+  return lv >= it.minLevel
+end
 
 function ns.TodoDone(key)
   local t = ns.TodoData()
@@ -99,7 +106,7 @@ function ns.TodoOnQuest(questID)
   lastQuest.id = tonumber(questID)
   -- semanales de nombre conocido (cliente en ingles; en otro idioma se marcan a mano)
   local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and call(C_QuestLog.GetTitleForQuestID, questID)
-  if type(title) == "string" then
+  if type(title) == "string" and ns.TodoAvailable({ minLevel = 60 }) then
     local lt = string.lower(title)
     if string.find(lt, "in demand", 1, true) then ns.TodoSet("indemand", true, "w") end
     if string.find(lt, "field of honor", 1, true) then ns.TodoSet("foh", true, "w") end
@@ -165,4 +172,28 @@ function ns.TodoProfCooldowns(profs)
   end
   table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
   return out
+end
+
+---------------------------------------------------------------------------
+-- Aviso al entrar al juego: cooldowns que ya se pueden usar (una vez por sesion; se silencia en Ajustes, tipo "tareas")
+---------------------------------------------------------------------------
+function ns.TodoReadyList()
+  local list = {}
+  local ds = ns.TodoDedicatedStudy()
+  if ds and ds <= 0 then list[#list + 1] = L("Estudio dedicado") end
+  for _, e in ipairs(ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})) do
+    if e.left <= 0 then list[#list + 1] = e.name .. " (" .. e.prof .. ")" end
+  end
+  return list
+end
+
+function ns.TodoLoginReminder()
+  local list = ns.TodoReadyList()
+  if #list == 0 then return false end
+  local txt = L("Cooldowns listos:") .. " " .. table.concat(list, ", ")
+  if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
+  if ns.NotifOn("tareas", "screen") and RaidNotice_AddMessage and RaidWarningFrame then
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, txt, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+  end
+  return true
 end

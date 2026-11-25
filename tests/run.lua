@@ -3177,12 +3177,41 @@ end)()
   local pcs = n.TodoProfCooldowns({ { name = "Alquimia" } })
   check(#pcs == 1 and pcs[1].left > 3500, "el cooldown de una profesion que tienes se lista")
   check(#n.TodoProfCooldowns({ { name = "Herrería" } }) == 0, "el de una profesion que no tienes no sale")
+  -- aviso al entrar
+  local printed, raid = {}, {}
+  local oPrint, oRN, oRWF = n.Print, env.RaidNotice_AddMessage, env.RaidWarningFrame
+  n.Print = function(m) printed[#printed + 1] = m end
+  env.RaidNotice_AddMessage = function(_, m) raid[#raid + 1] = m end
+  env.RaidWarningFrame = {}
+  env.C_Spell = { GetSpellCooldown = function() return { startTime = 0, duration = 0 } end }
+  check(n.TodoLoginReminder() == true and #printed == 1 and #raid == 1, "al entrar avisa por chat y por aviso de raid si hay cooldowns listos")
+  check(string.find(printed[1], "Cooldowns", 1, true) and #n.TodoReadyList() == 1, "lista lo listo (Estudio dedicado; la transmutacion aun tiene cooldown)")
+  n.Notif().chat.tareas, n.Notif().screen.tareas = false, false
+  printed, raid = {}, {}
+  n.TodoLoginReminder()
+  check(#printed == 0 and #raid == 0, "se puede silenciar en Ajustes (chat y pantalla)")
+  n.db.notif = nil
+  n.Print, env.RaidNotice_AddMessage, env.RaidWarningFrame = oPrint, oRN, oRWF
+  env.C_Spell = { GetSpellCooldown = function() return { startTime = env.GetTime() - 100, duration = 82800 } end }
+  n.TodoData().pcd["Alquimia:Transmutar"].exp = env.GetServerTime() - 10
+  check(#n.TodoReadyList() == 1, "sin la perk lista solo el cooldown de profesion ya cumplido")
+  -- las semanales son solo de nivel 60
+  local realUL = env.UnitLevel
+  env.UnitLevel = function() return 45 end
+  local out45 = {}
+  pcall(n.UI.TabTareas, n.S, out45, {})
+  local hasPix = false
+  for _, r in ipairs(out45) do if r.text and string.find(r.text, "Pix Xizzix", 1, true) then hasPix = true end end
+  check(not hasPix and not n.TodoAvailable(n.TODO_ITEMS[2]), "por debajo de 60 no salen las semanales")
+  env.UnitLevel = function() return 60 end
+  check(n.TodoAvailable(n.TODO_ITEMS[2]), "a nivel 60 si")
   local out = {}
   local okT, errT = pcall(n.UI.TabTareas, n.S, out, {})
   check(okT and #out >= 6, "TabTareas se pinta" .. (okT and "" or ": " .. tostring(errT)))
   local okW = pcall(function() n.UI.OpenTab("tareas"); n.UI.RefreshWindow() end)
   check(okW, "la pestana Tareas se abre en la ventana")
   env.IsPlayerSpell, env.C_Spell, env.C_DateAndTime, env.GetQuestResetTime = nil, nil, nil, nil
+  env.UnitLevel = realUL
   n.cdb.todo = nil
 end)()
 

@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.52.0"
+ns.VERSION = "1.52.1"
 ns.PROTO = 51
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 
@@ -467,6 +467,7 @@ ns.NOTIF_CATS = {
   { key = "casino", name = "Casino, torneo y bote", desc = "fin de semana, premio, bote, torneo", kinds = { "season", "season_last", "prize", "pot", "tour_open", "tour_draw", "tour_win", "tour_cancel" } },
   { key = "personal", name = "Para ti", desc = "te retan, es tu turno, tu combate del torneo, cartas", kinds = {} },
   { key = "bis", name = "Objetos BiS", desc = "cae un objeto de tu lista BiS en el botín o en una tirada de dados", kinds = {} },
+  { key = "tareas", name = "Tareas y cooldowns", desc = "al entrar al juego, avisa de cooldowns que ya puedes usar (Estudio dedicado, profesiones)", kinds = {} },
   { key = "logros", name = "Logros", desc = "cuando alguien consigue un logro", kinds = { "ach" } },
   { key = "eventos", name = "Eventos y armario", desc = "empieza un evento, cosas nuevas en el armario", kinds = { "event_start", "event", "cosmetic" } },
   { key = "diario", name = "Diario", desc = "la mascota ha escrito en su diario", kinds = { "diary" } },

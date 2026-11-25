@@ -1380,3 +1380,6 @@ E["Field of Honor (Wizzik Dustfizz, Gadgetzan)"] = "Field of Honor (Wizzik Dustf
 E["Los cooldowns de profesión aparecen aquí después de abrir la ventana de cada profesión una vez."] = "Profession cooldowns show up here after you open each profession window once."
 E["Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie."] = "Your client does not give the weekly reset time: the weekly timer is approximate. Untick the task when it resets."
 E["La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día."] = "The writ ticks itself when you hand in an order (if not, tick it yourself). Each order can be handed in once a day."
+E["Cooldowns listos:"] = "Cooldowns ready:"
+E["Estudio dedicado"] = "Dedicated Study"
+E["Las tareas semanales son para personajes de nivel 60."] = "Weekly tasks are for level 60 characters."

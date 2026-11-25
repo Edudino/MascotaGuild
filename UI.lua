@@ -1982,14 +1982,19 @@ function UI.TabTareas(S, out, inp)
   end
   gap(out)
   header(out, L("Semanales"))
+  local anyW = false
   for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == "w" then
+    if it.period == "w" and ns.TodoAvailable(it) then
+      anyW = true
       local done = ns.TodoDone(it.key)
       local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
       add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
     end
   end
-  if ns.TodoData().wkApprox then
+  if not anyW then
+    add(out, c("muted", L("Las tareas semanales son para personajes de nivel 60.")))
+  end
+  if anyW and ns.TodoData().wkApprox then
     add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
   end
   add(out, c("muted", L("La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))

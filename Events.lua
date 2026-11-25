@@ -2494,7 +2494,13 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
     if not ns.db then ns.InitDB() end
     startup()
-    if ns.started then ns.MarkDirty() end
+    if ns.started then
+      ns.MarkDirty()
+      if ns.TodoLoginReminder and not ns.todoRemindedLogin then
+        ns.todoRemindedLogin = true
+        C_Timer.After(10, function() pcall(ns.TodoLoginReminder) end)
+      end
+    end
   elseif not ns.started then
     return
   elseif event == "PLAYER_GUILD_UPDATE" then

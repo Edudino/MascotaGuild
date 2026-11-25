@@ -187,13 +187,29 @@ function ns.TodoReadyList()
   return list
 end
 
+-- tareas diarias o semanales (segun period) que aun no estan hechas y que este personaje puede hacer
+function ns.TodoPendingList(period)
+  local list = {}
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == period and ns.TodoAvailable(it) and not ns.TodoDone(it.key) then list[#list + 1] = L(it.label) end
+  end
+  return list
+end
+
 function ns.TodoLoginReminder()
-  local list = ns.TodoReadyList()
-  if #list == 0 then return false end
-  local txt = L("Cooldowns listos:") .. " " .. table.concat(list, ", ")
-  if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
-  if ns.NotifOn("tareas", "screen") and RaidNotice_AddMessage and RaidWarningFrame then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, txt, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+  local lines = {}
+  local ready = ns.TodoReadyList()
+  if #ready > 0 then lines[#lines + 1] = L("Cooldowns listos:") .. " " .. table.concat(ready, ", ") end
+  local d = ns.TodoPendingList("d")
+  if #d > 0 then lines[#lines + 1] = L("Diaria pendiente:") .. " " .. table.concat(d, ", ") end
+  local w = ns.TodoPendingList("w")
+  if #w > 0 then lines[#lines + 1] = L("Semanal pendiente:") .. " " .. table.concat(w, ", ") end
+  if #lines == 0 then return false end
+  for _, txt in ipairs(lines) do
+    if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
+    if ns.NotifOn("tareas", "screen") and RaidNotice_AddMessage and RaidWarningFrame then
+      pcall(RaidNotice_AddMessage, RaidWarningFrame, txt, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+    end
   end
   return true
 end

@@ -3184,7 +3184,21 @@ end)()
   env.RaidNotice_AddMessage = function(_, m) raid[#raid + 1] = m end
   env.RaidWarningFrame = {}
   env.C_Spell = { GetSpellCooldown = function() return { startTime = 0, duration = 0 } end }
+  n.TodoSet("writ", true, "d"); n.TodoSet("indemand", true, "w"); n.TodoSet("foh", true, "w")
   check(n.TodoLoginReminder() == true and #printed == 1 and #raid == 1, "al entrar avisa por chat y por aviso de raid si hay cooldowns listos")
+  printed, raid = {}, {}
+  n.TodoSet("writ", false); n.TodoSet("foh", false)
+  local oUL = env.UnitLevel; env.UnitLevel = function() return 60 end
+  n.TodoLoginReminder()
+  check(#printed == 3 and #raid == 3 and string.find(printed[2], "Diaria", 1, true) and string.find(printed[3], "Field of Honor", 1, true), "tambien avisa de la diaria y la semanal pendientes (" .. #printed .. ")")
+  env.UnitLevel = function() return 45 end
+  printed, raid = {}, {}
+  n.TodoLoginReminder()
+  check(#printed == 2, "por debajo de 60 no avisa de semanales")
+  env.UnitLevel = oUL
+  printed, raid = {}, {}
+  n.TodoSet("writ", true, "d"); n.TodoSet("foh", true, "w")
+  n.TodoLoginReminder()
   check(string.find(printed[1], "Cooldowns", 1, true) and #n.TodoReadyList() == 1, "lista lo listo (Estudio dedicado; la transmutacion aun tiene cooldown)")
   n.Notif().chat.tareas, n.Notif().screen.tareas = false, false
   printed, raid = {}, {}

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.52.2
+- Tasks: the login notice now also tells you about the daily task (Craftsman's Writ) and the weekly tasks (level 60 only) you have not done yet, one line each, in the chat and as a raid warning. Same switches in Settings > "Tasks and cooldowns".
+- Tareas: el aviso al entrar ahora tambien dice la tarea diaria (Craftsman's Writ) y las semanales (solo nivel 60) que aun no has hecho, una linea cada una, en el chat y como aviso de raid. Mismos interruptores en Ajustes > "Tareas y cooldowns".
+
 ## 1.52.1
 - Tasks: when you log in (10 seconds later) you get a notice in the chat and a big raid-warning message if you have cooldowns ready to use (Dedicated Study, profession cooldowns). You can mute the chat and the on-screen parts separately in Settings > "Tasks and cooldowns". The weekly tasks (Pix Xizzix's In Demand, Field of Honor) only show for level 60 characters.
 - Tareas: al entrar al juego (10 segundos despues) sale un aviso en el chat y un mensaje grande de aviso de raid si tienes cooldowns listos para usar (Estudio dedicado, cooldowns de profesion). Puedes silenciar por separado el chat y la pantalla en Ajustes > "Tareas y cooldowns". Las tareas semanales (In Demand de Pix Xizzix, Field of Honor) solo salen para personajes de nivel 60.

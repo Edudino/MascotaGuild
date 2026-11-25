@@ -1383,3 +1383,5 @@ E["La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden
 E["Cooldowns listos:"] = "Cooldowns ready:"
 E["Estudio dedicado"] = "Dedicated Study"
 E["Las tareas semanales son para personajes de nivel 60."] = "Weekly tasks are for level 60 characters."
+E["Diaria pendiente:"] = "Daily pending:"
+E["Semanal pendiente:"] = "Weekly pending:"

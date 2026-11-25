@@ -175,7 +175,13 @@ function Comm.DripTick(t)
   if payload then Comm.BroadcastRecord(id, payload, true) end
 end
 
+-- Con la cola de baja prioridad ocupada (sale 1 mensaje por segundo y el tope es 600) los envios de registros
+-- esperan: si no, la cola se llenaba y descartaba en silencio justo lo que alguien necesitaba.
+local QUEUE_BUSY = 250
+function Comm.QueueBusy() return #lowQ > QUEUE_BUSY end
+
 function Comm.SchedulePushRange(g, a, from, to, minT)
+  if Comm.QueueBusy() then return end
   local t = now()
   for s = from, to do
     if pushCount >= 300 then return end
@@ -195,6 +201,7 @@ function Comm.ProcessPushes(t)
   if pushCount == 0 then return end
   local g = ns.G()
   if not g then pushes, pushCount = {}, 0; return end
+  if Comm.QueueBusy() then return end -- se quedan pendientes hasta que la cola baje
   local due = {}
   for id, d in pairs(pushes) do
     if d <= t then due[#due + 1] = id end
@@ -544,6 +551,7 @@ local function onCatchupRequest(sender, f, viaGuild)
   if viaGuild and f[3] ~= ns.Me() then return end
   local t = now()
   if serving[sender] and t - serving[sender] < 20 then return end
+  if viaGuild and Comm.QueueBusy() then return end -- el que pide vuelve a pedirlo en unos segundos
   serving[sender] = t
   local theirDay = tonumber(f[2]) or 0
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
@@ -659,6 +667,8 @@ function onQuery(sender, f, viaGuild)
     if not ok or type(str) ~= "string" or g.snap ~= snap then return end
     local size = 215
     local n = math.ceil(#str / size)
+    -- por la guild no se manda a medias (con la cola casi llena se perderian trozos y el otro no la completaria nunca)
+    if viaGuild and #lowQ + n > 590 then sendingSnap[key] = nil; return end
     for i = 1, n do
       local chunk = string.sub(str, (i - 1) * size + 1, i * size)
       if viaGuild then

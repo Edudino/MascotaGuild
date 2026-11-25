@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.50.3
+- Fix: "Syncing with the guild" could stay stuck at 99% for hours. The send queue (1 message per second, limit 600) filled up with records others were also sending, and when it was full the new messages were dropped without warning, including the few records someone was missing. Now the sending of records waits while the queue is busy, a catch-up over the guild is only served when there is room, and the compacted copy is not sent over the guild unless it fits whole. Everyone should update so the fix works on both ends.
+- Arreglo: "Sincronizando con la guild" podia quedarse horas al 99 %. La cola de envio (1 mensaje por segundo, tope 600) se llenaba con registros que otros tambien estaban mandando, y cuando estaba llena los mensajes nuevos se descartaban sin avisar, incluidos los pocos registros que le faltaban a alguien. Ahora el envio de registros espera mientras la cola esta ocupada, la puesta al dia por la guild solo se atiende si hay hueco y la copia compactada no se manda por la guild si no cabe entera. Conviene que todos actualicen para que el arreglo funcione en los dos extremos.
+
 ## 1.50.2
 - `/mascota debug` also counts the messages lost because your send queue was full (the limit is 600 and a full queue drops new messages without warning), to tell apart a congested guild from a record that is not valid.
 - `/mascota debug` cuenta tambien los mensajes perdidos porque tu cola de envio estaba llena (el limite es 600 y una cola llena descarta los nuevos sin avisar), para distinguir una guild congestionada de un registro no valido.

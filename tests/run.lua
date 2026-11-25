@@ -3024,5 +3024,28 @@ print("== 83. Comprobador de suerte ==")
   check(allEqual((function() local t = {} for _, cl in ipairs({ ana, beto, caro, eva }) do local x = S(cl).luck and S(cl).luck[K(eva)]; t[#t + 1] = x and (x.wag .. ":" .. x.ret .. ":" .. x.w .. ":" .. x.l) or "nada" end return t end)()), "todos los clientes ven lo mismo")
 end)()
 
+-- 84: con la cola de envio ocupada los envios de registros esperan (antes llenaban la cola y se perdian mensajes)
+;(function()
+  print("84. cola de envio ocupada")
+  local C = eva.ns.Comm
+  for _, cl in ipairs({ ana, beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(10)
+  local g = eva.ns.G()
+  local me = eva.ns.Me()
+  local top = (g.contig[me] or 0)
+  check(top >= 3, "eva tiene registros propios para mandar (" .. top .. ")")
+  H.Settle(30)
+  check(not C.QueueBusy(), "al principio la cola no esta ocupada")
+  local _, _, p0 = C.QueueSizes()
+  for i = 1, 300 do C.Send("X;" .. i, "GUILD", nil, true) end
+  check(C.QueueBusy(), "con 300 mensajes de baja prioridad la cola esta ocupada")
+  C.SchedulePushRange(g, me, 1, top, 0)
+  local _, _, p1 = C.QueueSizes()
+  check(p1 == p0, "con la cola ocupada no se programan envios (" .. p0 .. " -> " .. p1 .. ")")
+  local full0 = C.oversize.full or 0
+  for i = 1, 400 do C.Send("X;" .. i, "GUILD", nil, true) end
+  check((C.oversize.full or 0) > full0, "los mensajes que no caben en la cola se cuentan")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

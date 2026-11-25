@@ -873,7 +873,8 @@ function Comm.ResetSync()
 end
 
 function Comm.Idle()
-  return #highQ == 0 and tokens >= 1 and canSend()
+  -- sin exigir un token libre: el mensaje de la partida va a la cola urgente y sale en el siguiente bombeo (menos de 1 s)
+  return #highQ == 0 and canSend()
 end
 
 function Comm.QueueSizes() return #highQ, #lowQ, pushCount, #whisperQ end

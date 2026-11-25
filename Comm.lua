@@ -555,9 +555,22 @@ function Comm.SyncDetail(maxn)
 end
 
 -- sincronizando = todavia no se sabe que tienen los demas (primer minuto) o falta algo de verdad
+local lastContigSum, lastProgress = 0, nil
 function Comm.Syncing(strict)
   local miss, total = Comm.SyncMissing(strict)
-  if not Comm.gotSummary and now() - (Comm.startT or 0) < 60 then return true, miss, total, true end
+  local t = now()
+  if not Comm.gotSummary and t - (Comm.startT or 0) < 60 then return true, miss, total, true end
+  local g = ns.G()
+  if g and miss > 0 then
+    -- un hueco pequeno que lleva 8 minutos sin avanzar (quien lo tiene tiene una version vieja que no contesta, o se
+    -- ha ido) no deja la mascota en "Sincronizando" para siempre: los registros se aceptan igual cuando lleguen
+    local sum = 0
+    for _, c in pairs(g.contig) do sum = sum + c end
+    if sum ~= lastContigSum or not lastProgress then lastContigSum, lastProgress = sum, t end
+    if miss < C.CATCHUP_MIN and t - lastProgress >= 480 then return false, miss, total end
+  else
+    lastProgress = nil
+  end
   return miss >= C.SYNC_SHOW, miss, total
 end
 

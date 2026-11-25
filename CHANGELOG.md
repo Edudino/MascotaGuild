@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.5
+- Sync: a small gap (fewer than 40 records) that has not moved for 8 minutes no longer keeps the pet on "Syncing" forever. It usually means the player who has those records is on an old version that does not answer, or has left. The records are still accepted if they arrive later.
+- Sincronizacion: un hueco pequeno (menos de 40 registros) que lleva 8 minutos sin avanzar ya no deja la mascota en "Sincronizando" para siempre. Suele ser que quien tiene esos registros tiene una version vieja que no contesta, o se ha ido. Los registros se aceptan igual si llegan mas tarde.
+
 ## 1.53.4
 - Fix: moving the trinket bar could trigger "ADDON_ACTION_BLOCKED ... StopMovingOrSizing" if combat started while dragging. The bar now only stops moving if it started, and waits until combat ends.
 - Arreglo: mover la barra de trinkets podia dar "ADDON_ACTION_BLOCKED ... StopMovingOrSizing" si empezaba un combate mientras la arrastrabas. Ahora solo se para si habia empezado a moverse, y espera a que acabe el combate.

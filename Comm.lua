@@ -614,8 +614,10 @@ local function onCatchupRequest(sender, f, viaGuild)
   if not g then return end
   if viaGuild and f[3] ~= ns.Me() then return end
   local t = now()
-  if serving[sender] and t - serving[sender] < 20 then return end
-  if viaGuild and Comm.QueueBusy() then return end -- el que pide vuelve a pedirlo en unos segundos
+  if serving[sender] and t - serving[sender] < (viaGuild and 20 or 90) then return end
+  -- con la cola llena no se encola mas (antes, quien tenia una version vieja y pedia la puesta al dia cada 20 s
+  -- mantenia mi cola de fondo siempre llena: no salian mis registros ni mis peticiones). Lo vuelve a pedir.
+  if Comm.QueueBusy() then return end
   serving[sender] = t
   local theirDay = tonumber(f[2]) or 0
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
@@ -631,7 +633,14 @@ local function onCatchupRequest(sender, f, viaGuild)
     Comm.SendPacked(ids, "GUILD", nil, true)
     return
   end
-  for _, r in ipairs(list) do ids[#ids + 1] = r.id end
+  -- por susurro: solo lo que le falta segun su ultimo resumen (si lo tengo) y en tandas de 300 registros
+  local has = {}
+  for guid, name in pairs(Comm.peerName) do
+    if name == sender and Comm.peerSeq[guid] then has = Comm.peerSeq[guid]; break end
+  end
+  for _, r in ipairs(list) do
+    if r.s > (has[r.a] or 0) and #ids < 300 then ids[#ids + 1] = r.id end
+  end
   Comm.SendPacked(ids, "WHISPER", sender, true)
 end
 
@@ -700,7 +709,7 @@ function Comm.RequestGaps()
   if not syncing then Comm.syncSince = nil; return end
   local t = now()
   Comm.syncSince = Comm.syncSince or t
-  if t - Comm.syncSince < 90 or Comm.QueueBusy() then return end
+  if t - Comm.syncSince < 90 then return end
   local asked = 0
   for _, d in ipairs(Comm.SyncDetail(6)) do
     if asked >= 3 then break end

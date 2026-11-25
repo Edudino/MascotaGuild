@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.3
+- Sync: found why the background send queue stayed full (about 250 messages, 233 lost) and "Syncing" stuck at 99%. Players on old versions ask for a full catch-up by whisper every 20 seconds, and each time the whole history (3700 records) was queued again, so my own records and requests never left. Now a catch-up is only served when the queue is not full, at most once every 90 seconds per player, only what they lack and in batches of 300. The request for small gaps (1.53.2) is no longer blocked by a full queue.
+- Sincronizacion: encontrado por que la cola de fondo se quedaba llena (unos 250 mensajes, 233 perdidos) y "Sincronizando" en 99%. Los de versiones viejas piden la puesta al dia completa por susurro cada 20 segundos y cada vez se encolaba todo el historial (3700 registros), asi que mis registros y mis peticiones no salian. Ahora solo se atiende una puesta al dia si la cola no esta llena, como mucho cada 90 segundos por jugador, solo lo que le falta y en tandas de 300. La peticion de huecos pequenos (1.53.2) ya no la bloquea una cola llena.
+
 ## 1.53.2
 - Sync: "Syncing" could stay at 99% for a long time when only a few records (fewer than 40) were missing: the full catch-up is only asked for bigger gaps, and waiting for the others to push them depends on their send queue not being full. Now, after 90 seconds still syncing, the addon whispers one online player who has them and asks for exactly the missing piece (new message N). Older versions just ignore it.
 - Sincronizacion: "Sincronizando" podia quedarse en 99% mucho rato cuando faltaban pocos registros (menos de 40): la puesta al dia completa solo se pide con huecos grandes, y esperar a que otros los empujen depende de que su cola de envio no este llena. Ahora, tras 90 segundos sincronizando, el addon susurra a un jugador conectado que los tiene y le pide justo el trozo que falta (mensaje nuevo N). Las versiones antiguas lo ignoran.

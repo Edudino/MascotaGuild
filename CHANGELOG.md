@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.6
+- Diagnosis: /mascota debug now says who fills the background send queue (summaries, own records, pushes to others, catch-up by guild or whisper, small-gap answers, drip, repairs) and how much each source has queued since you logged in.
+- Diagnostico: /mascota debug ahora dice quien llena la cola de fondo (resumenes, registros propios, empujes a otros, puesta al dia por guild o por susurro, respuestas de huecos pequenos, goteo, reparaciones) y cuanto ha metido cada origen desde que entraste.
+
 ## 1.53.5
 - Sync: a small gap (fewer than 40 records) that has not moved for 8 minutes no longer keeps the pet on "Syncing" forever. It usually means the player who has those records is on an old version that does not answer, or has left. The records are still accepted if they arrive later.
 - Sincronizacion: un hueco pequeno (menos de 40 registros) que lleva 8 minutos sin avanzar ya no deja la mascota en "Sincronizando" para siempre. Suele ser que quien tiene esos registros tiene una version vieja que no contesta, o se ha ido. Los registros se aceptan igual si llegan mas tarde.

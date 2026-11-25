@@ -45,6 +45,7 @@ end
 -- mensajes que no se mandan por pasarse de 255 bytes (para /mascota debug): si un registro propio es demasiado
 -- largo, nadie lo recibe y a los demas les faltaria para siempre
 Comm.oversize = { n = 0, last = {} }
+Comm.srcStat = {}   -- mensajes metidos en cola desde el inicio, por origen (diagnostico)
 function Comm.Send(text, channel, target, low, rid)
   if #text > 255 then
     local ov = Comm.oversize
@@ -58,7 +59,10 @@ function Comm.Send(text, channel, target, low, rid)
     Comm.oversize.full = (Comm.oversize.full or 0) + 1 -- cola llena: se pierde el mensaje (se vuelve a intentar en el siguiente resumen)
     return
   end
-  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid }
+  local k1 = string.sub(text, 1, 1)
+  local src = Comm.curSrc or (k1 == "S" and "resumen") or (k1 == "R" and "propio") or "otro"
+  Comm.srcStat[src] = (Comm.srcStat[src] or 0) + 1
+  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src }
   if rid then queuedIds[rid] = true end
 end
 
@@ -151,7 +155,7 @@ function Comm.RepairSend(id, payload)
   local key = id .. "|" .. #payload .. ":" .. ns.Hash(payload)
   if repairSent[key] then return end
   repairSent[key] = true
-  Comm.BroadcastRecord(id, payload, true)
+  Comm.curSrc = "reparar"; Comm.BroadcastRecord(id, payload, true); Comm.curSrc = nil
 end
 
 function Comm.StartRepair(secs)
@@ -175,7 +179,7 @@ function Comm.DripTick(t)
   dripPos = dripPos + 1
   if dripPos > #dripIds then dripIds = nil end
   local payload = id and g.recs[id]
-  if payload then Comm.BroadcastRecord(id, payload, true) end
+  if payload then Comm.curSrc = "goteo"; Comm.BroadcastRecord(id, payload, true); Comm.curSrc = nil end
 end
 
 -- Con la cola de baja prioridad ocupada (sale 1 mensaje por segundo y el tope es 600) los envios de registros
@@ -212,7 +216,9 @@ function Comm.ProcessPushes(t)
   if #due == 0 then return end
   table.sort(due)
   for _, id in ipairs(due) do pushes[id] = nil; pushCount = pushCount - 1 end
+  Comm.curSrc = "empuje"
   Comm.SendPacked(due, "GUILD", nil, true)
+  Comm.curSrc = nil
 end
 
 ---------------------------------------------------------------------------
@@ -316,6 +322,20 @@ local function dropQueuedSummaries()
 end
 
 -- cuantos mensajes de cada tipo hay en cada cola (para /mascota debug)
+-- que origen ha metido lo que hay ahora en la cola de fondo, y cuanto ha metido cada origen desde el inicio
+function Comm.QueueSources()
+  local c, keys, out = {}, {}, {}
+  for _, m in ipairs(lowQ) do local k = m.src or "otro"; c[k] = (c[k] or 0) + 1 end
+  for k in pairs(c) do keys[#keys + 1] = k end
+  table.sort(keys)
+  for _, k in ipairs(keys) do out[#out + 1] = k .. "=" .. c[k] end
+  local all, ak = {}, {}
+  for k in pairs(Comm.srcStat) do ak[#ak + 1] = k end
+  table.sort(ak)
+  for _, k in ipairs(ak) do all[#all + 1] = k .. "=" .. Comm.srcStat[k] end
+  return table.concat(out, " "), table.concat(all, " ")
+end
+
 function Comm.QueueTypes()
   local function count(q)
     local c = {}
@@ -643,7 +663,9 @@ local function onCatchupRequest(sender, f, viaGuild)
     for _, r in ipairs(list) do
       if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
     end
+    Comm.curSrc = "K-guild"
     Comm.SendPacked(ids, "GUILD", nil, true)
+    Comm.curSrc = nil
     return
   end
   -- por susurro: solo lo que le falta segun su ultimo resumen (si lo tengo) y en tandas de 300 registros
@@ -654,7 +676,9 @@ local function onCatchupRequest(sender, f, viaGuild)
   for _, r in ipairs(list) do
     if r.s > (has[r.a] or 0) and #ids < 300 then ids[#ids + 1] = r.id end
   end
+  Comm.curSrc = "K-susurro"
   Comm.SendPacked(ids, "WHISPER", sender, true)
+  Comm.curSrc = nil
 end
 
 -- manda registros agrupados por autor: B;autor;seq=payload,seq=payload...
@@ -755,7 +779,11 @@ local function onGapRequest(sender, f)
   for s = from, to do
     if g.recs[a .. "#" .. s] then ids[#ids + 1] = a .. "#" .. s end
   end
-  if #ids > 0 then Comm.SendPacked(ids, "WHISPER", sender, true) end
+  if #ids > 0 then
+    Comm.curSrc = "N"
+    Comm.SendPacked(ids, "WHISPER", sender, true)
+    Comm.curSrc = nil
+  end
 end
 
 function Comm.RequestSnapshot(sender, day, guid)

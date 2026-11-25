@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.2
+- Sync: "Syncing" could stay at 99% for a long time when only a few records (fewer than 40) were missing: the full catch-up is only asked for bigger gaps, and waiting for the others to push them depends on their send queue not being full. Now, after 90 seconds still syncing, the addon whispers one online player who has them and asks for exactly the missing piece (new message N). Older versions just ignore it.
+- Sincronizacion: "Sincronizando" podia quedarse en 99% mucho rato cuando faltaban pocos registros (menos de 40): la puesta al dia completa solo se pide con huecos grandes, y esperar a que otros los empujen depende de que su cola de envio no este llena. Ahora, tras 90 segundos sincronizando, el addon susurra a un jugador conectado que los tiene y le pide justo el trozo que falta (mensaje nuevo N). Las versiones antiguas lo ignoran.
+
 ## 1.53.1
 - The trinket bar can now be dragged from anywhere: its background, the marked strip on the left, or the trinkets themselves (not in combat). The position is remembered. /mascota trinkets reset puts it back in its default place.
 - La barra de trinkets ahora se arrastra desde cualquier sitio: el fondo, la tira marcada de la izquierda o los propios trinkets (no en combate). Se recuerda la posicion. /mascota trinkets reset la devuelve a su sitio por defecto.

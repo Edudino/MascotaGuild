@@ -452,6 +452,7 @@ local function onSummary(sender, f)
   end
   local ps = Comm.peerSeq[guid]
   if not ps then ps = {}; Comm.peerSeq[guid] = ps end
+  Comm.peerName[guid] = sender
   for a, n in pairs(theirs) do
     ps[a] = n
     if n > (Comm.remoteSeq[a] or 0) then Comm.remoteSeq[a] = n end
@@ -493,6 +494,7 @@ end
 ---------------------------------------------------------------------------
 Comm.peers = {}      -- version, registros y huella de la mascota de cada uno (de su resumen)
 Comm.remoteSeq = {}
+Comm.peerName = {}   -- guid -> nombre para susurrarle (de su ultimo resumen)
 Comm.peerSeq = {}    -- lo que tiene cada uno segun su ultimo resumen
 local serving = {}
 
@@ -687,6 +689,53 @@ end
 -- Pide la copia compactada a una sola persona. Si en 60 s no ha llegado por susurro, la siguiente
 -- vez se pide por el canal de la guild (mas lento, pero llega aunque los susurros no funcionen).
 local snapReq = {}
+-- Huecos pequenos (menos de CATCHUP_MIN): la puesta al dia completa no se pide, y que el otro me empuje lo que falta
+-- depende de que su cola no este llena. Si llevo un rato en "Sincronizando", pido por susurro justo el trozo que
+-- falta (N;autor;desde;hasta) a alguien que dice tenerlo.
+local gapAsked, gapServed = {}, {}
+function Comm.RequestGaps()
+  local g = ns.G()
+  if not g or not Comm.gotSummary then return end
+  local syncing = Comm.Syncing()
+  if not syncing then Comm.syncSince = nil; return end
+  local t = now()
+  Comm.syncSince = Comm.syncSince or t
+  if t - Comm.syncSince < 90 or Comm.QueueBusy() then return end
+  local asked = 0
+  for _, d in ipairs(Comm.SyncDetail(6)) do
+    if asked >= 3 then break end
+    if t - (gapAsked[d.a] or -1000) >= 60 then
+      local from, to = d.mine + 1, math.min(d.remote, d.mine + 60)
+      local names = {}
+      for guid, name in pairs(Comm.peerName) do
+        local ps, p = Comm.peerSeq[guid], Comm.peers[guid]
+        if ps and p and (ps[d.a] or 0) >= to and t - p.t < C.SUMMARY_EVERY * 2 + 60 then names[#names + 1] = name end
+      end
+      table.sort(names)
+      if #names > 0 then
+        gapAsked[d.a] = t
+        asked = asked + 1
+        Comm.Send("N;" .. d.a .. ";" .. from .. ";" .. to, "WHISPER", names[(floor(t / 60) % #names) + 1])
+      end
+    end
+  end
+end
+
+local function onGapRequest(sender, f)
+  local g = ns.G()
+  local a, from, to = f[2], tonumber(f[3]), tonumber(f[4])
+  if not g or not a or a == "" or not from or not to or to < from or to - from > 60 then return end
+  local t = now()
+  if gapServed[sender] and t - gapServed[sender] < 20 then return end
+  if Comm.QueueBusy() then return end -- el que pide vuelve a pedirlo al minuto
+  gapServed[sender] = t
+  local ids = {}
+  for s = from, to do
+    if g.recs[a .. "#" .. s] then ids[#ids + 1] = a .. "#" .. s end
+  end
+  if #ids > 0 then Comm.SendPacked(ids, "WHISPER", sender, true) end
+end
+
 function Comm.RequestSnapshot(sender, day, guid)
   local t = now()
   local r = snapReq[day]
@@ -874,6 +923,8 @@ function Comm.OnMessage(text, channel, sender)
     onSnapPart(sender, ns.Split(text, ";", 6))
   elseif kind == "K" then
     onCatchupRequest(sender, ns.Split(text, ";"), channel == "GUILD")
+  elseif kind == "N" then
+    if channel == "WHISPER" then onGapRequest(sender, ns.Split(text, ";")) end
   elseif kind == "B" then
     onBulk(sender, text)
   end

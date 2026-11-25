@@ -3316,5 +3316,17 @@ end)()
   n.db.ui.trinkets = nil
 end)()
 
+-- 90: peticion de huecos pequenos (N)
+;(function()
+  print("90. peticion de huecos")
+  local n = eva.ns
+  local C = n.Comm
+  check(pcall(C.RequestGaps), "RequestGaps no falla")
+  check(pcall(C.OnMessage, "N;nadie;1;5", "WHISPER", "Zed-Realm"), "N de un autor desconocido no falla")
+  check(pcall(C.OnMessage, "N;nadie;1;500", "WHISPER", "Zed2-Realm"), "N con rango enorme se ignora")
+  check(pcall(C.OnMessage, "N;;x;y", "WHISPER", "Zed3-Realm"), "N mal formado no falla")
+  C.OnMessage("N;" .. tostring(n.Me()) .. ";1;5", "GUILD", "Zed4-Realm")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

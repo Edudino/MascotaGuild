@@ -104,6 +104,9 @@ function Comm.Pump()
   while tokens >= 1 and sent < 4 do
     local q = (#highQ > 0) and highQ or lowQ
     if #q == 0 or not canSend() then return end
+    -- lo de segundo plano (registros de otros, puesta al dia) deja siempre 1 token libre: si no, se lo gastaba todo y
+    -- los juegos decian "espera un momento" porque Comm.Idle() exige un token para mandar la partida al instante
+    if q == lowQ and tokens < 2 then return end
     local m = q[1]
     if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
     else

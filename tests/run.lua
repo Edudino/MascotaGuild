@@ -3045,6 +3045,18 @@ end)()
   local full0 = C.oversize.full or 0
   for i = 1, 400 do C.Send("X;" .. i, "GUILD", nil, true) end
   check((C.oversize.full or 0) > full0, "los mensajes que no caben en la cola se cuentan")
+  -- con mucho envio en segundo plano los juegos no se quedan bloqueados ("espera un momento")
+  local idleN, lowStill = 0, 0
+  for i = 1, 12 do
+    H.Settle(1.3)
+    local _, lq = C.QueueSizes()
+    if lq > 0 then lowStill = lowStill + 1 end
+    if C.Idle() then idleN = idleN + 1 end
+  end
+  check(lowStill >= 10, "durante la prueba sigue habiendo envio de fondo (" .. lowStill .. "/12)")
+  -- antes de reservar un token para lo urgente daba 0/12; los que faltan son un mensaje urgente recien encolado
+  -- (p. ej. un resumen) que sale en el siguiente bombeo, menos de 1 segundo
+  check(idleN >= 9, "con envio de fondo casi siempre se puede jugar: Idle " .. idleN .. "/12")
 end)()
 
 -- 85: un cliente con otra version que no manda sus ultimos registros no deja "Sincronizando" a los demas

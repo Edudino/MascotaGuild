@@ -101,9 +101,24 @@ end
 local FACTION_HINTS = { "commerce", "comercia", "supply", "suministr", "logistic", "logístic" }
 local lastQuest = { t = -100 }
 
-function ns.TodoOnQuest(questID)
+-- ids de quests semanales conocidos (Wowhead Forever); no dependen del idioma del cliente
+ns.TODO_WEEKLY_QUEST = { [96076] = "indemand" } -- In Demand: Ancient Elven Curiosities (Pix Xizzix)
+-- nombres propios de quien da/recibe la quest (no se traducen): se mira "npc" en el momento de entregar
+local TODO_WEEKLY_NPC = { { "pix xizzix", "indemand" }, { "wizzik", "foh" } }
+
+function ns.TodoOnQuest(questID, npcName)
   lastQuest.t = GetTime and GetTime() or 0
   lastQuest.id = tonumber(questID)
+  if ns.TodoAvailable({ minLevel = 60 }) then
+    local k = ns.TODO_WEEKLY_QUEST[lastQuest.id]
+    if k then ns.TodoSet(k, true, "w") end
+    if type(npcName) == "string" and not (issecretvalue and issecretvalue(npcName)) then
+      local ln = string.lower(npcName)
+      for _, p in ipairs(TODO_WEEKLY_NPC) do
+        if string.find(ln, p[1], 1, true) then ns.TodoSet(p[2], true, "w") end
+      end
+    end
+  end
   -- semanales de nombre conocido (cliente en ingles; en otro idioma se marcan a mano)
   local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and call(C_QuestLog.GetTitleForQuestID, questID)
   if type(title) == "string" and ns.TodoAvailable({ minLevel = 60 }) then
@@ -196,7 +211,17 @@ function ns.TodoPendingList(period)
   return list
 end
 
+-- al entrar, si el juego dice que la quest semanal conocida ya esta hecha, se marca (sin depender del idioma)
+function ns.TodoSyncFlags()
+  if not ns.TodoAvailable({ minLevel = 60 }) then return end
+  for id, key in pairs(ns.TODO_WEEKLY_QUEST) do
+    local done = call(C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted, id) or call(IsQuestFlaggedCompleted, id)
+    if done and not ns.TodoDone(key) then ns.TodoSet(key, true, "w") end
+  end
+end
+
 function ns.TodoLoginReminder()
+  ns.TodoSyncFlags()
   local lines = {}
   local ready = ns.TodoReadyList()
   if #ready > 0 then lines[#lines + 1] = L("Cooldowns listos:") .. " " .. table.concat(ready, ", ") end

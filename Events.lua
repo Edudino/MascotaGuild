@@ -2514,7 +2514,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if ns.UI and (not rosterPaint or tn - rosterPaint >= 5) then rosterPaint = tn; ns.UI.Refresh() end
   elseif event == "QUEST_TURNED_IN" then
     ns.AddPending("q", 1)
-    if ns.TodoOnQuest then ns.TodoOnQuest(a1) end
+    if ns.TodoOnQuest then
+      local okN, npc = pcall(UnitName, "npc")
+      ns.TodoOnQuest(a1, okN and npc or nil)
+    end
   elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
     if ns.TodoOnFaction then ns.TodoOnFaction(a1) end
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then

@@ -3209,6 +3209,27 @@ end)()
   env.C_Spell = { GetSpellCooldown = function() return { startTime = env.GetTime() - 100, duration = 82800 } end }
   n.TodoData().pcd["Alquimia:Transmutar"].exp = env.GetServerTime() - 10
   check(#n.TodoReadyList() == 1, "sin la perk lista solo el cooldown de profesion ya cumplido")
+  -- semanales detectadas sin depender del idioma: por id de quest, por nombre del NPC y por la marca del juego
+  local oUL2 = env.UnitLevel; env.UnitLevel = function() return 60 end
+  n.TodoSet("indemand", false); n.TodoSet("foh", false)
+  n.TodoOnQuest(96076, nil)
+  check(n.TodoDone("indemand"), "la quest 96076 marca In Demand aunque el titulo este en otro idioma")
+  n.TodoSet("indemand", false)
+  n.TodoOnQuest(1, "Pix Xizzix")
+  check(n.TodoDone("indemand") and not n.TodoDone("foh"), "entregarla a Pix Xizzix marca In Demand")
+  n.TodoOnQuest(2, "Wizzik Dustfizz")
+  check(n.TodoDone("foh"), "entregarla a Wizzik marca Field of Honor")
+  n.TodoSet("indemand", false)
+  env.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 96076 end }
+  n.TodoSyncFlags()
+  check(n.TodoDone("indemand"), "al entrar se marca si el juego dice que ya esta completada")
+  env.C_QuestLog = nil
+  env.UnitLevel = function() return 45 end
+  n.TodoSet("foh", false)
+  n.TodoOnQuest(2, "Wizzik Dustfizz")
+  check(not n.TodoDone("foh"), "por debajo de 60 no se marca nada")
+  env.UnitLevel = oUL2
+  n.TodoSet("indemand", true, "w"); n.TodoSet("foh", true, "w")
   -- las semanales son solo de nivel 60
   local realUL = env.UnitLevel
   env.UnitLevel = function() return 45 end

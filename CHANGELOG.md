@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.52.3
+- Tasks: the weekly tasks are now detected in any game language. Pix Xizzix's In Demand is recognised by its quest id (96076, Ancient Elven Curiosities) and by the name of the NPC you hand it in to (Pix Xizzix; Wizzik for Field of Honor), and when you log in it is ticked if the game says the quest is already completed. Before, it only worked with the client in English. Not tested in the game: the other In Demand quests and the Field of Honor ids are unknown, so they rely on the NPC name; if one does not tick itself, tick it by hand and tell me.
+- Tareas: las semanales ahora se detectan en cualquier idioma del juego. El In Demand de Pix Xizzix se reconoce por el id de la quest (96076, Ancient Elven Curiosities) y por el nombre del NPC al que la entregas (Pix Xizzix; Wizzik para Field of Honor), y al entrar se marca si el juego dice que la quest ya esta completada. Antes solo funcionaba con el cliente en ingles. Sin probar en el juego: los ids de las otras In Demand y de Field of Honor no los tengo, asi que dependen del nombre del NPC; si alguna no se marca sola, marcala a mano y avisame.
+
 ## 1.52.2
 - Tasks: the login notice now also tells you about the daily task (Craftsman's Writ) and the weekly tasks (level 60 only) you have not done yet, one line each, in the chat and as a raid warning. Same switches in Settings > "Tasks and cooldowns".
 - Tareas: el aviso al entrar ahora tambien dice la tarea diaria (Craftsman's Writ) y las semanales (solo nivel 60) que aun no has hecho, una linea cada una, en el chat y como aviso de raid. Mismos interruptores en Ajustes > "Tareas y cooldowns".

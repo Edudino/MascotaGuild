@@ -2118,8 +2118,31 @@ local function buildTrinketBar()
   restorePos(tbar, "trinketPos", "CENTER", 0, -200)
   -- se arrastra desde cualquier sitio de la barra (el fondo, el asa de la izquierda o los propios trinkets); en combate no
   -- se puede mover porque los botones de usar son seguros
-  local function startMove() if not (InCombatLockdown and InCombatLockdown()) then tbar:StartMoving() end end
-  local function stopMove() tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos") end
+  -- StartMoving/StopMovingOrSizing estan bloqueadas en combate en una barra con botones seguros: solo se para si se
+  -- empezo, y si el combate empieza a mitad de arrastre se espera a salir de el (si no, ADDON_ACTION_BLOCKED)
+  local moving, waitEnd = false, nil
+  local function inCombat() return InCombatLockdown and InCombatLockdown() end
+  local function finishMove()
+    moving = false
+    tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos")
+  end
+  local function startMove()
+    if moving or inCombat() then return end
+    moving = true
+    tbar:StartMoving()
+  end
+  local function stopMove()
+    if not moving then return end
+    if not inCombat() then finishMove(); return end
+    if not waitEnd then
+      waitEnd = CreateFrame("Frame")
+      waitEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
+      waitEnd:SetScript("OnEvent", function(self)
+        self:UnregisterAllEvents(); waitEnd = nil
+        if moving then finishMove() end
+      end)
+    end
+  end
   tbar:EnableMouse(true); tbar:RegisterForDrag("LeftButton")
   tbar:SetScript("OnDragStart", startMove); tbar:SetScript("OnDragStop", stopMove)
   local grip = CreateFrame("Frame", nil, tbar)

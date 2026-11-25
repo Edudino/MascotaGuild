@@ -459,12 +459,37 @@ Comm.remoteSeq = {}
 Comm.peerSeq = {}    -- lo que tiene cada uno segun su ultimo resumen
 local serving = {}
 
+-- Lo que dicen tener los demas, por autor. Estricto: el maximo que haya dicho cualquiera alguna vez. No estricto
+-- (el aviso "Sincronizando"): solo lo que dicen quienes estan conectados con MI version, y lo de quien tiene otra
+-- version o se ha ido solo si la diferencia es grande (una puesta al dia de verdad). Asi alguien con una version
+-- vieja que no manda sus ultimos registros no deja a los que estan al dia en "Sincronizando" para siempre; esos
+-- registros se aceptan igual cuando llegan, por lo que el estado final es el mismo para todos.
+function Comm.RemoteClaims(strict)
+  if strict then return Comm.remoteSeq end
+  local g = ns.G()
+  local claims = {}
+  if not g then return claims end
+  local t = now()
+  for guid, ps in pairs(Comm.peerSeq) do
+    local p = Comm.peers[guid]
+    if p and p.t >= (Comm.resetT or 0) then
+      local trusted = p.ver == ns.VERSION and t - p.t < C.SUMMARY_EVERY * 2 + 60
+      for a, n in pairs(ps) do
+        local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
+        local c = max(g.contig[a] or 0, base)
+        if (trusted or n - c >= C.CATCHUP_MIN) and n > (claims[a] or 0) then claims[a] = n end
+      end
+    end
+  end
+  return claims
+end
+
 -- registros que me faltan segun lo que dicen los demas
-function Comm.SyncMissing()
+function Comm.SyncMissing(strict)
   local g = ns.G()
   if not g then return 0, 0 end
   local miss, total = 0, 0
-  for a, n in pairs(Comm.remoteSeq) do
+  for a, n in pairs(Comm.RemoteClaims(strict)) do
     local base = (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0
     if n > base then
       total = total + n - base
@@ -491,8 +516,8 @@ function Comm.SyncDetail(maxn)
 end
 
 -- sincronizando = todavia no se sabe que tienen los demas (primer minuto) o falta algo de verdad
-function Comm.Syncing()
-  local miss, total = Comm.SyncMissing()
+function Comm.Syncing(strict)
+  local miss, total = Comm.SyncMissing(strict)
   if not Comm.gotSummary and now() - (Comm.startT or 0) < 60 then return true, miss, total, true end
   return miss >= C.SYNC_SHOW, miss, total
 end
@@ -736,7 +761,7 @@ function Comm.MaybeCreateSnapshot()
   local g = ns.G()
   if not g then return end
   -- con datos a medias la copia saldria mal (y luego habria que pedir la buena)
-  if Comm.Syncing() then return end
+  if Comm.Syncing(true) then return end
   -- sin la lista de la guild cargada no se sabe quien es oficial: esperar
   if not next(ns.rosterByName) then return end
   local serverNow = GetServerTime()
@@ -841,6 +866,7 @@ function Comm.ResetSync()
   pushes, pushCount = {}, 0
   Comm.gotSummary = false
   Comm.startT = now()
+  Comm.resetT = now()
 end
 
 function Comm.Idle()

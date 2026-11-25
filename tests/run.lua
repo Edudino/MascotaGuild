@@ -3047,5 +3047,38 @@ end)()
   check((C.oversize.full or 0) > full0, "los mensajes que no caben en la cola se cuentan")
 end)()
 
+-- 85: un cliente con otra version que no manda sus ultimos registros no deja "Sincronizando" a los demas
+;(function()
+  print("85. sincronizando y versiones")
+  local C = eva.ns.Comm
+  for _, cl in ipairs({ ana, beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(10)
+  local g = eva.ns.G()
+  local A = "Player-9999-FALSO001"
+  local base = g.contig[A] or 0
+  local function claim(guid, ver, n)
+    C.peers[guid] = { ver = ver, proto = eva.ns.PROTO, t = eva.env.GetTime() }
+    C.peerSeq[guid] = { [A] = n }
+    if n > (C.remoteSeq[A] or 0) then C.remoteSeq[A] = n end
+  end
+  claim("Player-9999-VIEJO001", "1.0.0", base + 5)
+  local sy, ms = C.Syncing(true)
+  check(sy and ms >= 5, "estricto: faltan 5 (" .. tostring(ms) .. ")")
+  check(not C.Syncing(), "5 registros que solo tiene alguien con otra version no dejan 'Sincronizando'")
+  claim("Player-9999-VIEJO001", "1.0.0", base + eva.ns.C.CATCHUP_MIN + 10)
+  check(C.Syncing(), "si la diferencia es grande (puesta al dia de verdad) si se muestra")
+  claim("Player-9999-VIEJO001", "1.0.0", base + 5)
+  claim("Player-9999-AL-DIA01", eva.ns.VERSION, base + 5)
+  check(C.Syncing(), "si falta algo a alguien con mi version si se muestra")
+  C.peers["Player-9999-AL-DIA01"].t = eva.env.GetTime() - 10000
+  check(not C.Syncing(), "y si ese ya se ha ido, deja de contar")
+  check(C.Syncing(true), "pero para la copia compactada sigue contando todo (estricto)")
+  C.peers["Player-9999-VIEJO001"], C.peerSeq["Player-9999-VIEJO001"] = nil, nil
+  C.peers["Player-9999-AL-DIA01"], C.peerSeq["Player-9999-AL-DIA01"] = nil, nil
+  C.remoteSeq[A] = nil
+  local okU, errU = pcall(function() eva.ns.UI.OpenTab("tu"); eva.ns.UI.RefreshWindow() end)
+  check(okU, "la pestaña Tú se pinta" .. (okU and "" or ": " .. tostring(errU)))
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

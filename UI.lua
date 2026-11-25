@@ -3260,6 +3260,10 @@ local function tabPerfil(S, out, inp)
   elseif ns.Comm.whisperBad then
     add(out, c("accent", L("Mensajes privados entre addons: no llegan. Se usa el canal de la guild, que es más lento.")))
   end
+  local strictMiss = ns.Comm.SyncMissing(true)
+  if not syncing and strictMiss > 0 then
+    add(out, c("muted", L("Te faltan ") .. strictMiss .. L(" registros que solo tiene alguien con otra versión o desconectado. Llegarán solos cuando se conecte al día; mientras, puedes jugar con normalidad.")))
+  end
   add(out, c("muted", L("Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge.")))
   add(out, c("muted", L("¿No terminas de cuadrar con los demás? Borra los datos de este PC y vuelve a pedirlos (no pierdes nada tuyo).")),
     L("Resincronizar"), function()

@@ -423,6 +423,11 @@ local cb, eb = caro.ns.Chips(), eva.ns.Chips()
 H.Slash(caro, "reto Eva 5"); H.Settle(5); H.Slash(eva, "aceptar"); H.Settle(5)
 local pd
 for _, x in pairs(S(caro).duels) do if x.a == K(caro) and x.b == K(eva) and (not pd or x.t > pd.t) then pd = x end end
+if not pd then
+  for i = math.max(1, #caro.chat - 4), #caro.chat do print("     CHAT caro:", caro.chat[i]) end
+  local hq, lq = caro.ns.Comm.QueueSizes()
+  print("     cola caro: alta " .. tostring(hq) .. " baja " .. tostring(lq) .. " Idle " .. tostring(caro.ns.Comm.Idle()) .. " " .. _VERSION)
+end
 print("     duelo Caro-Eva:", pd and pd.state, cb, caro.ns.Chips(), eb, eva.ns.Chips())
 local paid = caro.ns.Chips() - (cb - 5)
 if not (pd and pd.state == "playing" and (paid == 0 or paid == 20)) then for _, f in ipairs(S(caro).feed) do if f.t >= H.world.server - 20 then print("     FEED", f.x) end end end

@@ -853,11 +853,25 @@ local function getRow(i)
   r.btn3:SetPoint("RIGHT", r.btn2, "LEFT", -6, 0)
   r.btn3:Hide()
   r:SetScript("OnEnter", function(self)
-    if self.itemId and GameTooltip then
+    if not GameTooltip then return end
+    if self.itemId then
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
       pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.itemId)
-      GameTooltip:Show()
+    elseif self.enchId then
+      -- hechizo de un encantamiento: mismo orden que en la pestana de profesiones
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      local ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "enchant:" .. self.enchId)
+      if not ok or (GameTooltip.NumLines and GameTooltip:NumLines() == 0) then
+        ok = GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, self.enchId)
+        if not ok or (GameTooltip.NumLines and GameTooltip:NumLines() == 0) then
+          pcall(GameTooltip.SetHyperlink, GameTooltip, "spell:" .. self.enchId)
+        end
+      end
+    else
+      return
     end
+    if self.tipNote and GameTooltip.AddLine then GameTooltip:AddLine(self.tipNote, 0.7, 0.7, 0.7, true) end
+    GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   rows[i] = r
@@ -1989,14 +2003,23 @@ function UI.TabPrep(S, out, inp)
   local noEnch, lowest, lowSlot = ns.PrepGear()
   local recEnch = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
   if recEnch then
-    add(out, c("muted", L("Encantamientos recomendados para tu spec (los nombres vienen en inglés):")))
+    add(out, c("muted", L("Encantamientos recomendados para tu spec (pasa el ratón por encima para ver el tooltip):")))
     for _, k in ipairs(ns.PREP_ENCH_ORDER) do
       local en = recEnch[k]
       if en then
         local slot = ns.PREP_ENCH_SLOT[k]
         local done = ns.PrepSlotEnchanted(slot)
         local st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
-        add(out, c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. en .. "   " .. st)
+        local info = ns.PrepEnchInfo(en)
+        local what, item, ench, note = en, nil, nil, nil
+        if info then
+          if not info.loaded then pending = true end
+          local col = info.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[info.quality] and ITEM_QUALITY_COLORS[info.quality].hex
+          what = (info.icon and ("|T" .. info.icon .. ":16:16|t ") or "") .. (col and (col .. info.name .. "|r") or c("accent", info.name))
+          item, ench = info.item, info.ench
+          if info.note then note = L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
+        end
+        out[#out + 1] = { text = c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. what .. "   " .. st, item = item, ench = ench, note = note }
       end
     end
     add(out, c("muted", L("Los kits de armadura y los arcanos de cabeza y piernas cuentan como encantamiento.")))
@@ -6248,8 +6271,8 @@ function UI.RefreshWindow()
     r.text:SetWordWrap(wrap and true or false)
     r.text:SetText(ns.TS(def.text))
     r.accent:Hide()
-    r.itemId = def.item
-    r:EnableMouse(def.item and true or false)
+    r.itemId, r.enchId, r.tipNote = def.item, def.ench, def.note
+    r:EnableMouse((def.item or def.ench) and true or false)
     if def.header then
       r.bg:SetColorTexture(0, 0, 0, 0)
       r.text:SetFontObject(GameFontNormalSmall)

@@ -3092,5 +3092,48 @@ end)()
   check(okU, "la pestaña Tú se pinta" .. (okU and "" or ": " .. tostring(errU)))
 end)()
 
+-- 86: los encantamientos, kits y arcanos recomendados llevan id para ensenar su tooltip
+;(function()
+  print("86. encantamientos con tooltip")
+  local n = eva.ns
+  local seen, total, missing = {}, 0, {}
+  for cls, specs in pairs(n.PREP_ENCH) do
+    for _, set in pairs(specs) do
+      for _, name in pairs(set) do
+        if not seen[name] then
+          seen[name] = true; total = total + 1
+          local d = n.PREP_ENCH_IDS[name]
+          if not (d and (tonumber(d.i) or tonumber(d.s))) then missing[#missing + 1] = name end
+        end
+      end
+    end
+  end
+  check(total >= 25, "hay encantamientos distintos recomendados (" .. total .. ")")
+  check(#missing == 0, "todos tienen id" .. (#missing > 0 and (": faltan " .. table.concat(missing, ", ")) or ""))
+  local kit = n.PrepEnchInfo("Mystic Rugged Armor Kit")
+  check(kit and kit.item == 252487 and not kit.ench, "un kit de armadura se ensena como objeto")
+  local en = n.PrepEnchInfo("Enchant Bracer - Superior Strength")
+  check(en and en.ench == 20010 and not en.item and type(en.name) == "string", "un encantamiento se ensena como hechizo")
+  local vor = n.PrepEnchInfo("Lesser Arcanum of Voracity")
+  check(vor and vor.item == 11645 and vor.note, "el arcano de voracidad avisa de que hay 5 variantes")
+  check(n.PrepEnchInfo("Algo que no existe") == nil, "un nombre desconocido no da info")
+  -- la pestana de preparacion pinta las filas con objeto o hechizo para el tooltip
+  local oC, oS = n.MyClassLevel, n.MySpec
+  n.MyClassLevel = function() return "WARRIOR", 60 end
+  n.MySpec = function() return 1 end
+  local out = {}
+  local okT, errT = pcall(n.UI.TabPrep, n.S, out, {})
+  n.MyClassLevel, n.MySpec = oC, oS
+  check(okT, "TabPrep no falla con un guerrero Armas" .. (okT and "" or ": " .. tostring(errT)))
+  local withItem, withEnch, withNote = 0, 0, 0
+  for _, row in ipairs(out) do
+    if row.ench then withEnch = withEnch + 1 end
+    if row.item and row.text and string.find(row.text, "Kit", 1, true) or (row.item == 11645) then withItem = withItem + 1 end
+    if row.note then withNote = withNote + 1 end
+  end
+  check(withEnch >= 3, "las filas de encantamiento llevan hechizo para el tooltip (" .. withEnch .. ")")
+  check(withNote >= 1, "el arcano de voracidad lleva su aviso (" .. withNote .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

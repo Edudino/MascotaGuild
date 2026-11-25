@@ -284,6 +284,66 @@ do
   }
 end
 
+-- Ids de Forever de lo anterior, para ensenar el tooltip al pasar el raton. Salen de los datos de OneForAll - Forever
+-- (smoergi, GPL-3.0; Data/Enchants.lua): s = hechizo del encantamiento, i = objeto (kits de armadura y arcanos). No se
+-- buscan por nombre porque los nombres de arriba van en ingles y el cliente puede estar en otro idioma.
+-- "Lesser Arcanum of Voracity" son 5 objetos con el mismo nombre (uno por estadistica): se ensena el primero con un aviso.
+ns.PREP_ENCH_IDS = {
+  ["Arcanum of Focus"] = { i = 18330 },
+  ["Enchant 2H Weapon - Agility"] = { s = 27837 },
+  ["Enchant Boots - Greater Agility"] = { s = 20023 },
+  ["Enchant Boots - Spirit"] = { s = 20024 },
+  ["Enchant Bracer - Greater Spellpower"] = { s = 1220624 },
+  ["Enchant Bracer - Healing Power"] = { s = 23802 },
+  ["Enchant Bracer - Superior Agility"] = { s = 1248599 },
+  ["Enchant Bracer - Superior Spirit"] = { s = 20009 },
+  ["Enchant Bracer - Superior Stamina"] = { s = 20011 },
+  ["Enchant Bracer - Superior Strength"] = { s = 20010 },
+  ["Enchant Chest - Greater Stats"] = { s = 20025 },
+  ["Enchant Chest - Major Intellect"] = { s = 20028 },
+  ["Enchant Cloak - Agility"] = { s = 1219587 },
+  ["Enchant Cloak - Superior Defense"] = { s = 20015 },
+  ["Enchant Gloves - Greater Agility"] = { s = 20012 },
+  ["Enchant Gloves - Greater Strength"] = { s = 20013 },
+  ["Enchant Necklace - Agility"] = { s = 1249059 },
+  ["Enchant Necklace - Healing Power"] = { s = 1249058 },
+  ["Enchant Necklace - Spell Power"] = { s = 1249057 },
+  ["Enchant Necklace - Strength"] = { s = 1249019 },
+  ["Enchant Off-Hand - Wisdom"] = { s = 1219579 },
+  ["Enchant Shield - Excellent Stamina"] = { s = 1219581 },
+  ["Enchant Weapon - Agility"] = { s = 23800 },
+  ["Enchant Weapon - Crusader"] = { s = 20034 },
+  ["Enchant Weapon - Insight"] = { s = 1248757 },
+  ["Enchant Weapon - Mighty Spirit"] = { s = 23803 },
+  ["Enchant Weapon - Revelation"] = { s = 1248805 },
+  ["Lesser Arcanum of Voracity"] = { i = 11645, variants = true },
+  ["Mystic Rugged Armor Kit"] = { i = 252487 },
+  ["Wild Leather Armor Kit"] = { i = 279258 },
+}
+
+-- nombre, icono y como ensenar el tooltip de una entrada de ns.PREP_ENCH. nil si no se conoce el id.
+function ns.PrepEnchInfo(en)
+  local d = ns.PREP_ENCH_IDS[en]
+  if not d then return nil end
+  if d.i then
+    local nm = ns.ItemInfoName and ns.ItemInfoName(d.i)
+    return { name = nm or en, loaded = nm ~= nil, icon = ns.ItemIcon and ns.ItemIcon(d.i), item = d.i, quality = ns.ItemQuality and ns.ItemQuality(d.i),
+      note = d.variants and true or nil }
+  end
+  local name, icon
+  if C_Spell and C_Spell.GetSpellInfo then
+    local ok, inf = pcall(C_Spell.GetSpellInfo, d.s)
+    if ok and type(inf) == "table" then name, icon = inf.name, inf.iconID end
+  end
+  if not name and type(GetSpellInfo) == "function" then
+    local ok, nm, _, ic = pcall(GetSpellInfo, d.s)
+    if ok then name, icon = nm, ic end
+  end
+  if name ~= nil and (type(name) ~= "string" or name == "" or not notSecret(name)) then name = nil end
+  if icon ~= nil and (not notSecret(icon) or icon == 134400 or icon == 136235) then icon = nil end
+  return { name = name or en, loaded = name ~= nil, icon = icon, ench = d.s }
+end
+
 -- el hueco lleva encantamiento? true / false, o nil si no hay objeto o no se puede leer
 function ns.PrepSlotEnchanted(slot)
   if type(GetInventoryItemLink) ~= "function" then return nil end

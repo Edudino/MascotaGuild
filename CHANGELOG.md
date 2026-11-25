@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.51.0
+- Guild > Preparation: the recommended enchants, armor kits and arcanums now show their icon and the name in your language, and you can hover them to see the tooltip (before it was only the English name). The ids come from the WoW Forever data of OneForAll (GPL-3.0), not from TBC Classic, because Forever uses its own ids. "Lesser Arcanum of Voracity" is really 5 items with the same name (one per stat): the tooltip shows the first one and says so.
+- Guild > Preparacion: los encantamientos, kits de armadura y arcanos recomendados muestran ahora su icono y el nombre en tu idioma, y puedes pasar el raton por encima para ver el tooltip (antes solo salia el nombre en ingles). Los ids vienen de los datos de WoW Forever de OneForAll (GPL-3.0), no de TBC Classic, porque Forever usa ids propios. "Lesser Arcanum of Voracity" son en realidad 5 objetos con el mismo nombre (uno por estadistica): el tooltip ensena el primero y lo avisa.
+
 ## 1.50.5
 - Fix: the games said "wait a moment: data is still being sent to the guild" too often. Playing needs a free send slot (1 per second), but the background sending (other people's records, catching up) used every slot as soon as it appeared, so there was almost never one left. Now the background sending always leaves one slot free for your game. In the test with lots of background traffic you could play 0 times out of 12 before, and now almost always.
 - Arreglo: los juegos decian "espera un momento: todavia se estan enviando datos a la guild" demasiado a menudo. Para jugar hace falta un hueco de envio libre (1 por segundo), pero el envio en segundo plano (registros de otros, puesta al dia) se gastaba todos los huecos en cuanto aparecian y casi nunca quedaba uno. Ahora el envio en segundo plano deja siempre un hueco libre para tu partida. En la prueba con mucho trafico de fondo antes se podia jugar 0 veces de 12, y ahora casi siempre.

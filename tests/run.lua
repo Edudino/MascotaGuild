@@ -3271,5 +3271,48 @@ end)()
   check(string.find(th, "R=1", 1, true), "los registros propios en cola no se pierden al reemplazar el resumen (" .. th .. ")")
 end)()
 
+-- 89: barra de trinkets
+;(function()
+  print("89. barra de trinkets")
+  local n, env = eva.ns, eva.env
+  local picked = {}
+  local bags = { [0] = { [1] = { id = 100, name = "Zeta" }, [2] = { id = 200, name = "Anillo" }, [3] = { id = 300, name = "Alfa" } } }
+  local inv = { [13] = 900, [14] = nil }
+  env.C_Container = {
+    GetContainerNumSlots = function(b) return b == 0 and 4 or 0 end,
+    GetContainerItemInfo = function(b, s) local it = bags[b] and bags[b][s]; if it then return { itemID = it.id, iconFileID = it.id * 10, hyperlink = "|cff0070dd|Hitem:" .. it.id .. "|h[" .. it.name .. "]|h|r" } end end,
+    GetContainerItemCooldown = function(b, s) return 5, 60 end,
+    PickupContainerItem = function(b, s) picked[#picked + 1] = "bag" .. b .. ":" .. s; env._cursor = true end,
+  }
+  env.C_Item = { GetItemInfoInstant = function(id) return id, "x", "y", (id == 200) and "INVTYPE_FINGER" or "INVTYPE_TRINKET" end }
+  env.GetInventoryItemID = function(_, slot) return inv[slot] end
+  env.GetInventoryItemLink = function(_, slot) return inv[slot] and ("|Hitem:" .. inv[slot] .. "|h[Equipado]|h") end
+  env.GetInventoryItemTexture = function(_, slot) return inv[slot] and 777 end
+  env.GetInventoryItemCooldown = function() return 1, 120, 1 end
+  env.CursorHasItem = function() return env._cursor end
+  env.ClearCursor = function() env._cursor = nil end
+  env.PickupInventoryItem = function(slot) picked[#picked + 1] = "slot" .. slot; env._cursor = nil end
+  local list = n.TrinketBagList()
+  check(#list == 2 and list[1].name == "Alfa" and list[2].name == "Zeta", "solo salen los trinkets de la mochila, por nombre (" .. #list .. ")")
+  check(n.TrinketEquipped(13).id == 900 and n.TrinketEquipped(14) == nil, "lee lo equipado en 13 y 14")
+  local s, d = n.TrinketBagCooldown(list[1])
+  check(s == 5 and d == 60, "cooldown de un trinket de la mochila")
+  local ok = n.TrinketEquip(list[1], 14)
+  check(ok == true and picked[1] == "bag0:3" and picked[2] == "slot14", "cambiar coge de la mochila y lo pone en el hueco")
+  env._cursor = true
+  local ok2 = n.TrinketEquip(list[1], 13)
+  check(ok2 == false, "con algo en el cursor no cambia")
+  env._cursor = nil
+  check(select(1, n.TrinketEquip(list[1], 5)) == false, "solo valen los huecos 13 y 14")
+  local okI, errI = pcall(n.UI.TrinketInit, true)
+  check(okI and n.UI.TrinketShown(), "la barra se enciende" .. (okI and "" or ": " .. tostring(errI)))
+  check(pcall(n.UI.TrinketRefresh) and pcall(n.UI.TrinketToggleMenu, 13) and pcall(n.UI.TrinketMenuFill), "refresco y menu sin errores")
+  pcall(n.UI.TrinketInit, false)
+  check(not n.UI.TrinketShown(), "la barra se apaga")
+  env.C_Container, env.C_Item, env.GetInventoryItemID, env.GetInventoryItemLink, env.GetInventoryItemTexture = nil, nil, nil, nil, nil
+  env.GetInventoryItemCooldown, env.CursorHasItem, env.ClearCursor, env.PickupInventoryItem, env._cursor = nil, nil, nil, nil, nil
+  n.db.ui.trinkets = nil
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

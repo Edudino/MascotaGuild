@@ -2000,6 +2000,176 @@ function UI.TabTareas(S, out, inp)
   add(out, c("muted", L("La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
 end
 
+---------------------------------------------------------------------------
+-- Barra de trinkets (estilo TrinketMenu): los dos trinkets que llevas con su cooldown y, con clic derecho, un menu
+-- con los de la mochila para cambiarlos. Clic izquierdo = usar. Se mueve arrastrando el asa de la izquierda.
+---------------------------------------------------------------------------
+do -- bloque propio: UI.lua ya esta cerca del limite de 200 variables locales
+local tbar, tmenu
+local menuRows = {}
+local TRINKET_NONE_ICON = 134400
+
+local function tipOn(owner, fn)
+  pcall(function() GameTooltip:SetOwner(owner, "ANCHOR_RIGHT"); fn(); GameTooltip:AddLine(" "); GameTooltip:Show() end)
+end
+
+local function setCd(cd, s, d)
+  if not cd then return end
+  if (d or 0) > 1.5 and (s or 0) > 0 then pcall(cd.SetCooldown, cd, s, d) else pcall(cd.Clear, cd) end
+end
+
+function UI.TrinketMenuFill()
+  if not tmenu then return end
+  local list = ns.TrinketBagList()
+  for i, e in ipairs(list) do
+    local r = menuRows[i]
+    if not r then
+      r = CreateFrame("Button", nil, tmenu)
+      r:SetSize(210, 24)
+      r:SetPoint("TOPLEFT", tmenu, "TOPLEFT", 6, -6 - (i - 1) * 26)
+      r:RegisterForClicks("LeftButtonUp")
+      r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+      r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+      r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(r); r.hl:SetColorTexture(1, 1, 1, 0.12)
+      pcall(function() r.cd = CreateFrame("Cooldown", nil, r, "CooldownFrameTemplate"); r.cd:SetAllPoints(r.icon) end)
+      r:SetScript("OnClick", function(self)
+        local ok, why = ns.TrinketEquip(self.entry, tmenu.slot)
+        if not ok and why then ns.Print(why) end
+        tmenu:Hide()
+        UI.TrinketRefresh()
+      end)
+      r:SetScript("OnEnter", function(self)
+        tipOn(self, function()
+          if C_Container and C_Container.GetContainerItemLink and GameTooltip.SetBagItem then GameTooltip:SetBagItem(self.entry.bag, self.entry.slot)
+          elseif self.entry.link then GameTooltip:SetHyperlink(self.entry.link) end
+        end)
+      end)
+      r:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
+      menuRows[i] = r
+    end
+    r.entry = e
+    r.icon:SetTexture(e.icon or TRINKET_NONE_ICON)
+    r.text:SetText(e.name)
+    setCd(r.cd, ns.TrinketBagCooldown(e))
+    r:Show()
+  end
+  for i = #list + 1, #menuRows do menuRows[i]:Hide() end
+  if #list == 0 then
+    tmenu.empty:SetText(L("No tienes trinkets en la mochila.")); tmenu.empty:Show()
+  else tmenu.empty:Hide() end
+  tmenu:SetSize(222, math.max(1, #list) * 26 + 12)
+end
+
+function UI.TrinketToggleMenu(slot)
+  if not tbar then return end
+  if not tmenu then
+    tmenu = CreateFrame("Frame", "MascotaGuildTrinketMenu", UIParent, "BackdropTemplate")
+    tmenu:SetFrameStrata("DIALOG")
+    tmenu:SetClampedToScreen(true)
+    tmenu:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    tmenu:SetBackdropColor(0.05, 0.05, 0.07, 0.95); tmenu:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    tmenu.empty = tmenu:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tmenu.empty:SetPoint("TOPLEFT", tmenu, "TOPLEFT", 10, -10)
+    tmenu:EnableMouse(true)
+    -- se cierra solo si el raton lleva un par de segundos lejos de la barra y del menu
+    local away = 0
+    tmenu:SetScript("OnUpdate", function(self, el)
+      local over = (MouseIsOver and (MouseIsOver(self) or MouseIsOver(tbar)))
+      if over then away = 0 else away = away + (el or 0); if away > 2 then self:Hide() end end
+    end)
+  end
+  if tmenu:IsShown() and tmenu.slot == slot then tmenu:Hide(); return end
+  tmenu.slot = slot
+  tmenu:ClearAllPoints()
+  tmenu:SetPoint("TOPLEFT", tbar, "BOTTOMLEFT", 0, -2)
+  UI.TrinketMenuFill()
+  tmenu:Show()
+end
+
+function UI.TrinketRefresh()
+  if not tbar or not tbar:IsShown() then return end
+  for _, b in ipairs(tbar.slots) do
+    local e = ns.TrinketEquipped(b.slotId)
+    b.item = e
+    b.icon:SetTexture(e and e.icon or TRINKET_NONE_ICON)
+    setCd(b.cd, ns.TrinketEquippedCooldown(b.slotId))
+  end
+  if tmenu and tmenu:IsShown() then UI.TrinketMenuFill() end
+end
+
+local trinketDue
+function UI.QueueTrinketRefresh()
+  if trinketDue or not tbar then return end
+  trinketDue = true
+  C_Timer.After(0.3, function() trinketDue = nil; pcall(UI.TrinketRefresh) end)
+end
+
+local function buildTrinketBar()
+  if tbar then return true end
+  if InCombatLockdown and InCombatLockdown() then return false end -- los botones seguros no se crean en combate
+  tbar = CreateFrame("Frame", "MascotaGuildTrinketBar", UIParent, "BackdropTemplate")
+  tbar:SetSize(96, 44)
+  tbar:SetFrameStrata("MEDIUM")
+  tbar:SetMovable(true)
+  tbar:SetClampedToScreen(true)
+  tbar:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+  tbar:SetBackdropColor(0.05, 0.05, 0.07, 0.8); tbar:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+  restorePos(tbar, "trinketPos", "CENTER", 0, -200)
+  local grip = CreateFrame("Frame", nil, tbar)
+  grip:SetSize(10, 44); grip:SetPoint("LEFT", tbar, "LEFT", 0, 0)
+  grip:EnableMouse(true); grip:RegisterForDrag("LeftButton")
+  grip.t = grip:CreateTexture(nil, "ARTWORK"); grip.t:SetAllPoints(grip); grip.t:SetColorTexture(1, 1, 1, 0.12)
+  grip:SetScript("OnDragStart", function() tbar:StartMoving() end)
+  grip:SetScript("OnDragStop", function() tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos") end)
+  grip:SetScript("OnEnter", function(self) tipOn(self, function() GameTooltip:AddLine(L("Arrastra para mover la barra de trinkets")) end) end)
+  grip:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
+  tbar.slots = {}
+  for i, slot in ipairs(ns.TRINKET_SLOTS) do
+    local b = CreateFrame("Button", "MascotaGuildTrinket" .. slot, tbar, "SecureActionButtonTemplate")
+    b:SetSize(36, 36)
+    b:SetPoint("LEFT", tbar, "LEFT", 12 + (i - 1) * 40, 0)
+    b.slotId = slot
+    pcall(function()
+      b:SetAttribute("type1", "macro")
+      b:SetAttribute("macrotext1", "/use " .. slot)
+    end)
+    b:RegisterForClicks("AnyUp")
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(b)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(b); b.hl:SetColorTexture(1, 1, 1, 0.15)
+    pcall(function() b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b) end)
+    b:SetScript("PostClick", function(self, btn) if btn == "RightButton" then UI.TrinketToggleMenu(self.slotId) end end)
+    b:SetScript("OnEnter", function(self)
+      tipOn(self, function()
+        if self.item then GameTooltip:SetInventoryItem("player", self.slotId) else GameTooltip:AddLine(L("Hueco de trinket vacío")) end
+        GameTooltip:AddLine(L("Clic: usar  ·  Clic derecho: cambiar"), 0.6, 0.6, 0.6)
+      end)
+    end)
+    b:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
+    tbar.slots[i] = b
+  end
+  return true
+end
+
+-- encender o apagar la barra (ns.db.ui.trinkets); en combate espera a salir de el
+function UI.TrinketInit(forceOn)
+  if forceOn ~= nil then ns.db.ui.trinkets = forceOn and true or nil end
+  if not ns.db.ui.trinkets then
+    if tbar then tbar:Hide() end
+    if tmenu then tmenu:Hide() end
+    return
+  end
+  if not buildTrinketBar() then
+    C_Timer.After(3, function() UI.TrinketInit() end)
+    return
+  end
+  tbar:Show()
+  UI.TrinketRefresh()
+end
+
+function UI.TrinketShown() return ns.db and ns.db.ui and ns.db.ui.trinkets and true or false end
+end -- do trinkets
+
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
 function UI.TabPrep(S, out, inp)
   local me = ns.Me()
@@ -2780,6 +2950,8 @@ local function tabAjustes(S, out)
     yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
   add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
+  add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
+    yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
   add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
     yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))

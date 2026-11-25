@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.0
+- New: trinket bar, like TrinketMenu. Turn it on with /mascota trinkets or in Settings ("Trinket bar"). It shows the two trinkets you wear with their cooldown; left click uses one, right click opens a list of the trinkets in your bags and clicking one swaps it into that slot. Drag the strip on the left to move it. Only on your computer: nothing is sent to the guild. Not tested in the game yet: if swapping fails in combat the addon says so.
+- Nuevo: barra de trinkets, como TrinketMenu. Se activa con /mascota trinkets o en Ajustes ("Barra de trinkets"). Enseña los dos trinkets que llevas con su cooldown; clic izquierdo usa el trinket, clic derecho abre la lista de los trinkets de tu mochila y al pulsar uno se pone en ese hueco. Arrastra la tira de la izquierda para moverla. Solo en tu ordenador: no se manda nada a la guild. Aun sin probar en el juego: si el cambio falla en combate, el addon lo dice.
+
 ## 1.52.5
 - Sync: found what filled the urgent send queue (450+ messages, so nothing else could leave and "Syncing" came back). A summary is many messages and a new one was queued every time another player said something, so dozens of old summaries piled up. Now the newest summary replaces the ones still waiting. /mascota debug also shows what each queue holds (S = summaries, R = records, ...).
 - Sincronizacion: encontrado lo que llenaba la cola urgente de envio (450+ mensajes, y por eso no salia nada mas y volvia "Sincronizando"). Un resumen son muchos mensajes y se encolaba uno nuevo cada vez que otro jugador decia algo, asi que se acumulaban decenas de resumenes viejos. Ahora el ultimo resumen sustituye a los que siguen esperando. /mascota debug tambien dice que hay en cada cola (S = resumenes, R = registros, ...).

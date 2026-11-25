@@ -2411,7 +2411,7 @@ local function startup()
   loginTime = GetTime()
   ns.Comm.Init()
   if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end
-  if ns.UI then ns.UI.Create() end
+  if ns.UI then ns.UI.Create(); pcall(ns.UI.TrinketInit) end
   onZone()
   ns.cdb.zonesInit = true
   ns.EnsureIdentity()
@@ -2484,6 +2484,8 @@ ev:RegisterEvent("PLAYER_LOGOUT")
 pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
 pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
 pcall(ev.RegisterEvent, ev, "CHAT_MSG_COMBAT_FACTION_CHANGE")
+pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")
+pcall(ev.RegisterEvent, ev, "BAG_UPDATE_COOLDOWN")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_LIST_UPDATE")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_SHOW")
 pcall(ev.RegisterEvent, ev, "CRAFT_SHOW")
@@ -2520,7 +2522,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     end
   elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
     if ns.TodoOnFaction then ns.TodoOnFaction(a1) end
+  elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE_COOLDOWN" then
+    if ns.UI and ns.UI.QueueTrinketRefresh then ns.UI.QueueTrinketRefresh() end
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then
+    if ns.UI and ns.UI.QueueTrinketRefresh then ns.UI.QueueTrinketRefresh() end
     ns.QueueProfGear(15)
     if event == "TRADE_SKILL_LIST_UPDATE" then ns.QueueRecipes(3); ns.QueueTodoScan() end
   elseif event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then

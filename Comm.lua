@@ -186,9 +186,13 @@ end
 -- esperan: si no, la cola se llenaba y descartaba en silencio justo lo que alguien necesitaba.
 local QUEUE_BUSY = 250
 function Comm.QueueBusy() return #lowQ > QUEUE_BUSY end
+-- los empujes de registros a otros (que se repiten con cada resumen de quien va atrasado) paran antes: si no, mantenian
+-- la cola siempre en el tope y no quedaba sitio para atender las peticiones de huecos (N) ni la puesta al dia (K)
+local PUSH_BUSY = 100
+local function pushBusy() return #lowQ > PUSH_BUSY end
 
 function Comm.SchedulePushRange(g, a, from, to, minT)
-  if Comm.QueueBusy() then return end
+  if pushBusy() then return end
   local t = now()
   for s = from, to do
     if pushCount >= 300 then return end
@@ -208,7 +212,7 @@ function Comm.ProcessPushes(t)
   if pushCount == 0 then return end
   local g = ns.G()
   if not g then pushes, pushCount = {}, 0; return end
-  if Comm.QueueBusy() then return end -- se quedan pendientes hasta que la cola baje
+  if pushBusy() then return end -- se quedan pendientes hasta que la cola baje
   local due = {}
   for id, d in pairs(pushes) do
     if d <= t then due[#due + 1] = id end

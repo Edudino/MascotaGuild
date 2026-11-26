@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.7
+- Sync: the new diagnosis showed that pushes of records to players who are behind (repeated with every summary they send) kept the background queue always at its ceiling (251 of 250), so the answers to small-gap requests and catch-ups were always refused. Pushes now stop at 100 queued messages, leaving room for those answers.
+- Sincronizacion: el diagnostico nuevo mostro que los empujes de registros a quien va atrasado (se repiten con cada resumen suyo) mantenian la cola de fondo siempre en el tope (251 de 250), y por eso siempre se rechazaban las respuestas a peticiones de huecos y puestas al dia. Ahora los empujes paran con 100 mensajes en cola y dejan sitio a esas respuestas.
+
 ## 1.53.6
 - Diagnosis: /mascota debug now says who fills the background send queue (summaries, own records, pushes to others, catch-up by guild or whisper, small-gap answers, drip, repairs) and how much each source has queued since you logged in.
 - Diagnostico: /mascota debug ahora dice quien llena la cola de fondo (resumenes, registros propios, empujes a otros, puesta al dia por guild o por susurro, respuestas de huecos pequenos, goteo, reparaciones) y cuanto ha metido cada origen desde que entraste.

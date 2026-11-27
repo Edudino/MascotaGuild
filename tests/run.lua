@@ -3355,5 +3355,151 @@ end)()
   check((C.skippedDup or 0) > before, "el empuje que ya ha hecho otro no gasta envio (" .. before .. " -> " .. tostring(C.skippedDup) .. ")")
 end)()
 
+-- 92: version minima y solo lectura
+;(function()
+  print("92. version minima")
+  local en, an, cn = eva.ns, ana.ns, caro.ns
+  local realVer = en.VERSION
+  check(not cn.SetMinVer(cn.VERSION), "alguien que no es oficial no puede fijarla")
+  check(not an.SetMinVer("99.0.0"), "no se puede pedir una version mas nueva que la propia")
+  en.VERSION = "1.0.0"
+  check(an.SetMinVer(an.VERSION), "la jefa fija la version minima")
+  H.Settle(20)
+  check(en.MinVerActive() == an.VERSION, "a Eva le llega la version minima (" .. tostring(en.MinVerActive()) .. ")")
+  check(en.ReadOnly(), "Eva, con una version vieja, queda en solo lectura")
+  check(not cn.ReadOnly(), "Caro, al dia, no")
+  local ok = en.CanPlay()
+  check(not ok, "en solo lectura no se juega")
+  local g = en.G()
+  local me = en.Me()
+  local seq0 = g.maxSeq[me] or 0
+  en.AddOwn("M;" .. en.Num(GetServerTime and GetServerTime() or eva.env.GetServerTime()) .. ";hola")
+  check((g.maxSeq[me] or 0) == seq0 and g.pendOwn and #g.pendOwn == 1, "lo que aporta se guarda en su PC, no se manda")
+  -- un V de alguien que no es oficial no cuenta
+  en.OnMinVer("X-Forever", { "V", "0", tostring(eva.env.GetServerTime() + 1), caro.guid })
+  check(en.ReadOnly(), "un V falso (de quien no es oficial) no la quita")
+  check(an.SetMinVer(nil), "la jefa la quita")
+  H.Settle(20)
+  check(not en.ReadOnly(), "Eva sale de solo lectura")
+  en.FlushPendingOwn()
+  check((g.maxSeq[me] or 0) == seq0 + 1 and not g.pendOwn, "al salir se manda lo guardado")
+  en.VERSION = realVer
+  H.Settle(20)
+end)()
+
+-- 93: resumen corto (D), mensajes perdidos y red con perdidas
+;(function()
+  print("93. resumen corto y perdidas")
+  local W = H.world
+  local list = {}
+  for _, cl in pairs(W.clients) do if cl.online then list[#list + 1] = cl end end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  check(#list >= 3, "hay al menos 3 conectados (" .. #list .. ")")
+  if #list < 3 then return end
+  local A, B = list[1], list[2]
+  H.Settle(60)
+  local k0 = {}
+  for k, v in pairs(W.kinds or {}) do k0[k] = v end
+  H.Settle(1200, 2) -- 20 min tranquilos
+  local dS = (W.kinds["S/G"] or 0) - (k0["S/G"] or 0)
+  local dD = (W.kinds["D/G"] or 0) - (k0["D/G"] or 0)
+  print("   en 20 min: S=" .. dS .. " D=" .. dD)
+  check(dD > 0, "con todos en la version nueva se mandan resumenes cortos (D=" .. dD .. ")")
+  check(dS < #list * 7 * 2, "y pocos resumenes completos (S=" .. dS .. ")")
+  -- B pierde los mensajes en los que A cuenta lo que hace
+  B.dropIn = 6
+  quests(A, 4); A.ns.Flush()
+  H.Settle(30)
+  local ga, gb = A.ns.G(), B.ns.G()
+  local me = A.ns.Me()
+  local lost = (gb.contig[me] or 0) < (ga.contig[me] or 0)
+  print("   B perdio registros de A: " .. tostring(lost) .. " (" .. tostring(gb.contig[me]) .. " / " .. tostring(ga.contig[me]) .. ")")
+  H.Settle(600, 1)
+  check((gb.contig[me] or 0) == (ga.contig[me] or 0), "lo que se perdio llega solo (" .. tostring(gb.contig[me]) .. " / " .. tostring(ga.contig[me]) .. ")")
+  -- red con un 20% de perdidas durante 15 min con actividad, y luego normal
+  W.lossRate = 0.2
+  for i = 1, 5 do quests(list[(i % #list) + 1], 2); list[(i % #list) + 1].ns.Flush(); H.Settle(180, 2) end
+  W.lossRate = nil
+  H.Settle(1200, 2)
+  check(allEqual(H.Hashes(list)), "con un 20% de mensajes perdidos todos acaban viendo la misma mascota")
+  local same = true
+  for _, cl in ipairs(list) do if cl.ns.Comm.ContigDigest(true) ~= A.ns.Comm.ContigDigest(true) then same = false end end
+  if not same then
+    for _, cl in ipairs(list) do
+      local g = cl.ns.G()
+      local out = {}
+      for a, c in pairs(A.ns.G().contig) do if (g.contig[a] or 0) ~= c then out[#out + 1] = string.sub(a, -4) .. ":" .. tostring(g.contig[a]) .. "/" .. c end end
+      for a, c in pairs(g.contig) do if A.ns.G().contig[a] == nil then out[#out + 1] = string.sub(a, -4) .. ":" .. c .. "/nil" end end
+      print("   ", cl.name, cl.ns.Comm.ContigDigest(true), table.concat(out, " "), "faltan", (cl.ns.Comm.SyncMissing()))
+      for a, c in pairs(g.contig) do if A.ns.G().contig[a] == nil then
+        for s = 1, c do print("      ", a .. "#" .. s, tostring(g.recs[a .. "#" .. s]), tostring(g.skip and g.skip[a .. "#" .. s])) end
+      end end
+    end
+  end
+  check(same, "y todos tienen los mismos registros")
+end)()
+
+-- 94: compresion (LibDeflate): ida y vuelta y cuanto ahorra
+;(function()
+  print("94. compresion")
+  local n = eva.ns
+  local LD = n.LibDeflate
+  check(LD ~= nil, "LibDeflate cargada en el addon")
+  if not LD then return end
+  local g = n.G()
+  local ids = {}
+  for id in pairs(g.recs) do ids[#ids + 1] = id end
+  table.sort(ids)
+  local parts = {}
+  for i = 1, math.min(300, #ids) do parts[#parts + 1] = ids[i] .. "=" .. g.recs[ids[i]] end
+  local raw = table.concat(parts, "\n")
+  local z = LD:EncodeForWoWAddonChannel(LD:CompressDeflate(raw, { level = 9 }))
+  print("   " .. #parts .. " registros: " .. #raw .. " -> " .. #z .. " bytes")
+  check(LD:DecompressDeflate(LD:DecodeForWoWAddonChannel(z)) == raw, "ida y vuelta sin cambios")
+  if g.snap then
+    local s = n.Serialize({ day = g.snap.day, count = g.snap.count, seqAt = g.snap.seqAt, state = g.snap.state })
+    local zs = LD:EncodeForWoWAddonChannel(LD:CompressDeflate(s, { level = 9 }))
+    print("   snapshot: " .. #s .. " -> " .. #zs .. " bytes")
+  end
+end)()
+
+-- 95: las puestas al dia por susurro van comprimidas
+;(function()
+  print("95. paquetes comprimidos")
+  local W = H.world
+  check((W.kinds["Z/W"] or 0) > 0, "se han usado paquetes comprimidos (Z por susurro: " .. tostring(W.kinds["Z/W"]) .. ")")
+  -- alguien que vuelve tras perder sus datos se pone al dia (copia + registros) por paquetes comprimidos
+  local z0 = W.kinds["Z/W"] or 0
+  H.Logout(dani)
+  dani.saved, dani.savedChar = nil, nil
+  H.Login(dani)
+  H.Settle(400)
+  print("   Z nuevos: " .. ((W.kinds["Z/W"] or 0) - z0))
+  check((W.kinds["Z/W"] or 0) > z0, "la puesta al dia de una instalacion limpia va comprimida")
+  check(allEqual(H.Hashes({ ana, dani })), "y acaba viendo la misma mascota")
+  check(dani.ns.Comm.ContigDigest(true) == ana.ns.Comm.ContigDigest(true), "con los mismos registros")
+end)()
+
+-- 96: registros guardados sin entender se recuperan al actualizar
+;(function()
+  print("96. registros sin entender")
+  local n = eva.ns
+  local g = n.G()
+  local ids = {}
+  for id in pairs(g.recs) do ids[#ids + 1] = id end
+  table.sort(ids)
+  local id = ids[#ids]
+  local p = g.recs[id]
+  g.recs[id] = nil; n.parseCache[id] = nil
+  g.skip = g.skip or {}; g.skip[id] = true
+  g.unk = g.unk or {}; g.unk[id] = { p = p, t = eva.env.GetServerTime() }; g.unkN = (g.unkN or 0) + 1
+  check(n.RawPayload(g, id) == p, "se puede reenviar aunque no se use")
+  n.RetryUnknown()
+  check(g.recs[id] == p and not (g.skip and g.skip[id]) and not (g.unk and g.unk[id]), "al entenderlo se guarda como uno normal")
+  g.unk = g.unk or {}; g.unk["Player-1-X#1"] = { p = "basura", t = eva.env.GetServerTime() - 5 * 86400 }; g.unkN = (g.unkN or 0) + 1
+  n.RetryUnknown()
+  check(not (g.unk and g.unk["Player-1-X#1"]), "los de hace mas de 4 dias se olvidan")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

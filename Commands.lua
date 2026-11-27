@@ -433,6 +433,14 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       for _, l in ipairs(out) do ns.Print("  " .. l) end
       if type(S.xp) == "number" then ns.Print("  xp " .. S.xp) end
     end
+  elseif cmd == "minima" or cmd == "minversion" then
+    local v = string.match(rest or "", "^(%S+)")
+    if not v then
+      ns.Print(L("Versión mínima de la guild: ") .. tostring(ns.MinVerActive() or L("ninguna")) .. (ns.ReadOnly() and L(" (la tuya es más antigua: solo lectura)") or ""))
+    else
+      local ok, err = ns.SetMinVer((v ~= "off" and v ~= "no" and v ~= "0") and v or nil)
+      if ok then ns.Print(L("Versión mínima: ") .. tostring(ns.MinVerActive() or L("ninguna"))) else ns.Print(err) end
+    end
   elseif cmd == "debug" then
     ns.debug = not ns.debug
     local g = ns.G()

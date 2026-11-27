@@ -2472,6 +2472,19 @@ local function tabRoster(S, out, inp)
   intro(out, L("Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos."))
   if ns.AmOfficer() then
     header(out, L("Oficiales"))
+    local mv = ns.MinVerActive()
+    add(out, L("Versión mínima del addon ") .. c("muted", L("(quien tenga una más vieja no juega y guarda sus aportaciones hasta actualizar)")) ..
+      "  " .. c(mv and "accent" or "muted", mv or L("ninguna")),
+      L("Pedir la mía (") .. ns.VERSION .. ")", function()
+        local ok, err = ns.SetMinVer(ns.VERSION)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, "primary",
+      mv and L("Quitar") or nil, function()
+        local ok, err = ns.SetMinVer(nil)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, "ghost")
     local list, rn = ns.RaiderInviteList()
     if list then
       add(out, L("Invitar al grupo a los conectados con rango ") .. c("white", rn) .. L(" o superior ") .. c("muted", "(" .. #list .. ")"),
@@ -6323,6 +6336,12 @@ function UI.RefreshWindow()
   local need = {} -- pestanas con algo pendiente (punto rojo)
   local out, inp = {}, {}
   local syncing = ns.Comm.Syncing()
+  if ns.ReadOnly() then
+    header(out, c("red", L("Tu versión del addon es antigua")))
+    add(out, c("red", L("La guild pide como mínimo la ") .. tostring(ns.MinVerActive()) .. L(" y tú tienes la ") .. ns.VERSION ..
+      L(". Actualízala en CurseForge: hasta entonces no puedes jugar y tus aportaciones se guardan en tu PC.")))
+    gap(out)
+  end
   if syncing and S then
     local pc = ns.Comm.SyncPct()
     header(out, L("Sincronizando con la guild") .. (pc and (": " .. pc .. "%") or "..."))

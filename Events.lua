@@ -107,7 +107,41 @@ function ns.PruneBefore(g, day, after)
       end
       tick()
     end
+    if g.unk then
+      for id, u in pairs(g.unk) do if (u.t or 0) < day then g.unk[id] = nil; g.unkN = (g.unkN or 1) - 1 end end
+    end
   end, function() dropSortCache(); if after then after() end end)
+end
+
+-- el texto de un registro, tanto si se usa como si se guardo sin entenderlo (para reenviarlo)
+function ns.RawPayload(g, id)
+  local p = g.recs[id]
+  if p then return p end
+  local u = g.unk and g.unk[id]
+  return u and u.p or nil
+end
+
+-- registros guardados sin entender: con una version nueva puede que ya se entiendan; los de hace mas de 4 dias se
+-- olvidan
+function ns.RetryUnknown()
+  local g = ns.G()
+  if not g or not g.unk then return 0 end
+  local ids = {}
+  for id in pairs(g.unk) do ids[#ids + 1] = id end
+  table.sort(ids)
+  local now_, n = GetServerTime(), 0
+  for _, id in ipairs(ids) do
+    local u = g.unk[id]
+    if ns.Sim.Parse(id, u.p) then
+      g.unk[id] = nil; g.unkN = (g.unkN or 1) - 1
+      if g.skip then g.skip[id] = nil end
+      if ns.StoreRecord(id, u.p, true) then n = n + 1 end
+    elseif now_ - (u.t or 0) > 4 * 86400 then
+      g.unk[id] = nil; g.unkN = (g.unkN or 1) - 1
+    end
+  end
+  if not next(g.unk) then g.unk, g.unkN = nil, nil end
+  return n
 end
 
 -- guarda un registro (propio o recibido). Devuelve true si es nuevo.
@@ -162,6 +196,13 @@ function ns.StoreRecord(id, payload, remote)
       if ra and rs then
         g.skip = g.skip or {}
         g.skip[id] = true
+        -- se guarda tal cual (sin usarlo): asi se puede reenviar a quien lo pida (si no, a los demas les faltaria
+        -- para siempre y nunca coincidiriamos) y, al actualizar el addon, se vuelve a probar (ns.RetryUnknown)
+        g.unk = g.unk or {}
+        if not g.unk[id] and (g.unkN or 0) < 3000 then
+          g.unk[id] = { p = payload, t = GetServerTime() }
+          g.unkN = (g.unkN or 0) + 1
+        end
         if rs > (g.maxSeq[ra] or 0) then g.maxSeq[ra] = rs end
         ns.UpdateContig(g, ra)
       end
@@ -334,6 +375,7 @@ function ns.SetReady()
   ownQueue = {}
   for _, payload in ipairs(q) do ns.AddOwn(payload) end
   ns.MarkDirty()
+  C_Timer.After(15, function() pcall(ns.ReadOnlyWarn, true); pcall(ns.FlushPendingOwn) end)
 end
 
 local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, RN = true, L = true, H = true, J = true, O = true, WG = true, WD = true, GD = true, CL = true, CA = true, TE = true, TJ = true }
@@ -350,6 +392,12 @@ function ns.AddOwn(payload)
   local g = ns.G()
   local me = ns.Me()
   if not g or not me then return false end
+  -- version mas vieja que la minima de la guild: se guarda en este PC y se manda al actualizar (MinVer.lua)
+  if ns.ReadOnly and ns.ReadOnly() then
+    g.pendOwn = g.pendOwn or {}
+    if #g.pendOwn < 1000 then g.pendOwn[#g.pendOwn + 1] = payload end
+    return true
+  end
   ns.EnsureIdentity()
   local s = (g.maxSeq[me] or 0) + 1
   local id = me .. "#" .. s
@@ -638,6 +686,7 @@ function ns.CanPlay()
     return false, L("el juego está bloqueando los mensajes ahora mismo; prueba en un momento")
   end
   if not ns.ready then return false, L("espera unos segundos: todavía se están cargando los datos de la guild") end
+  if ns.ReadOnly() then return false, L("tu versión del addon es más antigua que la mínima de la guild: actualízala para jugar") end
   ns.UpdateRoster()
   local someone = false
   for _, e in ipairs(ns.AddonPlayers(false)) do
@@ -2415,6 +2464,7 @@ local function startup()
   onZone()
   ns.cdb.zonesInit = true
   ns.EnsureIdentity()
+  pcall(ns.RetryUnknown)
   ns.Recompute()
 
   C_Timer.NewTicker(C.FLUSH_EVERY, ns.Flush)
@@ -2456,7 +2506,12 @@ local function startup()
   C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
   C_Timer.After(120, ns.RosterAutoUpdate)
   C_Timer.After(45, ns.SendProfGear)
-  C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
+  C_Timer.NewTicker(C.SUMMARY_EVERY, function()
+    ns.Comm.PeriodicSummary()
+    pcall(ns.SendMinVer)
+    pcall(ns.ReadOnlyWarn)
+    pcall(ns.FlushPendingOwn)
+  end)
   C_Timer.NewTicker(15, function() pcall(ns.Comm.RequestGaps) end)
   C_Timer.NewTicker(600, function()
     ns.Comm.CleanBuffers()

@@ -1,7 +1,7 @@
 -- Simulador de la API de WoW con varios clientes conectados a la misma guild.
 -- Uso: texlua harness.lua <carpeta del addon>
 local ROOT = arg[1] or "../MascotaGuild"
-local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "Events.lua", "Prep.lua", "Tareas.lua", "Trinkets.lua", "UI.lua", "Commands.lua" }
+local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "libs/LibDeflate/LibDeflate.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "MinVer.lua", "Bundle.lua", "Events.lua", "Prep.lua", "Tareas.lua", "Trinkets.lua", "UI.lua", "Commands.lua" }
 
 local H = {}
 local world = { rng = 20261117, server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }
@@ -234,6 +234,14 @@ local function deliver()
         local to = false
         if m.chan == "GUILD" then to = true
         elseif m.chan == "WHISPER" then to = (m.target == cl.full) and not cl.noWhisper end
+        -- perdidas: cl.dropIn = mensajes de la guild que no le llegan; world.lossRate = parte que se pierde al azar
+        if to and m.chan == "GUILD" and cl.dropIn and cl.dropIn > 0 then cl.dropIn = cl.dropIn - 1; to = false end
+        if to and world.lossRate and world.lossRate > 0 then
+          world.lrng = ((world.lrng or 12345) * 1103515245 + 12345) % 2147483648
+          if world.lrng / 2147483648 < world.lossRate then to = false end
+        end
+        -- versiones viejas: no entienden los mensajes nuevos (los ignoran)
+        if to and cl.oldProto and cl.oldProto[string.sub(m.text, 1, 1)] then to = false end
         if to then H.Fire(cl, "CHAT_MSG_ADDON", m.prefix, m.text, m.chan, m.from.full) end
       end
     end

@@ -1,5 +1,21 @@
 # Guild Helper
 
+## 1.55.0
+- New for officers: minimum addon version (Settings > Officers, or /mascota minima 1.55.0; "off" removes it). Anyone on an older version stays read only: they see the pet and keep syncing, but cannot play, and their contributions are kept on their PC and sent with their original time as soon as they update, so nothing is lost. It only applies if someone online really has that version.
+- Faster sync between players on 1.55.0 or newer:
+  - Catch-ups, small gaps and snapshots sent by whisper are compressed (LibDeflate): about 5 times smaller, so they arrive about 5 times sooner. Older versions keep receiving them as before.
+  - Short summary: when everyone online is on 1.55.0 or newer, every 3 minutes a single message with a fingerprint of what you have is sent instead of the full list (5-15 messages). The full list only goes out when fingerprints differ, every 15 minutes, or when someone is on an older version.
+  - A big catch-up is asked from the player who has most of what you lack (preferring those who send compressed).
+- Coherence: records that your version does not understand are now kept (not used) and passed on to whoever asks. Before, they were dropped, so others could never get them and "Syncing" never finished. When you update, they are read again and used if the new version understands them.
+- Library: LibDeflate (zlib license) is included in libs/LibDeflate with its license.
+- Nuevo para oficiales: version minima del addon (Ajustes > Oficiales, o /mascota minima 1.55.0; "off" la quita). Quien tenga una version mas vieja queda en solo lectura: ve la mascota y se sigue sincronizando, pero no puede jugar, y sus aportaciones se guardan en su PC y se mandan con su hora original en cuanto actualiza, asi que no se pierde nada. Solo cuenta si alguien conectado tiene de verdad esa version.
+- Sincronizacion mas rapida entre quienes tengan la 1.55.0 o mas nueva:
+  - Las puestas al dia, los huecos pequenos y las copias compactadas por susurro van comprimidos (LibDeflate): ocupan unas 5 veces menos y llegan unas 5 veces antes. A las versiones viejas les sigue llegando como siempre.
+  - Resumen corto: cuando todos los conectados tienen la 1.55.0 o mas nueva, cada 3 minutos se manda un solo mensaje con una huella de lo que tienes en vez de la lista completa (5-15 mensajes). La lista completa solo sale si las huellas no coinciden, cada 15 minutos o si hay alguien con una version vieja.
+  - Una puesta al dia grande se pide a quien tenga mas de lo que te falta (mejor si manda comprimido).
+- Coherencia: los registros que tu version no entiende ahora se guardan (sin usarlos) y se pasan a quien los pida. Antes se descartaban, asi que los demas no podian conseguirlos nunca y "Sincronizando" no terminaba. Al actualizar se vuelven a leer y se usan si la version nueva los entiende.
+- Libreria: se incluye LibDeflate (licencia zlib) en libs/LibDeflate con su licencia.
+
 ## 1.54.1
 - Sync, less wasted guild traffic (the guild channel only allows about 1 message per second, so every saved message makes the rest arrive sooner):
   - A summary (5-15 messages) is no longer re-sent every time another player's summary shows a gap that is already known. It is only sent for news, and at most once every 45 seconds for these reactive cases. Welcoming someone who just logged in, or helping someone far behind, is still fast.

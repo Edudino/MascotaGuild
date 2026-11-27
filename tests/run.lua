@@ -3328,5 +3328,32 @@ end)()
   C.OnMessage("N;" .. tostring(n.Me()) .. ";1;5", "GUILD", "Zed4-Realm")
 end)()
 
+-- 91: un empuje que otro ya ha mandado no se vuelve a mandar
+;(function()
+  print("91. empujes repetidos")
+  local n = eva.ns
+  local C, g = n.Comm, n.G()
+  local id, payload
+  local ids = {}
+  for k in pairs(g.recs) do ids[#ids + 1] = k end
+  table.sort(ids)
+  for _, k in ipairs(ids) do
+    local p = g.recs[k]
+    if not string.find(p, ",", 1, true) and #p < 150 then id, payload = k, p; break end
+  end
+  check(id ~= nil, "hay un registro para probar")
+  if not id then return end
+  local before = C.skippedDup or 0
+  C.curSrc = "empuje"; C.SendPacked({ id }, "GUILD", nil, true); C.curSrc = nil
+  local a, s = string.match(id, "^(.+)#(%d+)$")
+  C.OnMessage("B;" .. a .. ";" .. s .. "=" .. payload, "GUILD", "Otro-Reino")
+  -- la cola de fondo de Eva puede llevar cientos de mensajes (1 por segundo): se deja vaciar
+  for _ = 1, 40 do
+    if select(2, C.QueueSizes()) == 0 then break end
+    H.Settle(30, 1)
+  end
+  check((C.skippedDup or 0) > before, "el empuje que ya ha hecho otro no gasta envio (" .. before .. " -> " .. tostring(C.skippedDup) .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

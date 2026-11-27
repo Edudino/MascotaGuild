@@ -1,5 +1,17 @@
 # Guild Helper
 
+## 1.54.1
+- Sync, less wasted guild traffic (the guild channel only allows about 1 message per second, so every saved message makes the rest arrive sooner):
+  - A summary (5-15 messages) is no longer re-sent every time another player's summary shows a gap that is already known. It is only sent for news, and at most once every 45 seconds for these reactive cases. Welcoming someone who just logged in, or helping someone far behind, is still fast.
+  - A push of records that another player has already sent to the guild while it waited in your queue is dropped instead of being sent again. /mascota debug shows how many were saved.
+  - The same record is pushed at most 3 times in 30 minutes. Players on versions that reject a record kept asking for it in every summary and everybody sent it again every 3 minutes, forever.
+  - Small-gap requests (N) only go to players whose version understands them (1.53.2 or newer).
+- Sincronizacion, menos trafico desperdiciado en la guild (el canal de la guild solo deja unos 1 mensaje por segundo, asi que cada mensaje ahorrado hace que lo demas llegue antes):
+  - Un resumen (5-15 mensajes) ya no se vuelve a mandar cada vez que el resumen de otro muestra un hueco que ya se conocia. Solo se manda si hay algo nuevo, y como mucho cada 45 segundos en estos casos. Dar la bienvenida a quien acaba de entrar, o ayudar a quien va muy atrasado, sigue siendo rapido.
+  - Un empuje de registros que otro jugador ya ha mandado a la guild mientras esperaba en tu cola se descarta en vez de mandarse otra vez. /mascota debug dice cuantos se han ahorrado.
+  - El mismo registro se empuja como mucho 3 veces en 30 minutos. Quien tiene una version que rechaza un registro lo seguia pidiendo en cada resumen y todos se lo volvian a mandar cada 3 minutos, para siempre.
+  - Las peticiones de huecos pequenos (N) solo van a jugadores cuya version las entiende (1.53.2 o mas nueva).
+
 ## 1.54.0
 - Sync no longer hides the pet for a few missing records: with fewer than 40 pending the pet is shown as usual with "Syncing NN%" in its subtitle (the state is deterministic, so it corrects itself when the rest arrives). It is only covered when the addon does not yet know what the others have, or a lot is missing (coming back after days).
 - Faster gap filling: missing records are asked for after 20 seconds (was 90), every 15 seconds, and several authors can be asked to the same player at once. Whisper answers (gaps and catch-up) no longer wait for the guild queue, which they do not use. Catch-up by whisper sends up to 600 records per round. Gaps keep being asked even after the "Syncing" notice has given up.

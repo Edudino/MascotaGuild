@@ -32,6 +32,25 @@ local catchup = nil      -- puesta al dia en marcha: { from, guid, last, miss, f
 
 local function now() return GetTime() end
 
+-- cuando he oido cada registro por la guild (para no reenviar un empuje que otro ya ha hecho)
+local heard, heardN = {}, 0
+local function noteHeard(id)
+  if not heard[id] then heardN = heardN + 1 end
+  heard[id] = GetTime()
+  if heardN > 6000 then
+    local cut = GetTime() - 600
+    heardN = 0
+    for k, v in pairs(heard) do if v < cut then heard[k] = nil else heardN = heardN + 1 end end
+  end
+end
+local function allHeardSince(ids, t0)
+  for _, id in ipairs(ids) do
+    local h = heard[id]
+    if not h or h < t0 then return false end
+  end
+  return true
+end
+
 local function isSecret(v)
   return issecretvalue ~= nil and issecretvalue(v)
 end
@@ -62,7 +81,7 @@ function Comm.Send(text, channel, target, low, rid)
   local k1 = string.sub(text, 1, 1)
   local src = Comm.curSrc or (k1 == "S" and "resumen") or (k1 == "R" and "propio") or "otro"
   Comm.srcStat[src] = (Comm.srcStat[src] or 0) + 1
-  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src }
+  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src, ids = Comm.curIds, qt = now() }
   if rid then queuedIds[rid] = true end
 end
 
@@ -113,6 +132,9 @@ function Comm.Pump()
     if q == lowQ and tokens < 2 then return end
     local m = q[1]
     if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
+    elseif m.ids and m.channel == "GUILD" and allHeardSince(m.ids, m.qt) then
+      -- empuje que otro ya ha hecho mientras esperaba: no gasta envio
+      table.remove(q, 1); Comm.skippedDup = (Comm.skippedDup or 0) + 1
     else
       local r = sendOne(m)
       if r == "ok" then
@@ -191,6 +213,15 @@ function Comm.QueueBusy() return #lowQ > QUEUE_BUSY end
 local PUSH_BUSY = 100
 local function pushBusy() return #lowQ > PUSH_BUSY end
 
+-- cuantas veces he empujado cada registro (en la ultima media hora). Quien tiene una version que no acepta un
+-- registro sigue diciendo en cada resumen que le falta, y todos se lo volvian a mandar cada 3 minutos para siempre.
+-- Tras 3 empujes en 30 min se deja (quien lo necesite de verdad y tenga version nueva lo pide con N).
+local pushedN = {}
+local function pushTired(id, t)
+  local p = pushedN[id]
+  if p and t - p.t > 1800 then pushedN[id] = nil; return false end
+  return p and p.n >= 3
+end
 function Comm.SchedulePushRange(g, a, from, to, minT)
   if pushBusy() then return end
   local t = now()
@@ -198,7 +229,7 @@ function Comm.SchedulePushRange(g, a, from, to, minT)
     if pushCount >= 300 then return end
     local id = a .. "#" .. s
     local payload = g.recs[id]
-    if payload and not pushes[id] and not queuedIds[id] then
+    if payload and not pushes[id] and not queuedIds[id] and not pushTired(id, t) then
       local rt = ns.RecTime(payload)
       if rt and rt >= minT then
         pushes[id] = t + 1 + math.random() * 3
@@ -219,7 +250,11 @@ function Comm.ProcessPushes(t)
   end
   if #due == 0 then return end
   table.sort(due)
-  for _, id in ipairs(due) do pushes[id] = nil; pushCount = pushCount - 1 end
+  for _, id in ipairs(due) do
+    pushes[id] = nil; pushCount = pushCount - 1
+    local p = pushedN[id]
+    if not p or t - p.t > 1800 then pushedN[id] = { n = 1, t = t } else p.n = p.n + 1 end
+  end
   Comm.curSrc = "empuje"
   Comm.SendPacked(due, "GUILD", nil, true)
   Comm.curSrc = nil
@@ -228,9 +263,13 @@ end
 ---------------------------------------------------------------------------
 -- Resumen (vector de versiones)
 ---------------------------------------------------------------------------
-function Comm.ScheduleSummary(delay)
+-- minGap: separacion minima con el ultimo resumen (8 s por defecto: ayudar a quien acaba de entrar o va muy atrasado).
+-- Un resumen son 5-15 mensajes por la guild (1 por segundo): los que solo dicen "a mi me falta algo" o "te he
+-- empujado algo" (con huecos que no se cierran, cada resumen ajeno pedia uno mio) van con 45 s, o se comian la cola.
+function Comm.ScheduleSummary(delay, minGap)
   local t = now() + (delay or 0)
-  if t < lastSummary + 8 then t = lastSummary + 8 end
+  local gap = minGap or 8
+  if t < lastSummary + gap then t = lastSummary + gap end
   if not summaryDue or t < summaryDue then summaryDue = t end
 end
 
@@ -414,7 +453,7 @@ local function onSummary(sender, f)
   -- alguien a quien no veia (acaba de entrar, o entro yo): le contesto con mi resumen para que me vea ya
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
-  if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3) end
+  if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3, 8) end
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
   -- alguien tiene una version mas nueva: se avisa una vez por version y queda marcado en la ventana
@@ -466,7 +505,9 @@ local function onSummary(sender, f)
   end
   local needMine = false
   for a, n in pairs(theirs) do
-    if n > (g.contig[a] or 0) then needMine = true end
+    -- solo si es algo que no sabia que existia: un hueco ya conocido se pide con N (Comm.RequestGaps), y repetir mi
+    -- resumen cada vez que otro manda el suyo no lo cierra
+    if n > (g.contig[a] or 0) and n > (Comm.remoteSeq[a] or 0) then needMine = true end
   end
   local minT = max(day, g.snap and g.snap.day or 0)
   -- lo que le falta a el y lo que me falta a mi
@@ -495,18 +536,19 @@ local function onSummary(sender, f)
       end
     end
   end
-  if needMine then Comm.ScheduleSummary(2 + math.random() * 4) end
+  if needMine then Comm.ScheduleSummary(2 + math.random() * 4, 45) end
   -- si le estoy enviando cosas, al rato le mando mi resumen: asi, si aun le falta
   -- algo (los envios van por tandas), lo vuelve a pedir sin esperar 10 minutos
-  if pushed then Comm.ScheduleSummary(25 + math.random() * 10) end
+  if pushed then Comm.ScheduleSummary(25 + math.random() * 10, 45) end
 end
 
-local function onRecord(f)
+local function onRecord(f, channel)
   local a, s, payload = f[2], tonumber(f[3]), f[4]
   if not a or not s or not payload or payload == "" then return end
   ns.seen[a] = GetTime() -- los R los manda su autor en el momento: esta conectado
   local id = a .. "#" .. s
   if pushes[id] then pushes[id] = nil; pushCount = pushCount - 1 end
+  if channel == "GUILD" then noteHeard(id) end
   ns.StoreRecord(id, payload, true)
 end
 
@@ -705,27 +747,34 @@ function Comm.SendPacked(ids, channel, target, low)
     local list = byA[a]
     table.sort(list)
     local head = "B;" .. a .. ";"
-    local cur, len = {}, #head
+    local cur, curIds, len = {}, {}, #head
+    local track = (Comm.curSrc == "empuje")
+    local function flush()
+      if track then Comm.curIds = curIds end
+      Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1
+      Comm.curIds = nil
+      cur, curIds, len = {}, {}, #head
+    end
     for _, sq in ipairs(list) do
-      local payload = g.recs[a .. "#" .. sq]
+      local id = a .. "#" .. sq
+      local payload = g.recs[id]
       local item = sq .. "=" .. payload
       if string.find(payload, ",", 1, true) then
         -- las listas (profesiones, equipo) llevan comas: van sueltas, que en un paquete se cortarian
+        if track then Comm.curIds = { id } end
         Comm.Send("R;" .. a .. ";" .. sq .. ";" .. payload, channel, target, low); n = n + 1
+        Comm.curIds = nil
       else
-        if len + #item + 1 > 250 and #cur > 0 then
-          Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1
-          cur, len = {}, #head
-        end
-        if #head + #item <= 250 then cur[#cur + 1] = item; len = len + #item + 1 end
+        if len + #item + 1 > 250 and #cur > 0 then flush() end
+        if #head + #item <= 250 then cur[#cur + 1] = item; curIds[#curIds + 1] = id; len = len + #item + 1 end
       end
     end
-    if #cur > 0 then Comm.Send(head .. table.concat(cur, ","), channel, target, low); n = n + 1 end
+    if #cur > 0 then flush() end
   end
   return n
 end
 
-local function onBulk(sender, text)
+local function onBulk(sender, text, channel)
   local a, rest = string.match(text, "^B;([^;]+);(.*)$")
   if not a then return end
   for item in string.gmatch(rest, "[^,]+") do
@@ -733,6 +782,7 @@ local function onBulk(sender, text)
     if sq then
       local id = a .. "#" .. sq
       if pushes[id] then pushes[id] = nil; pushCount = pushCount - 1 end -- otro ya lo ha mandado
+      if channel == "GUILD" then noteHeard(id) end
       ns.StoreRecord(id, payload, true)
     end
   end
@@ -763,7 +813,8 @@ function Comm.RequestGaps()
       local names = {}
       for guid, name in pairs(Comm.peerName) do
         local ps, p = Comm.peerSeq[guid], Comm.peers[guid]
-        if ps and p and (ps[d.a] or 0) >= to and t - p.t < C.SUMMARY_EVERY * 2 + 60 then names[#names + 1] = name end
+        if ps and p and not p.old and (ps[d.a] or 0) >= to and t - p.t < C.SUMMARY_EVERY * 2 + 60
+          and (p.ver == ns.VERSION or ns.VersionNewer(p.ver, "1.53.1")) then names[#names + 1] = name end
       end
       table.sort(names)
       if #names > 0 then
@@ -877,7 +928,7 @@ function Comm.AdoptSnapshot(str, hash, sender)
     end)
     if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. (ns.StripRealm(sender) or "?")) end
     ns.MarkDirty()
-    Comm.ScheduleSummary(3)
+    Comm.ScheduleSummary(3, 8)
   end)
   return true
 end
@@ -973,7 +1024,7 @@ function Comm.OnMessage(text, channel, sender)
   local kind = string.sub(text, 1, 1)
   if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then
-    onRecord(ns.Split(text, ";", 4))
+    onRecord(ns.Split(text, ";", 4), channel)
   elseif kind == "S" then
     onSummary(sender, ns.Split(text, ";", 12))
   elseif kind == "Q" then
@@ -985,7 +1036,7 @@ function Comm.OnMessage(text, channel, sender)
   elseif kind == "N" then
     if channel == "WHISPER" then onGapRequest(sender, ns.Split(text, ";")) end
   elseif kind == "B" then
-    onBulk(sender, text)
+    onBulk(sender, text, channel)
   end
 end
 

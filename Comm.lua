@@ -597,6 +597,7 @@ function onDigest(sender, f)
   if not guid or guid == "" or guid == ns.Me() or proto ~= ns.PROTO then return end
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
+  Comm.peerName[guid] = sender
   if name ~= "" then ns.names[guid] = name end
   local g = ns.G()
   if not g then return end
@@ -627,10 +628,16 @@ function onDigest(sender, f)
   end
 end
 
-local function onRecord(f, channel)
+local function onRecord(f, channel, sender)
   local a, s, payload = f[2], tonumber(f[3]), f[4]
   if not a or not s or not payload or payload == "" then return end
-  ns.seen[a] = GetTime() -- los R los manda su autor en el momento: esta conectado
+  -- quien lo manda esta conectado. Solo cuenta para el autor si lo manda el mismo: un R tambien puede ser un registro
+  -- de otro que alguien reenvia (empujes, reparaciones), y entonces el autor podia salir "conectado" sin estarlo
+  local tNow = GetTime()
+  if Comm.peerName[a] == sender then ns.seen[a] = tNow end
+  for guid, name in pairs(Comm.peerName) do
+    if name == sender then ns.seen[guid] = tNow; break end
+  end
   local id = a .. "#" .. s
   if pushes[id] then pushes[id] = nil; pushCount = pushCount - 1 end
   if channel == "GUILD" then noteHeard(id) end
@@ -1167,7 +1174,7 @@ function Comm.OnMessage(text, channel, sender)
   local kind = string.sub(text, 1, 1)
   if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then
-    onRecord(ns.Split(text, ";", 4), channel)
+    onRecord(ns.Split(text, ";", 4), channel, sender)
   elseif kind == "S" then
     onSummary(sender, ns.Split(text, ";", 12))
   elseif kind == "Q" then

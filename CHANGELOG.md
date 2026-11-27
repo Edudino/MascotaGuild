@@ -1,5 +1,15 @@
 # Guild Helper
 
+## 1.57.1
+- /mascota debug also opens a window with all the text already selected: press Ctrl+C and paste it wherever you want (addons cannot write to the clipboard directly). Esc closes it.
+- Tasks: the texts are now in Spanish (Libranza del artesano, Pix Xizzix's weekly order, weekly PvP quest Field of Honor). Profession cooldown names already come from the game in its language.
+- Tasks: the weekly quests are now also detected by their quest number: the four In Demand quests (96075, 96076, 96087, 96088) and Field of Honor weeks 1 to 3 (96912-96914), besides the NPC name.
+- Fix: a record passed on by another player no longer shows its author as online.
+- /mascota debug tambien abre una ventana con todo el texto ya seleccionado: Ctrl+C y lo pegas donde quieras (los addons no pueden escribir en el portapapeles directamente). Esc la cierra.
+- Tareas: los textos salen en espanol (Libranza del artesano, encargo semanal de Pix Xizzix, mision JcJ semanal Campo de honor). Los nombres de los cooldowns de profesion ya los da el juego en su idioma.
+- Tareas: las semanales tambien se detectan por su numero de mision: las cuatro In Demand (96075, 96076, 96087, 96088) y Field of Honor semanas 1 a 3 (96912-96914), ademas de por el nombre del NPC.
+- Arreglo: un registro que reenvia otro jugador ya no hace salir a su autor como conectado.
+
 ## 1.57.0
 - Code reorganization, no visible changes: the Pet, Games, Guild and You tabs now live in their own files (UI_TabsMascota.lua, UI_TabsJuegos.lua, UI_TabsGuild.lua, UI_TabsTu.lua). The main interface file had reached the Lua limit of 200 local variables, which made every new feature harder; it now has room again.
 - Reorganizacion del codigo, sin cambios visibles: las pestanas de Mascota, Juegos, Guild y Tu estan ahora en sus propios ficheros (UI_TabsMascota.lua, UI_TabsJuegos.lua, UI_TabsGuild.lua, UI_TabsTu.lua). El fichero principal de la interfaz habia llegado al limite de Lua de 200 variables locales, lo que complicaba cada funcion nueva; ahora vuelve a tener margen.

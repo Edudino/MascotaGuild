@@ -2005,7 +2005,7 @@ function UI.TabTareas(S, out, inp)
   if anyW and ns.TodoData().wkApprox then
     add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
   end
-  add(out, c("muted", L("La writ se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
+  add(out, c("muted", L("La libranza se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
 end
 
 ---------------------------------------------------------------------------
@@ -5721,6 +5721,49 @@ local function reportErr(err)
   refreshErr = true
   ns.Print(L("|cffff5555Error en la interfaz (v") .. ns.VERSION .. "):|r " .. tostring(err) .. L("  -- mándaselo a quien mantiene el addon."))
 end
+-- ventana para copiar texto (p. ej. /mascota debug): el texto sale ya seleccionado, Ctrl+C y listo. Los addons no
+-- pueden escribir en el portapapeles directamente.
+do
+  local cf
+  function UI.ShowCopy(title, text)
+    text = string.gsub(string.gsub(tostring(text or ""), "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+    if not cf then
+      cf = CreateFrame("Frame", "MascotaGuildCopyFrame", UIParent, "BackdropTemplate")
+      cf:SetSize(600, 380); cf:SetPoint("CENTER"); cf:SetFrameStrata("DIALOG")
+      cf:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+      cf:SetBackdropColor(0.05, 0.05, 0.07, 0.95); cf:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+      cf:EnableMouse(true); cf:SetMovable(true); cf:SetClampedToScreen(true); cf:RegisterForDrag("LeftButton")
+      cf:SetScript("OnDragStart", function(self) self:StartMoving() end)
+      cf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+      cf.title = cf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      cf.title:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -10)
+      cf.hint = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cf.hint:SetPoint("BOTTOMLEFT", cf, "BOTTOMLEFT", 12, 9)
+      cf.hint:SetText(L("Ya está todo seleccionado: Ctrl+C para copiar  ·  Esc para cerrar"))
+      local close = CreateFrame("Button", nil, cf, "UIPanelCloseButton")
+      close:SetPoint("TOPRIGHT", cf, "TOPRIGHT", 0, 0)
+      local sf = CreateFrame("ScrollFrame", "MascotaGuildCopyScroll", cf, "UIPanelScrollFrameTemplate")
+      sf:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -32, 28)
+      local eb = CreateFrame("EditBox", nil, sf)
+      eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550)
+      eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+      eb:SetScript("OnEscapePressed", function() cf:Hide() end)
+      -- solo lectura: si se escribe algo, vuelve el texto y la seleccion
+      eb:SetScript("OnTextChanged", function(self, user) if user then self:SetText(cf.txt or ""); self:HighlightText() end end)
+      eb:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+      sf:SetScrollChild(eb)
+      cf.eb = eb
+      if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "MascotaGuildCopyFrame") end
+    end
+    cf.txt = text
+    cf.title:SetText(title or "Guild Helper")
+    cf.eb:SetText(text)
+    cf:Show()
+    cf.eb:SetFocus()
+    cf.eb:HighlightText()
+  end
+end
+
 function UI.RefreshPet() local ok, err = pcall(refreshPet); if not ok then reportErr(err) end end
 
 function UI.Refresh()

@@ -41,9 +41,9 @@ end
 
 ns.TODO_ITEMS = {
   -- key, texto, periodo, si se puede marcar a mano
-  { key = "writ", label = "Craftsman's Writ entregada (cualquiera)", period = "d" },
-  { key = "indemand", label = "In Demand de Pix Xizzix (Booty Bay)", period = "w", minLevel = 60 },
-  { key = "foh", label = "Field of Honor (Wizzik Dustfizz, Gadgetzan)", period = "w", minLevel = 60 },
+  { key = "writ", label = "Libranza del artesano entregada (cualquiera)", period = "d" },
+  { key = "indemand", label = "Encargo semanal de Pix Xizzix (Bahía del Botín)", period = "w", minLevel = 60 },
+  { key = "foh", label = "Misión JcJ semanal: Campo de honor (Wizzik Dustfizz, Gadgetzan)", period = "w", minLevel = 60 },
 }
 
 -- ¿esta tarea esta disponible para este personaje? (las semanales son solo de nivel 60 segun las guias de Forever)
@@ -102,7 +102,17 @@ local FACTION_HINTS = { "commerce", "comercia", "supply", "suministr", "logistic
 local lastQuest = { t = -100 }
 
 -- ids de quests semanales conocidos (Wowhead Forever); no dependen del idioma del cliente
-ns.TODO_WEEKLY_QUEST = { [96076] = "indemand" } -- In Demand: Ancient Elven Curiosities (Pix Xizzix)
+-- (Wowhead Forever / Warcraft Wiki): las cuatro "In Demand" de Pix Xizzix y las "Field of Honor: Week N" de Wizzik
+-- Dustfizz (una por semana; las de semanas pasadas se pueden recuperar, cualquiera cuenta como la semanal hecha)
+ns.TODO_WEEKLY_QUEST = {
+  [96075] = "indemand", -- In Demand - Blackrock Legal Records
+  [96076] = "indemand", -- In Demand - Ancient Elven Curiosities
+  [96087] = "indemand", -- In Demand - Plague Records
+  [96088] = "indemand", -- In Demand - Titan Relics
+  [96912] = "foh",      -- Field of Honor: Week 1 (ganar 10 duelos)
+  [96913] = "foh",      -- Field of Honor: Week 2 (3 Garganta Grito de Guerra)
+  [96914] = "foh",      -- Field of Honor: Week 3 (25 muertes en Garganta Grito de Guerra)
+}
 -- nombres propios de quien da/recibe la quest (no se traducen): se mira "npc" en el momento de entregar
 local TODO_WEEKLY_NPC = { { "pix xizzix", "indemand" }, { "wizzik", "foh" } }
 

@@ -442,6 +442,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       if ok then ns.Print(L("Versión mínima: ") .. tostring(ns.MinVerActive() or L("ninguna"))) else ns.Print(err) end
     end
   elseif cmd == "debug" then
+    local lines, realPrint = {}, ns.Print
+    ns.Print = function(m) lines[#lines + 1] = tostring(m); realPrint(m) end
+    local okD, errD = pcall(function()
     ns.debug = not ns.debug
     local g = ns.G()
     local n = 0
@@ -484,6 +487,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
           (d.turn and (" · turno " .. d.turn) or ""))
       end
     end
+    end)
+    ns.Print = realPrint
+    if not okD then ns.Print(tostring(errD)) end
+    -- todo en una ventana con el texto ya seleccionado: Ctrl+C y se pega donde quieras
+    if ns.UI and ns.UI.ShowCopy then pcall(ns.UI.ShowCopy, "Guild Helper /mascota debug", table.concat(lines, "\n")) end
   else
     for _, l in ipairs(HELP) do ns.Print(l) end
   end

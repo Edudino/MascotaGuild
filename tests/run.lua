@@ -3195,7 +3195,7 @@ end)()
   n.TodoSet("writ", false); n.TodoSet("foh", false)
   local oUL = env.UnitLevel; env.UnitLevel = function() return 60 end
   n.TodoLoginReminder()
-  check(#printed == 3 and #raid == 3 and string.find(printed[2], "Diaria", 1, true) and string.find(printed[3], "Field of Honor", 1, true), "tambien avisa de la diaria y la semanal pendientes (" .. #printed .. ")")
+  check(#printed == 3 and #raid == 3 and string.find(printed[2], "Diaria", 1, true) and string.find(printed[3], "Campo de honor", 1, true), "tambien avisa de la diaria y la semanal pendientes (" .. #printed .. ")")
   env.UnitLevel = function() return 45 end
   printed, raid = {}, {}
   n.TodoLoginReminder()
@@ -3605,6 +3605,34 @@ end)()
   for _, k in ipairs({ "tabEstado", "tabAventuras", "tabJugar", "tabTorneo", "tabFichas", "tabRoster", "tabAjustes", "tabPerfil", "tabAyuda", "tabHistoria" }) do
     check(type(n.UITabs[k]) == "function", "pestana " .. k .. " registrada")
   end
+end)()
+
+-- 101: /mascota debug sale tambien en una ventana para copiar
+;(function()
+  print("101. debug para copiar")
+  local n = eva.ns
+  local shown
+  local real = n.UI.ShowCopy
+  n.UI.ShowCopy = function(title, text) shown = text; return real(title, text) end
+  local p0 = n.Print
+  H.Slash(eva, "debug"); H.Slash(eva, "debug")
+  n.UI.ShowCopy = real
+  check(n.Print == p0, "el chat vuelve a la normalidad despues")
+  check(type(shown) == "string" and string.find(shown, "sync: faltan", 1, true) ~= nil, "la ventana lleva todo el texto del debug")
+end)()
+
+-- 102: un registro reenviado no pone "conectado" a su autor
+;(function()
+  print("102. conectado")
+  local n = eva.ns
+  local ghost = "Player-4184-0BADC0DE"
+  n.seen[ghost] = nil
+  n.Comm.OnMessage("R;" .. ghost .. ";1;M;" .. eva.env.GetServerTime() .. ";hola", "GUILD", "Ana Ruiz-Forever")
+  check(n.seen[ghost] == nil, "el autor de un registro reenviado por otro no sale conectado")
+  -- Tareas en espanol
+  local found = false
+  for _, it in ipairs(n.TODO_ITEMS) do if string.find(it.label, "Libranza del artesano", 1, true) then found = true end end
+  check(found and n.TODO_WEEKLY_QUEST[96088] == "indemand" and n.TODO_WEEKLY_QUEST[96912] == "foh", "Tareas en espanol y con los numeros de mision")
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

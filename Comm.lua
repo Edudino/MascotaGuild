@@ -651,10 +651,12 @@ local function onCatchupRequest(sender, f, viaGuild)
   if not g then return end
   if viaGuild and f[3] ~= ns.Me() then return end
   local t = now()
-  if serving[sender] and t - serving[sender] < (viaGuild and 20 or 90) then return end
+  if serving[sender] and t - serving[sender] < (viaGuild and 20 or 60) then return end
   -- con la cola llena no se encola mas (antes, quien tenia una version vieja y pedia la puesta al dia cada 20 s
   -- mantenia mi cola de fondo siempre llena: no salian mis registros ni mis peticiones). Lo vuelve a pedir.
-  if Comm.QueueBusy() then return end
+  -- la respuesta por susurro va por su propia cola (5 mensajes/s): solo se mira esa; la de la guild, la de fondo
+  if viaGuild then if Comm.QueueBusy() then return end
+  elseif #whisperQ > 1500 then return end
   serving[sender] = t
   local theirDay = tonumber(f[2]) or 0
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
@@ -678,7 +680,7 @@ local function onCatchupRequest(sender, f, viaGuild)
     if name == sender and Comm.peerSeq[guid] then has = Comm.peerSeq[guid]; break end
   end
   for _, r in ipairs(list) do
-    if r.s > (has[r.a] or 0) and #ids < 300 then ids[#ids + 1] = r.id end
+    if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
   end
   Comm.curSrc = "K-susurro"
   Comm.SendPacked(ids, "WHISPER", sender, true)
@@ -746,15 +748,17 @@ local gapAsked, gapServed = {}, {}
 function Comm.RequestGaps()
   local g = ns.G()
   if not g or not Comm.gotSummary then return end
-  local syncing = Comm.Syncing()
-  if not syncing then Comm.syncSince = nil; return end
+  -- mira lo que falta de verdad (no Syncing: tras 8 min sin avanzar deja de marcar "Sincronizando", pero el hueco
+  -- se sigue pidiendo)
+  local miss = Comm.SyncMissing()
+  if miss <= 0 then Comm.syncSince = nil; return end
   local t = now()
   Comm.syncSince = Comm.syncSince or t
-  if t - Comm.syncSince < 90 then return end
+  if t - Comm.syncSince < 20 then return end
   local asked = 0
   for _, d in ipairs(Comm.SyncDetail(6)) do
     if asked >= 3 then break end
-    if t - (gapAsked[d.a] or -1000) >= 60 then
+    if t - (gapAsked[d.a] or -1000) >= 30 then
       local from, to = d.mine + 1, math.min(d.remote, d.mine + 60)
       local names = {}
       for guid, name in pairs(Comm.peerName) do
@@ -765,7 +769,7 @@ function Comm.RequestGaps()
       if #names > 0 then
         gapAsked[d.a] = t
         asked = asked + 1
-        Comm.Send("N;" .. d.a .. ";" .. from .. ";" .. to, "WHISPER", names[(floor(t / 60) % #names) + 1])
+        Comm.Send("N;" .. d.a .. ";" .. from .. ";" .. to, "WHISPER", names[((floor(t / 30) + asked) % #names) + 1])
       end
     end
   end
@@ -776,9 +780,10 @@ local function onGapRequest(sender, f)
   local a, from, to = f[2], tonumber(f[3]), tonumber(f[4])
   if not g or not a or a == "" or not from or not to or to < from or to - from > 60 then return end
   local t = now()
-  if gapServed[sender] and t - gapServed[sender] < 20 then return end
-  if Comm.QueueBusy() then return end -- el que pide vuelve a pedirlo al minuto
-  gapServed[sender] = t
+  local gk = sender .. "|" .. a -- se pueden pedir varios autores a la vez a la misma persona
+  if gapServed[gk] and t - gapServed[gk] < 5 then return end
+  if #whisperQ > 1500 then return end -- la respuesta va por susurro; el que pide lo vuelve a pedir
+  gapServed[gk] = t
   local ids = {}
   for s = from, to do
     if g.recs[a .. "#" .. s] then ids[#ids + 1] = a .. "#" .. s end

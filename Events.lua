@@ -2457,7 +2457,7 @@ local function startup()
   C_Timer.After(120, ns.RosterAutoUpdate)
   C_Timer.After(45, ns.SendProfGear)
   C_Timer.NewTicker(C.SUMMARY_EVERY, function() ns.Comm.SendSummary() end)
-  C_Timer.NewTicker(45, function() pcall(ns.Comm.RequestGaps) end)
+  C_Timer.NewTicker(15, function() pcall(ns.Comm.RequestGaps) end)
   C_Timer.NewTicker(600, function()
     ns.Comm.CleanBuffers()
     if GetTime() - loginTime > 300 then ns.Comm.MaybeCreateSnapshot() end

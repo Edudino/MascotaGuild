@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.54.0
+- Sync no longer hides the pet for a few missing records: with fewer than 40 pending the pet is shown as usual with "Syncing NN%" in its subtitle (the state is deterministic, so it corrects itself when the rest arrives). It is only covered when the addon does not yet know what the others have, or a lot is missing (coming back after days).
+- Faster gap filling: missing records are asked for after 20 seconds (was 90), every 15 seconds, and several authors can be asked to the same player at once. Whisper answers (gaps and catch-up) no longer wait for the guild queue, which they do not use. Catch-up by whisper sends up to 600 records per round. Gaps keep being asked even after the "Syncing" notice has given up.
+- La sincronizacion ya no tapa la mascota por unos pocos registros: con menos de 40 pendientes la mascota se ve normal con "Sincronizando NN%" en el subtitulo (el estado es determinista, asi que se corrige solo cuando llega el resto). Solo se tapa si aun no se sabe que tienen los demas o falta mucho (vuelves tras dias sin jugar).
+- Huecos mas rapidos: lo que falta se pide a los 20 segundos (antes 90), cada 15 segundos, y se pueden pedir varios autores a la vez a la misma persona. Las respuestas por susurro (huecos y puesta al dia) ya no esperan a la cola de la guild, que no usan. La puesta al dia por susurro manda hasta 600 registros por tanda. Los huecos se siguen pidiendo aunque el aviso "Sincronizando" ya se haya rendido.
+
 ## 1.53.8
 - Games: "wait a moment: data is still being sent to the guild" came up too often. Sync summaries (4 to 15 messages, almost always queued when many players are online) counted as pending data. Now only other urgent messages (games, achievements) make you wait, and always in combat or chat lockdown.
 - Juegos: "espera un momento: todavia se estan enviando datos a la guild" salia demasiado. Los resumenes de sincronizacion (de 4 a 15 mensajes, casi siempre en cola con muchos jugadores conectados) contaban como datos pendientes. Ahora solo hacen esperar los demas mensajes urgentes (juegos, logros), y siempre en combate o con el chat bloqueado.

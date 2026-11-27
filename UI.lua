@@ -688,7 +688,11 @@ local function refreshPet()
   if not pet then return end
   local S = ns.S
   refreshMini(S)
-  local syncing = ns.Comm.Syncing()
+  local syncing, smiss, _, sunk = ns.Comm.Syncing()
+  -- con pocos registros pendientes la mascota se ve (el estado es determinista: al llegar lo que falta se corrige
+  -- solo); se tapa solo si aun no se sabe que tienen los demas o falta mucho (vuelves tras dias sin jugar)
+  local softSync = syncing and not sunk and (smiss or 0) < C.CATCHUP_MIN
+  if softSync then syncing = false end
   if not S or syncing then
     pet.icon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     pcall(pet.icon.SetVertexColor, pet.icon, 1, 1, 1, 1)
@@ -735,6 +739,10 @@ local function refreshPet()
     pet.sub:SetText(L("En ") .. ns.TrName(S.exp.dest) .. L(" · vuelve en ") .. ns.FmtTime(S.exp.back - GetServerTime()))
   else
     pet.sub:SetText(stageText(S) .. "  ·  gen. " .. S.gen)
+  end
+  if softSync then
+    local pc = ns.Comm.SyncPct()
+    pet.sub:SetText(L("Sincronizando") .. (pc and (" " .. pc .. "%") or "...") .. "  ·  gen. " .. S.gen)
   end
   pet.pillText:SetText(STATUS_TXT[st] or st)
   pet.pillText:SetTextColor(col[1], col[2], col[3])

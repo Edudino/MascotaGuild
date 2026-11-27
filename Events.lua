@@ -446,6 +446,9 @@ local function recDone(j, ok, base, S)
     if ns.UI then ns.UI.Refresh() end
     return
   end
+  -- cuanto ha tardado (de principio a fin, aunque se reparta en varios fotogramas) y cuantos registros
+  ns.lastRecomputeMs = floor(((debugprofilestop and debugprofilestop()) or (GetTime() * 1000)) - (j.t0 or 0))
+  ns.lastRecomputeN = j.fresh and #j.fresh or 0
   inc = { g = j.g, snap = j.snap, n = #j.list, list = j.list, base = base }
   cps = j.cps
   ns.S = S
@@ -463,7 +466,7 @@ function ns.Recompute()
   dirty = false
   local g = ns.G()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
-  local j = { g = g, snap = g.snap, i = 1 }
+  local j = { g = g, snap = g.snap, i = 1, t0 = (debugprofilestop and debugprofilestop()) or (GetTime() * 1000) }
   recJob = j
   ns.RunSliced(function(tick)
     local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
@@ -2544,6 +2547,7 @@ local function startup()
     pcall(ns.SendMinVer)
     pcall(ns.ReadOnlyWarn)
     pcall(ns.FlushPendingOwn)
+    pcall(ns.WarnOldVersions)
   end)
   C_Timer.NewTicker(15, function() pcall(ns.Comm.RequestGaps) end)
   C_Timer.NewTicker(600, function()

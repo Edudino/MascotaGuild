@@ -2661,11 +2661,18 @@ print("== 77. Recetas de profesion ==")
   -- la huella de la guild se calcula en trozos (para que WoW no corte el script) y da lo mismo que de golpe
   ana.ns.Comm.PrintBudget = -1
   H.Settle(650); H.Settle(20)
-  local vs, vb = ana.ns.Comm.MyPrint(), nil
-  H.Settle(10)
-  vs = ana.ns.Comm.MyPrint()
-  beto.ns.Comm.PrintBudget = nil
-  vb = beto.ns.Comm.MyPrint()
+  -- la huella es de "la ultima hora en punto de 10 min": si entre las dos se cruza un cambio de tramo, se repite
+  -- (antes fallaba de vez en cuando por eso, segun la hora a la que se pasaran las pruebas)
+  local vs, vb
+  for _ = 1, 4 do
+    ana.ns.Comm.MyPrint()
+    H.Settle(10)
+    vs = ana.ns.Comm.MyPrint()
+    beto.ns.Comm.PrintBudget = nil
+    vb = beto.ns.Comm.MyPrint()
+    if string.match(vs, "^(%d+):") == string.match(vb, "^(%d+):") then break end
+    H.Settle(30)
+  end
   ana.ns.Comm.PrintBudget = nil
   check(vs == vb and vs ~= "0:0:0", "la huella troceada da lo mismo que la de golpe (" .. tostring(vs) .. " / " .. tostring(vb) .. ")")
   do -- hash y serializador por trozos = los de golpe
@@ -3633,6 +3640,77 @@ end)()
   local found = false
   for _, it in ipairs(n.TODO_ITEMS) do if string.find(it.label, "Libranza del artesano", 1, true) then found = true end end
   check(found and n.TODO_WEEKLY_QUEST[96088] == "indemand" and n.TODO_WEEKLY_QUEST[96912] == "foh", "Tareas en espanol y con los numeros de mision")
+end)()
+
+-- 103: barra de trinkets: bloqueo, cerrar y cuando se ve
+;(function()
+  print("103. barra de trinkets: bloqueo y visibilidad")
+  local n, env = eva.ns, eva.env
+  local U = n.UI
+  local drv
+  env.RegisterStateDriver = function(f, k, v) drv = v end
+  env.UnregisterStateDriver = function() drv = nil end
+  local inInst = false
+  env.IsInInstance = function() return inInst end
+  U.TrinketInit(true)
+  local f = U.TrinketFrame()
+  check(f and f:IsShown(), "la barra se ve")
+  U.TrinketSetLock(true)
+  check(U.TrinketLocked() and not f.grip:IsShown() and not f.close:IsShown(), "bloqueada: sin asa ni boton de cerrar")
+  U.TrinketSetLock(false)
+  check(f.grip:IsShown() and f.close:IsShown(), "desbloqueada: vuelven el asa y el boton")
+  U.TrinketSetShow("combate")
+  check(drv == "[combat] show; hide", "solo en combate: lo lleva el juego (" .. tostring(drv) .. ")")
+  U.TrinketSetShow("instancia")
+  check(drv == nil and not f:IsShown(), "solo en mazmorras: fuera de ellas no se ve")
+  inInst = true; U.TrinketApply()
+  check(f:IsShown(), "y dentro si")
+  U.TrinketSetShow(nil)
+  local ok = pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end)
+  check(ok, "Ajustes con las opciones de la barra se pinta bien")
+  f.close._scripts.OnClick(f.close)
+  check(not U.TrinketShown() and not f:IsShown(), "el boton de cerrar la apaga")
+  H.Slash(eva, "trinkets bloquear"); check(U.TrinketLocked(), "/mascota trinkets bloquear")
+  H.Slash(eva, "trinkets desbloquear"); check(not U.TrinketLocked(), "/mascota trinkets desbloquear")
+  env.RegisterStateDriver, env.UnregisterStateDriver, env.IsInInstance = nil, nil, nil
+end)()
+
+-- 104: aviso por susurro a versiones viejas, comparacion por jugador y memoria en el debug
+;(function()
+  print("104. aviso a versiones viejas")
+  for _, cl in ipairs({ ana, beto, caro }) do if not cl.online then H.Login(cl) end end
+  H.Settle(30)
+  local sent = {}
+  for _, cl in ipairs({ ana, beto, caro }) do
+    cl.env.SendChatMessage = function(msg, chan, _, to) sent[#sent + 1] = { from = cl.name, msg = msg, chan = chan, to = to } end
+    local C = cl.ns.Comm
+    C.peers["Player-4184-0FFFFFFF"] = { ver = "1.50.4", proto = cl.ns.PROTO, t = cl.env.GetTime() }
+    C.peerName["Player-4184-0FFFFFFF"] = "Viejo Gomez-Forever"
+  end
+  local a = ana.ns.WarnOldVersions()
+  local b = beto.ns.WarnOldVersions()
+  local c = caro.ns.WarnOldVersions()
+  check(a == 1 and b == 0 and c == 0, "solo avisa un oficial (" .. tostring(a) .. "/" .. tostring(b) .. "/" .. tostring(c) .. ")")
+  check(sent[1] and sent[1].chan == "WHISPER" and sent[1].to == "Viejo Gomez-Forever" and string.find(sent[1].msg, "1.50.4", 1, true), "por susurro, con su version")
+  check(not string.find(sent[1] and sent[1].msg or "", "|", 1, true), "el susurro no lleva codigos de color")
+  check(ana.ns.WarnOldVersions() == 0, "una vez al dia")
+  ana.ns.db.oldWarnOff = true
+  ana.ns.Comm.peers["Player-4184-0FFFFFFE"] = { ver = "1.40.0", proto = ana.ns.PROTO, t = ana.env.GetTime() }
+  ana.ns.Comm.peerName["Player-4184-0FFFFFFE"] = "Otro Viejo-Forever"
+  check(ana.ns.WarnOldVersions() == 0, "se puede apagar")
+  ana.ns.db.oldWarnOff = nil
+  check(ana.ns.IsOldVersion("1.55.0") and not ana.ns.IsOldVersion(ana.ns.VERSION), "que version cuenta como vieja")
+  for _, cl in ipairs({ ana, beto, caro }) do
+    cl.ns.Comm.peers["Player-4184-0FFFFFFF"] = nil; cl.ns.Comm.peers["Player-4184-0FFFFFFE"] = nil
+    cl.env.SendChatMessage = nil
+  end
+  -- comparacion exacta con cada jugador
+  H.Settle(400)
+  local tl, il = eva.ns.Comm.PeerDiff(ana.guid)
+  check(tl ~= nil, "la pestana Tu sabe cuanto le falta a cada uno (" .. tostring(tl) .. "/" .. tostring(il) .. ")")
+  local ok = pcall(function() eva.ns.UI.OpenTab("perfil"); eva.ns.UI.RefreshWindow() end)
+  check(ok, "la lista de sincronizacion se pinta")
+  check(eva.ns.lastRecomputeMs ~= nil, "se mide lo que tarda el recalculo")
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

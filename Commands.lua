@@ -288,6 +288,14 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif (cmd == "trinkets" or cmd == "trinket") and (rest == "bloquear" or rest == "lock" or rest == "desbloquear" or rest == "unlock") then
+    local on = (rest == "bloquear" or rest == "lock")
+    ns.UI.TrinketSetLock(on)
+    ns.Print(on and L("Barra de trinkets bloqueada (sin asa ni botón de cerrar). /mascota trinkets desbloquear la vuelve a dejar mover.") or L("Barra de trinkets desbloqueada: ya se puede mover y cerrar."))
+  elseif (cmd == "trinkets" or cmd == "trinket") and (rest == "siempre" or rest == "always" or rest == "combate" or rest == "combat" or rest == "instancia" or rest == "instance") then
+    local m = (rest == "combate" or rest == "combat") and "combate" or ((rest == "instancia" or rest == "instance") and "instancia") or nil
+    ns.UI.TrinketSetShow(m)
+    ns.Print(L("Barra de trinkets: se ve ") .. ((m == "combate" and L("solo en combate")) or (m == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")) .. ".")
   elseif (cmd == "trinkets" or cmd == "trinket") and rest == "reset" then
     ns.UI.TrinketResetPos()
     ns.Print(L("Barra de trinkets: vuelta a su sitio."))
@@ -459,6 +467,14 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       " · empujes ahorrados (ya los mandó otro): " .. (ns.Comm.skippedDup or 0))
     ns.Print("envio: ultimo resultado " .. tostring(ns.Comm.lastRes) .. " · descartados por bloqueo: " .. (ns.Comm.dropped or 0) ..
       " · combate: " .. tostring(InCombatLockdown() and true or false))
+    local memKB
+    pcall(function()
+      if UpdateAddOnMemoryUsage then UpdateAddOnMemoryUsage() end
+      local f = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
+      if f then memKB = f("MascotaGuild") end
+    end)
+    ns.Print("  memoria del addon: " .. (memKB and string.format("%.1f MB", memKB / 1024) or "?") ..
+      " · ultimo recalculo: " .. tostring(ns.lastRecomputeMs or "?") .. " ms (" .. tostring(ns.lastRecomputeN or 0) .. " registros aplicados)")
     local ncp, how = ns.CheckpointInfo()
     ns.Print("  ultimo recalculo: " .. tostring(how) .. " · puntos de control: " .. ncp .. " · registros sin entender: " .. tostring((ns.G() or {}).unkN or 0) ..
       " · version minima: " .. tostring(ns.MinVerActive() or "-") .. (ns.ReadOnly() and " (solo lectura)" or ""))

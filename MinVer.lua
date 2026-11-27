@@ -114,3 +114,56 @@ function ns.FlushPendingOwn()
   for _, payload in ipairs(q) do ns.AddOwn(payload) end
   ns.Print(L("Mandadas ") .. #q .. L(" aportaciones guardadas mientras tu versión era antigua."))
 end
+
+---------------------------------------------------------------------------
+-- Aviso por susurro (de chat normal) a quien tenga una version vieja: las versiones viejas no entienden V, asi que
+-- no ven ningun aviso del addon. Lo manda UN solo oficial (el de GUID menor entre los oficiales conectados con esta
+-- version o una nueva), como mucho una vez al dia a cada jugador. Se puede apagar en Ajustes > Oficiales.
+---------------------------------------------------------------------------
+local OLD_WARN_VER = "1.58.0" -- primera version que avisa (para saber que oficiales lo hacen)
+
+local function verKey(v)
+  local a, b = string.match(tostring(v or ""), "^(%d+)%.(%d+)")
+  return (tonumber(a) or 0) * 1000 + (tonumber(b) or 0)
+end
+
+-- ¿esta version merece aviso? Si hay version minima, la que este por debajo; si no, la que vaya al menos una version
+-- "de las de en medio" por detras de la mia (1.55 frente a 1.57; 1.57.0 frente a 1.57.2 no)
+function ns.IsOldVersion(ver)
+  local mv = ns.MinVerActive()
+  if mv then return ns.VersionNewer(mv, ver) end
+  return verKey(ver) < verKey(ns.VERSION)
+end
+
+function ns.OldWarnOn() return ns.db and not ns.db.oldWarnOff end
+
+function ns.WarnOldVersions()
+  if not ns.OldWarnOn() or not ns.AmOfficer() or not ns.ready then return 0 end
+  local Comm, C, t = ns.Comm, ns.C, GetTime()
+  local me = ns.Me()
+  if not me then return 0 end
+  -- solo el oficial de GUID menor entre los conectados que avisan
+  for guid, p in pairs(Comm.peers) do
+    if guid < me and t - (p.t or 0) < C.SUMMARY_EVERY * 2 + 60 and ns.IsOfficer(guid) and p.ver
+      and not ns.VersionNewer(OLD_WARN_VER, p.ver) then return 0 end
+  end
+  local g = ns.G()
+  if not g then return 0 end
+  g.oldWarned = g.oldWarned or {}
+  local day = math.floor(GetServerTime() / 86400)
+  local n = 0
+  local list = {}
+  for guid in pairs(Comm.peers) do list[#list + 1] = guid end
+  table.sort(list)
+  for _, guid in ipairs(list) do
+    local p, name = Comm.peers[guid], Comm.peerName[guid]
+    if name and p.ver and t - (p.t or 0) < C.SUMMARY_EVERY * 2 + 60 and ns.IsOldVersion(p.ver) and g.oldWarned[guid] ~= day then
+      g.oldWarned[guid] = day
+      local msg = L("[Guild Helper] Tienes una versión antigua del addon (") .. tostring(p.ver) .. L("). Actualízala en CurseForge: la actual es la ") ..
+        ns.VERSION .. L(". Con versiones viejas la guild no se sincroniza bien. Gracias!")
+      if pcall(SendChatMessage, msg, "WHISPER", nil, name) then n = n + 1 end
+    end
+  end
+  for guid, d in pairs(g.oldWarned) do if day - d > 7 then g.oldWarned[guid] = nil end end
+  return n
+end

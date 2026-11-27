@@ -2135,7 +2135,7 @@ local function buildTrinketBar()
     tbar:StopMovingOrSizing(); savePos(tbar, "trinketPos")
   end
   local function startMove()
-    if moving or inCombat() then return end
+    if moving or inCombat() or ns.db.ui.trinketLock then return end
     moving = true
     tbar:StartMoving()
   end
@@ -2162,11 +2162,25 @@ local function buildTrinketBar()
   grip:SetScript("OnDragStart", startMove); grip:SetScript("OnDragStop", stopMove)
   grip:SetScript("OnEnter", function(self) tipOn(self, function() GameTooltip:AddLine(L("Arrastra para mover la barra de trinkets")) end) end)
   grip:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
+  tbar.grip = grip
+  -- boton de cerrar (no se ve en modo bloqueo)
+  local close = CreateFrame("Button", nil, tbar)
+  close:SetSize(14, 14); close:SetPoint("TOPRIGHT", tbar, "TOPRIGHT", -2, -2)
+  close.txt = close:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  close.txt:SetPoint("CENTER", close, "CENTER", 0, 0); close.txt:SetText("x")
+  close.hl = close:CreateTexture(nil, "HIGHLIGHT"); close.hl:SetAllPoints(close); close.hl:SetColorTexture(1, 0.3, 0.3, 0.35)
+  close:SetScript("OnClick", function()
+    UI.TrinketInit(false)
+    ns.Print(L("Barra de trinkets: desactivada. Vuelve con /mascota trinkets o en Ajustes."))
+  end)
+  close:SetScript("OnEnter", function(self) tipOn(self, function() GameTooltip:AddLine(L("Cerrar la barra de trinkets")) end) end)
+  close:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
+  tbar.close = close
+  tbar:SetScript("OnShow", function() pcall(UI.TrinketRefresh) end)
   tbar.slots = {}
   for i, slot in ipairs(ns.TRINKET_SLOTS) do
     local b = CreateFrame("Button", "MascotaGuildTrinket" .. slot, tbar, "SecureActionButtonTemplate")
     b:SetSize(36, 36)
-    b:SetPoint("LEFT", tbar, "LEFT", 18 + (i - 1) * 40, 0)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnDragStart", startMove); b:SetScript("OnDragStop", stopMove)
     b.slotId = slot
@@ -2191,21 +2205,85 @@ local function buildTrinketBar()
   return true
 end
 
--- encender o apagar la barra (ns.db.ui.trinkets); en combate espera a salir de el
-function UI.TrinketInit(forceOn)
-  if forceOn ~= nil then ns.db.ui.trinkets = forceOn and true or nil end
-  if not ns.db.ui.trinkets then
-    if tbar then tbar:Hide() end
+-- Colocacion (modo bloqueo: sin asa ni boton de cerrar, no se mueve) y cuando se ve (siempre, solo en combate o solo
+-- en mazmorras y bandas). La barra tiene botones seguros: mostrarla, ocultarla o recolocarla en combate esta bloqueado,
+-- asi que se hace fuera de combate (lo pendiente, al salir) y "solo en combate" lo lleva el propio juego con un
+-- RegisterStateDriver.
+local pendingApply, watcher, driverOn = false, nil, false
+local function inCombatT() return InCombatLockdown and InCombatLockdown() end
+
+local function applyLayout()
+  local locked = ns.db.ui.trinketLock and true or false
+  local x0 = locked and 4 or 18
+  for i, b in ipairs(tbar.slots) do
+    b:ClearAllPoints(); b:SetPoint("LEFT", tbar, "LEFT", x0 + (i - 1) * 40, 0)
+  end
+  tbar:SetSize(locked and 84 or 116, 44)
+  if locked then tbar.grip:Hide(); tbar.close:Hide() else tbar.grip:Show(); tbar.close:Show() end
+end
+
+function UI.TrinketApply()
+  if not tbar then return end
+  if inCombatT() then pendingApply = true; return end
+  pendingApply = false
+  applyLayout()
+  local on, mode = ns.db.ui.trinkets, ns.db.ui.trinketShow
+  if driverOn and UnregisterStateDriver then pcall(UnregisterStateDriver, tbar, "visibility") end
+  driverOn = false
+  if not on then
+    tbar:Hide()
     if tmenu then tmenu:Hide() end
     return
   end
+  if mode == "combate" and RegisterStateDriver then
+    driverOn = pcall(RegisterStateDriver, tbar, "visibility", "[combat] show; hide")
+    if not driverOn then tbar:Show() end
+  elseif mode == "instancia" then
+    local inInst = IsInInstance and IsInInstance()
+    if inInst then tbar:Show() else tbar:Hide(); if tmenu then tmenu:Hide() end end
+  else
+    tbar:Show()
+  end
+  UI.TrinketRefresh()
+end
+
+local function ensureWatcher()
+  if watcher then return end
+  watcher = CreateFrame("Frame")
+  watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+  watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+  watcher:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+  watcher:SetScript("OnEvent", function(_, ev)
+    if pendingApply or (ev ~= "PLAYER_REGEN_ENABLED" and ns.db.ui.trinketShow == "instancia") then pcall(UI.TrinketApply) end
+  end)
+end
+
+-- encender o apagar la barra (ns.db.ui.trinkets); en combate espera a salir de el
+function UI.TrinketInit(forceOn)
+  if forceOn ~= nil then ns.db.ui.trinkets = forceOn and true or nil end
+  if not ns.db.ui.trinkets and not tbar then return end
   if not buildTrinketBar() then
     C_Timer.After(3, function() UI.TrinketInit() end)
     return
   end
-  tbar:Show()
-  UI.TrinketRefresh()
+  ensureWatcher()
+  UI.TrinketApply()
 end
+
+function UI.TrinketSetLock(on)
+  ns.db.ui.trinketLock = on and true or nil
+  if tmenu then tmenu:Hide() end
+  UI.TrinketApply()
+end
+function UI.TrinketFrame() return tbar end -- (para las pruebas)
+function UI.TrinketLocked() return ns.db and ns.db.ui and ns.db.ui.trinketLock and true or false end
+
+-- nil = siempre, "combate" = solo en combate, "instancia" = solo en mazmorras y bandas
+function UI.TrinketSetShow(mode)
+  ns.db.ui.trinketShow = (mode == "combate" or mode == "instancia") and mode or nil
+  UI.TrinketApply()
+end
+function UI.TrinketShowMode() return ns.db and ns.db.ui and ns.db.ui.trinketShow or nil end
 
 function UI.TrinketResetPos()
   ns.db.ui.trinketPos = nil

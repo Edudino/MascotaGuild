@@ -24,3 +24,5 @@
 - Recompute guarda puntos de control cada 400 registros (cps en Events.lua). Cualquier cambio ahi tiene que seguir dando exactamente lo mismo que el calculo completo (prueba 97).
 - Pestanas: las de Mascota, Juegos, Guild y Tu estan en UI_Tabs*.lua y usan las piezas de ns.UIK (exportadas al final de UI.lua). Si una pestana movida necesita otra pieza de UI.lua, anadela a ns.UIK; el estado que cambia (apuesta, ficha abierta, destinatario de la carta) va por ns.UIK.state.
 - Pruebas de red: cl.dropIn, world.lossRate y cl.oldProto en harness.lua simulan mensajes perdidos y versiones viejas.
+- Barra de trinkets: tiene botones seguros, asi que mostrarla, ocultarla o recolocarla solo se hace fuera de combate (UI.TrinketApply deja lo pendiente para PLAYER_REGEN_ENABLED); "solo en combate" va con RegisterStateDriver. Opciones en ns.db.ui: trinkets, trinketLock, trinketShow (nil/"combate"/"instancia"), trinketPos.
+- Aviso a versiones viejas (MinVer.lua, ns.WarnOldVersions): susurro de chat normal, una vez al dia por jugador, solo lo manda el oficial de GUID menor que tenga OLD_WARN_VER o mas nueva.

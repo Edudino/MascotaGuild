@@ -1,5 +1,17 @@
 # Guild Helper
 
+## 1.58.0
+- Trinket bar: close button ("x"), lock mode (no handle and no close button, it can't be moved; turn it on and off in Settings or with /mascota trinkets bloquear / desbloquear) and when it shows: always, only in combat or only in dungeons and raids (Settings, or /mascota trinkets siempre / combate / instancia).
+- You tab > Sync with the guild: for every player it now says exactly how many records they lack and how many you lack (per author, from their last summary), also for players on older versions.
+- Officers: the addon whispers (normal chat whisper) players on an old version asking them to update, once a day each. Only one officer sends it (the first one online with this version). It can be turned off in Settings > Officers, where the minimum version option now lives too.
+- /mascota debug: addon memory and how long the last recalculation took.
+- Tests: fixed the test that failed now and then depending on the time of day, and the stress test now also runs on GitHub with the real Lua 5.1.
+- Barra de trinkets: boton de cerrar ("x"), modo bloqueo (sin asa ni boton de cerrar, no se puede mover; se activa y desactiva en Ajustes o con /mascota trinkets bloquear / desbloquear) y cuando se ve: siempre, solo en combate o solo en mazmorras y bandas (Ajustes, o /mascota trinkets siempre / combate / instancia).
+- Pestana Tu > Sincronizacion con la guild: de cada jugador dice exactamente cuantos registros le faltan a el y cuantos te faltan a ti (por autor, segun su ultimo resumen), tambien de los que tienen versiones viejas.
+- Oficiales: el addon avisa por susurro (de chat normal) a quien tenga una version vieja para que actualice, una vez al dia a cada uno. Lo manda un solo oficial (el primero conectado con esta version). Se puede apagar en Ajustes > Oficiales, donde ahora esta tambien la version minima.
+- /mascota debug: memoria del addon y cuanto tardo el ultimo recalculo.
+- Pruebas: arreglada la prueba que fallaba de vez en cuando segun la hora, y la prueba de estres se pasa tambien en GitHub con la Lua 5.1 de verdad.
+
 ## 1.57.1
 - /mascota debug also opens a window with all the text already selected: press Ctrl+C and paste it wherever you want (addons cannot write to the clipboard directly). Esc closes it.
 - Tasks: the texts are now in Spanish (Libranza del artesano, Pix Xizzix's weekly order, weekly PvP quest Field of Honor). Profession cooldown names already come from the game in its language.

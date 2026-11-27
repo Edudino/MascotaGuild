@@ -504,6 +504,7 @@ local function onSummary(sender, f)
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
   if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3, 8) end
+  Comm.peerName[guid] = sender -- tambien los de otra version (para avisarles por susurro, MinVer.lua)
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
   -- alguien tiene una version mas nueva: se avisa una vez por version y queda marcado en la ventana
@@ -603,7 +604,7 @@ function onDigest(sender, f)
   if not g then return end
   local day, count, hash, dig = tonumber(f[6]) or 0, tonumber(f[7]) or 0, tonumber(f[8]) or 0, tonumber(f[9])
   local pG, pN, pH = string.match(f[10] or "", "^(%d+):(%d+):(%d+)$")
-  Comm.peers[guid] = { ver = ver, proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH }
+  Comm.peers[guid] = { ver = ver, proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH, dig = dig, digT = now() }
   if pG and ver == ns.VERSION then
     local myAt, myRecs, myPet = string.match(Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
     if myAt and tonumber(pG) == tonumber(myAt) and tonumber(pN) == tonumber(myRecs) and pH ~= myPet then Comm.StartRepair(2400) end
@@ -730,6 +731,27 @@ function Comm.Syncing(strict)
     lastProgress = nil
   end
   return miss >= C.SYNC_SHOW, miss, total
+end
+
+-- comparacion con un jugador: registros que le faltan a el y que me faltan a mi (segun su ultimo resumen completo;
+-- si su ultimo resumen corto coincide con el mio, 0 y 0). nil si aun no se sabe.
+function Comm.PeerDiff(guid)
+  local g, p = ns.G(), Comm.peers[guid]
+  if not g or not p or p.proto ~= ns.PROTO then return nil end
+  if p.dig and p.digT and now() - p.digT < C.SUMMARY_EVERY * 2 + 60 and p.dig == Comm.ContigDigest() then return 0, 0 end
+  local ps = Comm.peerSeq[guid]
+  if not ps then return nil end
+  local theyLack, iLack = 0, 0
+  local seqAt = g.snap and g.snap.seqAt or {}
+  for a, c in pairs(g.contig) do
+    local t = max(ps[a] or 0, seqAt[a] or 0)
+    if c > t then theyLack = theyLack + c - t end
+  end
+  for a, n in pairs(ps) do
+    local c = max(g.contig[a] or 0, seqAt[a] or 0)
+    if n > c then iLack = iLack + n - c end
+  end
+  return theyLack, iLack
 end
 
 -- porcentaje recibido (nil si aun no se sabe)

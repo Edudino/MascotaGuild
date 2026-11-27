@@ -16,3 +16,5 @@ jobs:
         run: for f in *.lua; do luac5.1 -p "$f"; done
       - name: Simulador multi-jugador
         run: cd tests && lua5.1 run.lua ..
+      - name: Prueba de estres (todo el trabajo repartido al maximo, con la Lua 5.1 de verdad)
+        run: cd tests && SLICE_STRESS=1 lua5.1 run.lua ..

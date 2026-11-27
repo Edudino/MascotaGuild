@@ -11,6 +11,22 @@ local function tabAjustes(S, out)
   local function kind(v) return v and "primary" or "ghost" end
   if ns.AmOfficer() then
     header(out, L("Oficiales"))
+    local mv = ns.MinVerActive()
+    add(out, L("Versión mínima del addon ") .. c("muted", L("(quien tenga una más vieja no juega y guarda sus aportaciones hasta actualizar)")) ..
+      "  " .. c(mv and "accent" or "muted", mv or L("ninguna")),
+      L("Pedir la mía (") .. ns.VERSION .. ")", function()
+        local ok, err = ns.SetMinVer(ns.VERSION)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, "primary",
+      mv and L("Quitar") or nil, function()
+        local ok, err = ns.SetMinVer(nil)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, "ghost")
+    add(out, L("Avisar por susurro a quien tenga una versión vieja ") .. c("muted", L("(una vez al día a cada uno; lo manda un solo oficial)")),
+      ns.OldWarnOn() and L("Sí") or "No", function() ns.db.oldWarnOff = ns.OldWarnOn() and true or nil; UI.RefreshWindow() end,
+      ns.OldWarnOn() and "primary" or "ghost")
     local locked = S and S.raidLock
     add(out, L("Cerrar el addon en banda para los demás ") .. c("muted", L("(que nadie se distraiga; los oficiales lo siguen pudiendo abrir)")),
       locked and L("Activado") or L("Desactivado"), function()
@@ -42,6 +58,16 @@ local function tabAjustes(S, out)
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
     yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
+  if UI.TrinketShown() then
+    add(out, L("   Bloquear la barra de trinkets ") .. c("muted", L("(sin asa ni botón de cerrar, no se mueve)")),
+      yesno(UI.TrinketLocked()), function() UI.TrinketSetLock(not UI.TrinketLocked()); UI.RefreshWindow() end, kind(UI.TrinketLocked()))
+    local sm = UI.TrinketShowMode()
+    local smTxt = (sm == "combate" and L("solo en combate")) or (sm == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")
+    add(out, L("   Cuándo se ve la barra: ") .. c("white", smTxt), L("Cambiar"), function()
+      UI.TrinketSetShow((sm == nil and "combate") or (sm == "combate" and "instancia") or nil)
+      UI.RefreshWindow()
+    end, "ghost")
+  end
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
   add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
     yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
@@ -103,15 +129,25 @@ local function tabPerfil(S, out, inp)
   if #rows == 0 then add(out, c("muted", L("Ahora mismo no hay nadie más conectado con el addon."))) end
   for _, r in ipairs(rows) do
     local p, st = r.p
+    -- registros: los que le faltan a el y los que me faltan a mi (exacto, por autor)
+    local tl, il = ns.Comm.PeerDiff(r.guid)
+    local diff
+    if tl == nil then diff = c("muted", L("comprobando..."))
+    elseif tl == 0 and il == 0 then diff = c("green", L("mismos registros que tú"))
+    else
+      local parts = {}
+      if tl > 0 then parts[#parts + 1] = L("le faltan ") .. tl end
+      if il > 0 then parts[#parts + 1] = L("te faltan ") .. il end
+      diff = c("accent", table.concat(parts, " · ") .. L(" registros"))
+    end
     if p.old or p.proto ~= ns.PROTO then
       st = c("red", L("tiene la versión ") .. tostring(p.ver) .. L(": tiene que actualizar"))
     elseif p.ver ~= ns.VERSION then
-      st = c("accent", L("versión ") .. tostring(p.ver) .. L(" (conviene actualizar)"))
-    elseif not p.recs or p.at ~= myAt then st = c("muted", L("comprobando..."))
-    elseif p.recs == myRecs and p.pet == myPet then st = c("green", L("coincide contigo"))
-    elseif p.recs < myRecs then st = c("muted", L("le faltan ") .. (myRecs - p.recs) .. L(" registros (se está poniendo al día)"))
-    elseif p.recs > myRecs then st = c("muted", L("te faltan ") .. (p.recs - myRecs) .. L(" registros (te estás poniendo al día)"))
-    else st = c("red", L("mismos datos pero ve otra mascota (avísame)")) end
+      st = c("accent", L("versión ") .. tostring(p.ver) .. L(" (conviene actualizar)")) .. "  ·  " .. diff
+    elseif tl == 0 and il == 0 and p.recs and p.at == myAt and p.recs == myRecs and p.pet ~= myPet then
+      st = c("red", L("mismos datos pero ve otra mascota (avísame)"))
+    elseif tl == 0 and il == 0 then st = c("green", L("coincide contigo"))
+    else st = diff end
     add(out, nm(r.guid) .. "   " .. st)
   end
   if ns.Comm.whisperOK then

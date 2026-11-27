@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.53.8
+- Games: "wait a moment: data is still being sent to the guild" came up too often. Sync summaries (4 to 15 messages, almost always queued when many players are online) counted as pending data. Now only other urgent messages (games, achievements) make you wait, and always in combat or chat lockdown.
+- Juegos: "espera un momento: todavia se estan enviando datos a la guild" salia demasiado. Los resumenes de sincronizacion (de 4 a 15 mensajes, casi siempre en cola con muchos jugadores conectados) contaban como datos pendientes. Ahora solo hacen esperar los demas mensajes urgentes (juegos, logros), y siempre en combate o con el chat bloqueado.
+
 ## 1.53.7
 - Sync: the new diagnosis showed that pushes of records to players who are behind (repeated with every summary they send) kept the background queue always at its ceiling (251 of 250), so the answers to small-gap requests and catch-ups were always refused. Pushes now stop at 100 queued messages, leaving room for those answers.
 - Sincronizacion: el diagnostico nuevo mostro que los empujes de registros a quien va atrasado (se repiten con cada resumen suyo) mantenian la cola de fondo siempre en el tope (251 de 250), y por eso siempre se rechazaban las respuestas a peticiones de huecos y puestas al dia. Ahora los empujes paran con 100 mensajes en cola y dejan sitio a esas respuestas.

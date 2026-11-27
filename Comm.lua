@@ -1014,7 +1014,17 @@ end
 function Comm.Idle()
   -- sin exigir un token libre ni la cola urgente vacia: un par de mensajes urgentes pendientes (un logro, un resumen)
   -- salen en un par de segundos y la partida va detras; antes cualquiera de ellos bloqueaba los juegos
-  return #highQ <= 3 and canSend()
+  -- los resumenes (S, de 4 a 15 mensajes y casi siempre en cola con tantos jugadores) no cuentan: solo se espera por
+  -- registros de otros juegos o logros
+  if not canSend() then return false end
+  local n = 0
+  for i = 1, #highQ do
+    if string.sub(highQ[i].text, 1, 1) ~= "S" then
+      n = n + 1
+      if n > 3 then return false end
+    end
+  end
+  return true
 end
 
 function Comm.QueueSizes() return #highQ, #lowQ, pushCount, #whisperQ end

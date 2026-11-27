@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.56.0
+- Faster recalculation when a gap is filled: the addon now keeps checkpoints of the pet state every 400 records. When an old record arrives late, it continues from the checkpoint just before it instead of replaying everything since the last snapshot. The result is exactly the same (there is a test that checks it).
+- /mascota debug also shows how the last recalculation was done, the checkpoints, records kept without understanding them and the minimum version.
+- Tests: simulated network with lost messages (20%), a player on an old version mixed with new ones, and a check that every interface text has its English translation.
+- Recalculo mas rapido al rellenar un hueco: el addon guarda puntos de control del estado de la mascota cada 400 registros. Cuando llega tarde un registro antiguo, sigue desde el punto de control anterior a el en vez de repasar todo desde la ultima copia compactada. El resultado es exactamente el mismo (hay una prueba que lo comprueba).
+- /mascota debug tambien dice como se hizo el ultimo recalculo, los puntos de control, los registros guardados sin entender y la version minima.
+- Pruebas: red simulada con mensajes perdidos (20%), un jugador con una version vieja mezclado con los nuevos, y comprobacion de que todos los textos de la interfaz tienen su traduccion al ingles.
+
 ## 1.55.0
 - New for officers: minimum addon version (Settings > Officers, or /mascota minima 1.55.0; "off" removes it). Anyone on an older version stays read only: they see the pet and keep syncing, but cannot play, and their contributions are kept on their PC and sent with their original time as soon as they update, so nothing is lost. It only applies if someone online really has that version.
 - Faster sync between players on 1.55.0 or newer:

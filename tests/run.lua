@@ -3501,5 +3501,94 @@ end)()
   check(not (g.unk and g.unk["Player-1-X#1"]), "los de hace mas de 4 dias se olvidan")
 end)()
 
+-- 97: recalcular desde un punto de control da lo mismo que desde el principio
+;(function()
+  print("97. puntos de control")
+  local n = eva.ns
+  local g = n.G()
+  -- se compara el estado tras aplicar los registros (sin avanzar hasta "ahora", que depende de la hora)
+  local function stateHash()
+    n.Recompute(); H.Settle(3); n.Recompute(); H.Settle(3)
+    return n.IncBaseHash()
+  end
+  n.CpEvery = 40
+  local list = n.SortedRecords(g, g.snap and g.snap.day or 0)
+  check(#list >= 120, "hay registros suficientes (" .. #list .. ")")
+  local r
+  for i = math.floor(#list * 0.75), #list do
+    local pl = g.recs[list[i].id] or ""
+    if not string.find(pl, "^RN;") then r = list[i]; break end
+  end
+  local id, p = r.id, g.recs[r.id]
+  g.recs[id] = nil; n.parseCache[id] = nil
+  n.DropSortCache(); n.ResetIncremental()
+  stateHash()
+  local npts = n.CheckpointInfo()
+  check(npts >= 2, "se guardan puntos de control (" .. npts .. ")")
+  local okS = n.StoreRecord(id, p, true)
+  n.Recompute(); H.Settle(3)
+  local _, how1 = n.CheckpointInfo()
+  local h1 = n.IncBaseHash()
+  check(string.find(tostring(how1), "punto de control", 1, true) ~= nil, "un registro antiguo que llega tarde sigue desde un punto de control (" .. tostring(how1) .. ")")
+  n.DropSortCache(); n.ResetIncremental()
+  local h2 = stateHash()
+  check(h1 == h2, "y da exactamente lo mismo que recalcular todo")
+  n.CpEvery = nil
+end)()
+
+-- 98: todo texto de la interfaz (L("...")) tiene su traduccion al ingles
+;(function()
+  print("98. traducciones completas")
+  local root = arg and arg[1] or ".."
+  local keys = {}
+  for _, f in ipairs({ "Locale_en.lua", "Locale_data_en.lua" }) do
+    local fh = io.open(root .. "/" .. f, "r")
+    if fh then
+      local s = fh:read("*a"); fh:close()
+      for k in string.gmatch(s, 'E%[%s*"([^"]*)"%s*%]') do keys[k] = true end
+    end
+  end
+  local missing = {}
+  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "UI.lua", "Prep.lua", "Tareas.lua",
+      "Trinkets.lua", "Grindr.lua", "ClueWoW.lua", "BiS.lua" }) do
+    local fh = io.open(root .. "/" .. f, "r")
+    if fh then
+      local s = fh:read("*a"); fh:close()
+      for k in string.gmatch(s, '%f[%w_]L%(%s*"([^"]*)"%s*%)') do
+        if not keys[k] and string.find(k, "%a") then missing[#missing + 1] = f .. ": " .. k end
+      end
+    end
+  end
+  for i = 1, math.min(10, #missing) do print("     sin traducir: " .. missing[i]) end
+  check(#missing == 0, "todos los textos tienen traduccion (" .. #missing .. " sin traducir)")
+end)()
+
+-- 99: convivir con una version vieja (no entiende D, N, Z ni V, no pide comprimido)
+;(function()
+  print("99. version vieja en la guild")
+  local W = H.world
+  local gus = H.Client("Gus Paz", 3)
+  H.Login(gus)
+  local gn = gus.ns
+  gn.VERSION = "1.54.1"
+  gn.CanZip = function() return false end
+  gn.Comm.PeriodicSummary = gn.Comm.SendSummary
+  gus.oldProto = { D = true, N = true, Z = true, V = true }
+  H.Settle(400)
+  local list = {}
+  for _, cl in pairs(W.clients) do if cl.online then list[#list + 1] = cl end end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  quests(gus, 3); gn.Flush()
+  quests(ana, 3); ana.ns.Flush()
+  local s0 = W.kinds["S/G"] or 0
+  H.Settle(900, 2)
+  check((W.kinds["S/G"] or 0) - s0 > #list, "con una version vieja conectada se siguen mandando resumenes completos")
+  check(allEqual(H.Hashes(list)), "y todos, tambien la version vieja, ven la misma mascota")
+  local same = true
+  for _, cl in ipairs(list) do if cl.ns.Comm.ContigDigest(true) ~= ana.ns.Comm.ContigDigest(true) then same = false end end
+  check(same, "con los mismos registros")
+  H.Logout(gus)
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

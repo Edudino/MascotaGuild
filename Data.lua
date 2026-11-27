@@ -1,7 +1,7 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.55.0"
+ns.VERSION = "1.56.0"
 ns.PROTO = 51
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 

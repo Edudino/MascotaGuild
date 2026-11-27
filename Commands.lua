@@ -456,6 +456,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       " · empujes ahorrados (ya los mandó otro): " .. (ns.Comm.skippedDup or 0))
     ns.Print("envio: ultimo resultado " .. tostring(ns.Comm.lastRes) .. " · descartados por bloqueo: " .. (ns.Comm.dropped or 0) ..
       " · combate: " .. tostring(InCombatLockdown() and true or false))
+    local ncp, how = ns.CheckpointInfo()
+    ns.Print("  ultimo recalculo: " .. tostring(how) .. " · puntos de control: " .. ncp .. " · registros sin entender: " .. tostring((ns.G() or {}).unkN or 0) ..
+      " · version minima: " .. tostring(ns.MinVerActive() or "-") .. (ns.ReadOnly() and " (solo lectura)" or ""))
     local miss, total = ns.Comm.SyncMissing()
     ns.Print("sync: faltan " .. miss .. " de " .. total .. " · resumen recibido: " .. tostring(ns.Comm.gotSummary and true or false) ..
       " · modo guild: " .. tostring(ns.Comm.whisperBad and true or false))

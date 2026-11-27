@@ -16,6 +16,11 @@ end
 ---------------------------------------------------------------------------
 local dirty = true
 local inc -- ultimo calculo, para el Recompute incremental: { g, snap, n, list, base }
+-- puntos de control: copias del estado cada CP_EVERY registros del ultimo calculo. Si llega un registro antiguo (un
+-- hueco que se rellena), se sigue desde la copia anterior a el en vez de repasar todo desde la copia compactada.
+-- { g, snap, list, pts = { { n, state }, ... } } (pts ordenados por n)
+local cps
+local CP_EVERY = 400
 function ns.ResetIncremental() inc = nil end -- para las pruebas
 local rosterPaint -- ultima vez que un cambio de roster repinto la interfaz
 local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
@@ -413,7 +418,10 @@ end
 ---------------------------------------------------------------------------
 -- Recalculo del estado
 ---------------------------------------------------------------------------
-function ns.ResetIncremental() inc = nil end -- (para las pruebas) obliga al siguiente Recompute a repasar todo
+function ns.ResetIncremental() inc = nil; cps = nil end -- (para las pruebas) obliga al siguiente Recompute a repasar todo
+function ns.DropSortCache() dropSortCache() end -- (para las pruebas)
+function ns.IncBaseHash() return inc and inc.base and ns.Hash(ns.Serialize(inc.base)) or nil end -- (para las pruebas)
+function ns.CheckpointInfo() return cps and #cps.pts or 0, ns.lastRecompute end
 -- El calculo completo (al entrar al juego, con mucho historial) se reparte en trozos de unos 25 ms en
 -- varios fotogramas: si no, WoW lo corta con "script ran too long". RunPart en varios trozos da lo mismo.
 local recJob
@@ -428,6 +436,7 @@ local function recDone(j, ok, base, S)
   recJob = nil
   if not ok or ns.G() ~= j.g or j.g.snap ~= j.snap then
     inc = nil -- el estado guardado pudo quedar a medias
+    cps = nil
     dirty = true
     return
   end
@@ -438,6 +447,7 @@ local function recDone(j, ok, base, S)
     return
   end
   inc = { g = j.g, snap = j.snap, n = #j.list, list = j.list, base = base }
+  cps = j.cps
   ns.S = S
   ns.CheckAlerts()
   ns.CheckCasino()
@@ -472,8 +482,23 @@ function ns.Recompute()
     end
     local from = 0
     ns.lastRecompute = base and "incremental" or "completo"
+    -- puntos de control validos: los de antes del primer registro que ha cambiado
+    local keep = {}
+    if cps and cps.g == g and cps.snap == g.snap then
+      local old, k, lim = cps.list, 1, math.min(#cps.list, n)
+      while k <= lim and list[k] == old[k] do
+        k = k + 1
+        if k % 512 == 0 then tick() end
+      end
+      for _, p in ipairs(cps.pts) do if p.n < k then keep[#keep + 1] = p end end
+    end
     if base then
       from = inc.n
+    elseif #keep > 0 then
+      local p = keep[#keep]
+      base = ns.DeepCopy(p.state)
+      from = p.n
+      ns.lastRecompute = "desde punto de control (" .. p.n .. " de " .. n .. ")"
     elseif g.snap then
       base = ns.DeepCopy(g.snap.state)
     elseif n > 0 then
@@ -485,12 +510,20 @@ function ns.Recompute()
     if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
     j.fresh = fresh
     local k = #fresh
+    local pts = keep
+    local lastCp = (#pts > 0) and pts[#pts].n or 0
     while j.i <= k do
       local batch, m = {}, 0
       while j.i <= k and m < 25 do m = m + 1; batch[m] = fresh[j.i]; j.i = j.i + 1 end
       ns.Sim.RunPart(base, batch)
       tick(true)
+      local done = from + j.i - 1
+      if done - lastCp >= (ns.CpEvery or CP_EVERY) and done < n then
+        pts[#pts + 1] = { n = done, state = ns.DeepCopy(base) }
+        lastCp = done
+      end
     end
+    j.cps = { g = g, snap = g.snap, list = list, pts = pts }
     local S = ns.DeepCopy(base)
     ns.Sim.Finish(S, max(GetServerTime(), S.t))
     return base, S

@@ -2321,122 +2321,9 @@ local function dayLabel(day)
   return L("día ") .. day
 end
 
-local function tabDiario(S, out)
-  intro(out, petName(S) .. L(" escribe cada noche lo que ha pasado en la guild. Sin filtro."))
-  local pages = {}
-  for _, e in ipairs(S.diary or {}) do if e.gen == S.gen then pages[#pages + 1] = e end end
-  header(out, L("Diario de ") .. petName(S))
-  if #pages == 0 then
-    add(out, c("muted", L("Todavía no ha escrito nada. La primera página llega esta noche (al cambiar el día).")))
-  end
-  for i = #pages, max(1, #pages - 29), -1 do
-    local e = pages[i]
-    add(out, c("accent", dayLabel(e.day)) .. c("muted", "  ·  " .. e.pet))
-    para(out, e.text)
-  end
-  -- diarios de las anteriores
-  local tb = S.cemetery and S.cemetery[#S.cemetery]
-  if S.epi then tb = S.epi.tomb end
-  if tb and tb.diary and #tb.diary > 0 then
-    gap(out); header(out, L("Últimas páginas de ") .. tb.name .. L(" (q.e.p.d.)"))
-    for i = #tb.diary, max(1, #tb.diary - 2), -1 do
-      local e = tb.diary[i]
-      add(out, c("muted", dayLabel(e.day)))
-      para(out, c("muted", e.text))
-    end
-  end
-end
 
-local function tabLogros(S, out)
-  local me = ns.MyKey()
-  local got = (S.ach and S.ach[me]) or {}
-  local ps = (S.ps and S.ps[me]) or {}
-  local n, xp = 0, 0
-  for _, a in ipairs(ns.ACHIEVEMENTS) do if got[a.key] then n = n + 1; xp = xp + a.xp end end
-  intro(out, L("Son tuyos para siempre (de todos tus personajes). Cada logro da XP a la mascota y, con la XP, fichas."))
-  add(out, L("Conseguidos: ") .. c("white", n .. "/" .. #ns.ACHIEVEMENTS) .. c("muted", "   ·   " .. xp .. L(" XP para la mascota gracias a ti")))
-  for _, cat in ipairs(ns.ACH_CATS) do
-    gap(out); header(out, cat.name)
-    for _, a in ipairs(ns.ACHIEVEMENTS) do
-      if a.cat == cat.key then
-        local left
-        if got[a.key] then
-          left = c("green", L("Conseguido: ") .. a.name)
-        else
-          left = c("white", a.name)
-        end
-        local prog = ""
-        if not got[a.key] and a.stat then
-          local v = min(a.goal, ps[a.stat] or 0)
-          prog = "   " .. c("accent", v .. "/" .. a.goal)
-        end
-        add(out, left .. c("muted", "  -  " .. a.desc) .. prog .. "   " .. c("purple", "+" .. a.xp .. " XP"))
-      end
-    end
-  end
-  -- quien tiene mas logros
-  local list = {}
-  for _, k in ipairs((function() local t = {} for a in pairs(S.ach or {}) do t[#t + 1] = a end table.sort(t) return t end)()) do
-    local cnt = 0
-    for _ in pairs(S.ach[k]) do cnt = cnt + 1 end
-    list[#list + 1] = { a = k, n = cnt }
-  end
-  table.sort(list, function(x, y) if x.n ~= y.n then return x.n > y.n end return x.a < y.a end)
-  if #list > 0 then
-    gap(out); header(out, L("Cazadores de logros"))
-    for i = 1, min(5, #list) do add(out, i .. ". " .. nm(list[i].a) .. c("muted", "  " .. list[i].n .. L(" logros"))) end
-  end
-end
 
 local loveTarget
-local function eventSection(S, out, inp)
-  local now = GetServerTime()
-  local list = ns.Sim.EventsAt(S, now)
-  if #list == 0 then return end
-  for _, key in ipairs(list) do
-    local ev = ns.EVENTS[key]
-    gap(out); header(out, ev.name)
-    add(out, c("muted", ev.desc))
-    if key == ns.Sim.EventsAt(S, now)[1] then
-      local _, costume = ns.Sim.Costume(S, now)
-      add(out, L("Hoy lleva puesto: ") .. c("pink", costume))
-    end
-    if key == "invierno" then
-      if ns.EventDoneToday("advent") then add(out, c("muted", L("Ya has abierto el regalo de hoy. Mañana, otro.")))
-      else add(out, L("Calendario de adviento: tu regalo de hoy está sin abrir."), L("Abrir regalo"), function() local ok, e = ns.EventAction("advent"); if not ok then ns.Print(e) end end, "success") end
-    elseif key == "halloween" then
-      if ns.EventDoneToday("trato") then add(out, c("muted", L("Ya has pedido truco o trato hoy.")))
-      else add(out, L("¿Truco o trato? (caramelos en fichas... o un susto para ella)"), L("Truco o trato"), function() local ok, e = ns.EventAction("trato"); if not ok then ns.Print(e) end end, "primary") end
-    elseif key == "solsticio" then
-      if ns.EventDoneToday("hoguera") then add(out, c("muted", L("Ya habéis saltado la hoguera hoy.")))
-      elseif S.stage > 0 and not S.rescue then add(out, L("Saltar la hoguera con ella: +40 XP y +10 fichas (15% de que se chamusque)."), L("Saltar"), function() local ok, e = ns.EventAction("hoguera"); if not ok then ns.Print(e) end end, "primary") end
-    elseif key == "amor" then
-      if S.crush then add(out, L("Hoy está enamorada de ") .. c("pink", nm(S.crush)) .. L(". *suspira*")) end
-      if ns.EventDoneToday("carta") then add(out, c("muted", L("Ya has mandado tu carta de hoy.")))
-      elseif inp then
-        inp[#inp + 1] = { kind = "picker", label = L("Carta de amor anónima: elige a quién"), btn = L("Elegir"), placeholder = L("Elige a quién..."),
-          options = function()
-            local opts = {}
-            for _, p in ipairs(ns.AddonPlayers()) do opts[#opts + 1] = { value = p.a, text = p.name, online = p.online } end
-            return opts
-          end,
-          onSelect = function(o) loveTarget = o end,
-          fn = function(o) loveTarget = o; ns.Print(L("Ahora escribe la carta para ") .. o.text .. L(" y pulsa Enviar.")) end }
-        inp[#inp + 1] = { label = L("Tu carta (anónima, máx. 80 letras; saldrá en el diario)"), btn = L("Enviar"), fn = function(txt)
-          local ok, e = ns.SendLetter(loveTarget and loveTarget.value, txt)
-          if ok then ns.Print(L("Carta enviada. Nadie sabrá que has sido tú (shhh).")) else ns.Print(e) end
-          return ok
-        end }
-      end
-    elseif key == "nochevieja" then
-      add(out, c("muted", L("A las 00:00 sale la ventana de las campanadas. Pulsa «¡Uva!» con cada campanada (una cada 3 s).")))
-    elseif key == "reyes" then
-      add(out, c("muted", L("Esta noche los Reyes han repasado el año. Mira el álbum en Historia.")))
-    elseif key == "inocentes" then
-      add(out, c("muted", L("Hoy no te creas ningún aviso a la primera.")))
-    end
-  end
-end
 
 ---------------------------------------------------------------------------
 -- Roster de la guild
@@ -2464,150 +2351,6 @@ local function ilvlTxt(S, c)
   return avg and (L(" · equipo ") .. avg) or ""
 end
 
-local function tabRoster(S, out, inp)
-  local roster = S.roster or {}
-  local me = ns.Me()
-  local mine = roster[me]
-  local cls, lvl = ns.MyClassLevel()
-  intro(out, L("Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos."))
-  if ns.AmOfficer() then
-    header(out, L("Oficiales"))
-    local mv = ns.MinVerActive()
-    add(out, L("Versión mínima del addon ") .. c("muted", L("(quien tenga una más vieja no juega y guarda sus aportaciones hasta actualizar)")) ..
-      "  " .. c(mv and "accent" or "muted", mv or L("ninguna")),
-      L("Pedir la mía (") .. ns.VERSION .. ")", function()
-        local ok, err = ns.SetMinVer(ns.VERSION)
-        if not ok then ns.Print(err) end
-        UI.RefreshWindow()
-      end, "primary",
-      mv and L("Quitar") or nil, function()
-        local ok, err = ns.SetMinVer(nil)
-        if not ok then ns.Print(err) end
-        UI.RefreshWindow()
-      end, "ghost")
-    local list, rn = ns.RaiderInviteList()
-    if list then
-      add(out, L("Invitar al grupo a los conectados con rango ") .. c("white", rn) .. L(" o superior ") .. c("muted", "(" .. #list .. ")"),
-        L("Invitar"), function()
-          local ok, a1, a2 = ns.InviteRaiders()
-          if ok then ns.Print(L("Invitando a ") .. a1 .. L(" personas (rango ") .. a2 .. L(" o superior).")) else ns.Print(a1) end
-        end, (#list > 0) and "primary" or "ghost")
-    else
-      add(out, c("muted", rn))
-    end
-    gap(out)
-  end
-  header(out, L("Este personaje"))
-  add(out, classColor(cls, ns.MyName() or "?") .. c("muted", "  ·  " .. className(cls) .. L("  ·  nivel ") .. lvl) ..
-    (mine and ("  ·  " .. c("accent", ns.ROLES[mine.role].name) .. c("muted", mine.main and "  ·  main" or L("  ·  alter"))) or c("muted", L("  ·  sin apuntar"))))
-  local myAvg = ns.GearAvg(gearOf(S, me))
-  if gearOf(S, me) then
-    add(out, L("Nivel medio de equipo: ") .. c("white", myAvg or "?"), L("Mi ficha"), function() fichaChar = me; UI.OpenTab("personajes") end, "ghost")
-  else
-    add(out, c("muted", L("Tus profesiones y tu equipo se comparten solos al rato de entrar (y cuando cambian).")))
-  end
-  local function setRole(role) return function() local ok, e = ns.SetRoster(role); if not ok then ns.Print(e) end end end
-  local function kindFor(role) return (mine and mine.role == role) and "primary" or "ghost" end
-  -- solo los roles que puede hacer su clase
-  local roles = {}
-  for _, r in ipairs(ns.ROLE_ORDER) do if ns.ClassCanRole(cls, r) then roles[#roles + 1] = r end end
-  if #roles == 1 then
-    local r = roles[1]
-    if mine then add(out, L("Rol: ") .. c("accent", ns.ROLES[r].name) .. c("muted", L("  (el único de ") .. className(cls) .. ")"))
-    else add(out, L("Rol: ") .. ns.ROLES[r].name .. c("muted", L("  (el único de ") .. className(cls) .. ")"), L("Apuntarme"), setRole(r), "primary") end
-  else
-    -- los botones se colocan de derecha a izquierda: el ultimo rol va en el primer boton
-    local def = { text = L("Rol:") }
-    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
-    for i = 1, #roles do
-      local r = roles[#roles + 1 - i]
-      local sl = slots[i]
-      def[sl[1]], def[sl[2]], def[sl[3]] = ns.ROLES[r].name, setRole(r), kindFor(r)
-    end
-    out[#out + 1] = def
-  end
-  if mine then
-    add(out, mine.main and L("Es tu main.") or L("Es un alter."),
-      mine.main and L("Hacer alter") or L("Hacer main"), function() ns.SetRoster(mine.role, not mine.main) end, "ghost",
-      L("Quitarme"), function() ns.LeaveRoster() end, "danger")
-  end
-
-  -- personajes apuntados
-  local list = {}
-  for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do t[#t + 1] = k end table.sort(t) return t end)()) do
-    local e = roster[c2]
-    local online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me
-    list[#list + 1] = { c = c2, e = e, name = charName(S, c2), online = online }
-  end
-  local byRole, mainsByRole, byClass = {}, {}, {}
-  for _, it in ipairs(list) do
-    byRole[it.e.role] = (byRole[it.e.role] or 0) + 1
-    if it.e.main then mainsByRole[it.e.role] = (mainsByRole[it.e.role] or 0) + 1 end
-    byClass[it.e.class] = (byClass[it.e.class] or 0) + 1
-  end
-  gap(out); header(out, L("Resumen de la guild (") .. plural(#list, L("personaje apuntado"), L("personajes apuntados")) .. ")")
-  if #list == 0 then
-    add(out, c("muted", L("Todavía no se ha apuntado nadie. ¡Empieza tú!")))
-  else
-    local parts, mparts = {}, {}
-    for _, r in ipairs(ns.ROLE_ORDER) do
-      parts[#parts + 1] = c("white", (byRole[r] or 0)) .. " " .. ns.ROLES[r].plural
-      mparts[#mparts + 1] = (mainsByRole[r] or 0) .. " " .. string.lower(ns.ROLES[r].plural)
-    end
-    add(out, table.concat(parts, c("muted", "   ·   ")))
-    add(out, c("muted", L("Solo mains: ") .. table.concat(mparts, " · ")))
-    local cparts = {}
-    local order = {}
-    for _, k in ipairs(ns.CLASS_ORDER) do order[#order + 1] = k end
-    for k in pairs(byClass) do if not ns.CLASSES[k] then order[#order + 1] = k end end
-    for _, k in ipairs(order) do
-      if byClass[k] then cparts[#cparts + 1] = classColor(k, className(k)) .. " " .. byClass[k] end
-    end
-    para(out, table.concat(cparts, c("muted", "  ·  ")))
-  end
-  -- por rol y clase
-  for _, r in ipairs(ns.ROLE_ORDER) do
-    if (byRole[r] or 0) > 0 then
-      gap(out); header(out, ns.ROLES[r].plural .. " (" .. byRole[r] .. ")")
-      local order = {}
-      for _, k in ipairs(ns.CLASS_ORDER) do order[#order + 1] = k end
-      local extra = {}
-      for _, it in ipairs(list) do if not ns.CLASSES[it.e.class] and not extra[it.e.class] then extra[it.e.class] = true; order[#order + 1] = it.e.class end end
-      for _, k in ipairs(order) do
-        local here = {}
-        for _, it in ipairs(list) do if it.e.role == r and it.e.class == k then here[#here + 1] = it end end
-        if #here > 0 then
-          table.sort(here, function(x, y)
-            if x.e.main ~= y.e.main then return x.e.main end
-            if x.e.lvl ~= y.e.lvl then return x.e.lvl > y.e.lvl end
-            return x.name < y.name
-          end)
-          local names = {}
-          for _, it in ipairs(here) do
-            names[#names + 1] = (it.online and c("green", "* ") or "") .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or L(" (alter)")))
-          end
-          para(out, classColor(k, className(k)) .. c("muted", " (" .. #here .. "):  ") .. table.concat(names, c("muted", ",  ")))
-        end
-      end
-    end
-  end
-  -- miembros de la guild que aun no se han apuntado (segun la lista de la guild del juego)
-  local missing = {}
-  for guid, inf in pairs(ns.rosterInfo or {}) do
-    if not roster[guid] then missing[#missing + 1] = inf end
-  end
-  if #missing > 0 then
-    table.sort(missing, function(x, y) if (x.level or 0) ~= (y.level or 0) then return (x.level or 0) > (y.level or 0) end return (x.name or "") < (y.name or "") end)
-    gap(out); header(out, L("Sin apuntar (") .. #missing .. ")")
-    local names = {}
-    for i = 1, math.min(40, #missing) do
-      local inf = missing[i]
-      names[i] = classColor(inf.class, inf.name or "?") .. c("muted", " " .. (inf.level or "?"))
-    end
-    para(out, table.concat(names, c("muted", ",  ")) .. ((#missing > 40) and c("muted", L("  y ") .. (#missing - 40) .. L(" más")) or ""))
-    add(out, c("muted", L("Solo pueden apuntarse quienes tengan el addon. Un * verde = conectado.")))
-  end
-end
 
 -- Personajes: todos los que tienen el addon, con su ficha de equipo
 local function tabPersonajes(S, out)
@@ -2927,685 +2670,20 @@ end
 -- Reclutar: anuncio en el canal (con un clic, que es lo que permite WoW)
 ---------------------------------------------------------------------------
 UI.RECRUIT_H = 58
-local function tabReclutar(S, out, inp)
-  local cfg = ns.RecruitCfg()
-  intro(out, L("WoW no deja que un addon escriba solo en los canales públicos: hace falta un clic tuyo. ") ..
-    L("Cuando toque, te sale una ventanita con el botón «Enviar anuncio»."))
-  inp[#inp + 1] = { label = L("Tu anuncio (máx. 255 letras)"), btn = L("Guardar"), maxLetters = 255, fn = function(txt)
-    txt = ns.SanitizeText(txt or "", 255)
-    if txt == "" then ns.Print(L("Escribe el anuncio primero.")) return false end
-    cfg.msg = txt
-    ns.Print(L("Anuncio guardado."))
-    UI.RefreshWindow()
-    return true
-  end }
-  inp[#inp + 1] = { kind = "picker", label = L("Canal donde se publica"), btn = L("Usar este"), placeholder = L("Elige un canal..."),
-    options = function()
-      local opts = {}
-      for _, ch in ipairs(ns.RecruitChannels()) do opts[#opts + 1] = { value = ch.name, text = ch.id .. ". " .. ch.name } end
-      return opts
-    end,
-    fn = function(o) cfg.chan = o.value; ns.Print(L("Canal: ") .. o.value); UI.RefreshWindow() end }
-  header(out, L("Estado"))
-  if cfg.on then
-    local due = ns.RecruitDue()
-    add(out, c("green", L("Activado")) .. c("muted", L("  ·  cada ") .. cfg.every .. L(" min  ·  próximo aviso ") .. ((due > 0) and (L("en ") .. ns.FmtTime(due)) or "ya")),
-      L("Desactivar"), function() cfg.on = false; UI.RefreshWindow() end, "danger")
-  else
-    add(out, c("muted", L("Desactivado")), L("Activar"), function()
-      cfg.on = true
-      if cfg.last == 0 then cfg.last = GetServerTime() - cfg.every * 60 + 10 end -- el primer aviso, enseguida
-      UI.RefreshWindow()
-    end, "success")
-  end
-  local ch = ns.RecruitChannel()
-  add(out, L("Canal: ") .. (ch and c("white", ch.name) or c("red", L("no estás en ningún canal"))) .. c("muted", cfg.chan and "" or L("  (elegido solo; puedes cambiarlo arriba)")))
-  gap(out); header(out, L("Anuncio"))
-  para(out, c("white", cfg.msg))
-  add(out, c("muted", #cfg.msg .. L(" letras")), L("Enviar ahora"), function()
-    local ok, res = ns.RecruitSend()
-    ns.Print(ok and (L("Anuncio enviado a ") .. res .. ".") or res)
-    UI.RefreshWindow()
-  end, "primary", (cfg.msg ~= ns.RECRUIT_DEFAULT) and L("Restaurar") or nil, function() cfg.msg = ns.RECRUIT_DEFAULT; UI.RefreshWindow() end, "ghost")
-  if cfg.last > 0 then add(out, c("muted", L("Último anuncio: ") .. date("%d/%m %H:%M", cfg.last))) end
-end
 
 ---------------------------------------------------------------------------
 -- Ajustes: que avisos ver y como
 ---------------------------------------------------------------------------
-local function tabAjustes(S, out)
-  local n = ns.Notif()
-  local function yesno(v) return v and L("Sí") or "No" end
-  local function kind(v) return v and "primary" or "ghost" end
-  if ns.AmOfficer() then
-    header(out, L("Oficiales"))
-    local locked = S and S.raidLock
-    add(out, L("Cerrar el addon en banda para los demás ") .. c("muted", L("(que nadie se distraiga; los oficiales lo siguen pudiendo abrir)")),
-      locked and L("Activado") or L("Desactivado"), function()
-        local ok, err = ns.SetRaidLock(not locked)
-        if not ok then ns.Print(err) end
-        UI.RefreshWindow()
-      end, locked and "danger" or "ghost")
-    gap(out)
-  end
-  -- idioma: cambia toda la interfaz (hace falta recargarla)
-  header(out, "Idioma / Language")
-  local function setLang(l)
-    return function()
-      if ns.lang == l and ns.db.lang == l then return end
-      ns.db.lang = l
-      ReloadUI()
-    end
-  end
-  out[#out + 1] = { text = L("Idioma del addon") .. c("muted", ns.db.lang and "" or L("  (ahora, el del juego)")),
-    btn = "English", fn = setLang("en"), kind = (ns.lang == "en") and "primary" or "ghost",
-    btn2 = "Español", fn2 = setLang("es"), kind2 = (ns.lang == "es") and "primary" or "ghost" }
-  add(out, c("muted", L("Al cambiarlo se recarga la interfaz. Lo que escribe la mascota (diario, actividad...) también se traduce.")))
-  gap(out)
-  intro(out, L("Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo."))
-  header(out, "General")
-  add(out, L("Cuadro de la mascota compacto ") .. c("muted", L("(más pequeño y transparente hasta que pasas el ratón)")),
-    yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
-  add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
-    yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
-  add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
-    yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
-  add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
-  add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
-    yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
-  gap(out); header(out, L("Por tipo de aviso"))
-  add(out, c("muted", L("«Pantalla» = aviso grande en medio (y bocadillo y sonido)  ·  «Chat» = mensaje en el chat")))
-  for _, cat in ipairs(ns.NOTIF_CATS) do
-    local scr, cht = n.screen[cat.key] ~= false, n.chat[cat.key] ~= false
-    add(out, c("white", cat.name) .. c("muted", "  -  " .. cat.desc),
-      "Chat: " .. yesno(cht), function() n.chat[cat.key] = not cht; UI.RefreshWindow() end, kind(cht),
-      L("Pantalla: ") .. yesno(scr), function() n.screen[cat.key] = not scr; UI.RefreshWindow() end, (scr and n.screenAll) and "primary" or "ghost")
-  end
-  if not n.screenAll then add(out, c("accent", L("Los avisos grandes están apagados del todo (arriba), aunque aquí ponga «Sí»."))) end
-  gap(out)
-  add(out, c("muted", L("Volver a dejarlo todo activado")), L("Restablecer"), function()
-    ns.db.notif = nil
-    UI.RefreshWindow()
-  end, "ghost")
-end
-
-local function tabEstado(S, out, inp)
-  local st = displayStatus(S)
-  intro(out, L("Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla."))
-  header(out, L("Resumen"))
-  add(out, c("white", petName(S)) .. "   " .. c("muted", stageText(S) .. L(" · generación ") .. S.gen))
-  add(out, L("Estado: ") .. c((st == "enferma" or st == "agonizando") and "red" or "green", STATUS_TXT[st] or st))
-  if S.padrino then add(out, L("Padrino/Madrina del nombre: ") .. nm(S.padrino)) end
-  local lo, hi = stageRange(S)
-  add(out, L("Experiencia: ") .. c("purple", floor(S.xp)) .. (hi and c("muted", " / " .. hi .. L(" para la siguiente fase")) or ""))
-  if S.stage == 3 and not S.has60 then add(out, c("muted", L("Para ser legendaria alguien de la guild tiene que llegar a nivel 60."))) end
-  if S.stage > 0 then
-    add(out, c("ffff9940", L("Hambre ") .. pct(S.H)) .. "    " .. c("ffffd64d", L("Felicidad ") .. pct(S.F)) .. "    " .. c("ff66b3ff", L("Aventura ") .. pct(S.A)))
-  else
-    add(out, c("muted", L("Es un huevo: no necesita comer. Ganad XP para que se abra.")))
-  end
-  if S.persona then
-    local pd = ns.PERSONAS[S.persona]
-    add(out, L("Personalidad: ") .. c("pink", pd.name) .. c("muted", "  -  " .. pd.effect))
-  elseif S.stage < 2 then
-    local best, key = -1, nil
-    for _, k in ipairs(ns.PERSONA_ORDER) do
-      local v = (S.pers and S.pers[k]) or 0
-      if v > best then best, key = v, k end
-    end
-    add(out, L("Personalidad: ") .. c("muted", L("se decide cuando sea joven") .. ((best and best > 0) and (L(" (ahora va ganando: ") .. ns.PERSONAS[key].name .. ")") or "")))
-  end
-  if S.scars > 0 then add(out, L("Cicatrices de rescates: ") .. S.scars) end
-  if S.trauma then add(out, c("muted", L("Trauma: la anterior murió de hambre, así que esta come más a menudo."))) end
-  if S.equipped and not ns.Sim.Costume(S, GetServerTime()) then add(out, L("Lleva puesto: ") .. c("accent", ns.COSMETICS[S.equipped].name)) end
-  if S.bdayUntil and S.t < S.bdayUntil then add(out, c("pink", L("¡Es su cumplemés! XP doble durante ") .. ns.FmtTime(S.bdayUntil - S.t))) end
-  eventSection(S, out, inp)
-
-  local now = GetServerTime()
-  if S.rescue then
-    local def = ns.RESCUES[S.rescue.idx]
-    local parts = {}
-    for _, k in ipairs(ns.KEYS) do
-      if def.goal[k] then parts[#parts + 1] = k .. " " .. (S.rescue.prog[k] or 0) .. "/" .. def.goal[k] end
-    end
-    gap(out); header(out, L("¡Rescate!"))
-    add(out, c("red", def.txt .. L(" - quedan ") .. ns.FmtTime(S.rescue.start + C.RESCUE_WINDOW - now)))
-    add(out, L("Progreso: ") .. table.concat(parts, ", ") .. c("muted", L("  (q misiones, fi pesca, b jefes, z lugares, l niveles)")))
-  elseif S.status == "enferma" and S.zeroSince then
-    gap(out)
-    add(out, c("red", L("Enferma: si no come, agonizará en ") .. ns.FmtTime(S.zeroSince + C.AGONY_AFTER - now)))
-  end
-  if S.cap then
-    local def = ns.CAPRICHOS[S.cap.idx]
-    gap(out); header(out, L("Capricho actual"))
-    if S.cap.done then add(out, c("green", L("Cumplido: ")) .. def.txt)
-    else add(out, def.txt .. c("muted", "  (" .. S.cap.prog .. "/" .. def.n .. ")")) end
-  end
-  gap(out); header(out, L("Cuidarla"))
-  local me = ns.MyKey()
-  add(out, L("Tus caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY, L("Acariciar"), function() ns.Pet(); UI.RefreshWindow() end, "primary")
-  if S.stage > 0 then
-    local carrying, untilT = ns.Carrying()
-    local wait, ban = ns.CarryWait(), ns.CarryBan()
-    if carrying then
-      add(out, c("ffff9940", L("La llevas contigo (modo valiente) ") .. ns.FmtTime(untilT - GetServerTime()) .. L(" más: XP doble. Si mueres (donde sea), 10% de que muera contigo y pierdes ") .. C.BRAVE_FINE .. L(" fichas.")),
-        L("Soltarla"), function() ns.Carry(false) end, "ghost")
-    elseif ban > 0 then
-      add(out, c("ffff6060", L("Vetado: mataste a una mascota en modo valiente. Podrás llevarte otra en ") .. ns.FmtTime(ban) .. "."))
-    elseif wait > 0 then
-      add(out, c("muted", L("Modo valiente: podrás llevártela otra vez en ") .. ns.FmtTime(wait) .. L(" (máx. 1 h, una vez cada 4 h).")))
-    else
-      add(out, L("Modo valiente: llévala contigo 1 h (XP doble). Cada muerte tuya: 10% de que muera y pierdas ") .. C.BRAVE_FINE .. L(" fichas. Una vez cada 4 h."), L("Llevármela"), function()
-        local ok, err = ns.Carry(true); if not ok then ns.Print(err) end
-      end, "danger")
-    end
-  end
-  if ns.PendingCount("q") + ns.PendingCount("fi") + ns.PendingCount("z") + ns.PendingCount("b") + ns.PendingCount("l") > 0 then
-    add(out, c("muted", L("Tienes aportaciones pendientes (se envían cada 5 min).")), L("Enviar ya"), function() ns.Flush() end)
-  end
-  gap(out); header(out, L("Lo que lleváis con ella"))
-  local cn = S.cnt
-  add(out, table.concat({ plural(cn.q, L("misión"), "misiones"), plural(cn.l, "nivel", "niveles"), plural(cn.fi, "pez", "peces"),
-    plural(cn.z, "lugar", "lugares"), plural(cn.b, "jefe", "jefes"), plural(cn.d, "muerte", "muertes"),
-    plural(cn.cap, "capricho", "caprichos"), plural(cn.exp or 0, "aventura", "aventuras") }, " · "))
-end
-
-local function tabAventuras(S, out, inp)
-  local now = GetServerTime()
-  local x = S.exp
-  local me = ns.MyKey()
-  intro(out, L("Las dos cosas se proponen y se votan. La aventura la hace ella sola; contra el jefe lucháis en directo."))
-  local b = S.boss
-  header(out, L("Jefes"))
-  if b and b.state == "vote" then
-    local def = ns.BOSSES[b.key]
-    add(out, c("accent", nm(b.a) .. L(" quiere luchar contra ") .. def.name .. " (" .. def.diff .. ")") ..
-      c("muted", "   ·   " .. b.yes .. L(" sí · ") .. b.no .. L(" no · quedan ") .. ns.FmtTime(b.t + C.BOSS_VOTE - now)))
-    if not b.voters[me] then
-      add(out, L("¿Luchamos? Empieza 2 min después de la votación."), L("Sí"), function() ns.VoteBoss(true); UI.RefreshWindow() end, "success",
-        "No", function() ns.VoteBoss(false); UI.RefreshWindow() end, "danger")
-    else add(out, c("muted", L("Ya has votado."))) end
-  elseif b then
-    add(out, c("muted", L("Cada turno (30 s) elige una acción. El jefe avisa un turno antes de su golpe fuerte: ¡defended!")))
-    add(out, c("muted", L("Atacar quita vida · Curar la cura · Defender para el golpe · Animar multiplica el daño de quienes atacan.")))
-  else
-    local today = ns.Sim.DayIndex(now)
-    local busy = (S.stage == 0 and L("Un huevo no puede luchar.")) or (S.rescue and L("Está agonizando.")) or (x and L("Está de aventura."))
-      or (S.bossDay == today and L("Ya ha luchado hoy. Mañana más."))
-    if busy then add(out, c("muted", busy)) end
-    local power = ns.Sim.PetPower(S)
-    for _, key in ipairs(ns.BOSS_ORDER) do
-      local def = ns.BOSSES[key]
-      if def.event and not ns.Sim.EventActive(S, now, def.event) then def = nil end
-      if def then
-      local txt = c("white", def.name) .. c("muted", "   " .. def.diff .. " · +" .. def.xp .. " XP · +" .. def.chips .. L(" fichas a cada participante"))
-      if (S.bossWins or {})[key] then txt = txt .. c("green", L("  ·  ganado ") .. S.bossWins[key] .. "x") end
-      if S.stage < def.minStage then
-        add(out, txt .. c("red", L("  ·  necesita ser ") .. string.lower(ns.STAGES[def.minStage])))
-      elseif busy then add(out, txt)
-      else
-        add(out, txt, L("Proponer"), function() local ok, err = ns.ProposeBoss(key); if not ok then ns.Print(err) end end, def.lethal > 0 and "danger" or "primary")
-      end
-      end
-    end
-    if S.stage > 0 then add(out, c("muted", L("Su fuerza ahora: ") .. floor(power + 0.5) .. L(". Sube al crecer y baja si tiene hambre o está triste. Contra Onyxia, si perdéis, puede morir."))) end
-  end
-  if S.bossLog and #S.bossLog > 0 then
-    local parts = {}
-    for i = #S.bossLog, max(1, #S.bossLog - 3), -1 do
-      local l = S.bossLog[i]
-      parts[#parts + 1] = ns.BOSSES[l.key].name .. (l.won and c("green", L(" ganado")) or c("red", L(" perdido")))
-    end
-    add(out, c("muted", L("Últimos: ")) .. table.concat(parts, c("muted", " · ")))
-  end
-  gap(out)
-  header(out, L("Aventura actual"))
-  if x and x.state == "away" then
-    local tier = ns.ADVENTURES[x.tier]
-    add(out, c("blue", petName(S) .. L(" está en ") .. x.dest) .. c("muted", L("  (aventura ") .. tier.name .. L(", la envió ") .. nm(x.a) .. ")"))
-    add(out, L("Vuelve en ") .. c("white", ns.FmtTime(x.back - now)) .. L(". Puede volver con XP, herida... o no volver."))
-  elseif x and x.state == "vote" then
-    local tier = ns.ADVENTURES[x.tier]
-    add(out, c("accent", nm(x.a) .. L(" propone ir a ") .. x.dest .. L(" (aventura ") .. tier.name .. ")"))
-    add(out, L("Votos: ") .. c("green", x.yes .. L(" sí")) .. " · " .. c("red", x.no .. " no") .. c("muted", L("   ·   quedan ") .. ns.FmtTime(x.t + C.EXP_VOTE_WINDOW - now) ..
-      L("   ·   hacen falta ") .. C.EXP_MIN_YES .. L(" sí y más sí que no")))
-    if not x.voters[me] then
-      add(out, L("¿La mandamos?"), L("Sí"), function() ns.VoteAdventure(true) end, "success", "No", function() ns.VoteAdventure(false) end, "danger")
-    else
-      add(out, c("muted", L("Ya has votado (") .. (x.votes[me] and L("sí") or "no") .. ")."))
-    end
-  else
-    add(out, c("muted", L("La mascota está en casa.")))
-  end
-
-  -- apuestas a como vuelve
-  if x then
-    local closeT = (x.state == "away") and (x.back - C.BET_CLOSE) or (x.t + C.EXP_VOTE_WINDOW + ns.ADVENTURES[x.tier].dur - C.BET_CLOSE)
-    gap(out); header(out, L("Apuesta: ¿cómo vuelve?"))
-    local mine = x.bets and x.bets[me]
-    local names = { bien = L("Vuelve bien"), herida = L("Vuelve herida"), muerta = L("No vuelve") }
-    if mine then
-      add(out, L("Has apostado ") .. c("accent", mine.amt .. L(" fichas")) .. L(" a ") .. c("white", names[mine.o]) .. " (x" .. mine.mult .. L(")  ->  si aciertas cobras ") .. c("green", floor(mine.amt * mine.mult)))
-    elseif now >= closeT then
-      add(out, c("muted", L("Apuestas cerradas.")))
-    else
-      local odds, prob = ns.Sim.BetOdds(S, x)
-      inp[#inp + 1] = { label = L("Cuánto apuestas (ahora: ") .. casinoBet .. L(" fichas; tienes ") .. ns.Chips() .. ")", btn = L("Cambiar"), fn = function(txt)
-        local n = floor(tonumber(txt) or 0)
-        if n >= 1 and n <= C.MAX_BET then casinoBet = n; UI.RefreshWindow() else ns.Print(L("Entre 1 y ") .. C.MAX_BET .. ".") end
-      end }
-      add(out, c("muted", L("Una apuesta por persona. Cierran en ") .. ns.FmtTime(closeT - now) .. "."))
-      for _, o in ipairs({ "bien", "herida", "muerta" }) do
-        if odds[o] then
-          local col = (o == "bien") and "green" or (o == "herida") and "ffff9940" or "red"
-          add(out, c(col, names[o]) .. "   " .. c("white", mult(odds[o])) .. c("muted", "   (" .. prob[o] .. "%)  ·  " .. casinoBet .. " -> " .. floor(casinoBet * odds[o])),
-            L("Apostar ") .. casinoBet, function()
-              local ok, err = ns.BetAdventure(o, casinoBet)
-              if ok then ns.Print(L("Apuesta hecha: ") .. casinoBet .. L(" fichas a '") .. names[o] .. "'.") else ns.Print(err) end
-            end, o == "muerta" and "danger" or "primary")
-        end
-      end
-    end
-    local nb = 0
-    for _ in pairs(x.bets or {}) do nb = nb + 1 end
-    if nb > 0 then add(out, c("muted", nb .. (nb == 1 and L(" persona ha apostado.") or L(" personas han apostado.")))) end
-  end
-
-  gap(out); header(out, L("Mandarla de aventura"))
-  local can = S.stage > 0 and not S.rescue and not x and not S.boss
-  if S.stage == 0 then add(out, c("muted", L("Un huevo no puede ir de aventura.")))
-  elseif S.rescue then add(out, c("red", L("Está agonizando: primero hay que rescatarla.")))
-  elseif x then add(out, c("muted", L("Espera a que termine la aventura actual."))) end
-  for _, key in ipairs(ns.ADVENTURE_ORDER) do
-    local tier = ns.ADVENTURES[key]
-    local death, hurt = ns.Sim.AdventureRisk(S, { tier = key })
-    local txt = c("white", L("Aventura %s", tier.name)) .. c("muted", string.format(L("   %d min · +%d XP · %d%% herida · "), floor(tier.dur / 60), tier.xp, hurt)) ..
-      c(death >= 10 and "red" or "ffff9940", death .. L("% muerte")) .. c("muted", " · +" .. tier.chips .. L(" fichas a quien vote sí"))
-    if can then
-      add(out, txt, L("Proponer"), function()
-        local ok, err = ns.ProposeAdventure(key)
-        if not ok then ns.Print(err) end
-      end, key == "peligrosa" and "danger" or "primary")
-    else
-      add(out, txt)
-    end
-  end
-  add(out, c("muted", L("El riesgo baja cuanto más mayor es, y sube si tiene hambre o está triste (barras por debajo de 30).")))
-
-  gap(out); header(out, L("Últimas aventuras"))
-  if #S.expLog == 0 then add(out, c("muted", L("Todavía ninguna."))) end
-  for i = #S.expLog, 1, -1 do
-    local e = S.expLog[i]
-    local res = (e.result == "bien") and c("green", L("volvió bien (+") .. e.xp .. " XP)")
-      or (e.result == "herida") and c("ffff9940", L("volvió herida (+") .. e.xp .. " XP)")
-      or c("red", L("no volvió"))
-    add(out, date("%d/%m %H:%M", e.t) .. "   " .. e.dest .. c("muted", " (" .. ns.ADVENTURES[e.tier].name .. ", " .. nm(e.a) .. ")") .. "  -  " .. res)
-  end
-end
 
 
-local function duelRows(S, out, me)
-  local any = false
-  local ids = {}
-  for id in pairs(S.duels) do ids[#ids + 1] = id end
-  table.sort(ids)
-  for _, id in ipairs(ids) do
-    local d = S.duels[id]
-    any = true
-    if d.state == "pending" then
-      local txt = c("white", nm(d.a)) .. L(" reta a ") .. c("white", nm(d.b)) .. L(" por ") .. c("accent", d.bet .. L(" fichas")) ..
-        c("muted", L("   (caduca en ") .. ns.FmtTime(d.t + C.DR_ACCEPT - GetServerTime()) .. ")")
-      if d.b == me and d.a ~= me then
-        add(out, c("accent", L("¡TE RETAN!  ")) .. txt, L("Aceptar"), function() local ok, e = ns.AcceptDuel(id); if not ok then ns.Print(e) end end, "success")
-      elseif d.a == me then
-        add(out, txt, L("Cancelar"), function() local ok, e = ns.CancelDuel(id); if not ok then ns.Print(e) end end, "ghost")
-      else add(out, txt) end
-    else
-      local last = d.rolls[#d.rolls]
-      local txt = c("white", nm(d.a)) .. " vs " .. c("white", nm(d.b)) .. c("muted", "  ·  " .. (d.tour and "torneo" or (d.bet * 2 .. L(" en juego"))) .. "  ·  ") ..
-        (last and (nm(last.a) .. L(" sacó ") .. c("accent", last.v) .. "  ·  ") or "") .. L("tira ") .. c("accent", nm(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
-      if d.turn == me then add(out, c("green", L("¡TU TURNO!  ")) .. txt, L("¡TIRAR!"), function() ns.RollDuel(id) end, "primary")
-      else add(out, txt) end
-    end
-  end
-  if not any then add(out, c("muted", L("Sin duelos ahora. Elige a alguien arriba y pulsa Retar."))) end
-end
+
+
 
 local DAYNAME = { [0] = "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" }
-local function tabTorneo(S, out)
-  local me, now = ns.MyKey(), GetServerTime()
-  local w = ns.Sim.WeekIndex(now)
-  local ws = ns.Sim.WeekStart(w)
-  local t = S.tour
-  if t and t.week ~= w then t = nil end
-  intro(out, L("Apúntate de lunes a miércoles (") .. C.TOUR_FEE .. L(" fichas, que van al premio). El jueves se sortea el cuadro; hay una ronda al día y la final es el domingo. Un combate sin jugar se tira solo a medianoche."))
-  header(out, L("Torneo de esta semana"))
-  if not t or t.state == "signup" then
-    local n = t and #t.players or 0
-    local pot = t and t.pot or 0
-    add(out, L("Inscritos: ") .. c("white", n .. "/" .. C.TOUR_MAX) .. L("   ·   bote: ") .. c("accent", pot .. L(" fichas")) ..
-      c("muted", L("   ·   sorteo el jueves (") .. ns.FmtTime(max(0, ws + C.TOUR_DRAW - now)) .. ")"))
-    add(out, c("muted", L("Premios: 70% para el campeón y 30% para el finalista. Hacen falta ") .. C.TOUR_MIN .. L(" jugadores.")))
-    if now < ws + C.TOUR_DRAW then
-      if t and t.inscr[me] then add(out, c("green", L("Estás apuntado. ¡Suerte!")))
-      else add(out, L("¿Te apuntas?"), L("Apuntarme"), function() local ok, err = ns.TourSignup(); if not ok then ns.Print(err) end end, "primary") end
-    end
-    if t and n > 0 then
-      local names = {}
-      for _, a in ipairs(t.players) do names[#names + 1] = nm(a) end
-      add(out, c("muted", table.concat(names, ", ")))
-    end
-  elseif t.state == "cancel" then
-    add(out, c("muted", L("Esta semana no hubo jugadores suficientes. Se devolvieron las entradas.")))
-  else
-    add(out, c("white", #t.players .. L(" jugadores")) .. L("   ·   bote: ") .. c("accent", t.pot .. L(" fichas")))
-    if t.state == "done" then
-      add(out, c("accent", L("Campeón: ") .. nm(t.champ)) .. c("muted", " (+" .. (t.prize1 or 0) .. ")") ..
-        (t.second and c("muted", L("   ·   finalista: ") .. nm(t.second) .. " (+" .. (t.prize2 or 0) .. ")") or ""))
-    end
-    local m = ns.MyTourMatch()
-    if m and t.state == "running" then
-      gap(out); header(out, L("Tu combate de hoy"))
-      local rival = (m.a == me) and m.b or m.a
-      local d = S.duels[m.id]
-      if m.w then
-        add(out, (m.w == me) and c("green", L("Ganaste: pasas de ronda.")) or c("red", L("Te eliminaron. Para la semana que viene.")))
-      elseif not rival then
-        add(out, c("green", L("Pasas sin jugar (no tienes rival).")))
-      elseif d then
-        local last = d.rolls[#d.rolls]
-        local txt = L("Contra ") .. c("white", nm(rival)) .. c("muted", "  ·  ") .. (last and (nm(last.a) .. L(" sacó ") .. c("accent", last.v) .. "  ·  ") or "") ..
-          L("tira ") .. c("accent", nm(d.turn)) .. c("muted", " (1-" .. d.cur .. ")")
-        if d.turn == me then add(out, c("green", L("¡TU TURNO!  ")) .. txt, L("¡TIRAR!"), function() ns.RollDuel(m.id) end, "primary")
-        else add(out, txt) end
-      else
-        local on = false
-        for _, e in ipairs(ns.AddonPlayers(false)) do if e.a == rival and e.online then on = true end end
-        local txt = L("Contra ") .. c("white", nm(rival)) .. (on and c("green", L("  (conectado)")) or c("muted", L("  (desconectado)"))) ..
-          c("muted", L("  ·  se tira solo en ") .. ns.FmtTime(ns.Sim.TourRoundEnd(t, t.open) - now))
-        if m.ready[me] then add(out, txt .. c("muted", L("  ·  esperando a tu rival")))
-        else add(out, txt, L("Estoy listo"), function() local ok, err = ns.TourReady(); if not ok then ns.Print(err) end; UI.RefreshWindow() end, "success") end
-      end
-    end
-    for r = 1, t.R do
-      local label = (r == t.R) and "Final" or (r == t.R - 1) and L("Semifinales") or (L("Ronda ") .. r)
-      gap(out); header(out, label .. " (" .. DAYNAME[ns.Sim.TourRoundDay(t, r)] .. ")")
-      local round = t.rounds[r]
-      if #round == 0 then add(out, c("muted", L("Por decidir."))) end
-      for _, m2 in ipairs(round) do
-        local A = nm(m2.a)
-        local B = m2.b and nm(m2.b) or c("muted", L("(libre)"))
-        local res
-        if m2.w then res = c("green", nm(m2.w)) .. (m2.auto and c("muted", L(" (automático)")) or "") .. (m2.bye and c("muted", L(" (pasa sin jugar)")) or "")
-        elseif S.duels[m2.id] then res = c("accent", L("jugando..."))
-        else res = c("muted", "pendiente") end
-        local mine = (m2.a == me or m2.b == me)
-        add(out, (mine and c("accent", "> ") or "") .. A .. c("muted", " vs ") .. B .. c("muted", "   ->   ") .. res)
-      end
-    end
-  end
-  if S.tourLog and #S.tourLog > 0 then
-    gap(out); header(out, L("Campeones"))
-    for i = #S.tourLog, max(1, #S.tourLog - 5), -1 do
-      local l = S.tourLog[i]
-      add(out, c("muted", date("%d/%m", ns.Sim.WeekStart(l.week) + 6 * C.DAY)) .. "   " .. c("accent", nm(l.champ)) ..
-        c("muted", "   " .. l.n .. L(" jugadores · bote de ") .. l.pot .. L(" fichas")))
-    end
-  end
-end
 
-local function tabJugar(S, out, inp)
-  local me = ns.MyKey()
-  if (ns.db.ui.game or "dr") ~= "dr" then
-    add(out, c("accent", L("Bote común: ") .. ns.Sim.Pot(S) .. L(" fichas")) .. c("muted", L("   para quien saque tres Oros en la tragaperras apostando ") .. C.POT_MIN_BET .. L(" o más")))
-    header(out, L("Actividad reciente"))
-    if #S.feed == 0 then add(out, c("muted", L("Aún nadie ha jugado."))) end
-    for i = #S.feed, max(1, #S.feed - 9), -1 do
-      local f = S.feed[i]
-      add(out, c("muted", date("%H:%M", f.t)) .. "   " .. f.x)
-    end
-    return
-  end
-  inp[#inp + 1] = { kind = "picker", label = L("Deathroll: elige a quién retar (verde = conectado) · apuestas lo que marques abajo"), btn = L("Retar"),
-    placeholder = L("Elige a quién retar..."),
-    options = function()
-      local opts = {}
-      for _, p in ipairs(ns.AddonPlayers()) do
-        opts[#opts + 1] = { value = p.a, text = p.name, right = p.chips .. L(" fichas") .. (p.online and "" or L("  ·  desconectado")), online = p.online }
-      end
-      return opts
-    end,
-    fn = function(o)
-      local ok, res = ns.Challenge(o.value, casinoBet)
-      if ok then ns.Print(L("Has retado a ") .. nm(res) .. L(" por ") .. casinoBet .. L(" fichas.")) else ns.Print(res) end
-    end }
-  header(out, "Deathroll")
-  duelRows(S, out, me)
-  add(out, c("accent", L("Bote común: ") .. ns.Sim.Pot(S) .. L(" fichas")) .. c("muted", L("   para quien saque tres Oros en la tragaperras apostando ") .. C.POT_MIN_BET .. L(" o más")))
-  gap(out); header(out, L("Actividad reciente"))
-  if #S.feed == 0 then add(out, c("muted", L("Aún nadie ha jugado."))) end
-  for i = #S.feed, max(1, #S.feed - 9), -1 do
-    local f = S.feed[i]
-    add(out, c("muted", date("%H:%M", f.t)) .. "   " .. f.x)
-  end
-end
 
-local function tabFichas(S, out, inp)
-  local me = ns.MyKey()
-  local officer = ns.AmOfficer()
-  local endT = ns.Sim.WeekStart(S.casinoWeek + 1)
-  local pos, n = ns.ChipRank()
-  intro(out, L("Gana la semana quien tenga más fichas. El lunes todos vuelven a ") .. C.CHIPS_START .. ".")
-  header(out, L("Premio de la semana"))
-  add(out, S.prize and c("accent", S.prize) or c("muted", L("Aún sin premio") .. (officer and L(": ponlo en el cuadro de arriba.") or ".")))
-  add(out, L("Acaba el ") .. c("white", date(L("%d/%m a las %H:%M"), endT)) .. c("muted", L("   (quedan ") .. ns.FmtTime(endT - GetServerTime()) .. ")"))
-  add(out, L("Tienes ") .. c("accent", ns.Chips() .. L(" fichas")) .. L(" y vas ") .. c("white", ns.Ord(pos)) .. c("muted", L(" de ") .. n))
-  local lastT = S.tourLog and S.tourLog[#S.tourLog]
-  if lastT and lastT.week >= S.casinoWeek - 1 then
-    add(out, c("accent", L("Campeón del deathroll: ")) .. c("white", nm(lastT.champ)) .. c("muted", lastT.week == S.casinoWeek and L("  (esta semana)") or L("  (la semana pasada)")))
-  end
-  gap(out); header(out, L("Cómo ganar fichas"))
-  add(out, c("white", "+" .. C.CHIPS_DAILY) .. L("   cada día que juegas"))
-  add(out, c("white", "+1") .. L("   por cada ") .. C.CHIPS_PER_XP .. L(" XP que das a la mascota (misiones, niveles, pesca, jefes...)"))
-  add(out, c("white", "+" .. C.CAP_CHIPS) .. L("   si ayudas a cumplir un capricho"))
-  add(out, c("white", "+" .. C.RESCUE_CHIPS) .. L("   si ayudas a rescatarla cuando agoniza"))
-  add(out, c("white", "+10 / 25 / 60") .. L("   si votaste sí y vuelve bien de una aventura"))
-  add(out, c("white", L("x1,1 a ") .. mult(C.BET_MAX_ODDS)) .. L("   si aciertas cómo vuelve de una aventura"))
-  add(out, c("white", L("+20 a +120")) .. L("   si resuelves el Wowdle del día"))
-  add(out, c("white", L("+10 a +50")) .. L("   si participas en un combate contra un jefe y ganáis"))
-  add(out, c("white", L("Logros")) .. L("   cada logro da 1 ficha por cada ") .. C.CHIPS_PER_XP .. " XP")
-  add(out, c("white", "Casino") .. L("   tragaperras, dados, crash, deathroll, torneo y el bote común"))
-  gap(out); header(out, L("Ranking de la semana"))
-  local list = {}
-  for a, v in pairs(S.chips) do list[#list + 1] = { a = a, v = v } end
-  table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
-  if #list == 0 then add(out, c("muted", L("Nadie tiene fichas todavía esta semana."))) end
-  local medal = { "accent", "ffd9d9e6", "ffd99a59" }
-  for i = 1, min(10, #list) do
-    local name = nm(list[i].a)
-    if list[i].a == me then name = name .. L(" (tú)") end
-    add(out, c(medal[i] or "white", i .. ".  " .. name) .. "   " .. c("accent", list[i].v .. L(" fichas")) ..
-      ((i == 1 and S.prize) and c("muted", L("   (se lleva el premio si acaba así)")) or ""))
-  end
-  gap(out); header(out, L("Ganadores anteriores"))
-  if #S.seasons == 0 then add(out, c("muted", L("Todavía no ha terminado ninguna semana."))) end
-  for i = #S.seasons, 1, -1 do
-    local se = S.seasons[i]
-    local names = {}
-    for j, a in ipairs(se.winners) do names[j] = nm(a) end
-    local txt = c("muted", L("Semana del ") .. date("%d/%m", ns.Sim.WeekStart(se.week)) .. ":  ") .. c("accent", table.concat(names, L(" y "))) ..
-      c("muted", " · " .. se.chips .. L(" fichas")) .. (se.prize and (" · " .. se.prize) or "") ..
-      (se.delivered and c("green", L("  ·  premio entregado")) or (se.prize and c("red", L("  ·  premio pendiente")) or ""))
-    if officer and se.prize and not se.delivered then
-      local wk = se.week
-      add(out, txt, L("Entregado"), function() ns.MarkDelivered(wk) end, "success")
-    else
-      add(out, txt)
-    end
-  end
-  if officer and S.prize then
-    add(out, c("muted", L("Oficiales: el premio se borra solo al empezar la semana. También puedes quitarlo ahora.")), L("Quitar premio"), function()
-      local ok, err = ns.ClearPrize()
-      if not ok and err then ns.Print(err) end
-      UI.RefreshWindow()
-    end, "danger")
-  end
-  if officer then
-    inp[#inp + 1] = { label = L("Oficiales: premio de esta semana (p. ej. 500 de oro, una montura...)"), btn = L("Poner premio"), fn = function(txt)
-      local ok, res = ns.SetPrize(txt)
-      if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end
-    end }
-    -- comprobador de suerte (solo oficiales)
-    gap(out); header(out, L("Comprobador de suerte (oficiales)"))
-    add(out, c("muted", L("Marca a quien apuesta mucho más cuando gana que cuando pierde, o tiene resultados que por pura suerte saldrían una vez entre un millón (ganar demasiado en dados y tragaperras, retirarse siempre justo antes de que explote el crash, ganar demasiadas manos de blackjack). Solo cuenta desde esta versión. Es una pista, no una prueba.")))
-    local function oneIn(p)
-      if not p or p <= 0 then return L("menos de 1 entre mil millones") end
-      local n = 1 / p
-      if n >= 1e9 then return L("menos de 1 entre mil millones") end
-      if n >= 1e6 then return L("1 entre ") .. string.format("%.1f", n / 1e6) .. L(" millones") end
-      return L("1 entre ") .. floor(n + 0.5)
-    end
-    local why = {
-      bet = function(st) return L("apuesta mucho más al ganar (t ") .. string.format("%.1f", st.t) .. ")" end,
-      zd = function(st) return L("gana demasiado en dados y tragaperras (") .. oneIn(ns.Sim.NormTail(st.zd)) .. ")" end,
-      zc = function(st) return L("se retira siempre justo antes del crash (") .. oneIn(ns.Sim.NormTail(st.zc)) .. ")" end,
-      zb = function(st) return L("gana demasiadas manos de blackjack (") .. oneIn(ns.Sim.NormTail(st.zb)) .. ")" end,
-    }
-    local rows = {}
-    for a2 in pairs(S.luck or {}) do
-      local st = ns.Sim.LuckStats(S, a2)
-      if st and st.n > 0 then st.a = a2; rows[#rows + 1] = st end
-    end
-    table.sort(rows, function(x, y)
-      if x.flag ~= y.flag then return x.flag end
-      local px, py = x.p or 1, y.p or 1
-      if px ~= py then return px < py end
-      if x.t ~= y.t then return x.t > y.t end
-      return x.a < y.a
-    end)
-    if #rows == 0 then add(out, c("muted", L("Todavía no hay partidas registradas."))) end
-    for i = 1, min(12, #rows) do
-      local st = rows[i]
-      local rtp = st.wag > 0 and floor(st.ret * 100 / st.wag + 0.5) or 0
-      add(out, c(st.flag and "red" or "white", nm(st.a)) .. c("muted", "   " .. st.n .. L(" partidas · apuesta media al ganar ") ..
-        floor((st.avgW or 0) + 0.5) .. L(" / al perder ") .. floor((st.avgL or 0) + 0.5) .. L(" · devuelve el ") .. rtp .. "%"))
-      if st.flag then
-        local parts = {}
-        for _, k in ipairs(st.reasons) do parts[#parts + 1] = why[k](st) end
-        add(out, c("red", L("   SOSPECHOSO: ")) .. c("muted", table.concat(parts, "; ")))
-      elseif st.p and st.zmax >= 3 then
-        add(out, c("muted", L("   mucha suerte, pero dentro de lo posible (") .. oneIn(st.p) .. ")"))
-      end
-    end
-  end
-end
 
-local function tabPerfil(S, out, inp)
-  local me = ns.MyKey()
-  intro(out, L("Todos los personajes de tu cuenta son un mismo jugador: comparten fichas, puesto, votos y paga diaria."))
-  header(out, L("Cómo te ven los demás"))
-  add(out, L("Apareces como ") .. c("accent", nm(me)) .. (S.nick[me] and c("muted", L("   (tu apodo)")) or c("muted", L("   (el nombre de tu personaje; arriba puedes ponerte un apodo)"))))
-  local last = S.nickT[me]
-  if last and GetServerTime() < last + C.DAY then
-    add(out, c("muted", L("Podrás cambiar el apodo otra vez en ") .. ns.FmtTime(last + C.DAY - GetServerTime()) .. "."))
-  else
-    inp[#inp + 1] = { label = L("Tu apodo (2-16 caracteres, una vez al día)"), btn = L("Guardar apodo"), fn = function(txt)
-      local ok, res = ns.SetNick(txt)
-      if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
-    end }
-  end
-  gap(out); header(out, L("Tus personajes"))
-  local chars = ns.MyChars()
-  if #chars == 0 then add(out, c("muted", L("Entra con tus personajes de la guild y aparecerán aquí."))) end
-  for _, ch in ipairs(chars) do add(out, ch.name .. (ch.isMe and c("green", L("   (el que usas ahora)")) or "")) end
-  gap(out); header(out, L("Tus números"))
-  local pos, n = ns.ChipRank()
-  add(out, L("Fichas: ") .. c("accent", ns.Chips()) .. c("muted", L("   ·   puesto ") .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana")))
-  add(out, L("XP que le has dado: ") .. c("purple", floor(S.contrib[me] or 0)) .. c("muted", L("   ·   hoy: ") .. floor(S.today[me] or 0)))
-  add(out, L("Caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY)
-  local wait = ns.CarryWait()
-  if ns.Carrying() then add(out, c("ffff9940", L("Llevas a la mascota contigo (modo valiente).")))
-  elseif wait > 0 then add(out, c("muted", L("Modo valiente disponible en ") .. ns.FmtTime(wait) .. "."))
-  else add(out, L("Modo valiente disponible (pestaña Inicio).")) end
-  -- con quien coincides: version, registros y como ve la mascota cada uno
-  gap(out); header(out, L("Sincronización con la guild"))
-  local myAt, myRecs, myPet = string.match(ns.Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
-  myAt, myRecs = tonumber(myAt), tonumber(myRecs)
-  local syncing = ns.Comm.Syncing()
-  add(out, c("muted", L("Tú: versión ") .. ns.VERSION .. " · " .. ns.Comm.RecCount() .. L(" registros") .. (syncing and L(" · sincronizando...") or "")))
-  local rows = {}
-  local now = GetTime()
-  for guid, p in pairs(ns.Comm.peers) do
-    if now - p.t < C.SUMMARY_EVERY * 2 + 60 and guid ~= ns.Me() then rows[#rows + 1] = { guid = guid, p = p } end
-  end
-  table.sort(rows, function(x, y) return nm(x.guid) < nm(y.guid) end)
-  if #rows == 0 then add(out, c("muted", L("Ahora mismo no hay nadie más conectado con el addon."))) end
-  for _, r in ipairs(rows) do
-    local p, st = r.p
-    if p.old or p.proto ~= ns.PROTO then
-      st = c("red", L("tiene la versión ") .. tostring(p.ver) .. L(": tiene que actualizar"))
-    elseif p.ver ~= ns.VERSION then
-      st = c("accent", L("versión ") .. tostring(p.ver) .. L(" (conviene actualizar)"))
-    elseif not p.recs or p.at ~= myAt then st = c("muted", L("comprobando..."))
-    elseif p.recs == myRecs and p.pet == myPet then st = c("green", L("coincide contigo"))
-    elseif p.recs < myRecs then st = c("muted", L("le faltan ") .. (myRecs - p.recs) .. L(" registros (se está poniendo al día)"))
-    elseif p.recs > myRecs then st = c("muted", L("te faltan ") .. (p.recs - myRecs) .. L(" registros (te estás poniendo al día)"))
-    else st = c("red", L("mismos datos pero ve otra mascota (avísame)")) end
-    add(out, nm(r.guid) .. "   " .. st)
-  end
-  if ns.Comm.whisperOK then
-    add(out, c("muted", L("Mensajes privados entre addons: funcionan (la puesta al día va rápida).")))
-  elseif ns.Comm.whisperBad then
-    add(out, c("accent", L("Mensajes privados entre addons: no llegan. Se usa el canal de la guild, que es más lento.")))
-  end
-  local strictMiss = ns.Comm.SyncMissing(true)
-  if not syncing and strictMiss > 0 then
-    add(out, c("muted", L("Te faltan ") .. strictMiss .. L(" registros que solo tiene alguien con otra versión o desconectado. Llegarán solos cuando se conecte al día; mientras, puedes jugar con normalidad.")))
-  end
-  add(out, c("muted", L("Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge.")))
-  add(out, c("muted", L("¿No terminas de cuadrar con los demás? Borra los datos de este PC y vuelve a pedirlos (no pierdes nada tuyo).")),
-    L("Resincronizar"), function()
-      local ok, err = ns.Resync()
-      ns.Print(ok and L("Pidiéndolo todo a la guild otra vez (tarda unos minutos)...") or err)
-    end, "ghost")
-end
 
-local function tabAyuda(S, out)
-  intro(out, L("Resumen rápido de cada sección. Todo también se puede hacer con /mascota."))
-  header(out, L("Mascota"))
-  add(out, c("white", L("Inicio")) .. L("   cómo está, su personalidad, su capricho, rescates y modo valiente"))
-  add(out, c("white", L("Votaciones")) .. L("   nombre de la mascota (10 min) y epitafios"))
-  add(out, c("white", L("Aventuras y jefes")) .. L("   aventuras (se votan), apuestas y combates en directo contra jefes"))
-  add(out, c("white", L("Armario")) .. L("   votar qué lleva puesto"))
-  add(out, c("white", L("Diario")) .. L("   lo que escribe cada noche (sin filtro)"))
-  add(out, c("white", L("Historia")) .. L("   cementerio y álbum de recuerdos"))
-  header(out, "Guild")
-  add(out, c("white", "Roster") .. L("   apunta tu personaje (rol, main o alter) y resumen por roles y clases"))
-  add(out, c("white", L("Personajes")) .. L("   todos los personajes con el addon y su ficha de equipo"))
-  add(out, c("white", L("Profesiones")) .. L("   quién tiene cada profesión y a qué nivel, con buscador"))
-  add(out, c("white", L("Ranking")) .. L("   XP a la mascota, fichas, logros, misiones, pesca, deathroll, equipo..."))
-  add(out, c("white", L("Reclutar")) .. L("   anuncio de reclutamiento cada cierto tiempo (con un clic)"))
-  header(out, L("Juegos"))
-  add(out, c("white", "Casino") .. L("   deathroll, blackjack, crash, tragaperras y dados"))
-  add(out, c("white", L("Gemas")) .. L("   junta 3 o más iguales; fichas según los puntos"))
-  add(out, c("white", L("La Huida")) .. L("   corre y esquiva huyendo de Hogger; Modo TikTok para dejarlo de fondo"))
-  add(out, c("white", L("Torneo")) .. L("   torneo semanal de deathroll (inscripción de lunes a miércoles)"))
-  add(out, c("white", L("Fichas y premio")) .. L("   premio semanal, ganadores y cómo ganar fichas"))
-  add(out, c("white", "Wowdle") .. L("   la palabra de WoW del día"))
-  header(out, L("Tú"))
-  add(out, c("white", L("Mi perfil")) .. L("   tu apodo, tus personajes y tus números"))
-  add(out, c("white", L("Logros")) .. L("   lo que has conseguido y lo que te falta"))
-  add(out, c("white", L("Ajustes")) .. L("   qué avisos ver (en pantalla o en el chat), sonidos y bocadillos"))
-  header(out, L("Comandos"))
-  add(out, L("/mascota  ·  /mascota estado  ·  /mascota fichas  ·  /mascota acariciar"))
-  add(out, L("/mascota apodo Nombre  ·  /mascota reto Nombre Apellido 50  ·  /mascota aceptar  ·  /mascota tirar  ·  /mascota cancelar"))
-  add(out, L("/mascota aventura facil|media|peligrosa  ·  /mascota si  ·  /mascota no"))
-  add(out, L("/mascota jefe hogger  ·  /mascota jefe si  ·  /mascota luchar atacar|curar|defender|animar"))
-  add(out, L("/mascota torneo  ·  /mascota torneo listo"))
-  add(out, L("Eventos: /mascota regalo  ·  /mascota trato  ·  /mascota hoguera  ·  /mascota uva"))
-  add(out, L("Oficiales: /mascota cumpleguild 15/3 (fecha del cumpleaños de la guild)"))
-  add(out, L("/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar  ·  /mascota resincronizar"))
-end
 
 -------------------------------------------------------------------------
 -- Escenario visual del casino: un juego a pantalla completa
@@ -4438,87 +3516,7 @@ local function tabRanking(S, out)
   end
 end
 
-local function tabVotos(S, out, inp)
-  intro(out, L("Aquí se decide el nombre de cada mascota nueva y el epitafio de las que mueren."))
-  local now = GetServerTime()
-  local e = S.elec
-  local me = ns.MyKey()
-  local officer = ns.AmOfficer()
-  if e and not e.done then
-    local left = C.MAX_VOTES - ((e.vcount and e.vcount[me]) or 0)
-    header(out, L("Nombre de la generación ") .. S.gen)
-    if not e.first then
-      add(out, L("Aún no hay propuestas. Con el primer nombre empieza una votación de ") .. c("accent", floor(C.NAME_VOTE_WINDOW / 60) .. L(" minutos")) .. ".")
-      add(out, c("muted", L("Si nadie propone nada en ") .. ns.FmtTime(e.start + C.NO_NAME_DEFAULT - now) .. L(", se elegirá un nombre al azar.")))
-    else
-      add(out, c("accent", L("¡Votación abierta! Quedan ") .. ns.FmtTime(e.first + C.NAME_VOTE_WINDOW - now)))
-      add(out, c("muted", L("Puedes proponer ") .. C.MAX_PROPOSALS .. L(" nombres y te quedan ") .. left .. L(" votos.")))
-    end
-    inp[#inp + 1] = { label = L("Proponer nombre (2-16 letras)"), btn = L("Proponer"), fn = function(txt)
-      local ok, res = ns.ProposeName(txt)
-      if ok then ns.Print(L("Has propuesto: ") .. res) else ns.Print(L("Nombre no válido: ") .. tostring(res)) end
-    end }
-    if officer then add(out, c("muted", L("Eres oficial: puedes vetar nombres con el botón Vetar."))) end
-    gap(out)
-    local best = 0
-    for _, p in ipairs(e.props) do best = max(best, e.votes[p.key] or 0) end
-    for _, p in ipairs(e.props) do
-      local v = e.votes[p.key] or 0
-      if e.vetoed[p.key] then
-        add(out, c("muted", p.name .. L("  (de ") .. nm(p.a) .. L(")  [vetado]")))
-      else
-        local txt = ((v > 0 and v == best) and c("accent", p.name) or c("white", p.name)) .. c("muted", L("  de ") .. nm(p.a)) .. "   " .. v .. (v == 1 and L(" voto") or L(" votos"))
-        add(out, txt, left > 0 and L("Votar") or nil, function() ns.VoteName(p.name) end, "primary",
-          officer and L("Vetar") or nil, function() ns.VetoName(p.name) end, "danger")
-      end
-    end
-  else
-    header(out, L("Nombre"))
-    add(out, L("El nombre de ") .. c("accent", petName(S)) .. L(" ya está decidido."))
-    gap(out); header(out, L("Banco de nombres para la próxima"))
-    inp[#inp + 1] = { label = L("Guardar un nombre para la próxima mascota"), btn = L("Guardar"), fn = function(txt)
-      local ok, res = ns.ProposeName(txt)
-      if ok then ns.Print(L("Guardado en el banco: ") .. res) else ns.Print(L("Nombre no válido: ") .. tostring(res)) end
-    end }
-    for _, p in ipairs(S.bank) do
-      add(out, p.name .. c("muted", L("  de ") .. nm(p.a)), officer and L("Vetar") or nil, function() ns.VetoName(p.name) end, "danger")
-    end
-    if #S.bank == 0 then add(out, c("muted", L("(vacío)"))) end
-  end
 
-  local epi = S.epi
-  if epi then
-    gap(out); header(out, L("Epitafio para ") .. epi.tomb.name)
-    add(out, c("muted", L("Quedan ") .. ns.FmtTime(epi.deadline - now) .. L(". Una frase por persona y un voto.")))
-    if not epi.authors[me] then
-      inp[#inp + 1] = { label = L("Tu epitafio para ") .. epi.tomb.name, btn = L("Proponer"), fn = function(txt)
-        if ns.ProposeEpitaph(txt) then ns.Print(L("Epitafio propuesto.")) end
-      end }
-    end
-    local voted = epi.voted[me]
-    for _, p in ipairs(epi.props) do
-      add(out, "\"" .. p.text .. "\"" .. c("muted", "  - " .. nm(p.a) .. " · " .. (epi.votes[p.id] or 0)),
-        not voted and L("Votar") or nil, function() ns.VoteEpitaph(p.id) end, "primary")
-    end
-    if #epi.props == 0 then add(out, c("muted", L("Nadie ha escrito un epitafio todavía."))) end
-  end
-end
-
-local function tabCosmeticos(S, out)
-  intro(out, L("Lo que desbloqueáis entre todos. Lleva puesto lo más votado de los últimos 7 días."))
-  header(out, L("Lleva puesto"))
-  add(out, S.equipped and (UI.AccTag(S.equipped) .. c("accent", ns.COSMETICS[S.equipped].name)) or c("muted", L("Nada")))
-  gap(out); header(out, L("Armario"))
-  for _, key in ipairs(ns.COSMETIC_ORDER) do
-    local def = ns.COSMETICS[key]
-    if S.unlocked[key] then
-      local n = (S.cosVotes and S.cosVotes[key]) or 0
-      add(out, UI.AccTag(key) .. c("green", def.name) .. c("muted", "   " .. plural(n, "voto", "votos")), L("Votar"), function() ns.VoteCosmetic(key) end, "primary")
-    else
-      add(out, c("muted", def.name .. L("  ·  se desbloquea: ") .. string.lower(string.sub(def.how, 1, 1)) .. string.sub(def.how, 2)))
-    end
-  end
-end
 
 local function tombRows(out, tb, pending)
   local days = floor((tb.died - tb.born) / C.DAY)
@@ -4537,20 +3535,7 @@ local function tombRows(out, tb, pending)
   gap(out)
 end
 
-local function tabCementerio(S, out)
-  header(out, L("Cementerio"))
-  if S.epi then tombRows(out, S.epi.tomb, true) end
-  for i = #S.cemetery, 1, -1 do tombRows(out, S.cemetery[i], false) end
-  if not S.epi and #S.cemetery == 0 then add(out, c("muted", L("El cementerio está vacío. Que siga así..."))) end
-end
 
-local function tabAlbum(S, out)
-  header(out, L("Álbum"))
-  for i = #S.album, 1, -1 do
-    local e = S.album[i]
-    add(out, c("muted", date("%d/%m %H:%M", e.t)) .. "   " .. e.x)
-  end
-end
 
 -------------------------------------------------------------------------
 -- Wowdle: cuadricula de letras y teclado en pantalla
@@ -6048,25 +5033,6 @@ end
 function UI.HideRun() if runTab then runTab:Hide() end end
 end -- fin del ambito de La Huida
 
-local function tabGemas(S, out)
-  local me = ns.MyKey()
-  intro(out, L("Elige una gema y luego una vecina para cambiarlas: si juntas 3 o más iguales, desaparecen y caen otras. El tablero no se acaba nunca. Las cadenas y las líneas largas dan más puntos."))
-  header(out, L("Fichas"))
-  add(out, L("1 ficha por cada ") .. c("white", C.GEM_PTS .. L(" puntos")) .. L(", hasta ") .. C.GEM_DAY_CAP .. L(" al día.") ..
-    c("muted", ns.GemChipsToday() >= C.GEM_DAY_CAP and L("  Hoy ya tienes el tope: puedes seguir jugando por puntos.") or ""))
-  local ps = S.ps and S.ps[me]
-  if ps and ps.gpts then add(out, L("Tus puntos en total: ") .. c("accent", ps.gpts)) end
-  local gc = S.gemc
-  local list = {}
-  if gc and gc.p and gc.d == ns.Sim.DayIndex(GetServerTime()) then
-    for a, v in pairs(gc.p) do if v > 0 then list[#list + 1] = { a = a, v = v } end end
-  end
-  table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
-  gap(out); header(out, L("Mejores de hoy"))
-  if #list == 0 then add(out, c("muted", L("Hoy nadie ha jugado todavía."))) end
-  for i = 1, math.min(5, #list) do add(out, i .. ".  " .. nm(list[i].a) .. c("muted", "   " .. list[i].v .. L(" puntos"))) end
-  add(out, c("muted", L("Los movimientos se mandan a la guild de %d en %d (o al poco de parar), y ahí se suman los puntos.", C.GEM_SEND, C.GEM_SEND)))
-end
 
 function UI.TabHub(S, out, inp)
   header(out, L("Todos los juegos"))
@@ -6316,12 +5282,6 @@ local function tabWowdle(S, out, inp)
   for i = 1, min(10, #rk) do add(out, i .. ".  " .. nm(rk[i].a) .. "   " .. c("accent", rk[i].p .. L(" puntos"))) end
 end
 
-local function tabHistoria(S, out)
-  intro(out, L("Las mascotas que se fueron y los momentos de la guild."))
-  tabCementerio(S, out)
-  gap(out)
-  tabAlbum(S, out)
-end
 
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
@@ -6400,33 +5360,33 @@ function UI.RefreshWindow()
   win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
   win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
   if S then
-    if currentTab == "inicio" then tabEstado(S, out, inp)
-    elseif currentTab == "aventuras" then tabAventuras(S, out, inp)
-    elseif currentTab == "armario" then tabCosmeticos(S, out)
-    elseif currentTab == "diario" then tabDiario(S, out)
-    elseif currentTab == "logros" then tabLogros(S, out)
-    elseif currentTab == "votos" then tabVotos(S, out, inp)
+    if currentTab == "inicio" then ns.UITabs.tabEstado(S, out, inp)
+    elseif currentTab == "aventuras" then ns.UITabs.tabAventuras(S, out, inp)
+    elseif currentTab == "armario" then ns.UITabs.tabCosmeticos(S, out)
+    elseif currentTab == "diario" then ns.UITabs.tabDiario(S, out)
+    elseif currentTab == "logros" then ns.UITabs.tabLogros(S, out)
+    elseif currentTab == "votos" then ns.UITabs.tabVotos(S, out, inp)
     elseif currentTab == "ranking" then tabRanking(S, out)
-    elseif currentTab == "roster" then tabRoster(S, out, inp)
+    elseif currentTab == "roster" then ns.UITabs.tabRoster(S, out, inp)
     elseif currentTab == "personajes" then tabPersonajes(S, out)
     elseif currentTab == "profesiones" then tabProfesiones(S, out, inp)
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
     elseif currentTab == "prep" then UI.TabPrep(S, out, inp)
     elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
-    elseif currentTab == "reclutar" then tabReclutar(S, out, inp)
-    elseif currentTab == "ajustes" then tabAjustes(S, out)
-    elseif currentTab == "historia" then tabHistoria(S, out)
-    elseif currentTab == "jugar" then tabJugar(S, out, inp)
+    elseif currentTab == "reclutar" then ns.UITabs.tabReclutar(S, out, inp)
+    elseif currentTab == "ajustes" then ns.UITabs.tabAjustes(S, out)
+    elseif currentTab == "historia" then ns.UITabs.tabHistoria(S, out)
+    elseif currentTab == "jugar" then ns.UITabs.tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then tabWowdle(S, out, inp)
     elseif currentTab == "hub" then UI.TabHub(S, out, inp)
     elseif currentTab == "grindr" then UI.TabGrindr(S, out, inp)
     elseif currentTab == "cluewow" then UI.TabClue(S, out, inp)
-    elseif currentTab == "gemas" then tabGemas(S, out)
+    elseif currentTab == "gemas" then ns.UITabs.tabGemas(S, out)
     elseif currentTab == "huida" then UI.RunTabRender(S, out)
-    elseif currentTab == "torneo" then tabTorneo(S, out)
-    elseif currentTab == "fichas" then tabFichas(S, out, inp)
-    elseif currentTab == "perfil" then tabPerfil(S, out, inp)
-    elseif currentTab == "ayuda" then tabAyuda(S, out) end
+    elseif currentTab == "torneo" then ns.UITabs.tabTorneo(S, out)
+    elseif currentTab == "fichas" then ns.UITabs.tabFichas(S, out, inp)
+    elseif currentTab == "perfil" then ns.UITabs.tabPerfil(S, out, inp)
+    elseif currentTab == "ayuda" then ns.UITabs.tabAyuda(S, out) end
   end
   for i = 1, 3 do
     local w, def = inputs[i], inp[i]
@@ -6786,4 +5746,45 @@ function UI.Localize()
   end
   for k, v in pairs(BJ_OUT) do BJ_OUT[k] = L(v) end
   for k, v in pairs(DAYNAME) do DAYNAME[k] = L(v) end
+end
+
+-- piezas comunes para las pestanas que estan en otros ficheros (UI_Tabs*.lua, se cargan despues de este)
+ns.UIK = {
+  C = C,
+  DAYNAME = DAYNAME,
+  L = L,
+  STATUS_TXT = STATUS_TXT,
+  UI = UI,
+  add = add,
+  c = c,
+  charName = charName,
+  classColor = classColor,
+  className = className,
+  dayLabel = dayLabel,
+  displayStatus = displayStatus,
+  floor = floor,
+  gap = gap,
+  gearOf = gearOf,
+  header = header,
+  ilvlTxt = ilvlTxt,
+  intro = intro,
+  max = max,
+  min = min,
+  mult = mult,
+  nm = nm,
+  para = para,
+  pct = pct,
+  petName = petName,
+  plural = plural,
+  stageRange = stageRange,
+  stageText = stageText,
+  tombRows = tombRows,
+}
+do -- lo que cambia mientras se usa la ventana: se lee y se escribe a traves de K.state
+  local get = { casinoBet = function() return casinoBet end, loveTarget = function() return loveTarget end, fichaChar = function() return fichaChar end }
+  local set = { casinoBet = function(v) casinoBet = v end, loveTarget = function(v) loveTarget = v end, fichaChar = function(v) fichaChar = v end }
+  ns.UIK.state = setmetatable({}, {
+    __index = function(_, k) local f = get[k]; return f and f() end,
+    __newindex = function(_, k, v) local f = set[k]; if f then f(v) end end,
+  })
 end

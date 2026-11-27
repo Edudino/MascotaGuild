@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.57.0
+- Code reorganization, no visible changes: the Pet, Games, Guild and You tabs now live in their own files (UI_TabsMascota.lua, UI_TabsJuegos.lua, UI_TabsGuild.lua, UI_TabsTu.lua). The main interface file had reached the Lua limit of 200 local variables, which made every new feature harder; it now has room again.
+- Reorganizacion del codigo, sin cambios visibles: las pestanas de Mascota, Juegos, Guild y Tu estan ahora en sus propios ficheros (UI_TabsMascota.lua, UI_TabsJuegos.lua, UI_TabsGuild.lua, UI_TabsTu.lua). El fichero principal de la interfaz habia llegado al limite de Lua de 200 variables locales, lo que complicaba cada funcion nueva; ahora vuelve a tener margen.
+
 ## 1.56.0
 - Faster recalculation when a gap is filled: the addon now keeps checkpoints of the pet state every 400 records. When an old record arrives late, it continues from the checkpoint just before it instead of replaying everything since the last snapshot. The result is exactly the same (there is a test that checks it).
 - /mascota debug also shows how the last recalculation was done, the checkpoints, records kept without understanding them and the minimum version.

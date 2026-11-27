@@ -3549,7 +3549,8 @@ end)()
     end
   end
   local missing = {}
-  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "UI.lua", "Prep.lua", "Tareas.lua",
+  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "UI.lua", "UI_TabsMascota.lua",
+      "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Prep.lua", "Tareas.lua",
       "Trinkets.lua", "Grindr.lua", "ClueWoW.lua", "BiS.lua" }) do
     local fh = io.open(root .. "/" .. f, "r")
     if fh then
@@ -3588,6 +3589,22 @@ end)()
   for _, cl in ipairs(list) do if cl.ns.Comm.ContigDigest(true) ~= ana.ns.Comm.ContigDigest(true) then same = false end end
   check(same, "con los mismos registros")
   H.Logout(gus)
+end)()
+
+-- 100: pestanas en ficheros aparte: el estado de la ventana se comparte bien
+;(function()
+  print("100. pestanas en ficheros aparte")
+  local n = eva.ns
+  local US = n.UIK.state
+  local old = US.casinoBet
+  US.casinoBet = 37
+  check(US.casinoBet == 37, "la apuesta elegida se lee y se escribe desde las pestanas")
+  local ok = pcall(function() n.UI.OpenTab("aventuras"); n.UI.RefreshWindow() end)
+  check(ok, "la pestana de aventuras se pinta con la apuesta nueva")
+  US.casinoBet = old
+  for _, k in ipairs({ "tabEstado", "tabAventuras", "tabJugar", "tabTorneo", "tabFichas", "tabRoster", "tabAjustes", "tabPerfil", "tabAyuda", "tabHistoria" }) do
+    check(type(n.UITabs[k]) == "function", "pestana " .. k .. " registrada")
+  end
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

@@ -1,0 +1,215 @@
+-- Guild Helper - pestanas de Tu (perfil, ajustes, logros, ayuda) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
+local ADDON, ns = ...
+local K = ns.UIK
+ns.UITabs = ns.UITabs or {}
+local C, L, UI, add, c, floor, gap, header = K.C, K.L, K.UI, K.add, K.c, K.floor, K.gap, K.header
+local intro, min, nm = K.intro, K.min, K.nm
+
+local function tabAjustes(S, out)
+  local n = ns.Notif()
+  local function yesno(v) return v and L("Sí") or "No" end
+  local function kind(v) return v and "primary" or "ghost" end
+  if ns.AmOfficer() then
+    header(out, L("Oficiales"))
+    local locked = S and S.raidLock
+    add(out, L("Cerrar el addon en banda para los demás ") .. c("muted", L("(que nadie se distraiga; los oficiales lo siguen pudiendo abrir)")),
+      locked and L("Activado") or L("Desactivado"), function()
+        local ok, err = ns.SetRaidLock(not locked)
+        if not ok then ns.Print(err) end
+        UI.RefreshWindow()
+      end, locked and "danger" or "ghost")
+    gap(out)
+  end
+  -- idioma: cambia toda la interfaz (hace falta recargarla)
+  header(out, "Idioma / Language")
+  local function setLang(l)
+    return function()
+      if ns.lang == l and ns.db.lang == l then return end
+      ns.db.lang = l
+      ReloadUI()
+    end
+  end
+  out[#out + 1] = { text = L("Idioma del addon") .. c("muted", ns.db.lang and "" or L("  (ahora, el del juego)")),
+    btn = "English", fn = setLang("en"), kind = (ns.lang == "en") and "primary" or "ghost",
+    btn2 = "Español", fn2 = setLang("es"), kind2 = (ns.lang == "es") and "primary" or "ghost" }
+  add(out, c("muted", L("Al cambiarlo se recarga la interfaz. Lo que escribe la mascota (diario, actividad...) también se traduce.")))
+  gap(out)
+  intro(out, L("Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo."))
+  header(out, "General")
+  add(out, L("Cuadro de la mascota compacto ") .. c("muted", L("(más pequeño y transparente hasta que pasas el ratón)")),
+    yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
+  add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
+    yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
+  add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
+    yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
+  add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
+  add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
+    yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
+  gap(out); header(out, L("Por tipo de aviso"))
+  add(out, c("muted", L("«Pantalla» = aviso grande en medio (y bocadillo y sonido)  ·  «Chat» = mensaje en el chat")))
+  for _, cat in ipairs(ns.NOTIF_CATS) do
+    local scr, cht = n.screen[cat.key] ~= false, n.chat[cat.key] ~= false
+    add(out, c("white", cat.name) .. c("muted", "  -  " .. cat.desc),
+      "Chat: " .. yesno(cht), function() n.chat[cat.key] = not cht; UI.RefreshWindow() end, kind(cht),
+      L("Pantalla: ") .. yesno(scr), function() n.screen[cat.key] = not scr; UI.RefreshWindow() end, (scr and n.screenAll) and "primary" or "ghost")
+  end
+  if not n.screenAll then add(out, c("accent", L("Los avisos grandes están apagados del todo (arriba), aunque aquí ponga «Sí»."))) end
+  gap(out)
+  add(out, c("muted", L("Volver a dejarlo todo activado")), L("Restablecer"), function()
+    ns.db.notif = nil
+    UI.RefreshWindow()
+  end, "ghost")
+end
+
+local function tabPerfil(S, out, inp)
+  local me = ns.MyKey()
+  intro(out, L("Todos los personajes de tu cuenta son un mismo jugador: comparten fichas, puesto, votos y paga diaria."))
+  header(out, L("Cómo te ven los demás"))
+  add(out, L("Apareces como ") .. c("accent", nm(me)) .. (S.nick[me] and c("muted", L("   (tu apodo)")) or c("muted", L("   (el nombre de tu personaje; arriba puedes ponerte un apodo)"))))
+  local last = S.nickT[me]
+  if last and GetServerTime() < last + C.DAY then
+    add(out, c("muted", L("Podrás cambiar el apodo otra vez en ") .. ns.FmtTime(last + C.DAY - GetServerTime()) .. "."))
+  else
+    inp[#inp + 1] = { label = L("Tu apodo (2-16 caracteres, una vez al día)"), btn = L("Guardar apodo"), fn = function(txt)
+      local ok, res = ns.SetNick(txt)
+      if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
+    end }
+  end
+  gap(out); header(out, L("Tus personajes"))
+  local chars = ns.MyChars()
+  if #chars == 0 then add(out, c("muted", L("Entra con tus personajes de la guild y aparecerán aquí."))) end
+  for _, ch in ipairs(chars) do add(out, ch.name .. (ch.isMe and c("green", L("   (el que usas ahora)")) or "")) end
+  gap(out); header(out, L("Tus números"))
+  local pos, n = ns.ChipRank()
+  add(out, L("Fichas: ") .. c("accent", ns.Chips()) .. c("muted", L("   ·   puesto ") .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana")))
+  add(out, L("XP que le has dado: ") .. c("purple", floor(S.contrib[me] or 0)) .. c("muted", L("   ·   hoy: ") .. floor(S.today[me] or 0)))
+  add(out, L("Caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY)
+  local wait = ns.CarryWait()
+  if ns.Carrying() then add(out, c("ffff9940", L("Llevas a la mascota contigo (modo valiente).")))
+  elseif wait > 0 then add(out, c("muted", L("Modo valiente disponible en ") .. ns.FmtTime(wait) .. "."))
+  else add(out, L("Modo valiente disponible (pestaña Inicio).")) end
+  -- con quien coincides: version, registros y como ve la mascota cada uno
+  gap(out); header(out, L("Sincronización con la guild"))
+  local myAt, myRecs, myPet = string.match(ns.Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
+  myAt, myRecs = tonumber(myAt), tonumber(myRecs)
+  local syncing = ns.Comm.Syncing()
+  add(out, c("muted", L("Tú: versión ") .. ns.VERSION .. " · " .. ns.Comm.RecCount() .. L(" registros") .. (syncing and L(" · sincronizando...") or "")))
+  local rows = {}
+  local now = GetTime()
+  for guid, p in pairs(ns.Comm.peers) do
+    if now - p.t < C.SUMMARY_EVERY * 2 + 60 and guid ~= ns.Me() then rows[#rows + 1] = { guid = guid, p = p } end
+  end
+  table.sort(rows, function(x, y) return nm(x.guid) < nm(y.guid) end)
+  if #rows == 0 then add(out, c("muted", L("Ahora mismo no hay nadie más conectado con el addon."))) end
+  for _, r in ipairs(rows) do
+    local p, st = r.p
+    if p.old or p.proto ~= ns.PROTO then
+      st = c("red", L("tiene la versión ") .. tostring(p.ver) .. L(": tiene que actualizar"))
+    elseif p.ver ~= ns.VERSION then
+      st = c("accent", L("versión ") .. tostring(p.ver) .. L(" (conviene actualizar)"))
+    elseif not p.recs or p.at ~= myAt then st = c("muted", L("comprobando..."))
+    elseif p.recs == myRecs and p.pet == myPet then st = c("green", L("coincide contigo"))
+    elseif p.recs < myRecs then st = c("muted", L("le faltan ") .. (myRecs - p.recs) .. L(" registros (se está poniendo al día)"))
+    elseif p.recs > myRecs then st = c("muted", L("te faltan ") .. (p.recs - myRecs) .. L(" registros (te estás poniendo al día)"))
+    else st = c("red", L("mismos datos pero ve otra mascota (avísame)")) end
+    add(out, nm(r.guid) .. "   " .. st)
+  end
+  if ns.Comm.whisperOK then
+    add(out, c("muted", L("Mensajes privados entre addons: funcionan (la puesta al día va rápida).")))
+  elseif ns.Comm.whisperBad then
+    add(out, c("accent", L("Mensajes privados entre addons: no llegan. Se usa el canal de la guild, que es más lento.")))
+  end
+  local strictMiss = ns.Comm.SyncMissing(true)
+  if not syncing and strictMiss > 0 then
+    add(out, c("muted", L("Te faltan ") .. strictMiss .. L(" registros que solo tiene alguien con otra versión o desconectado. Llegarán solos cuando se conecte al día; mientras, puedes jugar con normalidad.")))
+  end
+  add(out, c("muted", L("Se comprueba cada 3 minutos. Si alguien sale con otra versión, que actualice en CurseForge.")))
+  add(out, c("muted", L("¿No terminas de cuadrar con los demás? Borra los datos de este PC y vuelve a pedirlos (no pierdes nada tuyo).")),
+    L("Resincronizar"), function()
+      local ok, err = ns.Resync()
+      ns.Print(ok and L("Pidiéndolo todo a la guild otra vez (tarda unos minutos)...") or err)
+    end, "ghost")
+end
+
+local function tabLogros(S, out)
+  local me = ns.MyKey()
+  local got = (S.ach and S.ach[me]) or {}
+  local ps = (S.ps and S.ps[me]) or {}
+  local n, xp = 0, 0
+  for _, a in ipairs(ns.ACHIEVEMENTS) do if got[a.key] then n = n + 1; xp = xp + a.xp end end
+  intro(out, L("Son tuyos para siempre (de todos tus personajes). Cada logro da XP a la mascota y, con la XP, fichas."))
+  add(out, L("Conseguidos: ") .. c("white", n .. "/" .. #ns.ACHIEVEMENTS) .. c("muted", "   ·   " .. xp .. L(" XP para la mascota gracias a ti")))
+  for _, cat in ipairs(ns.ACH_CATS) do
+    gap(out); header(out, cat.name)
+    for _, a in ipairs(ns.ACHIEVEMENTS) do
+      if a.cat == cat.key then
+        local left
+        if got[a.key] then
+          left = c("green", L("Conseguido: ") .. a.name)
+        else
+          left = c("white", a.name)
+        end
+        local prog = ""
+        if not got[a.key] and a.stat then
+          local v = min(a.goal, ps[a.stat] or 0)
+          prog = "   " .. c("accent", v .. "/" .. a.goal)
+        end
+        add(out, left .. c("muted", "  -  " .. a.desc) .. prog .. "   " .. c("purple", "+" .. a.xp .. " XP"))
+      end
+    end
+  end
+  -- quien tiene mas logros
+  local list = {}
+  for _, k in ipairs((function() local t = {} for a in pairs(S.ach or {}) do t[#t + 1] = a end table.sort(t) return t end)()) do
+    local cnt = 0
+    for _ in pairs(S.ach[k]) do cnt = cnt + 1 end
+    list[#list + 1] = { a = k, n = cnt }
+  end
+  table.sort(list, function(x, y) if x.n ~= y.n then return x.n > y.n end return x.a < y.a end)
+  if #list > 0 then
+    gap(out); header(out, L("Cazadores de logros"))
+    for i = 1, min(5, #list) do add(out, i .. ". " .. nm(list[i].a) .. c("muted", "  " .. list[i].n .. L(" logros"))) end
+  end
+end
+
+local function tabAyuda(S, out)
+  intro(out, L("Resumen rápido de cada sección. Todo también se puede hacer con /mascota."))
+  header(out, L("Mascota"))
+  add(out, c("white", L("Inicio")) .. L("   cómo está, su personalidad, su capricho, rescates y modo valiente"))
+  add(out, c("white", L("Votaciones")) .. L("   nombre de la mascota (10 min) y epitafios"))
+  add(out, c("white", L("Aventuras y jefes")) .. L("   aventuras (se votan), apuestas y combates en directo contra jefes"))
+  add(out, c("white", L("Armario")) .. L("   votar qué lleva puesto"))
+  add(out, c("white", L("Diario")) .. L("   lo que escribe cada noche (sin filtro)"))
+  add(out, c("white", L("Historia")) .. L("   cementerio y álbum de recuerdos"))
+  header(out, "Guild")
+  add(out, c("white", "Roster") .. L("   apunta tu personaje (rol, main o alter) y resumen por roles y clases"))
+  add(out, c("white", L("Personajes")) .. L("   todos los personajes con el addon y su ficha de equipo"))
+  add(out, c("white", L("Profesiones")) .. L("   quién tiene cada profesión y a qué nivel, con buscador"))
+  add(out, c("white", L("Ranking")) .. L("   XP a la mascota, fichas, logros, misiones, pesca, deathroll, equipo..."))
+  add(out, c("white", L("Reclutar")) .. L("   anuncio de reclutamiento cada cierto tiempo (con un clic)"))
+  header(out, L("Juegos"))
+  add(out, c("white", "Casino") .. L("   deathroll, blackjack, crash, tragaperras y dados"))
+  add(out, c("white", L("Gemas")) .. L("   junta 3 o más iguales; fichas según los puntos"))
+  add(out, c("white", L("La Huida")) .. L("   corre y esquiva huyendo de Hogger; Modo TikTok para dejarlo de fondo"))
+  add(out, c("white", L("Torneo")) .. L("   torneo semanal de deathroll (inscripción de lunes a miércoles)"))
+  add(out, c("white", L("Fichas y premio")) .. L("   premio semanal, ganadores y cómo ganar fichas"))
+  add(out, c("white", "Wowdle") .. L("   la palabra de WoW del día"))
+  header(out, L("Tú"))
+  add(out, c("white", L("Mi perfil")) .. L("   tu apodo, tus personajes y tus números"))
+  add(out, c("white", L("Logros")) .. L("   lo que has conseguido y lo que te falta"))
+  add(out, c("white", L("Ajustes")) .. L("   qué avisos ver (en pantalla o en el chat), sonidos y bocadillos"))
+  header(out, L("Comandos"))
+  add(out, L("/mascota  ·  /mascota estado  ·  /mascota fichas  ·  /mascota acariciar"))
+  add(out, L("/mascota apodo Nombre  ·  /mascota reto Nombre Apellido 50  ·  /mascota aceptar  ·  /mascota tirar  ·  /mascota cancelar"))
+  add(out, L("/mascota aventura facil|media|peligrosa  ·  /mascota si  ·  /mascota no"))
+  add(out, L("/mascota jefe hogger  ·  /mascota jefe si  ·  /mascota luchar atacar|curar|defender|animar"))
+  add(out, L("/mascota torneo  ·  /mascota torneo listo"))
+  add(out, L("Eventos: /mascota regalo  ·  /mascota trato  ·  /mascota hoguera  ·  /mascota uva"))
+  add(out, L("Oficiales: /mascota cumpleguild 15/3 (fecha del cumpleaños de la guild)"))
+  add(out, L("/mascota tamaño ventana 120  ·  /mascota reset  ·  /mascota mostrar  ·  /mascota resincronizar"))
+end
+
+ns.UITabs.tabAjustes = tabAjustes
+ns.UITabs.tabPerfil = tabPerfil
+ns.UITabs.tabLogros = tabLogros
+ns.UITabs.tabAyuda = tabAyuda

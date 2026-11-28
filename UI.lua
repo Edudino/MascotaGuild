@@ -343,6 +343,7 @@ function UI.Create()
     m:SetAllPoints(ring)
     ring:AddMaskTexture(m)
   end)
+  ring:Hide() -- (1.60.1) sin circulo de color detras de la mascota; se sigue creando porque el resto del codigo lo colorea
   pet.ring = ring
   pet.portrait = portrait
   local icon = roundIcon(portrait, 62)
@@ -465,6 +466,7 @@ function UI.Create()
     m:SetAllPoints(mini.ring)
     mini.ring:AddMaskTexture(m)
   end)
+  mini.ring:Hide() -- (1.60.1) tampoco en la minimizada
   mini.icon = roundIcon(mini, 44)
   mini.icon:SetPoint("CENTER", mini, "CENTER", 0, 0)
   mini.dot = mini:CreateTexture(nil, "OVERLAY")
@@ -5266,6 +5268,9 @@ do
     cf.eb:HighlightText()
   end
 end
+
+function UI.PetFrameForTests() return pet end -- (para las pruebas)
+function UI.MiniFrameForTests() return mini end
 
 function UI.RefreshPet() local ok, err = pcall(refreshPet); if not ok then reportErr(err) end end
 

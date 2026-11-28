@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.60.1
+- The colored circle behind the pet is gone, in the pet window and in the minimized one. The pet's state is still shown in the text next to it and in the tooltip.
+- Fuera el circulo de color detras de la mascota, en la ventanita y en la minimizada. El estado de la mascota se sigue viendo en el texto de al lado y al pasar el raton.
+
 ## 1.60.0
 - Code cleanup, no visible changes (everything works as before):
   - The remaining tabs (Tasks, Prep, Characters, Professions, BiS, Ranking, Wowdle) moved out of UI.lua into the tab files.

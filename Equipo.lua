@@ -3,8 +3,6 @@
 -- (1.60.3: sacado de Events.lua. No toca la simulacion.)
 local ADDON, ns = ...
 local L = ns.L
-local C = ns.C
-local floor, max = math.floor, math.max
 
 local function pack(...) return { n = select("#", ...), ... } end
 -- llama a una funcion del juego si existe, sin errores; respeta los nil intermedios

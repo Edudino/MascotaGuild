@@ -1,6 +1,6 @@
 -- 09_sincronizacion (sacado de run.lua en la 1.60.0)
 -- 84: con la cola de envio ocupada los envios de registros esperan (antes llenaban la cola y se perdian mensajes)
-;(function()
+local _ = (function()
   print("84. cola de envio ocupada")
   local C = eva.ns.Comm
   for _, cl in ipairs({ ana, beto, caro, eva }) do if not cl.online then H.Login(cl) end end
@@ -35,7 +35,7 @@
 end)()
 
 -- 85: un cliente con otra version que no manda sus ultimos registros no deja "Sincronizando" a los demas
-;(function()
+local _ = (function()
   print("85. sincronizando y versiones")
   local C = eva.ns.Comm
   for _, cl in ipairs({ ana, beto, caro, eva }) do if not cl.online then H.Login(cl) end end
@@ -68,7 +68,7 @@ end)()
 end)()
 
 -- 86: los encantamientos, kits y arcanos recomendados llevan id para ensenar su tooltip
-;(function()
+local _ = (function()
   print("86. encantamientos con tooltip")
   local n = eva.ns
   local seen, total, missing = {}, 0, {}
@@ -111,7 +111,7 @@ end)()
 end)()
 
 -- 87: pestana Tareas (diarias y semanales)
-;(function()
+local _ = (function()
   print("87. pestana Tareas")
   local n, env = eva.ns, eva.env
   n.cdb.todo = nil
@@ -226,7 +226,7 @@ end)()
 end)()
 
 -- 88: los resumenes viejos sin enviar se sustituyen (la cola urgente llegaba a 450 mensajes)
-;(function()
+local _ = (function()
   print("88. resumenes en cola")
   local n = eva.ns
   local C = n.Comm
@@ -242,7 +242,7 @@ end)()
 end)()
 
 -- 89: barra de trinkets
-;(function()
+local _ = (function()
   print("89. barra de trinkets")
   local n, env = eva.ns, eva.env
   local picked = {}
@@ -287,7 +287,7 @@ end)()
 end)()
 
 -- 90: peticion de huecos pequenos (N)
-;(function()
+local _ = (function()
   print("90. peticion de huecos")
   local n = eva.ns
   local C = n.Comm
@@ -299,7 +299,7 @@ end)()
 end)()
 
 -- 91: un empuje que otro ya ha mandado no se vuelve a mandar
-;(function()
+local _ = (function()
   print("91. empujes repetidos")
   local n = eva.ns
   local C, g = n.Comm, n.G()
@@ -326,7 +326,7 @@ end)()
 end)()
 
 -- 92: version minima y solo lectura
-;(function()
+local _ = (function()
   print("92. version minima")
   local en, an, cn = eva.ns, ana.ns, caro.ns
   local realVer = en.VERSION
@@ -358,7 +358,7 @@ end)()
 end)()
 
 -- 93: resumen corto (D), mensajes perdidos y red con perdidas
-;(function()
+local _ = (function()
   print("93. resumen corto y perdidas")
   local W = H.world
   local list = {}
@@ -410,7 +410,7 @@ end)()
 end)()
 
 -- 94: compresion (LibDeflate): ida y vuelta y cuanto ahorra
-;(function()
+local _ = (function()
   print("94. compresion")
   local n = eva.ns
   local LD = n.LibDeflate
@@ -434,7 +434,7 @@ end)()
 end)()
 
 -- 95: las puestas al dia por susurro van comprimidas
-;(function()
+local _ = (function()
   print("95. paquetes comprimidos")
   local W = H.world
   check((W.kinds["Z/W"] or 0) > 0, "se han usado paquetes comprimidos (Z por susurro: " .. tostring(W.kinds["Z/W"]) .. ")")
@@ -451,7 +451,7 @@ end)()
 end)()
 
 -- 96: registros guardados sin entender se recuperan al actualizar
-;(function()
+local _ = (function()
   print("96. registros sin entender")
   local n = eva.ns
   local g = n.G()
@@ -472,7 +472,7 @@ end)()
 end)()
 
 -- 97: recalcular desde un punto de control da lo mismo que desde el principio
-;(function()
+local _ = (function()
   print("97. puntos de control")
   local n = eva.ns
   local g = n.G()
@@ -507,7 +507,7 @@ end)()
 end)()
 
 -- 98: todo texto de la interfaz (L("...")) tiene su traduccion al ingles
-;(function()
+local _ = (function()
   print("98. traducciones completas")
   local root = arg and arg[1] or ".."
   local keys = {}
@@ -535,7 +535,7 @@ end)()
 end)()
 
 -- 99: convivir con una version vieja (no entiende D, N, Z ni V, no pide comprimido)
-;(function()
+local _ = (function()
   print("99. version vieja en la guild")
   local W = H.world
   local gus = H.Client("Gus Paz", 3)
@@ -562,7 +562,7 @@ end)()
 end)()
 
 -- 100: pestanas en ficheros aparte: el estado de la ventana se comparte bien
-;(function()
+local _ = (function()
   print("100. pestanas en ficheros aparte")
   local n = eva.ns
   local US = n.UIK.state
@@ -578,7 +578,7 @@ end)()
 end)()
 
 -- 101: /mascota debug sale tambien en una ventana para copiar
-;(function()
+local _ = (function()
   print("101. debug para copiar")
   local n = eva.ns
   local shown
@@ -592,7 +592,7 @@ end)()
 end)()
 
 -- 102: un registro reenviado no pone "conectado" a su autor
-;(function()
+local _ = (function()
   print("102. conectado")
   local n = eva.ns
   local ghost = "Player-4184-0BADC0DE"

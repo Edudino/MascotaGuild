@@ -1,6 +1,6 @@
 -- 10_trinkets_bis_y_limpieza (sacado de run.lua en la 1.60.0)
 -- 103: barra de trinkets: bloqueo, cerrar y cuando se ve
-;(function()
+local _ = (function()
   print("103. barra de trinkets: bloqueo y visibilidad")
   local n, env = eva.ns, eva.env
   local U = n.UI
@@ -33,7 +33,7 @@
 end)()
 
 -- 104: aviso por susurro a versiones viejas, comparacion por jugador y memoria en el debug
-;(function()
+local _ = (function()
   print("104. aviso a versiones viejas")
   for _, cl in ipairs({ ana, beto, caro }) do if not cl.online then H.Login(cl) end end
   H.Settle(30)
@@ -71,7 +71,7 @@ end)()
 end)()
 
 -- 105: lo que te falta de tu BiS en la mazmorra en la que estas
-;(function()
+local _ = (function()
   print("105. BiS: que me falta de aqui")
   local n, env = eva.ns, eva.env
   local spec = n.MySpec()
@@ -107,7 +107,7 @@ end)()
 end)()
 
 -- 106: el addon no crea variables globales por error (solo sus datos guardados, sus comandos y sus ventanas con nombre)
-;(function()
+local _ = (function()
   print("106. variables globales")
   local bad = {}
   for _, cl in ipairs({ ana, eva }) do
@@ -128,7 +128,7 @@ end)()
 end)()
 
 -- 107: en la simulacion, todo recorrido sin orden (pairs) o se ordena despues o dice por que el orden da igual
-;(function()
+local _ = (function()
   print("107. determinismo de Sim.lua")
   local root = arg and arg[1] or ".."
   local fh = io.open(root .. "/Sim.lua", "r")
@@ -150,7 +150,7 @@ end)()
 
 
 -- 108: version de los datos guardados: las conversiones se aplican una vez y en orden
-;(function()
+local _ = (function()
   print("108. version de los datos guardados")
   local n = eva.ns
   check(n.db.schema == n.DB_SCHEMA, "los datos guardados estan en la version actual (" .. tostring(n.db.schema) .. ")")

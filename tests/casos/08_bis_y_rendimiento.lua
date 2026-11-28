@@ -1,6 +1,6 @@
 -- 08_bis_y_rendimiento (sacado de run.lua en la 1.60.0)
 print("== 80. BiS por personaje y spec ==")
-;(function()
+local _ = (function()
   for _, cl in ipairs({ caro, eva }) do if not cl.online then H.Login(cl) end end
   H.Settle(20)
   caro.gear = { [1] = 16947, [5] = 16950 }
@@ -121,7 +121,7 @@ print("== 80. BiS por personaje y spec ==")
 end)()
 
 print("== 81. Trabajo repartido en fotogramas ==")
-;(function()
+local _ = (function()
   local ns = ana.ns
   local function runAll(fn)
     local out
@@ -174,7 +174,7 @@ print("== 81. Trabajo repartido en fotogramas ==")
   check(r2 and r2[1] and same(r2[2], fresh(snapDay + 1)), "ordenar los registros repartido da el mismo orden")
 end)()
 
-;(function()
+local _ = (function()
 if os.getenv("AUDIT") then
   local leaked, miss = {}, {}
   for _, c0 in ipairs({ ana, beto, caro, eva }) do
@@ -192,7 +192,7 @@ end
 end)()
 
 print("== 82. Un registro ajeno no valido no deja la sincronizacion colgada ==")
-;(function()
+local _ = (function()
   if not eva.online then H.Login(eva) end
   H.Settle(10)
   local g = eva.ns.G()
@@ -209,7 +209,7 @@ print("== 82. Un registro ajeno no valido no deja la sincronizacion colgada ==")
 end)()
 
 print("== 83. Comprobador de suerte ==")
-;(function()
+local _ = (function()
   local Sim = eva.ns.Sim
   local LS = { luck = {} }
   -- limpio: la apuesta no depende de como sale la ronda

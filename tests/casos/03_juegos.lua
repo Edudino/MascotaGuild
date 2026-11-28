@@ -459,7 +459,7 @@ local okG, errG = pcall(function()
 end)
 check(okG, "las cuatro pantallas de juego y el minimizar funcionan " .. tostring(errG or ""))
 check(beto.env.MascotaGuildDB.ui.mini == nil, "al desplegar se recuerda que está desplegada")
-;(function()
+local _ = (function()
   -- regresion 1.27.1: "mini" era a la vez la posicion guardada y el indicador de minimizada
   beto.env.MascotaGuildDB.ui.mini = true
   local okM, errM = pcall(function() beto.ns.UI.SetMini(true); beto.ns.UI.SetMini(false) end)

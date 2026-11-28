@@ -16,7 +16,7 @@ do
 end
 
 print("== 71. Especies y aspecto ==")
-;(function()
+local _ = (function()
   local n0 = ana.ns
   local sp = n0.SPECIES
   local okIcons = #sp >= 10
@@ -68,7 +68,7 @@ print("== 71. Especies y aspecto ==")
 end)()
 
 print("== 72. Iconos de accesorios ==")
-;(function()
+local _ = (function()
   local n0 = ana.ns
   local U = n0.UI
   local allOk, missing = true, {}
@@ -91,7 +91,7 @@ end)()
 
 -- profesiones: el cliente en espanol de Forever usa Costura, Peleteria, etc.
 print("== 73. Profesiones ==")
-;(function()
+local _ = (function()
   local n0 = ana.ns
   local ok = true
   for a, b in pairs(n0.PROF_ALIAS) do
@@ -108,7 +108,7 @@ print("== 73. Profesiones ==")
 end)()
 
 print("== 74. Dos versiones del mismo numero de registro ==")
-;(function()
+local _ = (function()
   local n0 = ana.ns
   local g = n0.G()
   local t0 = ana.env.GetServerTime()
@@ -135,7 +135,7 @@ print("== 74. Dos versiones del mismo numero de registro ==")
 end)()
 
 print("== 75. Grindr ==")
-;(function()
+local _ = (function()
   local a, b = ana.ns, beto.ns
   -- el mazo sale de la semilla: igual en dos clientes
   local same = true
@@ -230,7 +230,7 @@ print("== 75. Grindr ==")
 end)()
 
 print("== 76. ClueWoW ==")
-;(function()
+local _ = (function()
   local a, b = ana.ns, beto.ns
   H.Settle(10)
   local day = b.Sim.WordleDay(H.world.server)
@@ -295,7 +295,7 @@ print("== 76. ClueWoW ==")
 end)()
 
 print("== 77. Recetas de profesion ==")
-;(function()
+local _ = (function()
   for _, cl in ipairs({ caro, eva }) do if not cl.online then H.Login(cl) end end
   H.Settle(20)
   local function shown(cl)
@@ -408,7 +408,7 @@ print("== 77. Recetas de profesion ==")
 end)()
 
 print("== 78. Cerrar el addon en banda (oficiales) ==")
-;(function()
+local _ = (function()
   for _, cl in ipairs({ beto, eva }) do if not cl.online then H.Login(cl) end end
   H.Settle(20)
   local okE, errE = eva.ns.SetRaidLock(true)
@@ -435,7 +435,7 @@ print("== 78. Cerrar el addon en banda (oficiales) ==")
 end)()
 
 print("== 79. Invitar a los Raider (oficiales) ==")
-;(function()
+local _ = (function()
   for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
   H.Settle(30)
   beto.ns.UpdateRoster()

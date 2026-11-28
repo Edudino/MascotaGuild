@@ -3749,5 +3749,26 @@ end)()
   env.GetInventoryItemID, env.GetItemCount, env.IsInInstance, env.GetInstanceInfo = nil, nil, nil, nil
 end)()
 
+-- 106: el addon no crea variables globales por error (solo sus datos guardados, sus comandos y sus ventanas con nombre)
+;(function()
+  print("106. variables globales")
+  local bad = {}
+  for _, cl in ipairs({ ana, eva }) do
+    if cl.env and cl.envBase then
+      for k in pairs(cl.env) do
+        if not cl.envBase[k] and type(k) == "string" and not (k == "MascotaGuildDB" or k == "MascotaGuildCharDB" or
+            string.find(k, "^SLASH_") or string.find(k, "^MascotaGuild") or k == "BINDING_HEADER_MASCOTAGUILD") then
+          bad[k] = true
+        end
+      end
+    end
+  end
+  local list = {}
+  for k in pairs(bad) do list[#list + 1] = k end
+  table.sort(list)
+  if #list > 0 then print("     globales: " .. table.concat(list, ", ")) end
+  check(#list == 0, "sin globales accidentales (" .. #list .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

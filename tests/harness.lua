@@ -183,6 +183,9 @@ end
 
 function H.Login(cl)
   local env = makeEnv(cl)
+  -- lo que pone el simulador antes de cargar el addon: todo lo demas que aparezca en env es una global del addon
+  cl.envBase = {}
+  for k in pairs(env) do cl.envBase[k] = true end
   local ns = {}
   for _, f in ipairs(FILES) do
     local chunk

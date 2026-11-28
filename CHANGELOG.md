@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.60.2
+- Fix: when someone installed the addon for the first time, what they did while it was still loading was sent with its real time, but their name was sent afterwards, so achievements and notices about them said "Someone" instead of their name. The name now goes before everything else. Whoever already had this problem fixes it automatically when they log in with this version (their name is sent again with an earlier time), and those old notices get their name.
+- Arreglo: cuando alguien instalaba el addon por primera vez, lo que hacia mientras aun cargaba se mandaba con su hora real, pero su nombre se mandaba despues, asi que los logros y avisos sobre esa persona decian "Alguien" en vez de su nombre. Ahora el nombre va antes que todo lo demas. A quien ya le paso se le arregla solo al entrar con esta version (vuelve a mandar su nombre con una hora anterior) y esos avisos antiguos pasan a llevar su nombre.
+
 ## 1.60.1
 - The colored circle behind the pet is gone, in the pet window and in the minimized one. The pet's state is still shown in the text next to it and in the tooltip.
 - Fuera el circulo de color detras de la mascota, en la ventanita y en la minimizada. El estado de la mascota se sigue viendo en el texto de al lado y al pasar el raton.

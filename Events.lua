@@ -281,14 +281,48 @@ function ns.AccountId()
   return ns.db.account
 end
 
-function ns.EnsureIdentity()
+-- before: hora del primer registro que va detras. El nombre tiene que ir ANTES que todo lo demas de ese personaje: si
+-- no, lo que se calcula con sus registros (logros, album, avisos) sale como "Alguien" (pasaba con quien instalaba el
+-- addon por primera vez: lo que hacia antes de terminar de cargar se guardaba con su hora y el nombre salia despues).
+function ns.EnsureIdentity(before)
   if not ns.ready then return end
   local g, me, name, acct = ns.G(), ns.Me(), ns.MyName(), ns.AccountId()
   if not g or not me or not name or not acct then return end
   g.idSent = g.idSent or {}
   local sig = name .. "|" .. acct
   if g.idSent[me] == sig then return end
-  if addRaw(g, me, "I;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(name) .. ";" .. acct) then g.idSent[me] = sig end
+  local t = GetServerTime()
+  if before and before <= t then t = before - 1 end
+  if addRaw(g, me, "I;" .. ns.Num(t) .. ";" .. ns.Esc(name) .. ";" .. acct) then g.idSent[me] = sig
+  elseif t < GetServerTime() and addRaw(g, me, "I;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(name) .. ";" .. acct) then
+    g.idSent[me] = sig -- (si la hora de antes no se acepta, p. ej. es anterior a la copia compactada, con la de ahora)
+  end
+end
+
+-- Arreglo para quien ya tiene el nombre detras de sus primeros registros (versiones anteriores a la 1.60.2): manda
+-- otra vez su nombre con la hora de antes del primero. Al recalcular, lo de entonces (logros, album) sale con su nombre.
+function ns.FixLateIdentity()
+  local g, me, name, acct = ns.G(), ns.Me(), ns.MyName(), ns.AccountId()
+  if not g or not me or not name or not acct then return false end
+  g.idFix = g.idFix or {}
+  if g.idFix[me] then return false end
+  local pre = me .. "#"
+  local firstI, firstOther
+  for id, p in pairs(g.recs) do
+    if string.sub(id, 1, #pre) == pre then
+      local t = ns.RecTime(p)
+      if t then
+        if string.sub(p, 1, 2) == "I;" then
+          if not firstI or t < firstI then firstI = t end
+        elseif not firstOther or t < firstOther then firstOther = t end
+      end
+    end
+  end
+  g.idFix[me] = true
+  if firstI and firstOther and firstI > firstOther then
+    return addRaw(g, me, "I;" .. ns.Num(firstOther - 1) .. ";" .. ns.Esc(name) .. ";" .. acct)
+  end
+  return false
 end
 
 -- clave de jugador (cuenta) de un personaje; sin argumento, la tuya
@@ -375,7 +409,14 @@ end
 function ns.SetReady()
   if ns.ready then return end
   ns.ready = true
-  ns.EnsureIdentity()
+  -- el nombre con la hora del primero de lo que estaba esperando
+  local first
+  for _, payload in ipairs(ownQueue) do
+    local t = ns.RecTime(payload)
+    if t and (not first or t < first) then first = t end
+  end
+  ns.EnsureIdentity(first)
+  pcall(ns.FixLateIdentity)
   local q = ownQueue
   ownQueue = {}
   for _, payload in ipairs(q) do ns.AddOwn(payload) end
@@ -403,7 +444,7 @@ function ns.AddOwn(payload)
     if #g.pendOwn < 1000 then g.pendOwn[#g.pendOwn + 1] = payload end
     return true
   end
-  ns.EnsureIdentity()
+  ns.EnsureIdentity(ns.RecTime(payload))
   local s = (g.maxSeq[me] or 0) + 1
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then

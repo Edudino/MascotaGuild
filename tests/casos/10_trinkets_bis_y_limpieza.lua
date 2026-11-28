@@ -177,3 +177,45 @@ local _ = (function()
   local mini = eva.ns.UI.MiniFrameForTests and eva.ns.UI.MiniFrameForTests()
   check(mini and mini.ring and not mini.ring:IsShown(), "sin circulo en la minimizada")
 end)()
+
+-- 110: alguien que instala el addon por primera vez: su nombre va antes que todo lo que hizo mientras cargaba
+local _ = (function()
+  print("110. jugador nuevo: el nombre antes que sus registros")
+  if not ana.online then H.Login(ana) end
+  H.Settle(30)
+  local nAlb = #S(ana).album
+  local lola = H.Client("Lola Vega", 3)
+  H.Login(lola)
+  -- antes de estar lista: lo que haga se guarda con su hora y se manda despues
+  quests(lola, 45); lola.ns.Flush()
+  H.Settle(5)
+  quests(lola, 5); lola.ns.Flush()
+  H.Settle(400)
+  local g = lola.ns.G()
+  local me = lola.ns.Me()
+  local tI, tMin
+  for id, p in pairs(g.recs) do
+    if string.sub(id, 1, #me + 1) == me .. "#" then
+      local t = lola.ns.RecTime(p)
+      if string.sub(p, 1, 2) == "I;" then tI = t elseif t and (not tMin or t < tMin) then tMin = t end
+    end
+  end
+  check(tI and tMin and tI < tMin, "su registro de nombre va antes que el resto (" .. tostring(tI) .. " < " .. tostring(tMin) .. ")")
+  check(S(ana).names[me] == "Lola Vega", "los demas la conocen por su nombre")
+  local bad
+  for i = nAlb + 1, #S(ana).album do
+    local x = S(ana).album[i].x or ""
+    if string.find(x, "Alguien", 1, true) then bad = x end
+  end
+  check(not bad, "y ningun aviso nuevo sale como 'Alguien' (" .. tostring(bad) .. ")")
+  -- quien ya tenia el nombre detras (versiones anteriores): al entrar lo vuelve a mandar con la hora de antes
+  local s0 = (g.maxSeq[me] or 0) + 1
+  lola.ns.StoreRecord(me .. "#" .. s0, "I;" .. lola.ns.Num(lola.env.GetServerTime() + 5) .. ";Lola Vega;" .. lola.ns.AccountId(), false)
+  local early = {}
+  for id, p in pairs(g.recs) do if string.sub(id, 1, #me + 1) == me .. "#" and string.sub(p, 1, 2) == "I;" then early[#early + 1] = id end end
+  for _, id in ipairs(early) do if id ~= me .. "#" .. s0 then g.recs[id] = nil; lola.ns.parseCache[id] = nil end end
+  g.idFix = nil
+  check(lola.ns.FixLateIdentity(), "con el nombre detras, lo vuelve a mandar antes")
+  check(not lola.ns.FixLateIdentity(), "solo una vez")
+  H.Logout(lola)
+end)()

@@ -205,3 +205,479 @@ end
 ns.UITabs.tabRoster = tabRoster
 ns.UITabs.tabReclutar = tabReclutar
 ns.UITabs.tabGemas = tabGemas
+
+-- (1.60.0) mas pestanas sacadas de UI.lua: usan las piezas comunes de ns.UIK
+local L, UI, add, c, charName, classColor = K.L, K.UI, K.add, K.c, K.charName, K.classColor
+local className, gap, gearOf, header, ilvlTxt, intro = K.className, K.gap, K.gearOf, K.header, K.ilvlTxt, K.intro
+local para = K.para
+
+-- Guild > Tareas: diarias y semanales (todo local a tu personaje)
+function UI.TabTareas(S, out, inp)
+  add(out, c("muted", L("Recordatorio de tus tareas diarias y semanales. Solo lo ves tú: no se comparte con nadie. Pulsa una tarea para marcarla o desmarcarla.")))
+  local function fmt(sec) return ns.FmtTime(sec) end
+  header(out, L("Diarias"))
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == "d" then
+      local done = ns.TodoDone(it.key)
+      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
+      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
+    end
+  end
+  local ds = ns.TodoDedicatedStudy()
+  if ds then
+    local st = (ds <= 0) and c("green", L("disponible")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(ds) .. ")"))
+    add(out, c("white", L("Estudio dedicado (Legacy)")) .. "   " .. st)
+  end
+  local pc = ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})
+  for _, e in ipairs(pc) do
+    local st = (e.left <= 0) and c("green", L("listo")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(e.left) .. ")"))
+    add(out, c("white", e.name) .. c("muted", "  [" .. e.prof .. "]") .. "   " .. st)
+  end
+  if #pc == 0 then
+    add(out, c("muted", L("Los cooldowns de profesión aparecen aquí después de abrir la ventana de cada profesión una vez.")))
+  end
+  gap(out)
+  header(out, L("Semanales"))
+  local anyW = false
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == "w" and ns.TodoAvailable(it) then
+      anyW = true
+      local done = ns.TodoDone(it.key)
+      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
+      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
+    end
+  end
+  if not anyW then
+    add(out, c("muted", L("Las tareas semanales son para personajes de nivel 60.")))
+  end
+  if anyW and ns.TodoData().wkApprox then
+    add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
+  end
+  add(out, c("muted", L("La libranza se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
+end
+
+-- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
+function UI.TabPrep(S, out, inp)
+  local me = ns.Me()
+  local cls = ns.MyClassLevel()
+  local e = S and me and S.roster and S.roster[me]
+  local spec = ns.MySpec()
+  local role = UI.prepRole or ns.PrepRole(cls, spec, e and e.role)
+  add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
+  header(out, L("Preparación de raid"))
+  -- rol (por defecto el de tu clase y spec; se puede cambiar)
+  local labels = {}
+  for i, r in ipairs(ns.PREP_ROLES) do labels[i] = r end
+  for row = 0, 1 do
+    local def = { text = (row == 0) and L("Rol:") or "" }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, 3 do
+      local r = labels[row * 3 + (4 - i)] -- de derecha a izquierda
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = L(ns.PREP_ROLE_NAMES[r]), function() UI.prepRole = r; UI.RefreshWindow() end, (r == role) and "primary" or "ghost"
+    end
+    out[#out + 1] = def
+  end
+  local rows = ns.PrepRows(cls, spec, role)
+  local res = ns.PrepScan(rows)
+  local pending, okCount, total = false, 0, 0
+  for i, r in ipairs(rows) do
+    local st = res[i]
+    local id = st.id
+    local nameTxt, loaded = ns.PrepName(id)
+    if not loaded then pending = true end
+    local ic = ns.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+    local q = ns.ItemQuality(id)
+    local col = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] and ITEM_QUALITY_COLORS[q].hex or nil
+    local itx = "|T" .. ic .. ":16:16|t " .. (col and (col .. nameTxt .. "|r") or nameTxt)
+    local stTxt
+    if st.status == "active" then stTxt = c("green", L("puesto"))
+    elseif st.status == "bag" then stTxt = c("accent", L("en la mochila") .. " x" .. st.count)
+    else stTxt = c("red", L("falta")) end
+    if not r.opt then total = total + 1; if st.status == "active" then okCount = okCount + 1 end end
+    local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
+    out[#out + 1] = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
+  end
+  add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
+  gap(out)
+  header(out, L("Equipo"))
+  local noEnch, lowest, lowSlot = ns.PrepGear()
+  local recEnch = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+  if recEnch then
+    add(out, c("muted", L("Encantamientos recomendados para tu spec (pasa el ratón por encima para ver el tooltip):")))
+    for _, k in ipairs(ns.PREP_ENCH_ORDER) do
+      local en = recEnch[k]
+      if en then
+        local slot = ns.PREP_ENCH_SLOT[k]
+        local done = ns.PrepSlotEnchanted(slot)
+        local st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
+        local info = ns.PrepEnchInfo(en)
+        local what, item, ench, note = en, nil, nil, nil
+        if info then
+          if not info.loaded then pending = true end
+          local col = info.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[info.quality] and ITEM_QUALITY_COLORS[info.quality].hex
+          what = (info.icon and ("|T" .. info.icon .. ":16:16|t ") or "") .. (col and (col .. info.name .. "|r") or c("accent", info.name))
+          item, ench = info.item, info.ench
+          if info.note then note = L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
+        end
+        out[#out + 1] = { text = c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. what .. "   " .. st, item = item, ench = ench, note = note }
+      end
+    end
+    add(out, c("muted", L("Los kits de armadura y los arcanos de cabeza y piernas cuentan como encantamiento.")))
+  end
+  if noEnch and not recEnch then
+    if #noEnch == 0 then
+      add(out, c("green", L("Todos los huecos habituales llevan encantamiento.")))
+    else
+      local names = {}
+      for _, slot in ipairs(noEnch) do names[#names + 1] = L(ns.SLOT_NAMES[slot] or "?") end
+      add(out, c("red", L("Sin encantar: ")) .. table.concat(names, ", "))
+      add(out, c("muted", L("Algunos objetos no se pueden encantar: si es tu caso, ignora ese hueco.")))
+    end
+  end
+  if lowest then
+    local colr = (lowest < 25) and "red" or ((lowest < 50) and "accent" or "green")
+    add(out, c(colr, L("Durabilidad más baja: ") .. lowest .. "%") .. c("muted", "  (" .. L(ns.SLOT_NAMES[lowSlot] or "?") .. ")"))
+  elseif not noEnch then
+    add(out, c("muted", L("No se puede leer el equipo ahora.")))
+  end
+  if pending and (UI.prepRetry or 0) < 4 then
+    UI.prepRetry = (UI.prepRetry or 0) + 1
+    if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.RefreshWindow and US.currentTab == "prep" then UI.RefreshWindow() end end) end
+  elseif not pending then
+    UI.prepRetry = 0
+  end
+end
+
+-- Personajes: todos los que tienen el addon, con su ficha de equipo
+local function tabPersonajes(S, out)
+  local roster = S.roster or {}
+  local me = ns.Me()
+  if US.fichaChar and S.gear and S.gear[US.fichaChar] then
+    add(out, L("Ficha de ") .. c("white", charName(S, US.fichaChar)) .. c("muted", L("  (pasa el ratón por los objetos para verlos)")),
+      L("Cerrar ficha"), function() US.fichaChar = nil; UI.RefreshWindow() end, "ghost")
+    gap(out)
+  end
+  intro(out, L("Los personajes de la guild que tienen el addon. Pulsa Ficha para ver su equipo arriba."))
+  local seen, list = {}, {}
+  local function addChar(c2)
+    if seen[c2] then return end
+    seen[c2] = true
+    local e = roster[c2]
+    local inf = ns.rosterInfo and ns.rosterInfo[c2]
+    list[#list + 1] = {
+      c = c2, e = e, name = charName(S, c2),
+      class = (e and e.class) or (inf and inf.class), lvl = (e and e.lvl) or (inf and inf.level),
+      online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me,
+    }
+  end
+  for c2 in pairs(roster) do addChar(c2) end
+  for c2 in pairs(S.gear or {}) do addChar(c2) end
+  for c2 in pairs(S.prof or {}) do addChar(c2) end
+  table.sort(list, function(x, y)
+    if x.online ~= y.online then return x.online and true or false end
+    return x.name < y.name
+  end)
+  header(out, L("Personajes (") .. #list .. ")")
+  if #list == 0 then add(out, c("muted", L("Aún no hay ninguno. Se añaden solos al rato de entrar con el addon."))) end
+  for _, it in ipairs(list) do
+    local txt = (it.online and c("green", "* ") or "") .. classColor(it.class, it.name) ..
+      c("muted", "  " .. (it.lvl or "?") .. (it.e and ("  ·  " .. ns.ROLES[it.e.role].name .. (it.e.main and "  ·  main" or L("  ·  alter"))) or L("  ·  sin apuntar")) .. ilvlTxt(S, it.c))
+    if gearOf(S, it.c) then
+      local cc = it.c
+      add(out, txt, (US.fichaChar == cc) and L("Cerrar") or L("Ficha"), function()
+        US.fichaChar = (US.fichaChar ~= cc) and cc or nil
+        US.win.scroll:SetVerticalScroll(0)
+        UI.RefreshWindow()
+      end, (US.fichaChar == cc) and "primary" or "ghost")
+    else
+      add(out, txt)
+    end
+  end
+  add(out, c("muted", L("Un * verde = conectado. El equipo y las profesiones se comparten solos.")))
+end
+
+-- Profesiones: las de cada uno, leidas del juego
+local function tabProfesiones(S, out, inp)
+  local me = ns.Me()
+  if inp then
+    inp[#inp + 1] = { label = L("Buscar profesión o receta (p. ej. herrería; vacío = todas)"), btn = L("Buscar"), fn = function(txt)
+      US.profFilter = (txt and txt ~= "") and string.lower(txt) or nil
+      UI.RefreshWindow()
+      return true
+    end }
+  end
+  intro(out, L("Se leen solas del juego. Busca quién tiene una profesión o sabe una receta, y pulsa Recetas para ver las de cada uno."))
+  intro(out, L("Las recetas se comparten al abrir la ventana de tu profesión en el juego."))
+
+  -- recetas de una persona (se abre con el boton Recetas de cada una)
+  local rv = UI.recipeView
+  if rv and not (S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]) then rv = nil; UI.recipeView = nil end
+  if rv then
+    gap(out)
+    add(out, L("Recetas de ") .. c("white", charName(S, rv.c)) .. c("muted", "  -  " .. L(ns.RECIPE_PROFS[rv.code]) .. L("  (arriba; pasa el ratón por un icono para ver el objeto y los materiales)")),
+      L("Cerrar"), function() UI.recipeView = nil; UI.RefreshWindow() end, "ghost")
+    gap(out)
+  end
+
+  local myProf = S.prof and S.prof[me]
+  header(out, L("Las tuyas"))
+  if myProf then
+    local parts = {}
+    for _, p in ipairs(ns.ParseProf(myProf.s)) do parts[#parts + 1] = L(p.name) .. " " .. p.lv .. "/" .. p.mx end
+    add(out, #parts > 0 and c("white", table.concat(parts, "  ·  ")) or c("muted", L("Este personaje no tiene profesiones.")))
+  else
+    add(out, c("muted", L("Se comparten solas al rato de entrar (y cuando suben).")))
+  end
+
+  -- quien sabe una receta (cuando lo escrito coincide con alguna)
+  local hitOrder, hits = {}, {}
+  if US.profFilter then
+    -- la busqueda recorre las recetas de todos: se guardan las listas ya leidas y los nombres en minusculas
+    -- para que cada letra que se escribe no repita todo el trabajo
+    UI.rcpParsed, UI.rcpLower = UI.rcpParsed or {}, UI.rcpLower or {}
+    local nParsed = 0
+    for _ in pairs(UI.rcpParsed) do nParsed = nParsed + 1 end
+    if nParsed > 400 then UI.rcpParsed = {} end
+    for ch, byCode in pairs(S.rcp or {}) do
+      for _, e in pairs(byCode) do
+        local pe = UI.rcpParsed[e.s]
+        if not pe then
+          local a, b = ns.ParseRecipes(e.s)
+          pe = { a, b }
+          UI.rcpParsed[e.s] = pe
+        end
+        local ids2, imap2 = pe[1], pe[2]
+        for _, id in ipairs(ids2) do
+          local nm = ns.RecipeName(id, imap2[id])
+          local lw = UI.rcpLower[nm]
+          if not lw then lw = string.lower(nm); UI.rcpLower[nm] = lw end
+          if string.find(lw, US.profFilter, 1, true) then
+            local h = hits[id]
+            if not h then h = { name = nm, who = {} }; hits[id] = h; hitOrder[#hitOrder + 1] = id end
+            h.who[#h.who + 1] = charName(S, ch)
+          end
+        end
+      end
+    end
+    table.sort(hitOrder, function(x, y) if hits[x].name ~= hits[y].name then return hits[x].name < hits[y].name end return x < y end)
+    if #hitOrder > 0 then
+      gap(out); header(out, L("Recetas: «") .. US.profFilter .. "»")
+      for i = 1, math.min(30, #hitOrder) do
+        local h = hits[hitOrder[i]]
+        table.sort(h.who)
+        para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(h.who, c("muted", ",  ")))
+      end
+      if #hitOrder > 30 then add(out, c("muted", L("Hay más: escribe algo más concreto."))) end
+    end
+  end
+
+  -- profesiones de la guild
+  local byProf, profNames = {}, {}
+  for c2, e in pairs(S.prof or {}) do
+    for _, p in ipairs(ns.ParseProf(e.s)) do
+      if not US.profFilter or string.find(string.lower(p.name), US.profFilter, 1, true) or string.find(string.lower(L(p.name)), US.profFilter, 1, true) then
+        if not byProf[p.name] then byProf[p.name] = {}; profNames[#profNames + 1] = p.name end
+        local list2 = byProf[p.name]
+        list2[#list2 + 1] = { c = c2, name = charName(S, c2), lv = p.lv, mx = p.mx }
+      end
+    end
+  end
+  table.sort(profNames)
+  gap(out); header(out, US.profFilter and (L("Profesiones: «") .. US.profFilter .. "»") or L("Profesiones de la guild"))
+  if #profNames == 0 and #hitOrder == 0 then
+    add(out, c("muted", US.profFilter and L("Nadie tiene esa profesión ni receta (de quienes tienen el addon).") or L("Todavía no ha compartido nadie sus profesiones.")))
+  end
+  for _, pn in ipairs(profNames) do
+    local l2 = byProf[pn]
+    table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
+    local code = ns.RecipeProfCode(pn)
+    add(out, c("accent", L(pn)) .. c("muted", " (" .. #l2 .. ")"))
+    for _, it in ipairs(l2) do
+      local e = code and S.rcp and S.rcp[it.c] and S.rcp[it.c][code]
+      local txt = "   " .. c("white", it.name) .. c("muted", " " .. it.lv .. "/" .. it.mx .. (e and ("  ·  " .. #ns.ParseRecipes(e.s) .. L(" recetas")) or ""))
+      if e then
+        local on = rv and rv.c == it.c and rv.code == code
+        add(out, txt, L("Recetas"), function()
+          UI.recipeView = (not on) and { c = it.c, code = code } or nil
+          US.win.scroll:SetVerticalScroll(0)
+          UI.RefreshWindow()
+        end, on and "primary" or "ghost")
+      else
+        add(out, txt)
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- BiS: lista de mejor equipo por personaje y spec (base del addon + cambios de cada jugador)
+---------------------------------------------------------------------------
+do
+  local hooked = false
+  -- Mayus+clic en un objeto con el cuadro de BiS activo: pone el enlace en el cuadro
+  local function installHook()
+    if hooked or not hooksecurefunc or not ChatEdit_InsertLink then return end
+    hooked = true
+    pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
+      local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+      if f and f.mgBis and type(link) == "string" then f:SetText(link) end
+    end)
+  end
+
+  function UI.TabBis(S, out, inp)
+    installHook()
+    local me = ns.Me()
+    local ch = UI.bisChar or me
+    if not (S.roster[ch] or (ns.rosterInfo and ns.rosterInfo[ch]) or (S.gear and S.gear[ch]) or ch == me) then ch = me; UI.bisChar = nil end
+    local mineChar = (ch == me)
+    local e, inf = S.roster[ch], ns.rosterInfo and ns.rosterInfo[ch]
+    local cls = (e and e.class) or (inf and inf.class)
+    if mineChar then cls = ns.MyClassLevel() or cls end
+    local names = ns.SPEC_NAMES[cls or ""] or {}
+    local spec = UI.bisSpec or (mineChar and ns.MySpec() or 1)
+    if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = 1 end
+    local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
+
+    inp[#inp + 1] = { kind = "picker", label = L("Ver el BiS de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
+      options = function()
+        local opts, seen = {}, {}
+        local function addc(c2)
+          if seen[c2] then return end
+          seen[c2] = true
+          opts[#opts + 1] = { value = c2, text = charName(S, c2) }
+        end
+        addc(me)
+        for c2 in pairs(S.roster or {}) do addc(c2) end
+        for c2 in pairs(S.gear or {}) do addc(c2) end
+        table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
+        return opts
+      end,
+      fn = function(o) UI.bisChar = o.value; UI.bisSpec = nil; UI.bisSlot = nil; UI.RefreshWindow() end }
+    if mineChar then
+      inp[#inp + 1] = { bis = true, label = L("Objeto para el hueco elegido (Mayús+clic en un objeto, o su número)"), btn = L("Poner"), maxLetters = 200, fn = function(txt)
+        local id = ns.ParseItemId(txt)
+        if not id then ns.Print(L("Pon un enlace de objeto (Mayús+clic) o su número.")); return false end
+        if not UI.bisSlot then ns.Print(L("Elige antes el hueco (botón Elegir).")); return false end
+        local ok, err = ns.SetBis(spec, UI.bisSlot, id)
+        if not ok then ns.Print(err) return false end
+        UI.RefreshWindow()
+        return true
+      end }
+    end
+
+    intro(out, L("Lista de mejor equipo (BiS) de cada personaje y spec. Parte de la lista base del addon y cada jugador puede cambiar sus huecos."))
+    header(out, L("BiS de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or ""))
+    local def = { text = L("Spec:") }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, 3 do
+      local sp = 4 - i -- los botones se colocan de derecha a izquierda
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), function() UI.bisSpec = sp; UI.RefreshWindow() end, (sp == spec) and "primary" or "ghost"
+    end
+    out[#out + 1] = def
+    if names[4] then -- variante extra (Shockadin, Feral tanque, Supervivencia cuerpo a cuerpo)
+      out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = function() UI.bisSpec = 4; UI.RefreshWindow() end, kind = (spec == 4) and "primary" or "ghost" }
+    end
+
+    local have, total = 0, 0
+    local rows = {}
+    local pendingMain = false
+    for _, slot in ipairs(ns.GEAR_SLOTS) do
+      local id, src = ns.BisItem(S, ch, cls, spec, slot)
+      local owned = id and ns.EquippedHas(S, ch, slot, id) or false
+      if id then total = total + 1; if owned then have = have + 1 end end
+      local txt = c("white", L(ns.SLOT_NAMES[slot])) .. "   "
+      if id then
+        local itx, itPending = ns.ItemText(id)
+        if itPending then pendingMain = true end
+        txt = txt .. itx .. c("muted", (src == "mine") and L("  (elegido)") or L("  (base)")) ..
+          (S.gear and S.gear[ch] and (owned and c("green", L("   lo lleva")) or c("red", L("   le falta"))) or "")
+      else
+        txt = txt .. c("muted", L("(sin definir)"))
+      end
+      local row = { text = txt, item = id }
+      if mineChar then
+        local sel = (UI.bisSlot == slot)
+        row.btn, row.kind = sel and L("Elegido") or L("Elegir"), sel and "primary" or "ghost"
+        row.fn = function() UI.bisSlot = (UI.bisSlot ~= slot) and slot or nil; UI.bisRetry = 0; UI.RefreshWindow() end
+        row.btn2, row.kind2 = L("Llevo"), "ghost"
+        row.fn2 = function()
+          local eq = ns.EquippedIn(S, ch, slot)
+          if not eq then ns.Print(L("Ese hueco está vacío o aún no se ha compartido tu equipo.")); return end
+          ns.SetBis(spec, slot, eq)
+          UI.RefreshWindow()
+        end
+        if src == "mine" then
+          row.btn3, row.kind3 = L("Base"), "ghost"
+          row.fn3 = function() ns.SetBis(spec, slot, 0); UI.RefreshWindow() end
+        end
+      end
+      rows[#rows + 1] = row
+      if mineChar and UI.bisSlot == slot then -- selector: el BiS y sus alternativas, agrupadas por origen
+        local opts = ns.BisOptions(cls, spec, slot)
+        if #opts == 0 then
+          rows[#rows + 1] = { text = c("muted", L("   No hay alternativas en el addon para este hueco: usa Mayús+clic en un objeto o su número.")) }
+        else
+          local pending, lastKind = false, "-"
+          for _, o in ipairs(opts) do
+            local grp = o.bis and "B" or (o.kind or "O")
+            if grp ~= lastKind then
+              lastKind = grp
+              local label = (grp == "B") and L("Recomendado (BiS)") or (grp == "D") and L("Mazmorra") or (grp == "Q") and L("Misión") or
+                (grp == "P") and L("Oficio") or (grp == "J") and L("JcJ") or (grp == "S") and L("Conjunto") or
+                (grp == "W") and L("Mundo") or L("Otros (origen desconocido)")
+              rows[#rows + 1] = { text = c("accent", "   " .. label) }
+            end
+            local itx, itPending = ns.ItemText(o.id)
+            if itPending then pending = true end
+            local t = "   " .. itx
+            if o.src then t = t .. c("muted", "   " .. o.src) end
+            local cur = (id == o.id)
+            rows[#rows + 1] = { text = t, item = o.id, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
+              fn = function() ns.SetBis(spec, slot, o.id); UI.RefreshWindow() end }
+          end
+          rows[#rows + 1] = { text = c("muted", L("   ¿Otro objeto que no está en la lista? Escribe su número o pega su enlace (Mayús+clic) en la caja de arriba.")),
+            btn = L("Escribir id"), kind = "ghost", fn = function()
+              local f = UI.bisBox
+              if f and f.SetFocus then f:SetFocus() end
+            end }
+          if pending and (UI.bisRetry or 0) < 4 then
+            UI.bisRetry = (UI.bisRetry or 0) + 1
+            if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.bisSlot == slot then UI.RefreshWindow() end end) end
+          end
+        end
+      end
+    end
+    if pendingMain and (UI.bisRetryMain or 0) < 5 then
+      UI.bisRetryMain = (UI.bisRetryMain or 0) + 1
+      if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.RefreshWindow then UI.RefreshWindow() end end) end
+    elseif not pendingMain then
+      UI.bisRetryMain = 0
+    end
+    if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
+    if next(ns.BIS_BASE) == nil and total == 0 then
+      add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
+    end
+    for _, r in ipairs(rows) do out[#out + 1] = r end
+    -- lo que me falta, agrupado por mazmorra (solo para mi personaje y mi spec actual)
+    if mineChar and spec == (ns.MySpec and ns.MySpec() or 1) then
+      local by = ns.BisMissingByDungeon()
+      local dl = {}
+      for dn, list in pairs(by) do dl[#dl + 1] = { dn = dn, list = list } end
+      table.sort(dl, function(a, b) if #a.list ~= #b.list then return #a.list > #b.list end return a.dn < b.dn end)
+      if #dl > 0 then
+        header(out, L("Lo que te falta, por mazmorra"))
+        for _, d in ipairs(dl) do
+          local parts = {}
+          for _, e in ipairs(d.list) do parts[#parts + 1] = ns.ItemName(e.id) .. (e.boss and c("muted", " (" .. e.boss .. ")") or "") end
+          add(out, c("white", d.dn) .. "  " .. c("accent", tostring(#d.list)) .. "   " .. table.concat(parts, ", "))
+        end
+        add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Ajustes).")))
+      end
+    end
+  end
+end
+
+ns.UITabs.tabPersonajes = tabPersonajes
+ns.UITabs.tabProfesiones = tabProfesiones

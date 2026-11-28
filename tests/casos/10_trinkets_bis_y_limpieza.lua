@@ -1,0 +1,150 @@
+-- 10_trinkets_bis_y_limpieza (sacado de run.lua en la 1.60.0)
+-- 103: barra de trinkets: bloqueo, cerrar y cuando se ve
+;(function()
+  print("103. barra de trinkets: bloqueo y visibilidad")
+  local n, env = eva.ns, eva.env
+  local U = n.UI
+  local drv
+  env.RegisterStateDriver = function(f, k, v) drv = v end
+  env.UnregisterStateDriver = function() drv = nil end
+  local inInst = false
+  env.IsInInstance = function() return inInst end
+  U.TrinketInit(true)
+  local f = U.TrinketFrame()
+  check(f and f:IsShown(), "la barra se ve")
+  U.TrinketSetLock(true)
+  check(U.TrinketLocked() and not f.grip:IsShown() and not f.close:IsShown(), "bloqueada: sin asa ni boton de cerrar")
+  U.TrinketSetLock(false)
+  check(f.grip:IsShown() and f.close:IsShown(), "desbloqueada: vuelven el asa y el boton")
+  U.TrinketSetShow("combate")
+  check(drv == "[combat] show; hide", "solo en combate: lo lleva el juego (" .. tostring(drv) .. ")")
+  U.TrinketSetShow("instancia")
+  check(drv == nil and not f:IsShown(), "solo en mazmorras: fuera de ellas no se ve")
+  inInst = true; U.TrinketApply()
+  check(f:IsShown(), "y dentro si")
+  U.TrinketSetShow(nil)
+  local ok = pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end)
+  check(ok, "Ajustes con las opciones de la barra se pinta bien")
+  f.close._scripts.OnClick(f.close)
+  check(not U.TrinketShown() and not f:IsShown(), "el boton de cerrar la apaga")
+  H.Slash(eva, "trinkets bloquear"); check(U.TrinketLocked(), "/mascota trinkets bloquear")
+  H.Slash(eva, "trinkets desbloquear"); check(not U.TrinketLocked(), "/mascota trinkets desbloquear")
+  env.RegisterStateDriver, env.UnregisterStateDriver, env.IsInInstance = nil, nil, nil
+end)()
+
+-- 104: aviso por susurro a versiones viejas, comparacion por jugador y memoria en el debug
+;(function()
+  print("104. aviso a versiones viejas")
+  for _, cl in ipairs({ ana, beto, caro }) do if not cl.online then H.Login(cl) end end
+  H.Settle(30)
+  local sent = {}
+  for _, cl in ipairs({ ana, beto, caro }) do
+    cl.env.SendChatMessage = function(msg, chan, _, to) sent[#sent + 1] = { from = cl.name, msg = msg, chan = chan, to = to } end
+    local C = cl.ns.Comm
+    C.peers["Player-4184-0FFFFFFF"] = { ver = "1.50.4", proto = cl.ns.PROTO, t = cl.env.GetTime() }
+    C.peerName["Player-4184-0FFFFFFF"] = "Viejo Gomez-Forever"
+  end
+  local a = ana.ns.WarnOldVersions()
+  local b = beto.ns.WarnOldVersions()
+  local c = caro.ns.WarnOldVersions()
+  check(a == 1 and b == 0 and c == 0, "solo avisa un oficial (" .. tostring(a) .. "/" .. tostring(b) .. "/" .. tostring(c) .. ")")
+  check(sent[1] and sent[1].chan == "WHISPER" and sent[1].to == "Viejo Gomez-Forever" and string.find(sent[1].msg, "1.50.4", 1, true), "por susurro, con su version")
+  check(not string.find(sent[1] and sent[1].msg or "", "|", 1, true), "el susurro no lleva codigos de color")
+  check(ana.ns.WarnOldVersions() == 0, "una vez al dia")
+  ana.ns.db.oldWarnOff = true
+  ana.ns.Comm.peers["Player-4184-0FFFFFFE"] = { ver = "1.40.0", proto = ana.ns.PROTO, t = ana.env.GetTime() }
+  ana.ns.Comm.peerName["Player-4184-0FFFFFFE"] = "Otro Viejo-Forever"
+  check(ana.ns.WarnOldVersions() == 0, "se puede apagar")
+  ana.ns.db.oldWarnOff = nil
+  check(ana.ns.IsOldVersion("1.55.0") and not ana.ns.IsOldVersion(ana.ns.VERSION), "que version cuenta como vieja")
+  for _, cl in ipairs({ ana, beto, caro }) do
+    cl.ns.Comm.peers["Player-4184-0FFFFFFF"] = nil; cl.ns.Comm.peers["Player-4184-0FFFFFFE"] = nil
+    cl.env.SendChatMessage = nil
+  end
+  -- comparacion exacta con cada jugador
+  H.Settle(400)
+  local tl, il = eva.ns.Comm.PeerDiff(ana.guid)
+  check(tl ~= nil, "la pestana Tu sabe cuanto le falta a cada uno (" .. tostring(tl) .. "/" .. tostring(il) .. ")")
+  local ok = pcall(function() eva.ns.UI.OpenTab("perfil"); eva.ns.UI.RefreshWindow() end)
+  check(ok, "la lista de sincronizacion se pinta")
+  check(eva.ns.lastRecomputeMs ~= nil, "se mide lo que tarda el recalculo")
+end)()
+
+-- 105: lo que te falta de tu BiS en la mazmorra en la que estas
+;(function()
+  print("105. BiS: que me falta de aqui")
+  local n, env = eva.ns, eva.env
+  local spec = n.MySpec()
+  check(n.SetBis(spec, 8, 16711), "pongo en los pies un objeto de Scholomance")
+  H.Settle(10)
+  local owned = false
+  env.GetInventoryItemID = function(_, slot) return (owned and slot == 8) and 16711 or nil end
+  env.GetItemCount = function() return 0 end
+  env.IsInInstance = function() return true, "party" end
+  env.GetInstanceInfo = function() return "Scholomance", "party", 1, "", 5, 0, false, 289 end
+  local here = n.BisMissingHere(289)
+  local found
+  for _, e in ipairs(here) do if e.id == 16711 then found = e end end
+  check(found and found.boss == "Rattlegore", "en Scholomance (289) sale el objeto y su jefe")
+  check(#n.BisMissingHere(329) == 0 or not (function() for _, e in ipairs(n.BisMissingHere(329)) do if e.id == 16711 then return true end end end)(), "en Stratholme no sale")
+  local printed = {}
+  local p0 = n.Print
+  n.Print = function(m) printed[#printed + 1] = tostring(m) end
+  n.BisHereCheck(true)
+  H.Settle(2)
+  n.Print = p0
+  local all = table.concat(printed, "\n")
+  check(string.find(all, "Rattlegore", 1, true) ~= nil, "el aviso del chat lo dice")
+  owned = true
+  local still = false
+  for _, e in ipairs(n.BisMissingHere(289)) do if e.id == 16711 then still = true end end
+  check(not still, "si ya lo llevas, no sale")
+  owned = false
+  local ok = pcall(function() n.UI.OpenTab("bis"); n.UI.RefreshWindow() end)
+  check(ok, "la pestana BiS con lo que falta por mazmorra se pinta")
+  n.SetBis(spec, 8, 0); H.Settle(5)
+  env.GetInventoryItemID, env.GetItemCount, env.IsInInstance, env.GetInstanceInfo = nil, nil, nil, nil
+end)()
+
+-- 106: el addon no crea variables globales por error (solo sus datos guardados, sus comandos y sus ventanas con nombre)
+;(function()
+  print("106. variables globales")
+  local bad = {}
+  for _, cl in ipairs({ ana, eva }) do
+    if cl.env and cl.envBase then
+      for k in pairs(cl.env) do
+        if not cl.envBase[k] and type(k) == "string" and not (k == "MascotaGuildDB" or k == "MascotaGuildCharDB" or
+            string.find(k, "^SLASH_") or string.find(k, "^MascotaGuild") or k == "BINDING_HEADER_MASCOTAGUILD") then
+          bad[k] = true
+        end
+      end
+    end
+  end
+  local list = {}
+  for k in pairs(bad) do list[#list + 1] = k end
+  table.sort(list)
+  if #list > 0 then print("     globales: " .. table.concat(list, ", ")) end
+  check(#list == 0, "sin globales accidentales (" .. #list .. ")")
+end)()
+
+-- 107: en la simulacion, todo recorrido sin orden (pairs) o se ordena despues o dice por que el orden da igual
+;(function()
+  print("107. determinismo de Sim.lua")
+  local root = arg and arg[1] or ".."
+  local fh = io.open(root .. "/Sim.lua", "r")
+  local lines = {}
+  for l in fh:lines() do lines[#lines + 1] = l end
+  fh:close()
+  local bad = {}
+  for i, l in ipairs(lines) do
+    local code = string.gsub(l, "%-%-.*$", "")
+    if string.find(code, "%f[%w_]pairs%(") then
+      local sorted = false
+      for j = i + 1, math.min(#lines, i + 3) do if string.find(lines[j], "table.sort", 1, true) then sorted = true end end
+      if not sorted and not string.find(l, "orden indiferente", 1, true) then bad[#bad + 1] = i end
+    end
+  end
+  if #bad > 0 then print("     lineas: " .. table.concat(bad, ", ")) end
+  check(#bad == 0, "ningun pairs() sin ordenar ni justificar en Sim.lua (" .. #bad .. ")")
+end)()
+

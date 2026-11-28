@@ -265,3 +265,126 @@ ns.UITabs.duelRows = duelRows
 ns.UITabs.tabTorneo = tabTorneo
 ns.UITabs.tabJugar = tabJugar
 ns.UITabs.tabFichas = tabFichas
+
+-- (1.60.0) mas pestanas sacadas de UI.lua: usan las piezas comunes de ns.UIK
+local C, L, RANKS, UI, add, c, caretakerToday, charName = K.C, K.L, K.RANKS, K.UI, K.add, K.c, K.caretakerToday, K.charName
+local classColor, floor, gap, header, intro, min, nm, paintWordle = K.classColor, K.floor, K.gap, K.header, K.intro, K.min, K.nm, K.paintWordle
+local rankList, sfx, sortedFrom = K.rankList, K.sfx, K.sortedFrom
+
+local function tabRanking(S, out)
+  local me = ns.MyKey()
+  local def
+  for _, rk in ipairs(RANKS) do if rk.key == US.rankKind then def = rk end end
+  def = def or RANKS[1]
+  if def.key == "xp" then
+    intro(out, L("Quién cuida más a la mascota (XP que le da). El primero del día lleva corona."))
+    local who, xp = caretakerToday(S)
+    header(out, L("Cuidador del día"))
+    if who then add(out, c("accent", nm(who)) .. c("muted", "  ·  " .. floor(xp) .. L(" XP hoy")))
+    else add(out, c("muted", L("Hoy nadie ha cuidado aún de la mascota."))) end
+    gap(out); header(out, L("Hoy"))
+    rankList(out, sortedFrom(S.today, me, nm), "XP", me)
+    local week = {}
+    for _, day in pairs(S.week or {}) do for a, v in pairs(day) do week[a] = (week[a] or 0) + v end end
+    gap(out); header(out, L("Últimos 7 días"))
+    rankList(out, sortedFrom(week, me, nm), "XP", me)
+    gap(out); header(out, L("Desde que nació"))
+    rankList(out, sortedFrom(S.contrib, me, nm), "XP", me)
+  elseif def.key == "fichas" then
+    intro(out, L("Fichas de esta semana. El lunes todos vuelven a ") .. C.CHIPS_START .. L(" (el premio está en Juegos > Fichas y premio)."))
+    header(out, L("Esta semana"))
+    local list = {}
+    for a, v in pairs(S.chips or {}) do list[#list + 1] = { a = a, v = v, name = nm(a), me = ns.SamePlayer(a, me) } end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.name < y.name end)
+    rankList(out, list, L("fichas"), me)
+  elseif def.key == "logros" then
+    intro(out, L("Logros conseguidos por cada jugador (y la XP que han dado a las mascotas)."))
+    header(out, L("Logros"))
+    local list = {}
+    for a, got in pairs(S.ach or {}) do
+      local n, pts = 0, 0
+      for k in pairs(got) do n = n + 1; pts = pts + ((ns.ACH[k] and ns.ACH[k].xp) or 0) end
+      if n > 0 then list[#list + 1] = { a = a, v = n, pts = pts, name = nm(a), me = ns.SamePlayer(a, me) } end
+    end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end if x.pts ~= y.pts then return x.pts > y.pts end return x.name < y.name end)
+    for _, e in ipairs(list) do e.v = e.v .. c("muted", L(" logros  ·  ") .. e.pts .. " XP") end
+    rankList(out, list, "", me)
+  elseif def.key == "equipo" then
+    intro(out, L("Nivel medio del equipo de cada personaje (de quienes tienen el addon)."))
+    header(out, L("Equipo"))
+    local list = {}
+    for ch, e in pairs(S.gear or {}) do
+      local avg = tonumber(ns.GearAvg(e.s))
+      if avg and avg > 0 then list[#list + 1] = { v = avg, name = classColor(S.roster and S.roster[ch] and S.roster[ch].class, charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
+    end
+    table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.sort < y.sort end)
+    rankList(out, list, L("de nivel medio"), me)
+  else
+    intro(out, def.intro .. L(" Cuenta desde que tienes el addon."))
+    header(out, def.label)
+    rankList(out, sortedFrom(S.ps, me, nm, function(ps) return ps[def.stat] end), def.unit, me)
+  end
+end
+
+local function tabWowdle(S, out, inp)
+  local w, word = ns.WordleState()
+  if not w then return end
+  local num = ns.WordleNumber(w.day)
+  if not w.done then
+    inp[#inp + 1] = { label = "Wowdle #" .. num .. L(": una palabra de WoW de ") .. #word .. L(" letras. Escríbela o usa el teclado (6 intentos)."),
+      btn = L("Comprobar"), maxLetters = #word,
+      onChange = function(txt) US.wTyped = ns.WordleNorm(txt); paintWordle() end,
+      fn = function(txt)
+        local ok, res = ns.WordleGuess(txt)
+        if not ok then ns.Print(res); return end
+        US.wTyped = ""
+        local w2 = ns.WordleState()
+        if w2.done then
+          if w2.won then
+            ns.Print(L("¡Wowdle #") .. num .. L(" resuelto en ") .. #w2.guesses .. "/" .. ns.WOWDLE_TRIES .. "! +" .. ns.WOWDLE_CHIPS * (7 - #w2.guesses) .. L(" fichas."))
+            sfx("win"); UI.Bounce()
+          else
+            ns.Print("Wowdle #" .. num .. L(": no lo has sacado. Era ") .. word .. ".")
+          end
+        end
+        UI.RefreshWindow()
+      end }
+  end
+  header(out, "Wowdle #" .. num)
+  if w.done then
+    if w.won then add(out, c("green", L("¡Resuelto en ") .. #w.guesses .. "/" .. ns.WOWDLE_TRIES .. "!") .. L("   La palabra era ") .. c("white", word) .. c("muted", L(".   Mañana, otra.")))
+    else add(out, c("red", L("Hoy no ha habido suerte.")) .. L("   La palabra era ") .. c("white", word) .. c("muted", L(".   Mañana, otra."))) end
+  else
+    add(out, c("green", L("Verde")) .. L(": letra en su sitio  ·  ") .. c("ffccaa2e", L("Amarilla")) .. L(": está pero en otro sitio  ·  ") .. c("muted", L("Gris: no está")))
+    add(out, c("muted", L("Premio: ") .. ns.WOWDLE_CHIPS * 6 .. L(" fichas a la primera, ") .. ns.WOWDLE_CHIPS .. L(" a la sexta. Una partida al día por cuenta.")))
+  end
+  gap(out); header(out, L("Hoy en la guild"))
+  local today = S.wdl[w.day] or {}
+  local list = {}
+  for a, att in pairs(today) do list[#list + 1] = { a = a, att = att } end
+  table.sort(list, function(x, y)
+    local ax, ay = (x.att == 0) and 99 or x.att, (y.att == 0) and 99 or y.att
+    if ax ~= ay then return ax < ay end
+    return x.a < y.a
+  end)
+  if #list == 0 then add(out, c("muted", L("Nadie lo ha jugado todavía. ¡Sé el primero!"))) end
+  for _, e in ipairs(list) do
+    add(out, nm(e.a) .. "   " .. ((e.att > 0) and c("green", e.att .. "/" .. ns.WOWDLE_TRIES) or c("red", "X/" .. ns.WOWDLE_TRIES)))
+  end
+  gap(out); header(out, L("Ranking de la semana"))
+  add(out, c("muted", L("Cada día acertado suma 7 puntos menos los intentos que gastes.")))
+  local pts = {}
+  for day, d in pairs(S.wdl) do
+    if day > w.day - 7 then
+      for a, att in pairs(d) do pts[a] = (pts[a] or 0) + ((att > 0) and (7 - att) or 0) end
+    end
+  end
+  local rk = {}
+  for a, p in pairs(pts) do rk[#rk + 1] = { a = a, p = p } end
+  table.sort(rk, function(x, y) if x.p ~= y.p then return x.p > y.p end return x.a < y.a end)
+  if #rk == 0 then add(out, c("muted", L("Sin partidas esta semana."))) end
+  for i = 1, min(10, #rk) do add(out, i .. ".  " .. nm(rk[i].a) .. "   " .. c("accent", rk[i].p .. L(" puntos"))) end
+end
+
+ns.UITabs.tabRanking = tabRanking
+ns.UITabs.tabWowdle = tabWowdle

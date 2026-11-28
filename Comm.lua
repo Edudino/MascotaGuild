@@ -28,7 +28,6 @@ local wTokens = 10            -- los susurros fuera de instancias tienen su prop
 local queuedIds = {}          -- registros que ya estan en la cola (no duplicarlos)
 local pushes, pushCount = {}, 0
 local summaryDue, lastSummary = nil, -1000
-local lastReq = {}
 local snapBuf = {}
 local sendingSnap = {}
 local warnedVersion = false
@@ -1081,7 +1080,7 @@ function Comm.AdoptSnapshot(str, hash, sender)
   if not g then return false end
   if adopting then return false end
   adopting = true
-  local h = ns.RunSliced(function(tick)
+  ns.RunSliced(function(tick)
     return ns.Deserialize(str)
   end, function(ok, obj)
     adopting = false

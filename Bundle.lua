@@ -118,7 +118,7 @@ local function onComplete(sender, id, data)
       end
     end
   elseif kind == "s" then
-    local day, hash = string.match(id, "^s%d+%.(%d+)%.(%d+)$")
+    local hash = select(2, string.match(id, "^s%d+%.(%d+)%.(%d+)$"))
     hash = tonumber(hash)
     if not hash then return end
     ns.RunSliced(function(tick)

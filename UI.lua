@@ -3501,15 +3501,6 @@ function UI.StageResult(r)
 end
 UI.SelectedGame = selGame
 
-local function topList(tbl, n)
-  local list = {}
-  for a, v in pairs(tbl or {}) do list[#list + 1] = { a = a, v = v } end
-  table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
-  local res = {}
-  for i = 1, min(n, #list) do res[i] = list[i] end
-  return res
-end
-
 local RANKS = {
   { key = "xp", label = "XP a la mascota" },
   { key = "fichas", label = "Fichas" },
@@ -4789,7 +4780,6 @@ do
 ---------------------------------------------------------------------------
 UI.RUN_H = 240
 local RVIS = 6                       -- filas visibles hacia delante
-local R_LANECOL = { { 0.16, 0.14, 0.2 }, { 0.2, 0.17, 0.24 }, { 0.16, 0.14, 0.2 } }
 local runTkFrame                     -- ventana flotante del modo tiktok
 
 -- crea un "lienzo" reutilizable (lo usan la pestaña y la ventana tiktok)
@@ -5056,11 +5046,6 @@ function UI.RunTabRender(S, out)
   local me = ns.MyKey()
   local ps = S.ps and S.ps[me]
   if ps and ps.rmax then add(out, L("Tu mejor marca: ") .. c("accent", ps.rmax .. L(" puntos"))) end
-  local rc = S.runc
-  local list = {}
-  if rc and rc.d == ns.Sim.DayIndex(GetServerTime()) then
-    for a, _ in pairs(rc.u) do end
-  end
   -- mejores de hoy (del registro)
   local day = ns.Sim.DayIndex(GetServerTime())
   local best = {}

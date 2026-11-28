@@ -85,7 +85,7 @@ end
 function ns.BisHereOn() return not (ns.db and ns.db.bisHereOff) end
 
 local function itemLink(id)
-  local ok, name, link = pcall(GetItemInfo, id)
+  local ok, _, link = pcall(GetItemInfo, id)
   if ok and link then return link end
   return ns.ItemName and ns.ItemName(id) or ("#" .. id)
 end

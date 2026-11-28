@@ -270,7 +270,7 @@ who = function(S, a)
   if S.names and S.names[a] then return S.names[a] end
   -- cualquier personaje conocido de esa cuenta (el de clave menor, para que sea igual en todos)
   local best
-  for c, acct in pairs(S.acct or {}) do
+  for c, acct in pairs(S.acct or {}) do  -- orden indiferente: minimo de clave
     if S.names[c] and resolve(S, acct) == a and (not best or c < best) then best = c end
   end
   if best then return S.names[best] end
@@ -499,7 +499,7 @@ local function computeEquipped(S, T)
   local last = {}
   for _, v in ipairs(keep) do last[v.a] = v.key end -- un voto por persona (el ultimo)
   local cnt = {}
-  for _, key in pairs(last) do
+  for _, key in pairs(last) do  -- orden indiferente: solo cuenta
     if S.unlocked[key] then cnt[key] = (cnt[key] or 0) + 1 end
   end
   local best, eq = 0, nil
@@ -668,7 +668,7 @@ function Sim.NewGen(S, T)
   if S.heir then S.unlocked[S.heir] = true end
   for _, k in ipairs(sortedKeys(S.evUnlocked or {})) do S.unlocked[k] = true end
   local e = { start = T, props = {}, pcount = {}, votes = {}, vcount = {}, vetoed = {} }
-  for k, v in pairs(S.bankVetoed) do e.vetoed[k] = v end
+  for k, v in pairs(S.bankVetoed) do e.vetoed[k] = v end  -- orden indiferente: copia
   for _, p in ipairs(S.bank) do addProposal(S, e, p, T) end
   S.bank, S.bankVetoed = {}, {}
   S.elec = e
@@ -681,7 +681,7 @@ function Sim.Die(S, T, cause, by)
   finalizeElection(S, T)
   if S.epi then finalizeEpitaph(S) end
   local best, care = -1, nil
-  for a, v in pairs(S.contrib) do
+  for a, v in pairs(S.contrib) do  -- orden indiferente: maximo y, a igualdad, la clave menor
     if v > best or (v == best and care and a < care) then best, care = v, a end
   end
   local tomb = {
@@ -841,7 +841,7 @@ local function gemResolve(g)
       end
     end
     total = total + (n * 10 + bonus) * level
-    for i in pairs(kill) do b[i] = 0 end
+    for i in pairs(kill) do b[i] = 0 end  -- orden indiferente: pone a 0
     local drop = tr and {}
     -- caen las de arriba y entran nuevas por arriba (columna a columna)
     for x = 1, GW do
@@ -1377,7 +1377,7 @@ local function checkSeason(S, T)
   if T >= warnAt and S.lastDayWarned ~= S.casinoWeek then
     S.lastDayWarned = S.casinoWeek
     local leader, best = nil, -1
-    for a, v in pairs(S.chips) do
+    for a, v in pairs(S.chips) do  -- orden indiferente: maximo y, a igualdad, la clave menor
       if v > best or (v == best and leader and a < leader) then leader, best = a, v end
     end
     if leader then
@@ -1559,7 +1559,7 @@ local function payBets(S, x, T, result)
     feed(S, T, "Apuestas: acertaron \"" .. names[result] .. "\" " .. winners .. (winners == 1 and " persona" or " personas") .. " y se reparten " .. total .. " fichas.")
   else
     local n = 0
-    for _ in pairs(x.bets) do n = n + 1 end
+    for _ in pairs(x.bets) do n = n + 1 end  -- orden indiferente: solo cuenta
     if n > 0 then feed(S, T, "Apuestas: nadie acertó que " .. pname(S) .. " " .. names[result] .. ". La banca se lo queda todo.") end
   end
 end
@@ -2009,7 +2009,6 @@ local function writeDiary(S, day, T)
   local lines = {}
   if S.stage == 0 then
     lines[1] = pick(day, 1, { "*El huevo ha pasado el día calentito.*", "*El huevo se ha movido dos veces. Alguien dice que tres.*", "*Desde dentro del huevo se oye: «¿ya?»*" })
-    local hatched = false
     for _, k in ipairs(dl.ev) do if k == "death" then lines[#lines + 1] = "*Ha aparecido después de un día triste para la guild.*" end end
   else
     local mood
@@ -2248,7 +2247,7 @@ local function checkTimers(S, T)
     S.day = d
     Sim.EventDay(S, dayT, crushPool)
     S.today, S.pets = {}, {}
-    for k in pairs(S.week) do
+    for k in pairs(S.week) do  -- orden indiferente: borra por condicion
       if k < d - 6 then S.week[k] = nil end
     end
     computeEquipped(S, T)
@@ -2343,7 +2342,7 @@ local function mergePlayer(S, old, new)
     local seen = n.pseen or {}
     if o.pseen then mergeInto(seen, o.pseen, "keep") end
     local cnt = 0
-    for _ in pairs(seen) do cnt = cnt + 1 end
+    for _ in pairs(seen) do cnt = cnt + 1 end  -- orden indiferente: solo cuenta
     local oseen = o.pseen
     o.pseen, n.pseen = nil, nil
     mergeInto(n, o, "max")
@@ -2426,7 +2425,7 @@ function Sim.Apply(S, r)
     local last = S.nickT[P]
     if last and T < last + C.DAY then return end
     local low = string.lower(r.text)
-    for other, n in pairs(S.nick) do
+    for other, n in pairs(S.nick) do  -- orden indiferente: solo comprueba
       if other ~= P and string.lower(n) == low then return end
     end
     S.nick[P], S.nickT[P] = r.text, T
@@ -2447,7 +2446,7 @@ function Sim.Apply(S, r)
     if not hc or hc.h ~= hr then hc = { h = hr, u = {} }; S.hcap = hc end
     local used = hc.u[r.a]
     if not used then used = {}; hc.u[r.a] = used end
-    for key, cap in pairs(ns.HOUR_CAPS) do
+    for key, cap in pairs(ns.HOUR_CAPS) do  -- orden indiferente: cada clave por separado
       local v = counts[key] or 0
       local u = used[key] or 0
       if u + v > cap then v = max(0, cap - u) end
@@ -2628,7 +2627,7 @@ function Sim.Apply(S, r)
       if not wt then
         wt = {}
         S.wtry[r.day] = wt
-        for k2 in pairs(S.wtry) do if k2 < r.day - 2 then S.wtry[k2] = nil end end
+        for k2 in pairs(S.wtry) do if k2 < r.day - 2 then S.wtry[k2] = nil end end  -- orden indiferente: borra por condicion
       end
       if r.n > (wt[r.a] or 0) then wt[r.a] = r.n end
     end
@@ -2642,7 +2641,7 @@ function Sim.Apply(S, r)
       if not d then
         d = {}
         S.wdl[r.day] = d
-        for k2 in pairs(S.wdl) do if k2 < r.day - 7 then S.wdl[k2] = nil end end
+        for k2 in pairs(S.wdl) do if k2 < r.day - 7 then S.wdl[k2] = nil end end  -- orden indiferente: borra por condicion
       end
       if d[r.a] == nil then
         d[r.a] = r.att
@@ -2672,7 +2671,7 @@ function Sim.Apply(S, r)
       if not cu then
         cu = { n = {}, acc = {}, res = {} }
         S.clu[r.day] = cu
-        for k2 in pairs(S.clu) do if k2 < r.day - 7 then S.clu[k2] = nil end end
+        for k2 in pairs(S.clu) do if k2 < r.day - 7 then S.clu[k2] = nil end end  -- orden indiferente: borra por condicion
       end
       local P = pkey(S, r.a)
       if cu.acc[P] == nil then
@@ -2706,7 +2705,7 @@ function Sim.Apply(S, r)
       if not d then
         d = {}
         S.grd[r.day] = d
-        for k2 in pairs(S.grd) do if k2 < r.day - 7 then S.grd[k2] = nil end end
+        for k2 in pairs(S.grd) do if k2 < r.day - 7 then S.grd[k2] = nil end end  -- orden indiferente: borra por condicion
       end
       if d[r.a] == nil then
         d[r.a] = r.score
@@ -2721,7 +2720,7 @@ function Sim.Apply(S, r)
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
     local busy = false
-    for _, g in pairs(S.crashes) do if g.a == r.a then busy = true end end
+    for _, g in pairs(S.crashes) do if g.a == r.a then busy = true end end  -- orden indiferente: solo comprueba
     if not busy and S.chips[r.a] >= r.bet then
       S.chips[r.a] = S.chips[r.a] - r.bet
       potAdd(S, r.bet)
@@ -2798,7 +2797,7 @@ function Sim.Apply(S, r)
     local buf = S.runbuf[bkey]
     if not buf then
       -- poda: fuera los buffers de hace mas de 2 dias (esos registros ya estan compactados)
-      for k2, b2 in pairs(S.runbuf) do if (b2.day or day) < day - 2 then S.runbuf[k2] = nil end end
+      for k2, b2 in pairs(S.runbuf) do if (b2.day or day) < day - 2 then S.runbuf[k2] = nil end end  -- orden indiferente: borra por condicion
       buf = { tot = r.rtot, parts = {}, n = 0, day = day }; S.runbuf[bkey] = buf
     end
     if not buf.done and not buf.parts[r.ridx] and r.rtot == buf.tot then
@@ -2833,7 +2832,7 @@ function Sim.Apply(S, r)
     persAdd(S, "ludopata", 4)
     if S.dlog then S.dlog.cas = (S.dlog.cas or 0) + 1 end
     local busy = false
-    for _, g in pairs(S.bjs) do if g.a == r.a then busy = true end end
+    for _, g in pairs(S.bjs) do if g.a == r.a then busy = true end end  -- orden indiferente: solo comprueba
     if not busy and (S.chips[r.a] or 0) >= r.bet then
       S.chips[r.a] = S.chips[r.a] - r.bet
       potAdd(S, r.bet)
@@ -2969,7 +2968,7 @@ function Sim.Apply(S, r)
     local buf = S.rcbuf[bkey]
     if not buf then
       -- poda: fuera los buffers de hace mas de 2 dias
-      for k2, b2 in pairs(S.rcbuf) do if (b2.day or day) < day - 2 then S.rcbuf[k2] = nil end end
+      for k2, b2 in pairs(S.rcbuf) do if (b2.day or day) < day - 2 then S.rcbuf[k2] = nil end end  -- orden indiferente: borra por condicion
       buf = { tot = r.rtot, parts = {}, n = 0, day = day }; S.rcbuf[bkey] = buf
     end
     if not buf.done and not buf.parts[r.ridx] and r.rtot == buf.tot then

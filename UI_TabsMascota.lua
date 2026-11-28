@@ -89,7 +89,7 @@ local function tabEstado(S, out, inp)
   add(out, c("white", petName(S)) .. "   " .. c("muted", stageText(S) .. L(" · generación ") .. S.gen))
   add(out, L("Estado: ") .. c((st == "enferma" or st == "agonizando") and "red" or "green", STATUS_TXT[st] or st))
   if S.padrino then add(out, L("Padrino/Madrina del nombre: ") .. nm(S.padrino)) end
-  local lo, hi = stageRange(S)
+  local _, hi = stageRange(S)
   add(out, L("Experiencia: ") .. c("purple", floor(S.xp)) .. (hi and c("muted", " / " .. hi .. L(" para la siguiente fase")) or ""))
   if S.stage == 3 and not S.has60 then add(out, c("muted", L("Para ser legendaria alguien de la guild tiene que llegar a nivel 60."))) end
   if S.stage > 0 then

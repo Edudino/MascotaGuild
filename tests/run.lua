@@ -3770,5 +3770,26 @@ end)()
   check(#list == 0, "sin globales accidentales (" .. #list .. ")")
 end)()
 
+-- 107: en la simulacion, todo recorrido sin orden (pairs) o se ordena despues o dice por que el orden da igual
+;(function()
+  print("107. determinismo de Sim.lua")
+  local root = arg and arg[1] or ".."
+  local fh = io.open(root .. "/Sim.lua", "r")
+  local lines = {}
+  for l in fh:lines() do lines[#lines + 1] = l end
+  fh:close()
+  local bad = {}
+  for i, l in ipairs(lines) do
+    local code = string.gsub(l, "%-%-.*$", "")
+    if string.find(code, "%f[%w_]pairs%(") then
+      local sorted = false
+      for j = i + 1, math.min(#lines, i + 3) do if string.find(lines[j], "table.sort", 1, true) then sorted = true end end
+      if not sorted and not string.find(l, "orden indiferente", 1, true) then bad[#bad + 1] = i end
+    end
+  end
+  if #bad > 0 then print("     lineas: " .. table.concat(bad, ", ")) end
+  check(#bad == 0, "ningun pairs() sin ordenar ni justificar en Sim.lua (" .. #bad .. ")")
+end)()
+
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))
 os.exit(failed == 0 and 0 or 1)

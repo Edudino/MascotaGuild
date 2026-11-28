@@ -1475,7 +1475,7 @@ end
 function ns.TourReady()
   local can, why = ns.CanPlay()
   if not can then return false, why end
-  local m, t = ns.MyTourMatch()
+  local m = ns.MyTourMatch()
   if not m then return false, L("no tienes ningún combate del torneo hoy") end
   if m.w then return false, L("tu combate de hoy ya ha terminado") end
   if m.ready[ns.MyKey()] then return false, L("ya estás listo; falta tu rival") end
@@ -2142,7 +2142,7 @@ end
 -- campanadas de Nochevieja: 12 campanadas, una cada 3 s desde las 00:00 del 1 de enero
 function ns.UvasStart()
   local now = GetServerTime()
-  local y, m, d = ns.MadridDate(now + 120)
+  local _, m, d = ns.MadridDate(now + 120)
   if m == 1 and d == 1 then return ns.Sim.DayStart(ns.Sim.DayIndex(now + 120)) end
 end
 local uvas = {}
@@ -2223,7 +2223,7 @@ function ns.CheckBossTour()
       if b.heavy and b.part[me] then ns.UI.Notify(ns.BOSSES[b.key].name .. L(" prepara ") .. ns.BOSSES[b.key].big .. L(" ¡Defended!"), true) end
     end
   end
-  local m, t = ns.MyTourMatch()
+  local m = ns.MyTourMatch()
   if m and not m.w and m.b then
     local key = m.id .. ":open"
     if not seenBT[key] then

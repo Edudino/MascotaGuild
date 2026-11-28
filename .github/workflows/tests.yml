@@ -16,10 +16,9 @@ jobs:
         run: for f in *.lua; do luac5.1 -p "$f"; done
       - name: Simulador multi-jugador
         run: cd tests && lua5.1 run.lua ..
-      - name: Revision del codigo (luacheck; de momento solo avisa)
-        continue-on-error: true
+      - name: Revision del codigo (luacheck)
         run: |
-          sudo apt-get install -y lua-check >/dev/null 2>&1 || sudo apt-get install -y luacheck >/dev/null 2>&1 || true
-          luacheck . --codes || true
+          sudo apt-get install -y lua-check >/dev/null 2>&1 || sudo apt-get install -y luacheck >/dev/null 2>&1
+          luacheck . --codes
       - name: Prueba de estres (todo el trabajo repartido al maximo, con la Lua 5.1 de verdad)
         run: cd tests && SLICE_STRESS=1 lua5.1 run.lua ..

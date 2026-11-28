@@ -234,7 +234,6 @@ ns.GRINDR_FB = {
 ---------------------------------------------------------------------------
 -- Logica (determinista: sale de la semilla del dia, igual en todos los clientes)
 ---------------------------------------------------------------------------
-local floor = math.floor
 ns.GRINDR_N = 10          -- perfiles por baraja
 ns.GRINDR_CHIPS = 10      -- fichas por acierto (+20 si aciertas los 10: hasta 120)
 ns.GRINDR_PERFECT = 20

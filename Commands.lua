@@ -441,6 +441,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
       for _, l in ipairs(out) do ns.Print("  " .. l) end
       if type(S.xp) == "number" then ns.Print("  xp " .. S.xp) end
     end
+  elseif cmd == "bis" and (rest == "aqui" or rest == "aquí" or rest == "here") then
+    ns.BisHereCheck(true)
   elseif cmd == "minima" or cmd == "minversion" then
     local v = string.match(rest or "", "^(%S+)")
     if not v then

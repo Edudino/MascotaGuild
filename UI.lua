@@ -2741,6 +2741,22 @@ do
       add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
     end
     for _, r in ipairs(rows) do out[#out + 1] = r end
+    -- lo que me falta, agrupado por mazmorra (solo para mi personaje y mi spec actual)
+    if mineChar and spec == (ns.MySpec and ns.MySpec() or 1) then
+      local by = ns.BisMissingByDungeon()
+      local dl = {}
+      for dn, list in pairs(by) do dl[#dl + 1] = { dn = dn, list = list } end
+      table.sort(dl, function(a, b) if #a.list ~= #b.list then return #a.list > #b.list end return a.dn < b.dn end)
+      if #dl > 0 then
+        header(out, L("Lo que te falta, por mazmorra"))
+        for _, d in ipairs(dl) do
+          local parts = {}
+          for _, e in ipairs(d.list) do parts[#parts + 1] = ns.ItemName(e.id) .. (e.boss and c("muted", " (" .. e.boss .. ")") or "") end
+          add(out, c("white", d.dn) .. "  " .. c("accent", tostring(#d.list)) .. "   " .. table.concat(parts, ", "))
+        end
+        add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Ajustes).")))
+      end
+    end
   end
 end
 

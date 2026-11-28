@@ -3556,7 +3556,7 @@ end)()
     end
   end
   local missing = {}
-  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "UI.lua", "UI_TabsMascota.lua",
+  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "BisHere.lua", "UI.lua", "UI_TabsMascota.lua",
       "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Prep.lua", "Tareas.lua",
       "Trinkets.lua", "Grindr.lua", "ClueWoW.lua", "BiS.lua" }) do
     local fh = io.open(root .. "/" .. f, "r")
@@ -3711,6 +3711,42 @@ end)()
   local ok = pcall(function() eva.ns.UI.OpenTab("perfil"); eva.ns.UI.RefreshWindow() end)
   check(ok, "la lista de sincronizacion se pinta")
   check(eva.ns.lastRecomputeMs ~= nil, "se mide lo que tarda el recalculo")
+end)()
+
+-- 105: lo que te falta de tu BiS en la mazmorra en la que estas
+;(function()
+  print("105. BiS: que me falta de aqui")
+  local n, env = eva.ns, eva.env
+  local spec = n.MySpec()
+  check(n.SetBis(spec, 8, 16711), "pongo en los pies un objeto de Scholomance")
+  H.Settle(10)
+  local owned = false
+  env.GetInventoryItemID = function(_, slot) return (owned and slot == 8) and 16711 or nil end
+  env.GetItemCount = function() return 0 end
+  env.IsInInstance = function() return true, "party" end
+  env.GetInstanceInfo = function() return "Scholomance", "party", 1, "", 5, 0, false, 289 end
+  local here = n.BisMissingHere(289)
+  local found
+  for _, e in ipairs(here) do if e.id == 16711 then found = e end end
+  check(found and found.boss == "Rattlegore", "en Scholomance (289) sale el objeto y su jefe")
+  check(#n.BisMissingHere(329) == 0 or not (function() for _, e in ipairs(n.BisMissingHere(329)) do if e.id == 16711 then return true end end end)(), "en Stratholme no sale")
+  local printed = {}
+  local p0 = n.Print
+  n.Print = function(m) printed[#printed + 1] = tostring(m) end
+  n.BisHereCheck(true)
+  H.Settle(2)
+  n.Print = p0
+  local all = table.concat(printed, "\n")
+  check(string.find(all, "Rattlegore", 1, true) ~= nil, "el aviso del chat lo dice")
+  owned = true
+  local still = false
+  for _, e in ipairs(n.BisMissingHere(289)) do if e.id == 16711 then still = true end end
+  check(not still, "si ya lo llevas, no sale")
+  owned = false
+  local ok = pcall(function() n.UI.OpenTab("bis"); n.UI.RefreshWindow() end)
+  check(ok, "la pestana BiS con lo que falta por mazmorra se pinta")
+  n.SetBis(spec, 8, 0); H.Settle(5)
+  env.GetInventoryItemID, env.GetItemCount, env.IsInInstance, env.GetInstanceInfo = nil, nil, nil, nil
 end)()
 
 print(string.format("RESULTADO: %d ok, %d fallos", passed, failed))

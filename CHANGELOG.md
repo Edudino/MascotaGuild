@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.59.0
+- New: what you still need from here. When you enter a dungeon, the addon tells you in chat which items of your BiS (current spec) drop there and from which boss, if you don't have them yet (equipped or in your bags). It works for all wings (Dire Maul, Blackrock Spire, Scarlet Monastery) and does not depend on the game language. /mascota bis aqui shows it again; it can be turned off in Settings.
+- Guild > BiS: new section "What you still need, by dungeon", sorted by how many items you lack in each one.
+- BiS: lists updated with the data from OneForAll - Forever 6.3.0 (Nov 27; they were from 6.2.16). About 70 recommended items change across every class, the biggest changes being Holy and Retribution Paladin, Protection Warrior, Assassination Rogue, Hunter and Restoration Shaman; the alternatives and their sources are updated too. What each player chose by hand in Guild > BiS is kept.
+- Nuevo: que te falta de aqui. Al entrar en una mazmorra, el addon te dice en el chat que objetos de tu BiS (spec actual) caen ahi y de que jefe, si aun no los tienes (puestos o en las bolsas). Vale para todas las alas (La Masacre, Cumbre de Roca Negra, Monasterio Escarlata) y no depende del idioma del juego. /mascota bis aqui lo vuelve a mostrar; se puede quitar en Ajustes.
+- Guild > BiS: seccion nueva "Lo que te falta, por mazmorra", ordenada por cuantos objetos te faltan en cada una.
+- BiS: listas actualizadas con los datos de OneForAll - Forever 6.3.0 (27 de noviembre; eran de la 6.2.16). Cambian unos 70 objetos recomendados en todas las clases, sobre todo Paladin Sagrado y Reprension, Guerrero Proteccion, Picaro Asesinato, Cazador y Chaman Restauracion; tambien se actualizan las alternativas y su origen. Lo que cada uno eligio a mano en Guild > BiS se mantiene.
+
 ## 1.58.0
 - Trinket bar: close button ("x"), lock mode (no handle and no close button, it can't be moved; turn it on and off in Settings or with /mascota trinkets bloquear / desbloquear) and when it shows: always, only in combat or only in dungeons and raids (Settings, or /mascota trinkets siempre / combate / instancia).
 - You tab > Sync with the guild: for every player it now says exactly how many records they lack and how many you lack (per author, from their last summary), also for players on older versions.

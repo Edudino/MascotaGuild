@@ -219,3 +219,56 @@ local _ = (function()
   check(not lola.ns.FixLateIdentity(), "solo una vez")
   H.Logout(lola)
 end)()
+
+-- 111: mensajes basura (cualquiera con el addon puede mandar lo que quiera): el addon nunca da error
+local _ = (function()
+  print("111. mensajes basura")
+  local n = eva.ns
+  local C = n.Comm
+  local ALPHA = { "", "0", "1", "-1", "99999999999999999999", "1e308", "nan", "x", "Player-4184-0A1B2C3D", "Player-1-X",
+    ";", "=", ",", "#", ":", "~", "|", "%", "1=2", "a#1", "1.2.3", "ñ", string.rep("z", 200), "C;1;2", "I;1;Nombre;1",
+    "s1.2.3", "r1", "999:abc", "5:abc", "z" }
+  local KINDS = { "R", "S", "D", "Q", "P", "K", "B", "N", "Z", "V", "X", "", "RR" }
+  local seed = 12345
+  local function rnd(m) seed = (seed * 1103515245 + 12345) % 2147483648; return (seed % m) + 1 end
+  local errors, first = 0, nil
+  for i = 1, 4000 do
+    local parts = { KINDS[rnd(#KINDS)] }
+    for _ = 1, rnd(11) - 1 do parts[#parts + 1] = ALPHA[rnd(#ALPHA)] end
+    local text = string.sub(table.concat(parts, ";"), 1, 255)
+    local chan = (rnd(2) == 1) and "GUILD" or "WHISPER"
+    local ok, err = pcall(C.OnMessage, text, chan, "Malo" .. rnd(5) .. "-Forever")
+    if not ok then errors = errors + 1; first = first or (text .. " -> " .. tostring(err)) end
+    if i % 500 == 0 then
+      local ok2, err2 = pcall(H.Settle, 2)
+      if not ok2 then errors = errors + 1; first = first or ("(al seguir) " .. tostring(err2)) end
+    end
+  end
+  if first then print("     primero: " .. first) end
+  check(errors == 0, "4000 mensajes basura sin un solo error (" .. errors .. ")")
+  -- registros basura guardados como si vinieran de otro
+  local rerr = 0
+  for i = 1, 500 do
+    local p = KINDS[rnd(#KINDS)] .. ";" .. ALPHA[rnd(#ALPHA)] .. ";" .. ALPHA[rnd(#ALPHA)] .. ";" .. ALPHA[rnd(#ALPHA)]
+    local ok = pcall(n.StoreRecord, "Player-4184-0FA22" .. rnd(9) .. "#" .. i, p, true)
+    if not ok then rerr = rerr + 1 end
+  end
+  local ok3 = pcall(function() n.Recompute(); H.Settle(10) end)
+  check(rerr == 0 and ok3, "y registros basura tampoco (" .. rerr .. ")")
+  H.Settle(600, 2)
+  local list = {}
+  for _, cl in pairs(H.world.clients) do if cl.online then list[#list + 1] = cl end end
+  check(allEqual(H.Hashes(list)), "despues todos siguen viendo la misma mascota")
+end)()
+
+-- 112: tope total de peticiones atendidas (aunque las pidan muchos personajes distintos)
+local _ = (function()
+  print("112. tope de peticiones")
+  local C = eva.ns.Comm
+  local r0 = C.servedRefused or 0
+  local me = eva.ns.Me()
+  for i = 1, 60 do C.OnMessage("N;" .. me .. ";1;5", "WHISPER", "Pesado" .. i .. "-Forever") end
+  check((C.servedRefused or 0) > r0, "con 60 peticiones seguidas de 60 personajes, parte se ignora (" .. ((C.servedRefused or 0) - r0) .. ")")
+  H.Settle(60)
+  check(C.ServeOK(10), "al rato se vuelve a atender")
+end)()

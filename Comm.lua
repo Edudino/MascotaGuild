@@ -226,9 +226,26 @@ local function pushTired(id, t)
   if p and t - p.t > 1800 then pushedN[id] = nil; return false end
   return p and p.n >= 3
 end
+-- Mi puesto entre los conectados que tambien tienen ese trozo (por GUID): el primero empuja enseguida y los demas
+-- esperan unos segundos mas cada uno; si oyen que otro ya lo ha mandado, no lo mandan (onRecord/onBulk). Asi lo que
+-- falta lo manda uno solo en vez de todos a la vez.
+function Comm.PushRank(a, to)
+  local me = ns.Me()
+  if not me then return 0 end
+  local t, rank = now(), 0
+  for guid, p in pairs(Comm.peers) do
+    local ps = Comm.peerSeq[guid]
+    if guid < me and ps and (ps[a] or 0) >= to and p.proto == ns.PROTO and t - (p.t or 0) < C.SUMMARY_EVERY * 2 + 60 then
+      rank = rank + 1
+    end
+  end
+  return rank
+end
+
 function Comm.SchedulePushRange(g, a, from, to, minT)
   if pushBusy() then return end
   local t = now()
+  local wait = 1 + math.min(Comm.PushRank(a, to), 5) * 6
   for s = from, to do
     if pushCount >= 300 then return end
     local id = a .. "#" .. s
@@ -236,7 +253,7 @@ function Comm.SchedulePushRange(g, a, from, to, minT)
     if payload and not pushes[id] and not queuedIds[id] and not pushTired(id, t) then
       local rt = ns.RecTime(payload)
       if (rt and rt >= minT) or not g.recs[id] then
-        pushes[id] = t + 1 + math.random() * 3
+        pushes[id] = t + wait + math.random() * 2
         pushCount = pushCount + 1
       end
     end
@@ -830,6 +847,22 @@ function Comm.CatchupTick()
   if now() - c.last >= (c.guildMode and 30 or 15) then Comm.StartCatchup(c.from, c.guid) end
 end
 
+-- Tope total de lo que se atiende, sea quien sea quien lo pida: cada jugador ya tiene su pausa, pero con varios
+-- personajes (o un addon modificado) se podria pedir sin parar. Cubo de 40 puntos que se rellena a 1 por segundo:
+-- una puesta al dia (K) o una copia (Q) cuestan 10 y un hueco (N) 1. Si no llega, se ignora (el otro vuelve a pedir).
+local serveBudget, serveAt = 40, 0
+function Comm.ServeOK(cost)
+  local t = now()
+  serveBudget = math.min(40, serveBudget + (t - serveAt))
+  serveAt = t
+  if serveBudget < cost then
+    Comm.servedRefused = (Comm.servedRefused or 0) + 1
+    return false
+  end
+  serveBudget = serveBudget - cost
+  return true
+end
+
 local function onCatchupRequest(sender, f, viaGuild)
   local g = ns.G()
   if not g then return end
@@ -841,6 +874,7 @@ local function onCatchupRequest(sender, f, viaGuild)
   -- la respuesta por susurro va por su propia cola (5 mensajes/s): solo se mira esa; la de la guild, la de fondo
   if viaGuild then if Comm.QueueBusy() then return end
   elseif #whisperQ > 1500 then return end
+  if not Comm.ServeOK(10) then return end
   serving[sender] = t
   local theirDay = tonumber(f[2]) or 0
   -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
@@ -999,6 +1033,7 @@ local function onGapRequest(sender, f)
   local gk = sender .. "|" .. a -- se pueden pedir varios autores a la vez a la misma persona
   if gapServed[gk] and t - gapServed[gk] < 5 then return end
   if #whisperQ > 1500 then return end -- la respuesta va por susurro; el que pide lo vuelve a pedir
+  if not Comm.ServeOK(1) then return end
   gapServed[gk] = t
   local ids = {}
   for s = from, to do
@@ -1046,6 +1081,7 @@ function onQuery(sender, f, viaGuild)
   local t = now()
   local key = viaGuild and "GUILD" or sender
   if sendingSnap[key] and t - sendingSnap[key] < (viaGuild and 120 or 30) then return end
+  if not Comm.ServeOK(10) then return end
   sendingSnap[key] = t
   local snap = g.snap
   -- serializar la copia es pesado: se reparte en fotogramas y luego se envia

@@ -387,10 +387,12 @@ local _ = (function()
   H.Settle(600, 1)
   check((gb.contig[me] or 0) == (ga.contig[me] or 0), "lo que se perdio llega solo (" .. tostring(gb.contig[me]) .. " / " .. tostring(ga.contig[me]) .. ")")
   -- red con un 20% de perdidas durante 15 min con actividad, y luego normal
+  local pk0 = (W.kinds["B/G"] or 0) + (W.kinds["R/G"] or 0)
   W.lossRate = 0.2
   for i = 1, 5 do quests(list[(i % #list) + 1], 2); list[(i % #list) + 1].ns.Flush(); H.Settle(180, 2) end
   W.lossRate = nil
   H.Settle(1200, 2)
+  print("   registros por la guild en esta parte: " .. ((W.kinds["B/G"] or 0) + (W.kinds["R/G"] or 0) - pk0))
   check(allEqual(H.Hashes(list)), "con un 20% de mensajes perdidos todos acaban viendo la misma mascota")
   local same = true
   for _, cl in ipairs(list) do if cl.ns.Comm.ContigDigest(true) ~= A.ns.Comm.ContigDigest(true) then same = false end end
@@ -519,7 +521,7 @@ local _ = (function()
     end
   end
   local missing = {}
-  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "MinVer.lua", "Bundle.lua", "BisHere.lua", "UI.lua", "UI_TabsMascota.lua",
+  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "Equipo.lua", "MinVer.lua", "Bundle.lua", "BisHere.lua", "UI.lua", "UI_TabsMascota.lua",
       "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Prep.lua", "Tareas.lua",
       "Trinkets.lua", "Grindr.lua", "ClueWoW.lua", "BiS.lua" }) do
     local fh = io.open(root .. "/" .. f, "r")

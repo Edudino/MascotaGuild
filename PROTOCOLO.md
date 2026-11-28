@@ -47,9 +47,12 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
 
 1. Cada 3 min: `D` si todos son 1.55.0+, si no `S` (y un `S` cada 15 min de todas formas).
 2. Al ver que a otro le falta algo mío: se lo **empujo** por la guild (`B`/`R`), como mucho 3 veces por registro en 30 min,
-   y solo si la cola de fondo tiene menos de 100 mensajes. Si otro ya lo mandó mientras esperaba, no se manda.
+   y solo si la cola de fondo tiene menos de 100 mensajes. Empuja primero el conectado de GUID menor que lo tiene; los
+   demás esperan 6 s más cada uno (`Comm.PushRank`), y si oyen que otro ya lo mandó, no lo mandan.
 3. Si me faltan menos de 40 registros y llevo 20 s así: pido con `N` a alguien que los tenga (versión 1.53.2+).
 4. Si me faltan 40 o más: pido una puesta al día con `K` al que más tenga de lo que me falta (mejor si comprime).
 5. Si mi copia compactada es más vieja que la de otro: la pido con `Q`.
+6. Quien atiende `K`, `N` y `Q` tiene un tope total (`Comm.ServeOK`: cubo de 40 puntos que se rellena a 1 por segundo;
+   `K` y `Q` cuestan 10, `N` 1), además de la pausa por jugador. Lo que no se atiende se vuelve a pedir.
 
 Versión del protocolo actual: `ns.PROTO = 51` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).

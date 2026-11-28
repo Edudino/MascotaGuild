@@ -574,12 +574,50 @@ function ns.NotifOn(cat, how)
   return n[how][cat or "otros"] ~= false
 end
 
+-- Version de los datos guardados (MascotaGuildDB / MascotaGuildCharDB). Si cambia la forma de guardar algo, se sube
+-- DB_SCHEMA y se anade aqui su conversion: se aplican en orden, una vez, al entrar con datos de una version anterior.
+-- Asi las conversiones estan en un solo sitio y no repartidas por el codigo. (Los datos de la guild que se comparten
+-- no van aqui: esos los decide el protocolo, ns.PROTO.)
+ns.DB_SCHEMA = 1
+ns.DB_MIGRATIONS = {
+  -- 1 (1.60.0): punto de partida. Deja en su sitio las tablas que el codigo da por hechas y recuenta g.unkN.
+  [1] = function(db, cdb)
+    db.guilds = type(db.guilds) == "table" and db.guilds or {}
+    db.ui = type(db.ui) == "table" and db.ui or {}
+    for _, g in pairs(db.guilds) do
+      if type(g) == "table" then
+        g.recs = type(g.recs) == "table" and g.recs or {}
+        g.maxSeq = type(g.maxSeq) == "table" and g.maxSeq or {}
+        g.contig = type(g.contig) == "table" and g.contig or {}
+        if type(g.unk) == "table" then
+          local n = 0
+          for _ in pairs(g.unk) do n = n + 1 end
+          g.unkN = n
+        else
+          g.unk, g.unkN = nil, nil
+        end
+      end
+    end
+    cdb.zones = type(cdb.zones) == "table" and cdb.zones or {}
+  end,
+}
+
+function ns.MigrateDB(db, cdb)
+  local from = tonumber(db.schema) or 0
+  for v = from + 1, ns.DB_SCHEMA do
+    local f = ns.DB_MIGRATIONS[v]
+    if f then f(db, cdb) end
+    db.schema = v
+  end
+end
+
 function ns.InitDB()
   MascotaGuildDB = MascotaGuildDB or {}
   local db = MascotaGuildDB
+  MascotaGuildCharDB = MascotaGuildCharDB or {}
+  ns.MigrateDB(db, MascotaGuildCharDB)
   db.guilds = db.guilds or {}
   db.ui = db.ui or {}
-  MascotaGuildCharDB = MascotaGuildCharDB or {}
   MascotaGuildCharDB.zones = MascotaGuildCharDB.zones or {}
   ns.db, ns.cdb = db, MascotaGuildCharDB
   -- idioma: el elegido en Ajustes o, si no, el del cliente (español si el juego esta en español)

@@ -10,3 +10,5 @@ ignore:
   - CHANGELOG.md
   - CLAUDE.md
   - tools
+  - PROTOCOLO.md
+  - .luacheckrc

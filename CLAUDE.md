@@ -1,7 +1,8 @@
 # Notas para Claude
 
 - Addon de WoW Forever (cliente moderno, Lua 5.1, interfaz 16001). Proyecto CurseForge 1811149.
-- Antes de publicar: `cd tests && texlua run.lua ..` (o `lua5.1`) tiene que dar 0 fallos.
+- Antes de publicar: `cd tests && texlua run.lua ..` (o `lua5.1`) tiene que dar 0 fallos. Los casos estan en tests/casos/ por temas y se ejecutan en orden (cada uno sigue con el mundo del anterior); lo compartido entre ficheros (H, check, ana, beto..., quests) es global en el entorno de las pruebas, lo de un solo fichero va con local. Casos nuevos: al final de 10_trinkets_bis_y_limpieza.lua o en un fichero nuevo anadido a CASES en run.lua.
+- GitHub pasa tambien luacheck (.luacheckrc) y la prueba de estres; las pruebas 106 (variables globales) y 107 (pairs() en Sim.lua sin ordenar ni marcar "orden indiferente") vigilan el codigo.
 - Publicar = subir versión (Data.lua `ns.VERSION`, toc `## Version`, CHANGELOG.md), commit y push a main. El workflow `release.yml` crea la etiqueta y sube a CurseForge (desde la sesión no se pueden subir etiquetas).
 - Subir `ns.PROTO` cuando cambie Sim.lua o el formato de mensajes: si no, clientes de versiones distintas calculan mascotas distintas.
 - Nunca escribir un archivo con `open(f,'w').write(open(f).read()...)`: lo vacía (así se rompió el .toc en 1.3.2).
@@ -26,3 +27,6 @@
 - Pruebas de red: cl.dropIn, world.lossRate y cl.oldProto en harness.lua simulan mensajes perdidos y versiones viejas.
 - Barra de trinkets: tiene botones seguros, asi que mostrarla, ocultarla o recolocarla solo se hace fuera de combate (UI.TrinketApply deja lo pendiente para PLAYER_REGEN_ENABLED); "solo en combate" va con RegisterStateDriver. Opciones en ns.db.ui: trinkets, trinketLock, trinketShow (nil/"combate"/"instancia"), trinketPos.
 - Aviso a versiones viejas (MinVer.lua, ns.WarnOldVersions): susurro de chat normal, una vez al dia por jugador, solo lo manda el oficial de GUID menor que tenga OLD_WARN_VER o mas nueva.
+- Protocolo entre addons: PROTOCOLO.md (tipos de mensaje, formato y desde que version). Mantenerlo al dia si se toca Comm.lua.
+- Datos guardados: ns.DB_SCHEMA y ns.DB_MIGRATIONS (Core.lua). Si cambia la forma de guardar algo, sube DB_SCHEMA y anade su conversion ahi.
+- BiS: se regeneran con `texlua tools/bis/generar.lua <carpeta OneForAll> <version>` (tools/bis/LEEME.md).

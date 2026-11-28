@@ -1,4 +1,4 @@
--- Guild Helper - comunicacion entre addons (canal GUILD y susurros)
+-- Guild Helper - comunicacion entre addons (canal GUILD y susurros). Descripcion completa: PROTOCOLO.md
 --
 -- Mensajes (separados por ';', maximo 255 bytes):
 --   R;autor;seq;payload               un registro (aportacion, voto, etc.)

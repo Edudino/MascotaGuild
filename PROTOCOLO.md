@@ -1,0 +1,55 @@
+# Protocolo entre addons de Guild Helper
+
+Todo viaja como mensajes de addon con el prefijo `MascotaGuild` por el canal `GUILD` o por susurro (`WHISPER`).
+Cada mensaje es texto separado por `;` y **no puede pasar de 255 bytes** (`Comm.Send` descarta lo que se pase).
+El juego deja unos **1 mensaje por segundo** por la guild; por susurro, unos 5 por segundo (`Comm.lua`, tokens).
+
+Los mensajes los entienden todas las versiones salvo donde se indica. **Regla:** las versiones viejas ignoran los tipos
+que no conocen y los campos de más al final; todo lo nuevo tiene que seguir funcionando con ellas (prueba 99,
+`cl.oldProto` en `tests/harness.lua`). Cambiar el formato de un mensaje que ya existe obliga a subir `ns.PROTO`
+(`Data.lua`), y eso separa a quien no actualice: mejor añadir un tipo nuevo o un campo al final.
+
+## Mensajes
+
+| Tipo | Canal | Formato | Para qué | Desde |
+|---|---|---|---|---|
+| `R` | GUILD / susurro | `R;autor;seq;registro` | Un registro (ver abajo). Lo manda su autor al hacerlo o alguien que lo reenvía. | siempre |
+| `B` | GUILD / susurro | `B;autor;seq=registro,seq=registro...` | Varios registros del mismo autor juntos. Los registros con comas van sueltos como `R`. | siempre |
+| `S` | GUILD | `S;proto;ver;dia;n;hash;guid;nombre;lo;hi;huella;autor=seq,...` | Resumen completo: quién soy, mi copia compactada (día, nº, hash), hasta dónde tengo de cada autor (en trozos `lo..hi` de 2-3 autores por mensaje) y la huella de mi mascota (`hora:registros:hash`). | siempre |
+| `D` | GUILD | `D;proto;ver;guid;nombre;dia;n;hash;huella-registros;huella-mascota` | Resumen corto de 1 mensaje. Si la huella de registros coincide con la mía, no hace falta nada más; si no, cada uno manda su `S`. Solo se usa cuando todos los conectados tienen la 1.55.0 o más nueva. | 1.55.0 |
+| `Q` | susurro (o GUILD si los susurros fallan) | `Q;dia[;guid][;z]` | Pide mi copia compactada (snapshot) de ese día. Con `z` (4.º campo) la quiere comprimida. | siempre (`z` 1.55.0) |
+| `P` | susurro / GUILD | `P;dia;i;n;hash;trozo` | Trozo `i` de `n` de una copia compactada sin comprimir. | siempre |
+| `K` | susurro (o GUILD con el guid del ayudante) | `K;dia[;guid;yo][;z]` | Pide una puesta al día: todos los registros desde la copia del día `dia` (solo los que me faltan si el otro tiene mi `S`). Con `z` (5.º campo) la quiere comprimida. | siempre (`z` 1.55.0) |
+| `N` | susurro | `N;autor;desde;hasta[;z]` | Pide un trozo pequeño (máx. 60) que me falta de un autor. Con `z`, comprimido. | 1.53.2 (`z` 1.55.0) |
+| `Z` | susurro | `Z;id;i;n;trozo` | Trozo de un paquete comprimido con LibDeflate (`Bundle.lua`). `id` = `r<num>` (registros) o `s<num>.<dia>.<hash>` (copia compactada). Solo se manda a quien lo pidió con `z`. | 1.55.0 |
+| `V` | GUILD | `V;version;hora;guid-oficial` | Versión mínima fijada por un oficial (`MinVer.lua`); `0` la quita. Se valida que el guid sea de un oficial y cuenta la de hora mayor. | 1.55.0 |
+
+### Paquetes comprimidos (`Z`)
+El contenido es una serie de piezas `<longitud>:<texto>`; cada pieza se comprime por separado (como mucho 4 KB sin
+comprimir) con `LibDeflate:CompressDeflate` + `EncodeForWoWAddonChannel`. En los de registros, cada pieza descomprimida es
+una serie de `<longitud>:<id>=<registro>`. Un paquete a medias se olvida a los 2 minutos (quien pidió vuelve a pedir).
+
+## Registros
+
+Un registro es `tipo;hora;...` y su identificador es `autor#seq` (autor = GUID del personaje; seq = número correlativo
+de ese autor). La simulación (`Sim.lua`) los aplica en orden y **tiene que ser determinista**: todos calculan la misma
+mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que entiende `Sim.Parse`:
+
+`A B BA BJ BK BL BS BV C CA CL CO CR D E EQ EV F G GB GD GM H HC I J K L M N O PF RC RL RN RO TE TJ U V W WD WG X Y Z ZQ`
+
+- Los de juego (`G CR L H J A D BS TE GM BJ`) llevan al final una semilla `~numero` (`ns.AddOwn`).
+- Las acciones de oficial (`X Z U GB Y`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
+- `RN` (La Huida) va troceado: `RN;t;semilla;trozo;total;movimientos`.
+- Un registro que una versión no entiende **no se descarta**: se guarda en `g.unk`, se reenvía a quien lo pida y se
+  vuelve a leer al actualizar (`ns.RetryUnknown`).
+
+## Sincronización, en resumen
+
+1. Cada 3 min: `D` si todos son 1.55.0+, si no `S` (y un `S` cada 15 min de todas formas).
+2. Al ver que a otro le falta algo mío: se lo **empujo** por la guild (`B`/`R`), como mucho 3 veces por registro en 30 min,
+   y solo si la cola de fondo tiene menos de 100 mensajes. Si otro ya lo mandó mientras esperaba, no se manda.
+3. Si me faltan menos de 40 registros y llevo 20 s así: pido con `N` a alguien que los tenga (versión 1.53.2+).
+4. Si me faltan 40 o más: pido una puesta al día con `K` al que más tenga de lo que me falta (mejor si comprime).
+5. Si mi copia compactada es más vieja que la de otro: la pido con `Q`.
+
+Versión del protocolo actual: `ns.PROTO = 51` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).

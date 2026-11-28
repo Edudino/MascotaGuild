@@ -1,5 +1,19 @@
 # Guild Helper
 
+## 1.60.0
+- Code cleanup, no visible changes (everything works as before):
+  - The remaining tabs (Tasks, Prep, Characters, Professions, BiS, Ranking, Wowdle) moved out of UI.lua into the tab files.
+  - Dead code and unused variables removed. GitHub now checks the code with luacheck on every change.
+  - New tests: the addon creates no global variables by mistake, and every unordered loop in the pet simulation is sorted or explained (so every PC calculates the same pet).
+  - Saved data now has a version number and a single place for conversions between versions.
+  - Tests split by topic; the BiS generators and a description of the addon-to-addon protocol are kept in the repository.
+- Limpieza del codigo, sin cambios visibles (todo funciona igual que antes):
+  - Las pestanas que quedaban (Tareas, Prep, Personajes, Profesiones, BiS, Ranking, Wowdle) salen de UI.lua a los ficheros de pestanas.
+  - Fuera codigo muerto y variables sin usar. GitHub revisa ahora el codigo con luacheck en cada cambio.
+  - Pruebas nuevas: el addon no crea variables globales por error, y cada recorrido sin orden de la simulacion de la mascota esta ordenado o justificado (para que todos los PCs calculen la misma mascota).
+  - Los datos guardados tienen ahora un numero de version y un solo sitio para las conversiones entre versiones.
+  - Pruebas separadas por temas; los generadores de BiS y la descripcion del protocolo entre addons se guardan en el repositorio.
+
 ## 1.59.0
 - New: what you still need from here. When you enter a dungeon, the addon tells you in chat which items of your BiS (current spec) drop there and from which boss, if you don't have them yet (equipped or in your bags). It works for all wings (Dire Maul, Blackrock Spire, Scarlet Monastery) and does not depend on the game language. /mascota bis aqui shows it again; it can be turned off in Settings.
 - Guild > BiS: new section "What you still need, by dungeon", sorted by how many items you lack in each one.

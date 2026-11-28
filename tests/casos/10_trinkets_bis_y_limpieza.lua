@@ -148,3 +148,21 @@ end)()
   check(#bad == 0, "ningun pairs() sin ordenar ni justificar en Sim.lua (" .. #bad .. ")")
 end)()
 
+
+-- 108: version de los datos guardados: las conversiones se aplican una vez y en orden
+;(function()
+  print("108. version de los datos guardados")
+  local n = eva.ns
+  check(n.db.schema == n.DB_SCHEMA, "los datos guardados estan en la version actual (" .. tostring(n.db.schema) .. ")")
+  local db = { guilds = { x = { recs = {}, unk = { ["a#1"] = { p = "x", t = 0 }, ["a#2"] = { p = "y", t = 0 } }, unkN = 7 } } }
+  local cdb = {}
+  n.MigrateDB(db, cdb)
+  check(db.schema == n.DB_SCHEMA and db.guilds.x.unkN == 2 and type(db.guilds.x.contig) == "table" and type(cdb.zones) == "table",
+    "unos datos viejos se ponen al dia")
+  local calls = 0
+  local saved = n.DB_MIGRATIONS[1]
+  n.DB_MIGRATIONS[1] = function(...) calls = calls + 1; return saved(...) end
+  n.MigrateDB(db, cdb)
+  n.DB_MIGRATIONS[1] = saved
+  check(calls == 0, "y no se vuelven a convertir")
+end)()

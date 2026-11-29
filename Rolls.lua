@@ -137,14 +137,57 @@ local rolls = {}      -- lista de { id, link, item, t0, done, players = { [nombr
 local KEEP = 25       -- segundos que se sigue viendo una tirada terminada
 
 local function itemId(link) return tonumber(string.match(tostring(link or ""), "item:(%d+)")) end
-local short = cleanName
+-- el mismo jugador puede venir escrito distinto (con reino, como enlace, "Tu"/"You", con otras mayusculas):
+-- se busca el que ya esta en la tirada para no sacarlo dos veces
+local function lower(x) return string.lower(tostring(x or "")) end
+-- para comparar: sin mayusculas, espacios, guiones ni apostrofes ("Nombre Apellido-Reino" ~ "nombreapellidoreino")
+local function norm(x) return (string.gsub(lower(x), "[%s%-'`]", "")) end
+local function rawName(s)
+  s = tostring(s or "")
+  s = string.gsub(s, "|c%x%x%x%x%x%x%x%x", ""); s = string.gsub(s, "|r", "")
+  s = string.gsub(s, "|H.-|h%[?(.-)%]?|h", "%1")
+  return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
+end
+-- el nombre tal como lo da el juego para alguien del grupo (asi el chat y la lista del grupo usan el mismo)
+local function groupName(raw)
+  if not UnitName then return nil end
+  local r = norm(raw)
+  if r == "" then return nil end
+  local units = { "player" }
+  for i = 1, 4 do units[#units + 1] = "party" .. i end
+  if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
+  for _, u in ipairs(units) do
+    local nm, realm = UnitName(u)
+    if type(nm) == "string" and notSecret(nm) and nm ~= "" then
+      local a = norm(nm)
+      local b = a .. norm(type(realm) == "string" and notSecret(realm) and realm or "")
+      if r == a or r == b or (#a >= 3 and string.sub(r, 1, #a) == a and string.find(raw, "-", 1, true)) then return nm end
+    end
+  end
+  return nil
+end
+local function short(name)
+  local raw = rawName(name)
+  local l = lower(raw)
+  if l == lower(_G.YOU) or l == "you" or l == "tú" or l == "tu" then raw = UnitName and UnitName("player") or raw end
+  local g = groupName(raw)
+  if g then return (string.gsub(g, "%s+", " ")) end
+  return (string.gsub(cleanName(raw), "%s+", " "))
+end
+ns.RollsCanonName = short
+local function playerIn(r, name)
+  if r.players[name] then return name end
+  local l = norm(name)
+  for k in pairs(r.players) do if norm(k) == l then return k end end -- orden indiferente: como mucho hay uno
+  return name
+end
 
 local function findRoll(link, name, want)
   local id = itemId(link)
   local best
   for _, r in ipairs(rolls) do
     if (id and r.item == id) or r.link == link then
-      local p = r.players[name]
+      local p = r.players[playerIn(r, name)]
       local free = (want == "choice" and not (p and p.c)) or (want == "roll" and not (p and p.n)) or want == "won"
       if free and not (want ~= "won" and r.winner) then return r end
       best = best or r
@@ -206,10 +249,11 @@ function ns.RollsOnLoot(msg)
     if r then r.allpass = true; finish(r) end
   elseif m.kind == "won" then
     local r = findRoll(m.item, name, "won")
-    if r then r.winner = name; finish(r) end
+    if r then r.winner = playerIn(r, name); finish(r) end
   else
     local r = findRoll(m.item, name, m.kind)
     if not r then return end
+    name = playerIn(r, name)
     local p = r.players[name]
     if not p then p = {}; r.players[name] = p; r.order[#r.order + 1] = name end
     if m.kind == "choice" then p.c = m.choice else p.c = p.c or m.choice; p.n = m.num end
@@ -222,13 +266,66 @@ function ns.RollsGroup()
   local out = {}
   local n = GetNumGroupMembers and GetNumGroupMembers() or 0
   if n > 5 then return out end -- en banda la lista seria enorme: solo se ven los que ya han elegido
-  local function add(u) local nm = UnitName and UnitName(u); if nm and notSecret(nm) then out[#out + 1] = short(nm) end end
+  local function add(u) local nm = UnitName and UnitName(u); if nm and notSecret(nm) then out[#out + 1] = (string.gsub(nm, "%s+", " ")) end end
   add("player")
   for i = 1, 4 do if UnitExists and UnitExists("party" .. i) then add("party" .. i) end end
   return out
 end
 
+-- Historial de botin del juego: trae la eleccion y el numero de cada uno aunque el chat no lo diga (o lo diga en
+-- otro formato). Se prueban las dos versiones de la API (la de 10.1+ por encuentro y la antigua por objeto).
+local MODERN_STATE = { [0] = "need", [1] = "need", [2] = "tmog", [3] = "greed", [5] = "pass" }
+local OLD_TYPE = { [0] = "pass", [1] = "need", [2] = "greed", [3] = "de" }
+local function apply(link, name, choice, num, isWinner)
+  if type(link) ~= "string" or not notSecret(link) or type(name) ~= "string" or not notSecret(name) then return end
+  local id = itemId(link)
+  if not id then return end
+  name = short(name)
+  for _, r in ipairs(rolls) do
+    if r.item == id then
+      name = playerIn(r, name)
+      local p = r.players[name]
+      if not p and (choice or num) then p = {}; r.players[name] = p; r.order[#r.order + 1] = name end
+      if p then
+        if choice then p.c = choice end
+        if tonumber(num) and tonumber(num) > 0 then p.n = tonumber(num) end
+      end
+      if isWinner then r.winner = name end
+      return
+    end
+  end
+end
+function ns.RollsFromHistory()
+  if not ns.RollsOn() or #rolls == 0 or not C_LootHistory then return end
+  local H = C_LootHistory
+  if H.GetAllEncounterInfos and H.GetSortedDropsForEncounter then
+    local encs = H.GetAllEncounterInfos() or {}
+    for _, e in ipairs(encs) do
+      for _, d in ipairs(H.GetSortedDropsForEncounter(e.encounterID) or {}) do
+        for _, ri in ipairs(d.rollInfos or {}) do
+          apply(d.itemHyperlink, ri.playerName, MODERN_STATE[ri.state], ri.roll, ri.isWinner)
+        end
+      end
+    end
+  elseif H.GetNumItems and H.GetItem and H.GetPlayerInfo then
+    for i = 1, H.GetNumItems() or 0 do
+      local _, link, numPlayers = H.GetItem(i)
+      for pi = 1, tonumber(numPlayers) or 0 do
+        local name, _, rollType, roll, isWinner = H.GetPlayerInfo(i, pi)
+        apply(link, name, OLD_TYPE[rollType], roll, isWinner)
+      end
+    end
+  end
+end
+local function fromHistory()
+  if pcall(ns.RollsFromHistory) then refresh() end
+end
+
 local f = CreateFrame("Frame")
+for _, ev in ipairs({ "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_ROLL_COMPLETE",
+    "LOOT_HISTORY_FULL_UPDATE", "LOOT_HISTORY_UPDATE_ENCOUNTER" }) do
+  pcall(f.RegisterEvent, f, ev)
+end
 f:RegisterEvent("START_LOOT_ROLL")
 pcall(f.RegisterEvent, f, "CANCEL_LOOT_ROLL")
 f:RegisterEvent("CHAT_MSG_LOOT")
@@ -240,6 +337,9 @@ f:SetScript("OnEvent", function(_, ev, a1, a2)
     if notSecret(a1) then pcall(ns.RollsCancel, a1) end
   elseif ev == "CHAT_MSG_LOOT" then
     pcall(ns.RollsOnLoot, a1)
+    if #rolls > 0 and C_Timer then C_Timer.After(0.3, fromHistory) end
+  elseif string.find(ev, "^LOOT_HISTORY") then
+    fromHistory()
   end
 end)
 

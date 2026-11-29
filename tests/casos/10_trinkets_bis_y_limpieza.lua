@@ -308,13 +308,23 @@ local _ = (function()
   local rp = n.UI.RollsPanelForTests()
   local txt = rp and rp.txt:GetText() or ""
   check(rp and rp:IsShown(), "sale el panel")
-  check(string.find(txt, "Ana Ruiz |cff40d040Necesidad", 1, true) and string.find(txt, "Beto Sol |cff909090Pasar", 1, true), "cada uno con lo que eligio")
-  check(string.find(txt, "Beto Sol |cff606060...", 1, true) ~= nil, "y quien aun no ha elegido en la otra tirada")
+  check(string.find(txt, "Ana Ruiz  |cff40d040Necesidad", 1, true) and string.find(txt, "Beto Sol  |cff909090Pasar", 1, true), "cada uno con lo que eligio")
+  check(string.find(txt, "Beto Sol  |cff606060...", 1, true) ~= nil, "y quien aun no ha elegido en la otra tirada")
   n.RollsOnLoot("Tirada de Necesidad: 87 para " .. link .. " por Ana Ruiz-Forever")
   n.RollsOnLoot("Tirada de Necesidad: 12 para " .. link .. " por Eva Luz")
   n.RollsOnLoot("Ana Ruiz gana: " .. link)
   txt = rp.txt:GetText()
-  check(string.find(txt, "Necesidad 87", 1, true) and string.find(txt, "gana Ana Ruiz", 1, true), "con su numero y quien gana")
+  check(string.find(txt, "Necesidad|r  |cffffffff87|r", 1, true) and string.find(txt, "gana Ana Ruiz", 1, true), "con su numero y quien gana")
+  check(select(2, string.gsub(txt, "\n", "\n")) >= 5, "una fila por persona")
+  -- el historial del juego da la eleccion y el numero aunque el chat no lo diga
+  env.C_LootHistory = { GetAllEncounterInfos = function() return { { encounterID = 9 } } end,
+    GetSortedDropsForEncounter = function() return { { itemHyperlink = link2, rollInfos = {
+      { playerName = "Eva Luz", state = 3, roll = 42 }, { playerName = "Ana Ruiz-Forever", state = 3, roll = 77, isWinner = true } } } } end }
+  n.RollsFromHistory()
+  n.UI.RollsPaint(n.RollsActive())
+  txt = rp.txt:GetText()
+  check(string.find(txt, "Eva Luz  |cffffd040Codicia|r  |cffffffff42|r", 1, true) and string.find(txt, "77|r  |cffffd040<< ", 1, true), "lee el historial de botin (eleccion, numero y quien gana)")
+  env.C_LootHistory = nil
   -- cliente moderno: prefijo |HlootHistory:%d|h[Botin]|h: y nombre como enlace de jugador
   G.LOOT_ROLL_NEED = "|HlootHistory:%d|h[Botin]|h: %s ha seleccionado Necesidad para: %s"
   G.LOOT_ROLL_ROLLED_GREED = "|HlootHistory:%d|h[Botin]|h: Tirada de Codicia - %d para %s por %s"
@@ -324,10 +334,27 @@ local _ = (function()
   local m2 = n.ParseLootRollMsg("|HlootHistory:7|h[Botin]|h: Tirada de Codicia - 55 para " .. link2 .. " por Beto Sol")
   check(m2 and m2.kind == "roll" and m2.num == 55 and m2.name == "Beto Sol", "y su tirada con el numero bueno (no el del prefijo)")
   n.RollsOnLoot("|HlootHistory:7|h[Botin]|h: |Hplayer:Beto Sol-Forever|h[Beto Sol]|h ha seleccionado Necesidad para: " .. link2)
-  check(string.find(rp.txt:GetText(), "Beto Sol |cff40d040Necesidad", 1, true) ~= nil, "y sale en el panel")
+  check(string.find(rp.txt:GetText(), "Beto Sol  |cff40d040Necesidad", 1, true) ~= nil, "y sale en el panel")
   n.RollsOnLoot("mensaje raro con " .. link2)
   check(n.RollsUnread()[#n.RollsUnread()] == "mensaje raro con " .. link2, "guarda lo que no entiende para /mascota tiradas")
   check(pcall(env.SlashCmdList["MASCOTAGUILD"], "tiradas"), "/mascota tiradas sin error")
+  -- el mismo jugador escrito distinto no sale dos veces
+  n.RollsOnLoot("Tirada de Codicia - 31 para " .. link2 .. " por ana ruiz-OtroReino")
+  local plain = string.lower(string.gsub(string.gsub(rp.txt:GetText(), "|c%x%x%x%x%x%x%x%x", ""), "|r", ""))
+  local cnt = select(2, string.gsub(plain, "\n   ana ruiz", ""))
+  check(cnt == 2, "sin nombres repetidos (una vez por tirada) " .. cnt)
+  check(n.RollsCanonName(G.YOU or "You") == "Eva Luz" or G.YOU == nil, "'Tu' es uno mismo")
+  check(n.RollsCanonName("Beto-Sol") == "Beto Sol" and n.RollsCanonName("BetoSol-Forever") == "Beto Sol", "el nombre del chat se casa con el del grupo")
+  n.RollsStart(3, 60000)
+  n.RollsOnLoot("Beto-Sol ha seleccionado Codicia para: " .. link2)
+  local plain2 = string.gsub(string.gsub(rp.txt:GetText(), "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+  local _, betos = string.gsub(plain2, "\n   Beto Sol", "")
+  check(betos == 3, "quien ya ha elegido no vuelve a salir con ... (" .. betos .. ")")
+  -- se mueve y recuerda el sitio
+  n.db.ui.rollsPos = { "CENTER", "CENTER", 10, 20 }
+  n.UI.RollsPaint(n.RollsActive())
+  check(rp:GetPoint() == "CENTER", "recuerda la posicion")
+  check(pcall(env.SlashCmdList["MASCOTAGUILD"], "tiradas reset") and n.db.ui.rollsPos == nil, "/mascota tiradas reset")
   n.RollsOnLoot("Todos han pasado de: " .. link2)
   check(string.find(rp.txt:GetText(), "todos pasan", 1, true) ~= nil, "y cuando todos pasan")
   check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")

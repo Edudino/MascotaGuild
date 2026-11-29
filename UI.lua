@@ -5282,11 +5282,18 @@ do
     rp.txt:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, -6); rp.txt:SetWidth(344)
     rp.txt:SetJustifyH("LEFT"); rp.txt:SetJustifyV("TOP")
     if rp.txt.SetSpacing then rp.txt:SetSpacing(2) end
+    -- se arrastra con el boton izquierdo y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio)
+    rp:SetMovable(true); rp:EnableMouse(true)
+    if rp.SetClampedToScreen then rp:SetClampedToScreen(true) end
+    rp:RegisterForDrag("LeftButton")
+    rp:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    rp:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self, "rollsPos") end)
     rp:Hide()
     ns.RollsSetPanel(rp)
     return rp
   end
   local function anchor()
+    if ns.db.ui.rollsPos then restorePos(rp, "rollsPos", "TOP", 0, -180); if ns.db.ui.rollsPos then return end end
     rp:ClearAllPoints()
     local gc = _G.GroupLootContainer
     if gc and gc.IsShown and gc:IsShown() then rp:SetPoint("TOP", gc, "BOTTOM", 0, -4)
@@ -5301,25 +5308,43 @@ do
       local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
         (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
       lines[#lines + 1] = head
-      local parts, seen = {}, {}
-      for _, name in ipairs(r.order) do
+      -- una fila por persona; con numero, de mayor a menor (el que gana arriba)
+      local names, seen = {}, {}
+      local key = function(x) return (string.gsub(string.lower(x), "[%s%-'`]", "")) end
+      for i, name in ipairs(r.order) do names[i] = name; seen[key(name)] = true end
+      local rank = { need = 1, greed = 2, de = 2, tmog = 3, pass = 4 }
+      table.sort(names, function(x, y)
+        local px, py = r.players[x], r.players[y]
+        local rx, ry = rank[px.c or ""] or 5, rank[py.c or ""] or 5
+        if rx ~= ry then return rx < ry end
+        if (px.n or -1) ~= (py.n or -1) then return (px.n or -1) > (py.n or -1) end
+        return x < y
+      end)
+      local any = false
+      for _, name in ipairs(names) do
         local p = r.players[name]
-        seen[name] = true
         local col = ns.ROLL_COLOR[p.c or ""] or "ffffffff"
-        parts[#parts + 1] = name .. " |c" .. col .. ns.RollChoiceText(p.c) .. (p.n and (" " .. p.n) or "") .. "|r"
+        local win = (r.winner == name)
+        lines[#lines + 1] = "   " .. (win and "|cffffd040" .. name .. "|r" or name) .. "  |c" .. col .. ns.RollChoiceText(p.c) .. "|r" ..
+          (p.n and ("  |cffffffff" .. p.n .. "|r") or "") .. (win and ("  |cffffd040<< " .. L("gana") .. "|r") or "")
+        any = true
       end
       if not r.done then
         for _, name in ipairs(group) do
-          if not seen[name] then parts[#parts + 1] = name .. " |cff606060...|r" end
+          if not seen[key(name)] then lines[#lines + 1] = "   " .. name .. "  |cff606060...|r"; any = true end
         end
       end
-      lines[#lines + 1] = "   " .. (#parts > 0 and table.concat(parts, "  ·  ") or ("|cff606060" .. L("nadie ha elegido aún") .. "|r"))
+      if not any then lines[#lines + 1] = "   |cff606060" .. L("nadie ha elegido aún") .. "|r" end
     end
     rp.txt:SetText(table.concat(lines, "\n"))
     local h = (rp.txt.GetStringHeight and rp.txt:GetStringHeight()) or (#lines * 14)
     rp:SetHeight(math.max(30, (tonumber(h) or 0) + 12))
     anchor()
     rp:Show()
+  end
+  function UI.RollsResetPos()
+    ns.db.ui.rollsPos = nil
+    if rp then anchor() end
   end
   function UI.RollsPanelForTests() return rp end
 end

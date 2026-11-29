@@ -288,6 +288,23 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "tiradas" or cmd == "rolls" then
+    -- para ver por que no se reconoce una tirada: plantillas del juego y mensajes de botin que no se entendieron
+    local esc = function(t) return (string.gsub(tostring(t), "|", "!")) end
+    local lines = { "rollsOn=" .. tostring(ns.RollsOn()) .. "  tiradas abiertas=" .. #ns.RollsActive(), "", "Plantillas:" }
+    for _, k in ipairs({ "LOOT_ROLL_NEED", "LOOT_ROLL_GREED", "LOOT_ROLL_PASSED", "LOOT_ROLL_NEED_SELF", "LOOT_ROLL_ROLLED_NEED",
+        "LOOT_ROLL_ROLLED_GREED", "LOOT_ROLL_WON", "LOOT_ROLL_ALL_PASSED" }) do
+      lines[#lines + 1] = k .. " = " .. esc(_G[k])
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "Mensajes no entendidos:"
+    for _, m in ipairs(ns.RollsUnread()) do lines[#lines + 1] = esc(m) end
+    for _, r in ipairs(ns.RollsActive()) do
+      local ps = {}
+      for _, nm in ipairs(r.order) do local p = r.players[nm]; ps[#ps + 1] = nm .. "=" .. tostring(p.c) .. "/" .. tostring(p.n) end
+      lines[#lines + 1] = "Tirada " .. tostring(r.id) .. " " .. esc(r.link) .. ": " .. table.concat(ps, ", ")
+    end
+    if ns.UI and ns.UI.ShowCopy then pcall(ns.UI.ShowCopy, "Guild Helper /mascota tiradas", table.concat(lines, "\n")) end
   elseif (cmd == "trinkets" or cmd == "trinket") and (rest == "bloquear" or rest == "lock" or rest == "desbloquear" or rest == "unlock") then
     local on = (rest == "bloquear" or rest == "lock")
     ns.UI.TrinketSetLock(on)

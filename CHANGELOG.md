@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.61.1
+- Loot rolls: fixed choices not being picked up (the modern client puts a loot history link before each loot message, and names can come as player links). New /mascota tiradas shows the game's templates and the loot messages that were not understood, to copy and send.
+- Tiradas de botin: arreglado que no se reconocieran las elecciones (el cliente moderno pone un enlace del historial de botin delante de cada mensaje, y los nombres pueden venir como enlace de jugador). Nuevo /mascota tiradas: muestra las plantillas del juego y los mensajes de botin que no se entendieron, para copiarlos y mandarlos.
+
 ## 1.61.0
 - New option in Settings (off by default): loot rolls. Under the game's roll windows, a list shows what each group member picked (Need, Greed, Disenchant or Pass), their roll number when it comes out and who wins, also when everyone passes. The others do not need the addon: it reads the game's own loot messages, in any language. In raids only those who have already chosen are shown.
 - Opcion nueva en Ajustes (apagada de serie): tiradas de botin. Debajo de las ventanas de tirada del juego sale una lista con lo que ha elegido cada uno del grupo (Necesidad, Codicia, Desencantar o Pasar), su numero cuando sale y quien gana, tambien cuando todos pasan. No hace falta que los demas tengan el addon: se leen los mensajes de botin del propio juego, en cualquier idioma. En banda solo salen los que ya han elegido.

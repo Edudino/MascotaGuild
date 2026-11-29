@@ -15,25 +15,25 @@ function ns.RollsOn() return ns.db and ns.db.rollsOn and true or false end
 ---------------------------------------------------------------------------
 -- Textos del juego -> patrones
 ---------------------------------------------------------------------------
--- "%s has selected Need for: %s" -> patron y orden de los datos (soporta "%1$s" de otros idiomas)
+-- "%s has selected Need for: %s" -> patron. Cada dato se reconoce por lo que es (el objeto lleva "item:", el numero
+-- es el %d de fuera de los enlaces, el nombre es el otro texto), no por su posicion: asi da igual el orden de cada
+-- idioma ("%1$s") y el prefijo "|HlootHistory:%d|h[Botin]|h: " que pone el cliente moderno delante de cada mensaje.
 local function compile(fmt)
   if type(fmt) ~= "string" or fmt == "" then return nil end
-  local pat, order, seq = "^", {}, 0
-  local i = 1
+  local pat, kinds = "^", {}
+  local i, inLink = 1, false
   while i <= #fmt do
     local c = fmt:sub(i, i)
-    if c == "%" then
-      local pos, conv, len = fmt:match("^%%(%d)%$([sd])()", i)
-      if pos then
-        len = len - i
-      else
-        conv = fmt:sub(i + 1, i + 1)
-        len = 2
-      end
+    if c == "|" and fmt:sub(i + 1, i + 1) == "H" then
+      inLink = true; pat = pat .. "|H"; i = i + 2
+    elseif c == "|" and fmt:sub(i + 1, i + 1) == "h" then
+      inLink = false; pat = pat .. "|h"; i = i + 2
+    elseif c == "%" then
+      local conv, len = fmt:match("^%%%d%$([sd])()", i)
+      if conv then len = len - i else conv = fmt:sub(i + 1, i + 1); len = 2 end
       if conv == "s" or conv == "d" then
-        seq = seq + 1
-        order[#order + 1] = tonumber(pos) or seq
-        pat = pat .. (conv == "d" and "(%d+)" or "(.+)")
+        kinds[#kinds + 1] = inLink and "skip" or conv
+        pat = pat .. (conv == "d" and "(%d+)" or "(.-)")
         i = i + len
       elseif conv == "%" then
         pat = pat .. "%%"; i = i + 2
@@ -46,41 +46,59 @@ local function compile(fmt)
       pat = pat .. c; i = i + 1
     end
   end
-  return { pat = pat .. "$", order = order }
+  return { pat = pat .. "$", kinds = kinds }
 end
 
--- devuelve los datos del mensaje en el orden del texto original en ingles (1 = primer %s del ingles...)
+-- nombre limpio: sin colores, sin enlace de jugador (|Hplayer:...|h[Nombre]|h) y sin el reino
+local function cleanName(s)
+  s = tostring(s or "")
+  s = string.gsub(s, "|c%x%x%x%x%x%x%x%x", ""); s = string.gsub(s, "|r", "")
+  s = string.gsub(s, "|H.-|h%[?(.-)%]?|h", "%1")
+  s = string.gsub(s, "^%s+", ""); s = string.gsub(s, "%s+$", "")
+  return (string.gsub(s, "%-[^%-]*$", ""))
+end
+
+-- datos del mensaje: { item = enlace, name = nombre, num = numero } o nil
 local function match(p, msg)
   if not p then return nil end
   local caps = { string.match(msg, p.pat) }
   if #caps == 0 then return nil end
   local out = {}
-  for k, argIdx in ipairs(p.order) do out[argIdx] = caps[k] end
+  for k, kind in ipairs(p.kinds) do
+    local v = caps[k]
+    if kind == "d" then out.num = tonumber(v)
+    elseif kind == "s" then
+      if not out.item and string.find(v, "item:", 1, true) then out.item = v
+      elseif not out.name then out.name = v end
+    end
+  end
+  if not out.item then return nil end
   return out
 end
 
--- tipo, plantilla global, que significa cada dato (en el orden del ingles)
+-- tipo, plantilla global, eleccion, si lleva el nombre de otro jugador
 local DEFS = {
-  { "choice", "LOOT_ROLL_NEED", "need", { "name", "item" } },
-  { "choice", "LOOT_ROLL_GREED", "greed", { "name", "item" } },
-  { "choice", "LOOT_ROLL_DISENCHANT", "de", { "name", "item" } },
-  { "choice", "LOOT_ROLL_TRANSMOG", "tmog", { "name", "item" } },
-  { "choice", "LOOT_ROLL_PASSED", "pass", { "name", "item" } },
-  { "choice", "LOOT_ROLL_PASSED_AUTO", "pass", { "name", "item" } },
-  { "choice", "LOOT_ROLL_PASSED_AUTO_FEMALE", "pass", { "name", "item" } },
-  { "choice", "LOOT_ROLL_NEED_SELF", "need", { "item" } },
-  { "choice", "LOOT_ROLL_GREED_SELF", "greed", { "item" } },
-  { "choice", "LOOT_ROLL_DISENCHANT_SELF", "de", { "item" } },
-  { "choice", "LOOT_ROLL_TRANSMOG_SELF", "tmog", { "item" } },
-  { "choice", "LOOT_ROLL_PASSED_SELF", "pass", { "item" } },
-  { "choice", "LOOT_ROLL_PASSED_SELF_AUTO", "pass", { "item" } },
-  { "roll", "LOOT_ROLL_ROLLED_NEED", "need", { "num", "item", "name" } },
-  { "roll", "LOOT_ROLL_ROLLED_GREED", "greed", { "num", "item", "name" } },
-  { "roll", "LOOT_ROLL_ROLLED_DE", "de", { "num", "item", "name" } },
-  { "roll", "LOOT_ROLL_ROLLED_TRANSMOG", "tmog", { "num", "item", "name" } },
-  { "won", "LOOT_ROLL_WON", nil, { "name", "item" } },
-  { "won", "LOOT_ROLL_YOU_WON", nil, { "item" } },
-  { "allpass", "LOOT_ROLL_ALL_PASSED", nil, { "item" } },
+  { "choice", "LOOT_ROLL_NEED", "need", true },
+  { "choice", "LOOT_ROLL_GREED", "greed", true },
+  { "choice", "LOOT_ROLL_DISENCHANT", "de", true },
+  { "choice", "LOOT_ROLL_TRANSMOG", "tmog", true },
+  { "choice", "LOOT_ROLL_PASSED", "pass", true },
+  { "choice", "LOOT_ROLL_PASSED_AUTO", "pass", true },
+  { "choice", "LOOT_ROLL_PASSED_AUTO_FEMALE", "pass", true },
+  { "choice", "LOOT_ROLL_NEED_SELF", "need", false },
+  { "choice", "LOOT_ROLL_GREED_SELF", "greed", false },
+  { "choice", "LOOT_ROLL_DISENCHANT_SELF", "de", false },
+  { "choice", "LOOT_ROLL_TRANSMOG_SELF", "tmog", false },
+  { "choice", "LOOT_ROLL_PASSED_SELF", "pass", false },
+  { "choice", "LOOT_ROLL_PASSED_SELF_AUTO", "pass", false },
+  { "roll", "LOOT_ROLL_ROLLED_NEED", "need", true },
+  { "roll", "LOOT_ROLL_ROLLED_NEED_ROLE_BONUS", "need", true },
+  { "roll", "LOOT_ROLL_ROLLED_GREED", "greed", true },
+  { "roll", "LOOT_ROLL_ROLLED_DE", "de", true },
+  { "roll", "LOOT_ROLL_ROLLED_TRANSMOG", "tmog", true },
+  { "won", "LOOT_ROLL_WON", nil, true },
+  { "won", "LOOT_ROLL_YOU_WON", nil, false },
+  { "allpass", "LOOT_ROLL_ALL_PASSED", nil, false },
 }
 local compiled
 local function patterns()
@@ -88,7 +106,7 @@ local function patterns()
   compiled = {}
   for _, d in ipairs(DEFS) do
     local p = compile(_G[d[2]])
-    if p then compiled[#compiled + 1] = { kind = d[1], choice = d[3], fields = d[4], p = p } end
+    if p then compiled[#compiled + 1] = { kind = d[1], choice = d[3], other = d[4], p = p } end
   end
   return compiled
 end
@@ -98,17 +116,19 @@ function ns.RollsResetPatterns() compiled = nil end -- (para las pruebas)
 function ns.ParseLootRollMsg(msg)
   if type(msg) ~= "string" or not notSecret(msg) then return nil end
   for _, d in ipairs(patterns()) do
-    local caps = match(d.p, msg)
-    if caps then
-      local r = { kind = d.kind, choice = d.choice }
-      for i, f in ipairs(d.fields) do r[f] = caps[i] end
-      if r.num then r.num = tonumber(r.num) end
-      if not r.name then r.name = UnitName and UnitName("player") or "?" end
+    local m = match(d.p, msg)
+    if m and (not d.other or m.name) and (d.kind ~= "roll" or m.num) then
+      local r = { kind = d.kind, choice = d.choice, item = m.item, num = m.num }
+      if d.other then r.name = cleanName(m.name) else r.name = cleanName(UnitName and UnitName("player") or "?") end
       return r
     end
   end
   return nil
 end
+
+-- ultimos mensajes de botin que no se entendieron con una tirada abierta (para /mascota tiradas)
+local unread = {}
+function ns.RollsUnread() return unread end
 
 ---------------------------------------------------------------------------
 -- Tiradas en curso
@@ -117,7 +137,7 @@ local rolls = {}      -- lista de { id, link, item, t0, done, players = { [nombr
 local KEEP = 25       -- segundos que se sigue viendo una tirada terminada
 
 local function itemId(link) return tonumber(string.match(tostring(link or ""), "item:(%d+)")) end
-local function short(name) return (string.gsub(tostring(name or "?"), "%-.*$", "")) end
+local short = cleanName
 
 local function findRoll(link, name, want)
   local id = itemId(link)
@@ -173,7 +193,13 @@ end
 function ns.RollsOnLoot(msg)
   if not ns.RollsOn() or #rolls == 0 then return end
   local m = ns.ParseLootRollMsg(msg)
-  if not m then return end
+  if not m then
+    if type(msg) == "string" and notSecret(msg) then
+      unread[#unread + 1] = msg
+      while #unread > 15 do table.remove(unread, 1) end
+    end
+    return
+  end
   local name = short(m.name)
   if m.kind == "allpass" then
     local r = findRoll(m.item, name, "won")

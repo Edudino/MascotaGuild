@@ -294,7 +294,7 @@ local _ = (function()
   env.UnitExists = function(u) return u == "party1" or u == "party2" end
   env.UnitName = function(u) return ({ player = "Eva Luz", party1 = "Ana Ruiz", party2 = "Beto Sol" })[u] end
   local r = n.ParseLootRollMsg("Tirada de Necesidad: 87 para " .. link .. " por Ana Ruiz-Forever")
-  check(r and r.kind == "roll" and r.num == 87 and r.name == "Ana Ruiz-Forever" and r.item == link, "lee una tirada con el orden cambiado (%1$d...)")
+  check(r and r.kind == "roll" and r.num == 87 and r.name == "Ana Ruiz" and r.item == link, "lee una tirada con el orden cambiado (%1$d...)")
   -- apagado: no hace nada
   n.db.rollsOn = nil
   n.RollsStart(1, 60000)
@@ -315,6 +315,19 @@ local _ = (function()
   n.RollsOnLoot("Ana Ruiz gana: " .. link)
   txt = rp.txt:GetText()
   check(string.find(txt, "Necesidad 87", 1, true) and string.find(txt, "gana Ana Ruiz", 1, true), "con su numero y quien gana")
+  -- cliente moderno: prefijo |HlootHistory:%d|h[Botin]|h: y nombre como enlace de jugador
+  G.LOOT_ROLL_NEED = "|HlootHistory:%d|h[Botin]|h: %s ha seleccionado Necesidad para: %s"
+  G.LOOT_ROLL_ROLLED_GREED = "|HlootHistory:%d|h[Botin]|h: Tirada de Codicia - %d para %s por %s"
+  n.RollsResetPatterns()
+  local m1 = n.ParseLootRollMsg("|HlootHistory:7|h[Botin]|h: |Hplayer:Beto Sol-Forever|h[Beto Sol]|h ha seleccionado Necesidad para: " .. link2)
+  check(m1 and m1.kind == "choice" and m1.choice == "need" and m1.name == "Beto Sol" and m1.item == link2, "lee el formato del cliente moderno (prefijo y enlace de jugador)")
+  local m2 = n.ParseLootRollMsg("|HlootHistory:7|h[Botin]|h: Tirada de Codicia - 55 para " .. link2 .. " por Beto Sol")
+  check(m2 and m2.kind == "roll" and m2.num == 55 and m2.name == "Beto Sol", "y su tirada con el numero bueno (no el del prefijo)")
+  n.RollsOnLoot("|HlootHistory:7|h[Botin]|h: |Hplayer:Beto Sol-Forever|h[Beto Sol]|h ha seleccionado Necesidad para: " .. link2)
+  check(string.find(rp.txt:GetText(), "Beto Sol |cff40d040Necesidad", 1, true) ~= nil, "y sale en el panel")
+  n.RollsOnLoot("mensaje raro con " .. link2)
+  check(n.RollsUnread()[#n.RollsUnread()] == "mensaje raro con " .. link2, "guarda lo que no entiende para /mascota tiradas")
+  check(pcall(env.SlashCmdList["MASCOTAGUILD"], "tiradas"), "/mascota tiradas sin error")
   n.RollsOnLoot("Todos han pasado de: " .. link2)
   check(string.find(rp.txt:GetText(), "todos pasan", 1, true) ~= nil, "y cuando todos pasan")
   check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")

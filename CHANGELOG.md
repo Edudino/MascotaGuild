@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.62.1
+- Loot rolls: when the same item drops again, the new roll no longer shows the previous roll's choices and numbers.
+- Tiradas de botin: si vuelve a caer el mismo objeto, la tirada nueva ya no muestra las elecciones y numeros de la anterior.
+
 ## 1.62.0
 - Loot rolls: one row per player with their roll number, sorted (winner on top); also read from the game's loot history. The window can be dragged and remembers its position (/mascota tiradas reset puts it back). Fixed duplicated names and players showing '...' after choosing (the chat name is matched with the group member's name).
 - Tiradas de botin: una fila por persona con su numero, ordenadas (el que gana arriba); tambien se leen del historial de botin del juego. La ventana se puede arrastrar y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio). Arreglados los nombres repetidos y que alguien que ya habia elegido siguiera saliendo con '...' (el nombre del chat se casa con el del grupo).

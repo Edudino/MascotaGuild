@@ -182,18 +182,21 @@ local function playerIn(r, name)
   return name
 end
 
+-- a que tirada va un mensaje: si sale otra vez el mismo objeto, el mensaje es de la tirada que aun le falta ese dato
+-- (las abiertas antes que las terminadas); nunca se pisa lo que ya tenia una tirada vieja
 local function findRoll(link, name, want)
   local id = itemId(link)
-  local best
-  for _, r in ipairs(rolls) do
-    if (id and r.item == id) or r.link == link then
-      local p = r.players[playerIn(r, name)]
-      local free = (want == "choice" and not (p and p.c)) or (want == "roll" and not (p and p.n)) or want == "won"
-      if free and not (want ~= "won" and r.winner) then return r end
-      best = best or r
-    end
+  local function same(r) return (id and r.item == id) or r.link == link end
+  local function free(r)
+    if want == "won" then return not r.winner and not r.allpass end
+    if r.winner or r.allpass then return false end
+    local p = r.players[playerIn(r, name)]
+    if want == "choice" then return not (p and p.c) end
+    return not (p and p.n)
   end
-  return best
+  for _, r in ipairs(rolls) do if same(r) and not r.done and free(r) then return r end end
+  for i = #rolls, 1, -1 do local r = rolls[i]; if same(r) and r.done and free(r) then return r end end
+  return nil
 end
 
 function ns.RollsActive() return rolls end
@@ -215,8 +218,11 @@ function ns.RollsStart(rollID, rollTime)
   local link = GetLootRollItemLink and select(2, pcall(GetLootRollItemLink, rollID))
   if type(link) ~= "string" or not notSecret(link) then return end
   prune()
-  rolls[#rolls + 1] = { id = rollID, link = link, item = itemId(link), t0 = GetTime(), players = {}, order = {},
+  local r = { id = rollID, link = link, item = itemId(link), t0 = GetTime(), players = {}, order = {},
     ends = GetTime() + (tonumber(rollTime) or 60000) / 1000 }
+  -- lo que ya habia en el historial de botin de este mismo objeto es de tiradas de antes: no es de esta
+  r.oldDrops = ns.RollsHistoryKeys and ns.RollsHistoryKeys(r.item) or {}
+  rolls[#rolls + 1] = r
   while #rolls > 6 do table.remove(rolls, 1) end
   refresh()
 end
@@ -276,43 +282,69 @@ end
 -- otro formato). Se prueban las dos versiones de la API (la de 10.1+ por encuentro y la antigua por objeto).
 local MODERN_STATE = { [0] = "need", [1] = "need", [2] = "tmog", [3] = "greed", [5] = "pass" }
 local OLD_TYPE = { [0] = "pass", [1] = "need", [2] = "greed", [3] = "de" }
-local function apply(link, name, choice, num, isWinner)
-  if type(link) ~= "string" or not notSecret(link) or type(name) ~= "string" or not notSecret(name) then return end
-  local id = itemId(link)
-  if not id then return end
-  name = short(name)
-  for _, r in ipairs(rolls) do
-    if r.item == id then
-      name = playerIn(r, name)
-      local p = r.players[name]
-      if not p and (choice or num) then p = {}; r.players[name] = p; r.order[#r.order + 1] = name end
-      if p then
-        if choice then p.c = choice end
-        if tonumber(num) and tonumber(num) > 0 then p.n = tonumber(num) end
+local function fill(r, name, choice, num, isWinner)
+  if type(name) ~= "string" or not notSecret(name) then return end
+  name = playerIn(r, short(name))
+  local p = r.players[name]
+  if not p and (choice or num) then p = {}; r.players[name] = p; r.order[#r.order + 1] = name end
+  if p then
+    if choice then p.c = choice end
+    if tonumber(num) and tonumber(num) > 0 then p.n = tonumber(num) end
+  end
+  if isWinner then r.winner = name end
+end
+
+-- historial moderno: cada objeto que cae es un "drop" (encuentro + lista); cada drop es de una sola tirada nuestra
+local function eachModernDrop(fn)
+  local H = C_LootHistory
+  if not (H and H.GetAllEncounterInfos and H.GetSortedDropsForEncounter) then return false end
+  for _, e in ipairs(H.GetAllEncounterInfos() or {}) do
+    for _, d in ipairs(H.GetSortedDropsForEncounter(e.encounterID) or {}) do
+      if type(d.itemHyperlink) == "string" and notSecret(d.itemHyperlink) then
+        fn(tostring(e.encounterID) .. ":" .. tostring(d.lootListID or d.itemHyperlink), d)
       end
-      if isWinner then r.winner = name end
-      return
     end
   end
+  return true
 end
+function ns.RollsHistoryKeys(item)
+  local out = {}
+  -- solo las ya terminadas (con ganador o todos pasan): la de la tirada que empieza ahora puede estar ya en la lista
+  pcall(eachModernDrop, function(key, d)
+    if itemId(d.itemHyperlink) == item and (d.winner or d.allPassed) then out[key] = true end
+  end)
+  return out
+end
+
 function ns.RollsFromHistory()
   if not ns.RollsOn() or #rolls == 0 or not C_LootHistory then return end
   local H = C_LootHistory
-  if H.GetAllEncounterInfos and H.GetSortedDropsForEncounter then
-    local encs = H.GetAllEncounterInfos() or {}
-    for _, e in ipairs(encs) do
-      for _, d in ipairs(H.GetSortedDropsForEncounter(e.encounterID) or {}) do
-        for _, ri in ipairs(d.rollInfos or {}) do
-          apply(d.itemHyperlink, ri.playerName, MODERN_STATE[ri.state], ri.roll, ri.isWinner)
-        end
+  local claimed = {}
+  for _, r in ipairs(rolls) do if r.drop then claimed[r.drop] = r end end
+  local modern = eachModernDrop(function(key, d)
+    local id = itemId(d.itemHyperlink)
+    local r = claimed[key]
+    if not r then
+      -- un drop nuevo es de la primera tirada de ese objeto que aun no tiene el suyo y no lo tenia ya de antes
+      for _, x in ipairs(rolls) do
+        if x.item == id and not x.drop and not (x.oldDrops and x.oldDrops[key]) then r = x; break end
       end
+      if not r then return end
+      r.drop = key; claimed[key] = r
     end
-  elseif H.GetNumItems and H.GetItem and H.GetPlayerInfo then
+    for _, ri in ipairs(d.rollInfos or {}) do fill(r, ri.playerName, MODERN_STATE[ri.state], ri.roll, ri.isWinner) end
+  end)
+  if not modern and H.GetNumItems and H.GetItem and H.GetPlayerInfo then
+    -- historial antiguo: cada objeto lleva el rollID de START_LOOT_ROLL, asi que se casa exacto
     for i = 1, H.GetNumItems() or 0 do
-      local _, link, numPlayers = H.GetItem(i)
-      for pi = 1, tonumber(numPlayers) or 0 do
-        local name, _, rollType, roll, isWinner = H.GetPlayerInfo(i, pi)
-        apply(link, name, OLD_TYPE[rollType], roll, isWinner)
+      local rollID, link, numPlayers = H.GetItem(i)
+      for _, r in ipairs(rolls) do
+        if r.id == rollID and itemId(link) == r.item then
+          for pi = 1, tonumber(numPlayers) or 0 do
+            local name, _, rollType, roll, isWinner = H.GetPlayerInfo(i, pi)
+            fill(r, name, OLD_TYPE[rollType], roll, isWinner)
+          end
+        end
       end
     end
   end

@@ -325,6 +325,7 @@ local _ = (function()
   txt = rp.txt:GetText()
   check(string.find(txt, "Eva Luz  |cffffd040Codicia|r  |cffffffff42|r", 1, true) and string.find(txt, "77|r  |cffffd040<< ", 1, true), "lee el historial de botin (eleccion, numero y quien gana)")
   env.C_LootHistory = nil
+  n.RollsActive()[2].winner = nil -- (en el juego el ganador solo llega al final; aqui se sigue probando la tirada)
   -- cliente moderno: prefijo |HlootHistory:%d|h[Botin]|h: y nombre como enlace de jugador
   G.LOOT_ROLL_NEED = "|HlootHistory:%d|h[Botin]|h: %s ha seleccionado Necesidad para: %s"
   G.LOOT_ROLL_ROLLED_GREED = "|HlootHistory:%d|h[Botin]|h: Tirada de Codicia - %d para %s por %s"
@@ -355,6 +356,29 @@ local _ = (function()
   n.UI.RollsPaint(n.RollsActive())
   check(rp:GetPoint() == "CENTER", "recuerda la posicion")
   check(pcall(env.SlashCmdList["MASCOTAGUILD"], "tiradas reset") and n.db.ui.rollsPos == nil, "/mascota tiradas reset")
+  -- el mismo objeto otra vez: la tirada nueva empieza vacia (ni el chat ni el historial le ponen lo de la vieja)
+  local link3 = "|cff0070dd|Hitem:777::::::::60:::::|h[Anillo repetido]|h|r"
+  env.GetLootRollItemLink = function() return link3 end
+  local drops = { { lootListID = 1, itemHyperlink = link3, rollInfos = { { playerName = "Ana Ruiz", state = 0, roll = 99, isWinner = true } } } }
+  env.C_LootHistory = { GetAllEncounterInfos = function() return { { encounterID = 5 } } end,
+    GetSortedDropsForEncounter = function() return drops end }
+  n.RollsStart(10, 60000)
+  n.RollsFromHistory()
+  n.RollsOnLoot("Ana Ruiz gana: " .. link3)
+  local r10 = n.RollsActive()[#n.RollsActive()]
+  check(r10.players["Ana Ruiz"] and r10.players["Ana Ruiz"].n == 99 and r10.winner == "Ana Ruiz", "primera tirada del anillo")
+  drops[1].winner = { playerName = "Ana Ruiz" }
+  n.RollsStart(11, 60000)
+  local r11 = n.RollsActive()[#n.RollsActive()]
+  n.RollsFromHistory()
+  check(next(r11.players) == nil and not r11.winner, "la segunda tirada del mismo objeto no coge lo de la primera")
+  drops[2] = { lootListID = 2, itemHyperlink = link3, rollInfos = { { playerName = "Beto Sol", state = 3, roll = 12 } } }
+  n.RollsFromHistory()
+  check(r11.players["Beto Sol"] and r11.players["Beto Sol"].n == 12 and not r11.players["Ana Ruiz"], "y si coge lo suyo")
+  n.RollsOnLoot("Ana Ruiz ha seleccionado Codicia para: " .. link3)
+  check(r11.players["Ana Ruiz"] and r11.players["Ana Ruiz"].c == "greed" and r10.players["Ana Ruiz"].c == "need", "el chat va a la tirada nueva")
+  env.C_LootHistory = nil
+  env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
   n.RollsOnLoot("Todos han pasado de: " .. link2)
   check(string.find(rp.txt:GetText(), "todos pasan", 1, true) ~= nil, "y cuando todos pasan")
   check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")

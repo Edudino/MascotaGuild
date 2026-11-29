@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.62.2
+- BiS drop alert: now also fires from the dice roll without opening the corpse (retries if the item is not loaded yet, and also reacts to the roll messages in chat). It warns only once per item.
+- Aviso de BiS al caer: ahora salta tambien con la tirada de dados sin abrir el cuerpo (reintenta si el objeto aun no esta cargado y tambien reacciona a los mensajes de tirada del chat). Avisa una sola vez por objeto.
+
 ## 1.62.1
 - Loot rolls: when the same item drops again, the new roll no longer shows the previous roll's choices and numbers.
 - Tiradas de botin: si vuelve a caer el mismo objeto, la tirada nueva ya no muestra las elecciones y numeros de la anterior.

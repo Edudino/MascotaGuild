@@ -77,6 +77,17 @@ local _ = (function()
     check(caro.ns.BisDrop("|cff0070dd|Hitem:12345::::::::|h[Prueba]|h|r") == false, "no avisa dos veces seguidas")
     check(caro.ns.BisDrop("|Hitem:777::|h[Otro]|h") == false, "un objeto que no es BiS no avisa")
     check(caro.ns.BisDrop(nil) == false, "sin enlace no avisa")
+    -- tirada de dados con el objeto aun sin cargar: se reintenta y avisa igual (sin abrir el cuerpo)
+    H.Settle(92, 4)
+    local calls = 0
+    caro.env.GetLootRollItemLink = function() calls = calls + 1; if calls < 3 then return nil end return "|cff0070dd|Hitem:12345::::::::|h[Prueba]|h|r" end
+    local before = #caro.chat
+    caro.ns.BisCheckRoll(5)
+    H.Settle(3)
+    local got = false
+    for i = before + 1, #caro.chat do if string.find(caro.chat[i], "BiS", 1, true) then got = true end end
+    check(got and calls >= 3, "la tirada de dados avisa del BiS aunque el objeto tarde en cargar")
+    caro.env.GetLootRollItemLink = nil
   end
   local id2 = eva.ns.BisItem(S(eva), caro.guid, "WARRIOR", 2, 5)
   check(id2 == nil, "otra spec no se toca")

@@ -378,7 +378,7 @@ function ns.BisDrop(link)
   local specs = ns.BisSpecsOf(id)
   if not specs then return false end
   local now = GetTime()
-  if lastBisAlert[id] and now - lastBisAlert[id] < 20 then return false end
+  if lastBisAlert[id] and now - lastBisAlert[id] < 90 then return false end -- (la tirada, el cuerpo y el chat avisan una vez)
   lastBisAlert[id] = now
   local list = table.concat(specs, ", ")
   if ns.NotifOn("bis", "chat") then

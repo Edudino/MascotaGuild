@@ -362,6 +362,12 @@ f:RegisterEvent("START_LOOT_ROLL")
 pcall(f.RegisterEvent, f, "CANCEL_LOOT_ROLL")
 f:RegisterEvent("CHAT_MSG_LOOT")
 f:SetScript("OnEvent", function(_, ev, a1, a2)
+  -- aviso de BiS tambien desde los mensajes de tirada del chat (aunque las tiradas de botin esten apagadas): asi
+  -- salta en cuanto alguien elige, aunque el juego no diera el objeto al empezar la tirada
+  if ev == "CHAT_MSG_LOOT" and ns.BisDrop and ns.ready then
+    local ok, m = pcall(ns.ParseLootRollMsg, a1)
+    if ok and m and m.kind == "choice" and m.item then pcall(ns.BisDrop, m.item) end
+  end
   if not ns.RollsOn() then return end
   if ev == "START_LOOT_ROLL" then
     if notSecret(a1) then pcall(ns.RollsStart, a1, a2) end

@@ -2085,9 +2085,19 @@ end
 local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
 
 
-local function lootRollItem(rollID)
-  if GetLootRollItemLink then ns.BisDrop(safe(GetLootRollItemLink, rollID)) end
+-- al empezar una tirada de dados el objeto puede no estar aun en la cache del juego (GetLootRollItemLink da nil):
+-- se reintenta un poco, para que el aviso de BiS salte aunque no abras el cuerpo
+local function lootRollItem(rollID, tries)
+  if not GetLootRollItemLink then return end
+  if GetLootRollItemInfo then safe(GetLootRollItemInfo, rollID) end
+  local link = safe(GetLootRollItemLink, rollID)
+  if type(link) == "string" and notSecret(link) and string.find(link, "item:", 1, true) then
+    ns.BisDrop(link)
+  elseif (tries or 0) < 10 and C_Timer then
+    C_Timer.After(0.5, function() lootRollItem(rollID, (tries or 0) + 1) end)
+  end
 end
+ns.BisCheckRoll = lootRollItem
 local function lootWindow()
   if not (GetNumLootItems and GetLootSlotLink) then return end
   local n = safe(GetNumLootItems) or 0

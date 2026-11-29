@@ -5269,6 +5269,61 @@ do
   end
 end
 
+-- Tiradas de botin (Rolls.lua): debajo de las ventanas de tirada del juego, quien ha elegido que y con que numero
+do
+  local rp
+  local function build()
+    if rp then return rp end
+    rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
+    rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
+    rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    rp.txt = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    rp.txt:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, -6); rp.txt:SetWidth(344)
+    rp.txt:SetJustifyH("LEFT"); rp.txt:SetJustifyV("TOP")
+    if rp.txt.SetSpacing then rp.txt:SetSpacing(2) end
+    rp:Hide()
+    ns.RollsSetPanel(rp)
+    return rp
+  end
+  local function anchor()
+    rp:ClearAllPoints()
+    local gc = _G.GroupLootContainer
+    if gc and gc.IsShown and gc:IsShown() then rp:SetPoint("TOP", gc, "BOTTOM", 0, -4)
+    else rp:SetPoint("TOP", UIParent, "TOP", 0, -180) end
+  end
+  function UI.RollsPaint(rolls)
+    build()
+    if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
+    local group = ns.RollsGroup()
+    local lines = {}
+    for _, r in ipairs(rolls) do
+      local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
+        (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
+      lines[#lines + 1] = head
+      local parts, seen = {}, {}
+      for _, name in ipairs(r.order) do
+        local p = r.players[name]
+        seen[name] = true
+        local col = ns.ROLL_COLOR[p.c or ""] or "ffffffff"
+        parts[#parts + 1] = name .. " |c" .. col .. ns.RollChoiceText(p.c) .. (p.n and (" " .. p.n) or "") .. "|r"
+      end
+      if not r.done then
+        for _, name in ipairs(group) do
+          if not seen[name] then parts[#parts + 1] = name .. " |cff606060...|r" end
+        end
+      end
+      lines[#lines + 1] = "   " .. (#parts > 0 and table.concat(parts, "  ·  ") or ("|cff606060" .. L("nadie ha elegido aún") .. "|r"))
+    end
+    rp.txt:SetText(table.concat(lines, "\n"))
+    local h = (rp.txt.GetStringHeight and rp.txt:GetStringHeight()) or (#lines * 14)
+    rp:SetHeight(math.max(30, (tonumber(h) or 0) + 12))
+    anchor()
+    rp:Show()
+  end
+  function UI.RollsPanelForTests() return rp end
+end
+
 function UI.PetFrameForTests() return pet end -- (para las pruebas)
 function UI.MiniFrameForTests() return mini end
 

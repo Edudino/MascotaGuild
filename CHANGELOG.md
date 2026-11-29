@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.61.0
+- New option in Settings (off by default): loot rolls. Under the game's roll windows, a list shows what each group member picked (Need, Greed, Disenchant or Pass), their roll number when it comes out and who wins, also when everyone passes. The others do not need the addon: it reads the game's own loot messages, in any language. In raids only those who have already chosen are shown.
+- Opcion nueva en Ajustes (apagada de serie): tiradas de botin. Debajo de las ventanas de tirada del juego sale una lista con lo que ha elegido cada uno del grupo (Necesidad, Codicia, Desencantar o Pasar), su numero cuando sale y quien gana, tambien cuando todos pasan. No hace falta que los demas tengan el addon: se leen los mensajes de botin del propio juego, en cualquier idioma. En banda solo salen los que ya han elegido.
+
 ## 1.60.3
 - Sync: when someone lacks records, the online player with the lowest ID sends them first and the others wait a few seconds more each (and drop it if they hear it was sent), instead of everyone at once. Safety: a total cap on how many catch-up, gap and snapshot requests are served per minute, whoever asks (/mascota debug shows how many were refused). Code: gear, items and BiS moved out of Events.lua into Equipo.lua; a new test sends 4000 garbage messages to make sure the addon never errors; release helper tools/nueva_version.lua.
 - Sincronizacion: cuando a alguien le faltan registros, se los manda primero el conectado de identificador menor y los demas esperan unos segundos mas cada uno (y no lo mandan si oyen que ya salio), en vez de todos a la vez. Seguridad: tope total de puestas al dia, huecos y copias que se atienden por minuto, lo pida quien lo pida (/mascota debug dice cuantas no se atendieron). Codigo: equipo, objetos y BiS salen de Events.lua a Equipo.lua; prueba nueva que manda 4000 mensajes basura para comprobar que el addon nunca da error; ayudante para publicar tools/nueva_version.lua.

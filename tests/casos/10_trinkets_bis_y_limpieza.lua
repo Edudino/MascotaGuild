@@ -272,3 +272,57 @@ local _ = (function()
   H.Settle(60)
   check(C.ServeOK(10), "al rato se vuelve a atender")
 end)()
+
+-- 113: tiradas de botin: quien elige Necesidad, Codicia o Pasar (leido del chat de botin, en cualquier idioma)
+local _ = (function()
+  print("113. tiradas de botin")
+  local n, env = eva.ns, eva.env
+  local G = _G
+  G.LOOT_ROLL_NEED = "%s ha seleccionado Necesidad para: %s"
+  G.LOOT_ROLL_GREED = "%s ha seleccionado Codicia para: %s"
+  G.LOOT_ROLL_PASSED = "%s ha pasado de: %s"
+  G.LOOT_ROLL_NEED_SELF = "Has seleccionado Necesidad para: %s"
+  G.LOOT_ROLL_ROLLED_NEED = "Tirada de Necesidad: %1$d para %2$s por %3$s"
+  G.LOOT_ROLL_ROLLED_GREED = "Tirada de Codicia - %d para %s por %s"
+  G.LOOT_ROLL_WON = "%s gana: %s"
+  G.LOOT_ROLL_ALL_PASSED = "Todos han pasado de: %s"
+  n.RollsResetPatterns()
+  local link = "|cff0070dd|Hitem:16711::::::::60:::::|h[Botas Oficioscuro]|h|r"
+  local link2 = "|cff1eff00|Hitem:12345::::::::60:::::|h[Cosa verde]|h|r"
+  env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
+  env.GetNumGroupMembers = function() return 3 end
+  env.UnitExists = function(u) return u == "party1" or u == "party2" end
+  env.UnitName = function(u) return ({ player = "Eva Luz", party1 = "Ana Ruiz", party2 = "Beto Sol" })[u] end
+  local r = n.ParseLootRollMsg("Tirada de Necesidad: 87 para " .. link .. " por Ana Ruiz-Forever")
+  check(r and r.kind == "roll" and r.num == 87 and r.name == "Ana Ruiz-Forever" and r.item == link, "lee una tirada con el orden cambiado (%1$d...)")
+  -- apagado: no hace nada
+  n.db.rollsOn = nil
+  n.RollsStart(1, 60000)
+  check(#n.RollsActive() == 0, "apagado no sigue nada")
+  n.db.rollsOn = true
+  n.RollsStart(1, 60000); n.RollsStart(2, 60000)
+  n.RollsOnLoot("Ana Ruiz-Forever ha seleccionado Necesidad para: " .. link)
+  n.RollsOnLoot("Has seleccionado Necesidad para: " .. link)
+  n.RollsOnLoot("Beto Sol ha pasado de: " .. link)
+  n.RollsOnLoot("Ana Ruiz ha seleccionado Codicia para: " .. link2)
+  local rp = n.UI.RollsPanelForTests()
+  local txt = rp and rp.txt:GetText() or ""
+  check(rp and rp:IsShown(), "sale el panel")
+  check(string.find(txt, "Ana Ruiz |cff40d040Necesidad", 1, true) and string.find(txt, "Beto Sol |cff909090Pasar", 1, true), "cada uno con lo que eligio")
+  check(string.find(txt, "Beto Sol |cff606060...", 1, true) ~= nil, "y quien aun no ha elegido en la otra tirada")
+  n.RollsOnLoot("Tirada de Necesidad: 87 para " .. link .. " por Ana Ruiz-Forever")
+  n.RollsOnLoot("Tirada de Necesidad: 12 para " .. link .. " por Eva Luz")
+  n.RollsOnLoot("Ana Ruiz gana: " .. link)
+  txt = rp.txt:GetText()
+  check(string.find(txt, "Necesidad 87", 1, true) and string.find(txt, "gana Ana Ruiz", 1, true), "con su numero y quien gana")
+  n.RollsOnLoot("Todos han pasado de: " .. link2)
+  check(string.find(rp.txt:GetText(), "todos pasan", 1, true) ~= nil, "y cuando todos pasan")
+  check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")
+  local ok = pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end)
+  check(ok, "Ajustes con la opcion se pinta")
+  n.db.rollsOn = nil
+  for _, k in ipairs({ "LOOT_ROLL_NEED", "LOOT_ROLL_GREED", "LOOT_ROLL_PASSED", "LOOT_ROLL_NEED_SELF", "LOOT_ROLL_ROLLED_NEED",
+      "LOOT_ROLL_ROLLED_GREED", "LOOT_ROLL_WON", "LOOT_ROLL_ALL_PASSED" }) do G[k] = nil end
+  n.RollsResetPatterns()
+  env.GetLootRollItemLink, env.GetNumGroupMembers, env.UnitExists, env.UnitName = nil, nil, nil, nil
+end)()

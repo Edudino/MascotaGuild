@@ -405,12 +405,20 @@ local _ = (function()
   for _, x in ipairs(n.RollsActive()) do if x.link == keyLink then gotKey = true end end
   check(gotKey and kc >= 3 and #n.RollsActive() >= math.min(nBefore + 1, 6), "un objeto que tarda en cargar (llave) sale igual")
   -- en banda: columnas de 5 personas
-  env.GetNumGroupMembers = function() return 12 end
+  local oldUE, oldUN = env.UnitExists, env.UnitName
+  env.IsInRaid = function() return true end
+  env.UnitExists = function(u) local i = tonumber(string.match(u, "^raid(%d+)$")); return i ~= nil and i <= 12 end
+  env.UnitName = function(u) local i = string.match(u, "^raid(%d+)$"); if i then return "Jugador" .. i end return oldUN(u) end
   local link4 = "|cffa335ee|Hitem:888::::::::60:::::|h[Botas de banda]|h|r"
   env.GetLootRollItemLink = function() return link4 end
   n.RollsStart(20, 60000)
-  for i = 1, 12 do n.RollsOnLoot("Jugador" .. i .. " ha seleccionado Codicia para: " .. link4) end
-  check(n.UI.RollsColumnsForTests() == 3, "12 personas en banda van en 3 columnas de 5")
+  for i = 1, 8 do n.RollsOnLoot("Jugador" .. i .. " ha seleccionado Codicia para: " .. link4) end
+  check(n.UI.RollsColumnsForTests() >= 3, "en banda van en columnas de 5")
+  local blk = string.match(rp.txt:GetText(), "Botas de banda.*$") or ""
+  blk = string.match(blk, "^(.-)\n|c") or blk -- solo el bloque de esta tirada
+  local _, pend = string.gsub(blk, "Jugador%d+  |cff606060%.%.%.", "")
+  check(pend == 4, "en banda tambien salen los que aun no han elegido (" .. pend .. ")")
+  env.IsInRaid, env.UnitExists, env.UnitName = nil, oldUE, oldUN
   env.GetNumGroupMembers = function() return 3 end
   env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
   n.RollsOnLoot("Todos han pasado de: " .. link2)

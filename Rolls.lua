@@ -281,12 +281,17 @@ function ns.RollsOnLoot(msg)
   refresh()
 end
 
--- quien hay en el grupo (para mostrar a quien le falta elegir), sin el realm
+-- quien hay en el grupo o la banda (para mostrar a quien le falta elegir); en banda salen en columnas de 5
 function ns.RollsGroup()
   local out = {}
-  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-  if n > 5 then return out end -- en banda la lista seria enorme: solo se ven los que ya han elegido
-  local function add(u) local nm = UnitName and UnitName(u); if nm and notSecret(nm) then out[#out + 1] = (string.gsub(nm, "%s+", " ")) end end
+  local function add(u)
+    local nm = UnitName and UnitName(u)
+    if type(nm) == "string" and nm ~= "" and notSecret(nm) then out[#out + 1] = (string.gsub(nm, "%s+", " ")) end
+  end
+  if IsInRaid and IsInRaid() then
+    for i = 1, 40 do if UnitExists and UnitExists("raid" .. i) then add("raid" .. i) end end
+    if #out > 0 then return out end
+  end
   add("player")
   for i = 1, 4 do if UnitExists and UnitExists("party" .. i) then add("party" .. i) end end
   return out

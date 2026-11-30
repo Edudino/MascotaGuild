@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.63.2
+- Loot rolls: in raids everyone now shows from the start (with '...' until they choose), in columns of 5, not only those who have already chosen.
+- Tiradas de botin: en banda ahora salen todos desde el principio (con '...' hasta que eligen), en columnas de 5, no solo los que ya han elegido.
+
 ## 1.63.1
 - Loot rolls: items the game had not loaded yet when the roll started (keys, recipes, things you had never seen) now also show up: it retries for a few seconds.
 - Tiradas de botin: los objetos que el juego aun no tenia cargados al empezar la tirada (llaves, recetas, cosas que no habias visto nunca) ahora tambien salen: se reintenta unos segundos.

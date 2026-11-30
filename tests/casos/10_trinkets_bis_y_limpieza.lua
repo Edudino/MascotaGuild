@@ -355,6 +355,17 @@ local _ = (function()
   n.db.ui.rollsPos = { "CENTER", "CENTER", 10, 20 }
   n.UI.RollsPaint(n.RollsActive())
   check(rp:GetPoint() == "CENTER", "recuerda la posicion")
+  -- arrastrando: un repintado no la devuelve al sitio de antes (no se recoloca: ni SetPoint)
+  local moves = 0
+  rp.SetPoint = function() moves = moves + 1 end
+  rp:GetScript("OnDragStart")(rp)
+  n.RollsOnLoot("Ana Ruiz ha seleccionado Codicia para: " .. link2)
+  n.UI.RollsPaint(n.RollsActive())
+  check(moves == 0, "no salta al sitio de antes mientras se arrastra")
+  rp:GetScript("OnDragStop")(rp)
+  n.UI.RollsPaint(n.RollsActive())
+  check(moves == 0 and n.db.ui.rollsPos ~= nil, "y se queda donde se suelta")
+  rp.SetPoint = nil
   check(pcall(env.SlashCmdList["MASCOTAGUILD"], "tiradas reset") and n.db.ui.rollsPos == nil, "/mascota tiradas reset")
   -- el mismo objeto otra vez: la tirada nueva empieza vacia (ni el chat ni el historial le ponen lo de la vieja)
   local link3 = "|cff0070dd|Hitem:777::::::::60:::::|h[Anillo repetido]|h|r"

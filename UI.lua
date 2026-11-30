@@ -5286,14 +5286,26 @@ do
     rp:SetMovable(true); rp:EnableMouse(true)
     if rp.SetClampedToScreen then rp:SetClampedToScreen(true) end
     rp:RegisterForDrag("LeftButton")
-    rp:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    rp:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self, "rollsPos") end)
+    -- mientras se arrastra no se recoloca (cada mensaje de tirada repinta la ventana y la devolvia al sitio de antes)
+    rp:SetScript("OnDragStart", function(self) self.moving = true; self:StartMoving() end)
+    rp:SetScript("OnDragStop", function(self)
+      self:StopMovingOrSizing(); self.moving = nil; savePos(self, "rollsPos"); self.placed = true
+    end)
+    rp:SetScript("OnHide", function(self)
+      if self.moving then self:StopMovingOrSizing(); self.moving = nil; savePos(self, "rollsPos") end
+      self.placed = nil
+    end)
     rp:Hide()
     ns.RollsSetPanel(rp)
     return rp
   end
   local function anchor()
-    if ns.db.ui.rollsPos then restorePos(rp, "rollsPos", "TOP", 0, -180); if ns.db.ui.rollsPos then return end end
+    if rp.moving then return end
+    if ns.db.ui.rollsPos then
+      -- con sitio guardado se coloca una vez al salir; despues se deja donde este
+      if not rp.placed then restorePos(rp, "rollsPos", "TOP", 0, -180); rp.placed = ns.db.ui.rollsPos and true end
+      if ns.db.ui.rollsPos then return end
+    end
     rp:ClearAllPoints()
     local gc = _G.GroupLootContainer
     if gc and gc.IsShown and gc:IsShown() then rp:SetPoint("TOP", gc, "BOTTOM", 0, -4)
@@ -5344,7 +5356,7 @@ do
   end
   function UI.RollsResetPos()
     ns.db.ui.rollsPos = nil
-    if rp then anchor() end
+    if rp then rp.placed = nil; anchor() end
   end
   function UI.RollsPanelForTests() return rp end
 end

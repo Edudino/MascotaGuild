@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.62.3
+- Loot roll window: it no longer jumps back to its previous place while you drag it (each roll message repainted it and re-anchored it).
+- Ventana de tiradas: ya no vuelve al sitio de antes mientras la arrastras (cada mensaje de tirada la repintaba y la recolocaba).
+
 ## 1.62.2
 - BiS drop alert: now also fires from the dice roll without opening the corpse (retries if the item is not loaded yet, and also reacts to the roll messages in chat). It warns only once per item.
 - Aviso de BiS al caer: ahora salta tambien con la tirada de dados sin abrir el cuerpo (reintenta si el objeto aun no esta cargado y tambien reacciona a los mensajes de tirada del chat). Avisa una sola vez por objeto.

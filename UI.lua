@@ -5350,8 +5350,8 @@ do
 
   -- Estilo moderno (como el de retail): una tarjeta por objeto con su icono, barra de tiempo y una fila por
   -- jugador con el icono de lo que ha elegido (dado = Necesidad, moneda = Codicia, X = Pasar), nombre del color de
-  -- su clase y su numero; el que gana, resaltado. Opcion ns.db.ui.rollsStyle = "moderno".
-  function UI.RollsModern() return ns.db and ns.db.ui and ns.db.ui.rollsStyle == "moderno" end
+  -- su clase y su numero; el que gana, resaltado. Es el estilo de serie; ns.db.ui.rollsStyle = "clasico" pone el de texto.
+  function UI.RollsModern() return not (ns.db and ns.db.ui and ns.db.ui.rollsStyle == "clasico") end
   local CHOICE_TEX = {
     need = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", greed = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
     de = "Interface\\Buttons\\UI-GroupLoot-DE-Up", tmog = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
@@ -5521,7 +5521,7 @@ do
     end
   end
   function UI.RollsSetModern(on)
-    ns.db.ui.rollsStyle = on and "moderno" or nil
+    ns.db.ui.rollsStyle = (not on) and "clasico" or nil
     if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
   end
   function UI.RollsCardsForTests() return cards, mrows end

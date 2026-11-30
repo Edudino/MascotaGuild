@@ -615,3 +615,17 @@ local _ = (function()
   check(got == nil, "sin enlace no hace nada")
   env.GameTooltip = saved
 end)()
+
+-- 119: el estilo moderno de las tiradas viene de serie
+local _ = (function()
+  print("119. estilo moderno de serie")
+  local n = eva.ns
+  local was = n.db.ui.rollsStyle
+  n.db.ui.rollsStyle = nil
+  check(n.UI.RollsModern(), "sin tocar nada, estilo moderno")
+  n.UI.RollsSetModern(false)
+  check(not n.UI.RollsModern() and n.db.ui.rollsStyle == "clasico", "se puede poner el clasico y se guarda")
+  n.UI.RollsSetModern(true)
+  check(n.UI.RollsModern(), "y volver al moderno")
+  n.db.ui.rollsStyle = was
+end)()

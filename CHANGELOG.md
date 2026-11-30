@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.67.2
+- Loot rolls: the modern style (icons, like retail) is now the default. The classic text style can still be chosen in You > Features.
+- Tiradas de botin: el estilo moderno (iconos, como en retail) es ahora el de serie. El clasico de texto se puede seguir eligiendo en Tu > Funcionalidades.
+
 ## 1.67.1
 - Loot rolls: hovering the item (its name, or its icon in the modern style) shows its tooltip; shift-click links it in chat as usual.
 - Tiradas de botin: al pasar el raton por el objeto (su nombre, o su icono en el estilo moderno) sale su tooltip; mayus + clic lo enlaza en el chat como siempre.

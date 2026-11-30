@@ -673,7 +673,7 @@ do
           for _, e in ipairs(d.list) do parts[#parts + 1] = ns.ItemName(e.id) .. (e.boss and c("muted", " (" .. e.boss .. ")") or "") end
           add(out, c("white", d.dn) .. "  " .. c("accent", tostring(#d.list)) .. "   " .. table.concat(parts, ", "))
         end
-        add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Ajustes).")))
+        add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Tú > Funcionalidades).")))
       end
     end
   end

@@ -1,4 +1,4 @@
--- Guild Helper - pestanas de Tu (perfil, ajustes, logros, ayuda) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
+-- Guild Helper - pestanas de Tu (perfil, logros, funcionalidades, ajustes, ayuda) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
 local ADDON, ns = ...
 local K = ns.UIK
 ns.UITabs = ns.UITabs or {}
@@ -56,26 +56,6 @@ local function tabAjustes(S, out)
     yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
   add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
-  add(out, L("Tiradas de botín: ver quién elige Necesidad, Codicia o Pasar ") .. c("muted", L("(debajo de la ventana de tirada del juego)")),
-    yesno(ns.RollsOn()), function() ns.db.rollsOn = not ns.RollsOn(); UI.RefreshWindow() end, kind(ns.RollsOn()))
-  if ns.RollsOn() then
-    add(out, L("   Estilo de las tiradas: ") .. c("muted", UI.RollsModern() and L("moderno (iconos, como en retail)") or L("clásico (solo texto)")),
-      UI.RollsModern() and L("Clásico") or L("Moderno"), function() UI.RollsSetModern(not UI.RollsModern()); UI.RefreshWindow() end, "success")
-  end
-  add(out, L("Al entrar en una mazmorra, avisar de lo que te falta de tu BiS que cae ahí ") .. c("muted", L("(también /mascota bis aqui)")),
-    yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
-  add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
-    yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
-  if UI.TrinketShown() then
-    add(out, L("   Bloquear la barra de trinkets ") .. c("muted", L("(sin asa ni botón de cerrar, no se mueve)")),
-      yesno(UI.TrinketLocked()), function() UI.TrinketSetLock(not UI.TrinketLocked()); UI.RefreshWindow() end, kind(UI.TrinketLocked()))
-    local sm = UI.TrinketShowMode()
-    local smTxt = (sm == "combate" and L("solo en combate")) or (sm == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")
-    add(out, L("   Cuándo se ve la barra: ") .. c("white", smTxt), L("Cambiar"), function()
-      UI.TrinketSetShow((sm == nil and "combate") or (sm == "combate" and "instancia") or nil)
-      UI.RefreshWindow()
-    end, "ghost")
-  end
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
   add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
     yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
@@ -109,9 +89,6 @@ local function tabPerfil(S, out, inp)
       if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
     end }
   end
-  gap(out); header(out, L("Simulador"))
-  add(out, L("Tu equipo puesto y lo que llevas en las bolsas, en un solo texto para pegar en el simulador ") ..
-    c("muted", L("(también vale en wowsims.com/forever: Importar > Addon)")), L("Copiar equipo"), function() ns.SimExportShow() end, "success")
   gap(out); header(out, L("Tus personajes"))
   local chars = ns.MyChars()
   if #chars == 0 then add(out, c("muted", L("Entra con tus personajes de la guild y aparecerán aquí."))) end
@@ -260,3 +237,37 @@ ns.UITabs.tabAjustes = tabAjustes
 ns.UITabs.tabPerfil = tabPerfil
 ns.UITabs.tabLogros = tabLogros
 ns.UITabs.tabAyuda = tabAyuda
+
+-- Tu > Funcionalidades: las herramientas que se pueden encender o apagar (tiradas, BiS, trinkets, simulador)
+local function tabFunciones(S, out)
+  local function yesno(v) return v and L("Sí") or "No" end
+  local function kind(v) return v and "primary" or "ghost" end
+  header(out, L("Funcionalidades"))
+  add(out, c("muted", L("Herramientas del addon que puedes encender o apagar. Lo de la mascota y los avisos está en Ajustes.")))
+  gap(out)
+  add(out, L("Tiradas de botín: ver quién elige Necesidad, Codicia o Pasar ") .. c("muted", L("(debajo de la ventana de tirada del juego)")),
+    yesno(ns.RollsOn()), function() ns.db.rollsOn = not ns.RollsOn(); UI.RefreshWindow() end, kind(ns.RollsOn()))
+  if ns.RollsOn() then
+    -- el texto dice las dos opciones; el boton muestra la que esta puesta y al pulsarlo cambia a la otra
+    add(out, L("   Estilo de las tiradas: ") .. c("muted", L("clásico (solo texto) o moderno (iconos, como en retail)")),
+      UI.RollsModern() and L("Moderno") or L("Clásico"), function() UI.RollsSetModern(not UI.RollsModern()); UI.RefreshWindow() end, "ghost")
+  end
+  add(out, L("Al entrar en una mazmorra, avisar de lo que te falta de tu BiS que cae ahí ") .. c("muted", L("(también /mascota bis aqui)")),
+    yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
+  add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
+    yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
+  if UI.TrinketShown() then
+    add(out, L("   Bloquear la barra de trinkets ") .. c("muted", L("(sin asa ni botón de cerrar, no se mueve)")),
+      yesno(UI.TrinketLocked()), function() UI.TrinketSetLock(not UI.TrinketLocked()); UI.RefreshWindow() end, kind(UI.TrinketLocked()))
+    local sm = UI.TrinketShowMode()
+    local smTxt = (sm == "combate" and L("solo en combate")) or (sm == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")
+    add(out, L("   Cuándo se ve la barra: ") .. c("white", smTxt), L("Cambiar"), function()
+      UI.TrinketSetShow((sm == nil and "combate") or (sm == "combate" and "instancia") or nil)
+      UI.RefreshWindow()
+    end, "ghost")
+  end
+  gap(out); header(out, L("Simulador"))
+  add(out, L("Tu equipo puesto y lo que llevas en las bolsas, en un solo texto para pegar en el simulador ") ..
+    c("muted", L("(también vale en wowsims.com/forever: Importar > Addon)")), L("Copiar equipo"), function() ns.SimExportShow() end, "success")
+end
+ns.UITabs.tabFunciones = tabFunciones

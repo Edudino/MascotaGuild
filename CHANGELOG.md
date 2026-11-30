@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.67.0
+- New tab You > Features with the loot rolls (and their style), the BiS reminder when entering a dungeon, the trinket bar and copying your gear for the simulator. The roll style row now names both options and the button shows the one in use (click to switch). BiS lists updated to OneForAll - Forever 6.5.0: Arms and Fury warriors now have Devilsaur Gauntlets and Devilsaur Leggings; 55 slots have different alternatives in Guild > BiS.
+- Nueva pestana Tu > Funcionalidades con las tiradas de botin (y su estilo), el aviso de BiS al entrar en mazmorra, la barra de trinkets y copiar tu equipo para el simulador. La fila del estilo de tiradas ahora dice las dos opciones y el boton muestra la que esta puesta (al pulsarlo cambia). Listas de BiS actualizadas a OneForAll - Forever 6.5.0: guerrero Armas y Furia pasan a Guantes de demosaurio y Leotardos de demosaurio; 55 huecos cambian sus alternativas en Guild > BiS.
+
 ## 1.66.1
 - Includes 1.65.0 and 1.66.0, which did not reach CurseForge: copy your gear for the simulator (Tu > Simulador or /mascota sim) and the new modern style for loot rolls. Fixed the realm missing from the simulator export.
 - Incluye la 1.65.0 y la 1.66.0, que no llegaron a CurseForge: copiar tu equipo para el simulador (Tu > Simulador o /mascota sim) y el nuevo estilo moderno de las tiradas de botin. Arreglado que faltaba el reino en la exportacion para el simulador.

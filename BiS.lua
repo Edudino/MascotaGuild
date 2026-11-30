@@ -7,15 +7,15 @@
 --          (p. ej. mano izquierda con arma a dos manos).
 -- Cada jugador puede cambiar cualquier hueco para su personaje desde Guild > BiS; esta lista es solo el punto de partida.
 -- Origen: el objeto marcado como BiS (pre-raid) de las listas de wowtbc.gg para WoW Forever, tomadas de los datos del
--- addon OneForAll - Forever 6.3.0 (smoergi, GPL-3.0). Feral = Feral DPS y
+-- addon OneForAll - Forever 6.5.0 (smoergi, GPL-3.0). Feral = Feral DPS y
 -- Supervivencia = a distancia; las variantes Shockadin, Feral tanque y Supervivencia cuerpo a cuerpo son la spec 4.
 -- Caballero de la Muerte no tiene lista. Se puede revisar cuando salga la lista de raid.
 local ADDON, ns = ...
 ns.BIS_BASE = ns.BIS_BASE or {}
 
 ns.BIS_BASE.WARRIOR = {
-  [1] = { [1]=12640, [2]=15411, [3]=22241, [15]=272414, [5]=252484, [9]=12936, [10]=226861, [6]=272403, [7]=22385, [8]=226857, [11]=19325, [12]=260219, [13]=22321, [14]=11815, [16]=12790, [18]=19107 },  -- Arms
-  [2] = { [1]=12640, [2]=15411, [3]=22241, [15]=13340, [5]=252484, [9]=12936, [10]=226861, [6]=272403, [7]=22385, [8]=226857, [11]=19325, [12]=260219, [13]=22321, [14]=13965, [16]=22384, [17]=12590, [18]=19107 },  -- Fury
+  [1] = { [1]=12640, [2]=15411, [3]=22241, [15]=272414, [5]=252484, [9]=12936, [10]=15063, [6]=272403, [7]=15062, [8]=226857, [11]=19325, [12]=260219, [13]=22321, [14]=11815, [16]=12790, [18]=19107 },  -- Arms
+  [2] = { [1]=12640, [2]=15411, [3]=22241, [15]=13340, [5]=252484, [9]=12936, [10]=15063, [6]=272403, [7]=15062, [8]=226857, [11]=19325, [12]=260219, [13]=22321, [14]=13965, [16]=22384, [17]=12590, [18]=19107 },  -- Fury
   [3] = { [1]=226869, [2]=275736, [3]=226867, [15]=272415, [5]=12895, [9]=226865, [10]=226870, [6]=13142, [7]=226868, [8]=226871, [11]=19325, [12]=272408, [13]=272437, [14]=18466, [16]=22384, [17]=19321, [18]=18323 },  -- Protection
 }
 ns.BIS_BASE.PALADIN = {

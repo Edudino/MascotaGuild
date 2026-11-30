@@ -786,13 +786,13 @@ local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "tareas", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
-  { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
+  { key = "tu", label = "Tú", tabs = { "perfil", "logros", "funciones", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", tareas = "Tareas", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
-  perfil = "Mi perfil", logros = "Logros", ajustes = "Ajustes", ayuda = "Ayuda",
+  perfil = "Mi perfil", logros = "Logros", funciones = "Funcionalidades", ajustes = "Ajustes", ayuda = "Ayuda",
 }
 local SEC_OF = {}
 for _, sec in ipairs(SECTIONS) do for _, t in ipairs(sec.tabs) do SEC_OF[t] = sec end end
@@ -2129,7 +2129,7 @@ local function buildTrinketBar()
   close.hl = close:CreateTexture(nil, "HIGHLIGHT"); close.hl:SetAllPoints(close); close.hl:SetColorTexture(1, 0.3, 0.3, 0.35)
   close:SetScript("OnClick", function()
     UI.TrinketInit(false)
-    ns.Print(L("Barra de trinkets: desactivada. Vuelve con /mascota trinkets o en Ajustes."))
+    ns.Print(L("Barra de trinkets: desactivada. Vuelve con /mascota trinkets o en Tú > Funcionalidades."))
   end)
   close:SetScript("OnEnter", function(self) tipOn(self, function() GameTooltip:AddLine(L("Cerrar la barra de trinkets")) end) end)
   close:SetScript("OnLeave", function() pcall(GameTooltip.Hide, GameTooltip) end)
@@ -4880,6 +4880,7 @@ function UI.RefreshWindow()
     elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
     elseif currentTab == "reclutar" then ns.UITabs.tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then ns.UITabs.tabAjustes(S, out)
+    elseif currentTab == "funciones" then ns.UITabs.tabFunciones(S, out)
     elseif currentTab == "historia" then ns.UITabs.tabHistoria(S, out)
     elseif currentTab == "jugar" then ns.UITabs.tabJugar(S, out, inp)
     elseif currentTab == "wowdle" then ns.UITabs.tabWowdle(S, out, inp)

@@ -568,3 +568,34 @@ local _ = (function()
   n.RollsResetPatterns()
   env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.UnitClass = saved[1], saved[2], saved[3], saved[4]
 end)()
+
+-- 117: Tu > Funcionalidades (tiradas, BiS al entrar, trinkets, simulador) y el boton del estilo de tiradas
+local _ = (function()
+  print("117. Tu > Funcionalidades")
+  local n = eva.ns
+  local function rows()
+    local out = {}
+    n.UITabs.tabFunciones(n.S, out)
+    return out
+  end
+  local function find(out, txt)
+    for _, r in ipairs(out) do if string.find(r.text or "", txt, 1, true) then return r end end
+  end
+  n.db.rollsOn = true
+  n.UI.RollsSetModern(false)
+  local out = rows()
+  check(find(out, "Tiradas de bot") and find(out, "BiS que cae") and find(out, "Barra de trinkets") and find(out, "simulador"), "las cuatro funcionalidades estan")
+  local st = find(out, "Estilo de las tiradas")
+  check(st and string.find(st.text, "clásico", 1, true) and string.find(st.text, "moderno", 1, true), "el texto del estilo dice las dos opciones")
+  check(st and st.btn == "Clásico", "el boton muestra el estilo puesto")
+  st.fn()
+  st = find(rows(), "Estilo de las tiradas")
+  check(n.UI.RollsModern() and st.btn == "Moderno", "y al pulsarlo cambia al otro")
+  st.fn()
+  local aj = {}
+  n.UITabs.tabAjustes(n.S, aj)
+  check(not find(aj, "Tiradas de bot") and not find(aj, "Barra de trinkets"), "ya no estan en Ajustes")
+  local okT = pcall(function() n.UI.OpenTab("funciones"); n.UI.RefreshWindow() end)
+  check(okT, "la pestana se abre")
+  n.db.rollsOn = false
+end)()

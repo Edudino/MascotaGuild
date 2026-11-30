@@ -33,3 +33,4 @@
 - Equipo, objetos y BiS (leer y compartir equipo, nombres e iconos de objetos, BisItem/SetBis/BisOptions, aviso de BiS al caer, tooltip) estan en Equipo.lua; "que te falta de aqui" en BisHere.lua.
 - Prueba 111: 4000 mensajes basura a Comm.OnMessage y 500 registros basura a StoreRecord sin error. Si anades un tipo de mensaje, anadelo a sus KINDS.
 - Tiradas de botin (Rolls.lua): lee CHAT_MSG_LOOT con las plantillas del juego (LOOT_ROLL_*), sin copiar nada del addon Need (licencia "todos los derechos reservados"). Opcion ns.db.rollsOn, activada de serie (false la apaga). En banda, columnas de 5. Panel en UI.RollsPaint (UI.lua). Prueba 113.
+- Exportar para el simulador (SimExport.lua, /mascota sim, Tu > Simulador): JSON de WowSimsExporter (flavor forever) + "bagItems". La tabla de talentos (libs/WowSimsTalents, MIT) se copia de wowsims/exporter Flavors/Forever/Talents.lua: si cambian los arboles del simulador, copiarla de nuevo. Prueba 115.

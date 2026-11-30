@@ -462,3 +462,56 @@ local _ = (function()
   local okUI = pcall(function() beto.ns.UI.OpenTab("fichas") end)
   check(okUI, "pestaña del casino sin errores")
 end)()
+
+-- 115: exportar equipo puesto + bolsas para el simulador (formato de WowSimsExporter + bagItems)
+local _ = (function()
+  print("115. exportar para el simulador")
+  local n, env = eva.ns, eva.env
+  local keys = { "UnitClass", "UnitRace", "UnitLevel", "UnitFullName", "GetInventoryItemLink", "C_Container", "C_Item", "C_Traits",
+    "C_ClassTalents", "GetProfessions", "GetProfessionInfo", "UnitFactionGroup" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = env[k] end
+  env.UnitClass = function() return "Mago", "MAGE" end
+  env.UnitRace = function() return "No-muerto", "Scourge" end
+  env.UnitLevel = function() return 60 end
+  env.UnitFullName = function() return "Eva Luz", "Forever" end
+  env.UnitFactionGroup = function() return "Horde" end
+  local equipped = { [1] = "|cnIQ4:|Hitem:16914:2588:::::::60:::::|h[Corona]|h|r", [16] = "|cff0070dd|Hitem:19356::::::-12:::60|h[Baston]|h|r" }
+  env.GetInventoryItemLink = function(_, slot) return equipped[slot] end
+  local bag = { "|cff1eff00|Hitem:111::::::::60|h[Botas verdes]|h|r", "|cffffffff|Hitem:222::::::::60|h[Gris]|h|r",
+    "|cff0070dd|Hitem:333::::::::60|h[Pocion]|h|r", "|cffa335ee|Hitem:444::::::::60|h[Sin cargar]|h|r" }
+  env.C_Container = { GetContainerNumSlots = function(b) return b == 0 and #bag or 0 end,
+    GetContainerItemLink = function(b, s) return bag[s] end }
+  local info = { [111] = { 2, 4 }, [222] = { 1, 4 }, [333] = { 3, 0 } }
+  env.C_Item = { IsEquippableItem = function(l) local id = tonumber(string.match(l, "item:(%d+)")); return id ~= 333 end,
+    GetItemInfo = function(l)
+      local i = info[tonumber(string.match(l, "item:(%d+)"))]
+      if not i then return nil end
+      return "x", l, i[1], 60, 60, "", "", 1, "", 0, 0, i[2]
+    end }
+  -- talentos: arcano 2 puntos en el 2o, escarcha 5 en el 1o (gana escarcha)
+  local ids = n.WOWSIMS_TALENT_IDS.MAGE
+  local owned = { [ids[1][2]] = 2, [ids[3][1]] = 5 }
+  local nodes = {}
+  for def, r in pairs(owned) do nodes[#nodes + 1] = { def = def, r = r } end
+  env.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+  env.C_Traits = { GetConfigInfo = function() return { treeIDs = { 1 } } end,
+    GetTreeNodes = function() local o = {}; for i in ipairs(nodes) do o[i] = i end; return o end,
+    GetNodeInfo = function(_, i) return { currentRank = nodes[i].r, activeEntry = { entryID = i } } end,
+    GetEntryInfo = function(_, i) return { definitionID = nodes[i].def } end }
+  env.GetProfessions = function() return 1, nil end
+  env.GetProfessionInfo = function() return "Sastreria", 0, 300, 300, 0, 0, 197 end
+  local txt, nb, pend = n.SimExport()
+  check(nb == 1 and pend == 1, "solo los equipables verdes o mejores de las bolsas (" .. nb .. "), y avisa de los no cargados")
+  check(string.find(txt, '"bagItems":[{"id":111}]', 1, true) ~= nil, "bagItems con el objeto bueno")
+  check(string.find(txt, '"class":"mage"', 1, true) and string.find(txt, '"flavor":"forever"', 1, true) and string.find(txt, '"race":"Undead"', 1, true), "clase, version y raza como WowSimsExporter")
+  check(string.find(txt, '"talents":"02--5"', 1, true) ~= nil and string.find(txt, '"spec":"frost"', 1, true) ~= nil, "talentos y especializacion")
+  check(string.find(txt, '"gear":{"items":[{"enchant":2588,"id":16914},{},', 1, true) ~= nil, "casco con encantamiento y huecos vacios como {}")
+  check(string.find(txt, '{"id":19356,"random_suffix":-12}', 1, true) ~= nil, "sufijo aleatorio")
+  local _, cnt = string.gsub(string.match(txt, '"items":(%b[])'), "%b{}", "")
+  check(cnt == 17, "17 huecos en el orden del simulador (" .. cnt .. ")")
+  check(string.find(txt, '"professions":[{"level":300,"name":"Tailoring"}]', 1, true) ~= nil, "profesiones en ingles")
+  check(pcall(env.SlashCmdList["MASCOTAGUILD"], "sim"), "/mascota sim abre la ventana para copiar")
+  check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Tu > Simulador se pinta")
+  for _, k in ipairs(keys) do env[k] = saved[k] end
+end)()

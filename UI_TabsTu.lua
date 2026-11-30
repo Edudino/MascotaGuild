@@ -105,6 +105,9 @@ local function tabPerfil(S, out, inp)
       if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
     end }
   end
+  gap(out); header(out, L("Simulador"))
+  add(out, L("Tu equipo puesto y lo que llevas en las bolsas, en un solo texto para pegar en el simulador ") ..
+    c("muted", L("(también vale en wowsims.com/forever: Importar > Addon)")), L("Copiar equipo"), function() ns.SimExportShow() end, "success")
   gap(out); header(out, L("Tus personajes"))
   local chars = ns.MyChars()
   if #chars == 0 then add(out, c("muted", L("Entra con tus personajes de la guild y aparecerán aquí."))) end

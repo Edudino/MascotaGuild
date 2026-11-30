@@ -1,7 +1,7 @@
 -- Simulador de la API de WoW con varios clientes conectados a la misma guild.
 -- Uso: texlua harness.lua <carpeta del addon>
 local ROOT = arg[1] or "../MascotaGuild"
-local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "libs/LibDeflate/LibDeflate.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "MinVer.lua", "Bundle.lua", "Events.lua", "Equipo.lua", "Prep.lua", "Tareas.lua", "Trinkets.lua", "BisHere.lua", "Rolls.lua", "UI.lua", "UI_TabsMascota.lua", "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Commands.lua" }
+local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "libs/LibDeflate/LibDeflate.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "MinVer.lua", "Bundle.lua", "Events.lua", "Equipo.lua", "Prep.lua", "Tareas.lua", "Trinkets.lua", "BisHere.lua", "Rolls.lua", "libs/WowSimsTalents/WowSimsTalents.lua", "SimExport.lua", "UI.lua", "UI_TabsMascota.lua", "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Commands.lua" }
 
 local H = {}
 local world = { rng = 20261117, server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }

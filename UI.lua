@@ -5250,7 +5250,7 @@ do
       local sf = CreateFrame("ScrollFrame", "MascotaGuildCopyScroll", cf, "UIPanelScrollFrameTemplate")
       sf:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -32, 28)
       local eb = CreateFrame("EditBox", nil, sf)
-      eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550)
+      eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550); eb:SetMaxLetters(0)
       eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
       eb:SetScript("OnEscapePressed", function() cf:Hide() end)
       -- solo lectura: si se escribe algo, vuelve el texto y la seleccion

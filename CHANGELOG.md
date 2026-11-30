@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.65.0
+- New: copy your gear for the simulator. Tu > Simulador (or /mascota sim) opens a window with your equipped gear and the equippable items in your bags in a single text, ready to copy. It is the WowSimsExporter format, so it also imports on wowsims.com/forever (Import > Addon).
+- Nuevo: copiar tu equipo para el simulador. Tu > Simulador (o /mascota sim) abre una ventana con tu equipo puesto y los objetos equipables de tus bolsas en un solo texto, listo para copiar. Es el formato de WowSimsExporter, asi que tambien se importa en wowsims.com/forever (Importar > Addon).
+
 ## 1.64.0
 - Loot rolls: in a group, those who have not chosen yet no longer disappear when you choose (the game closes your roll window, and that ended the roll in the list). Casino: an officer can now remove the prize of a week that has already ended and not been delivered (e.g. if it was removed just after the Sunday night close), with the new button under that week or /mascota premio quitar.
 - Tiradas de botin: en grupo ya no desaparecen los que aun no han elegido cuando eliges tu (el juego cierra tu ventana de tirada y eso daba la tirada por terminada). Casino: un oficial ya puede quitar el premio de una semana ya terminada y sin entregar (por ejemplo si se quito justo despues del cierre del domingo por la noche), con el boton nuevo debajo de esa semana o /mascota premio quitar.

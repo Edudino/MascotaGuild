@@ -288,6 +288,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "sim" or cmd == "simulador" then
+    ns.SimExportShow()
   elseif (cmd == "tiradas" or cmd == "rolls") and rest == "reset" then
     ns.UI.RollsResetPos()
     ns.Print(L("Ventana de tiradas: vuelta a su sitio (debajo de las tiradas del juego)."))

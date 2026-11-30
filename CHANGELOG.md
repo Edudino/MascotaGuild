@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.66.1
+- Includes 1.65.0 and 1.66.0, which did not reach CurseForge: copy your gear for the simulator (Tu > Simulador or /mascota sim) and the new modern style for loot rolls. Fixed the realm missing from the simulator export.
+- Incluye la 1.65.0 y la 1.66.0, que no llegaron a CurseForge: copiar tu equipo para el simulador (Tu > Simulador o /mascota sim) y el nuevo estilo moderno de las tiradas de botin. Arreglado que faltaba el reino en la exportacion para el simulador.
+
 ## 1.66.0
 - Loot rolls: new modern style (option in Settings, under loot rolls). Like retail: a card per item with its icon and quality colour, a time bar, and one row per player with the icon of what they chose (dice = Need, coin = Greed, X = Pass), their name in class colour and their roll; the winner is highlighted. The classic text style is still there.
 - Tiradas de botin: nuevo estilo moderno (opcion en Ajustes, debajo de tiradas de botin). Como en retail: una tarjeta por objeto con su icono y el color de su calidad, una barra de tiempo, y una fila por jugador con el icono de lo que ha elegido (dado = Necesidad, moneda = Codicia, X = Pasar), su nombre con el color de su clase y su numero; el que gana, resaltado. El estilo clasico de texto sigue estando.

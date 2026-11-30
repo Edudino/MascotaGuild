@@ -208,7 +208,8 @@ function ns.SimExport()
     gear[i] = ns.SimItemSpec(safe(GetInventoryItemLink, "player", slotId)) or { __obj = true }
   end
   local bags, pending = ns.SimBagItems()
-  local name, realm = UnitFullName and UnitFullName("player")
+  local name, realm
+  if UnitFullName then name, realm = UnitFullName("player") end
   local data = {
     version = "guildhelper-" .. tostring(ns.VERSION or "?"),
     flavor = "forever",

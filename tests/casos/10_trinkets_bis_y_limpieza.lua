@@ -515,3 +515,56 @@ local _ = (function()
   check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Tu > Simulador se pinta")
   for _, k in ipairs(keys) do env[k] = saved[k] end
 end)()
+
+-- 116: tiradas con estilo moderno (iconos, como en retail)
+local _ = (function()
+  print("116. tiradas con estilo moderno")
+  local n, env = eva.ns, eva.env
+  local saved = { env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.UnitClass }
+  local link = "|cffa335ee|Hitem:5555::::::::60:::::|h[Espada epica]|h|r"
+  env.GetLootRollItemLink = function() return link end
+  env.UnitExists = function(u) return u == "party1" or u == "party2" end
+  env.UnitName = function(u) return ({ player = "Eva Luz", party1 = "Ana Ruiz", party2 = "Beto Sol" })[u] end
+  env.UnitClass = function(u) return "x", ({ player = "MAGE", party1 = "PRIEST", party2 = "WARRIOR" })[u] end
+  local G = _G
+  G.LOOT_ROLL_NEED = "%s ha seleccionado Necesidad para: %s"
+  G.LOOT_ROLL_ROLLED_NEED = "Tirada de Necesidad: %d para %s por %s"
+  G.LOOT_ROLL_WON = "%s gana: %s"
+  n.RollsResetPatterns()
+  n.db.rollsOn = true
+  n.UI.RollsSetModern(true)
+  check(n.UI.RollsModern(), "se activa el estilo moderno")
+  check(n.RollsClassOf("Ana Ruiz") == "PRIEST", "clase de cada uno para su color")
+  n.RollsStart(50, 60000)
+  n.RollsOnLoot("Ana Ruiz ha seleccionado Necesidad para: " .. link)
+  local cards, rows = n.UI.RollsCardsForTests()
+  local card
+  for _, c in ipairs(cards) do if c:IsShown() and c.name:GetText() == link then card = c end end
+  check(card ~= nil, "una tarjeta con el objeto")
+  local shown, pending, ana = 0, 0, nil
+  for _, w in ipairs(rows) do
+    if w:IsShown() then
+      shown = shown + 1
+      if w.num:GetText() == "|cff606060...|r" then pending = pending + 1 end
+      if w.name:GetText() == "Ana Ruiz" then ana = w end
+    end
+  end
+  check(ana and string.find(ana.num:GetText(), "Necesidad", 1, true), "Ana con su eleccion")
+  check(pending >= 2, "los que faltan, atenuados con ...")
+  n.RollsOnLoot("Tirada de Necesidad: 93 para " .. link .. " por Ana Ruiz")
+  n.RollsOnLoot("Ana Ruiz gana: " .. link)
+  local num
+  for _, w in ipairs(rows) do if w:IsShown() and w.name:GetText() == "Ana Ruiz" then num = w.num:GetText() end end
+  check(num and string.find(num, "93", 1, true) ~= nil, "su numero en la fila")
+  check(card and string.find(card.status:GetText(), "Ana Ruiz", 1, true) ~= nil, "y quien gana en la tarjeta")
+  check(string.find(n.UI.RollsPanelForTests().txt:GetText(), "gana Ana Ruiz", 1, true) ~= nil, "el texto de /mascota tiradas sigue igual")
+  n.UI.RollsSetModern(false)
+  local anyCard = false
+  for _, c in ipairs(cards) do if c:IsShown() then anyCard = true end end
+  check(not anyCard and not n.UI.RollsModern(), "volver al clasico quita las tarjetas")
+  check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Ajustes con el estilo se pinta")
+  n.db.rollsOn = false
+  G.LOOT_ROLL_NEED, G.LOOT_ROLL_ROLLED_NEED, G.LOOT_ROLL_WON = nil, nil, nil
+  n.RollsResetPatterns()
+  env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.UnitClass = saved[1], saved[2], saved[3], saved[4]
+end)()

@@ -58,6 +58,10 @@ local function tabAjustes(S, out)
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Tiradas de botín: ver quién elige Necesidad, Codicia o Pasar ") .. c("muted", L("(debajo de la ventana de tirada del juego)")),
     yesno(ns.RollsOn()), function() ns.db.rollsOn = not ns.RollsOn(); UI.RefreshWindow() end, kind(ns.RollsOn()))
+  if ns.RollsOn() then
+    add(out, L("   Estilo de las tiradas: ") .. c("muted", UI.RollsModern() and L("moderno (iconos, como en retail)") or L("clásico (solo texto)")),
+      UI.RollsModern() and L("Clásico") or L("Moderno"), function() UI.RollsSetModern(not UI.RollsModern()); UI.RefreshWindow() end, "success")
+  end
   add(out, L("Al entrar en una mazmorra, avisar de lo que te falta de tu BiS que cae ahí ") .. c("muted", L("(también /mascota bis aqui)")),
     yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),

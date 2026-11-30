@@ -289,6 +289,23 @@ function ns.RollsOnLoot(msg)
   refresh()
 end
 
+-- clase (MAGE, PRIEST...) de alguien del grupo por su nombre, para pintarlo con su color
+function ns.RollsClassOf(name)
+  if not (UnitName and UnitClass) or type(name) ~= "string" then return nil end
+  local want = norm(name)
+  local units = { "player" }
+  for i = 1, 4 do units[#units + 1] = "party" .. i end
+  if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
+  for _, u in ipairs(units) do
+    local nm = UnitName(u)
+    if type(nm) == "string" and notSecret(nm) and norm(nm) == want then
+      local _, cls = UnitClass(u)
+      if type(cls) == "string" and notSecret(cls) then return cls end
+    end
+  end
+  return nil
+end
+
 -- quien hay en el grupo o la banda (para mostrar a quien le falta elegir); en banda salen en columnas de 5
 function ns.RollsGroup()
   local out = {}

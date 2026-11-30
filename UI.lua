@@ -5327,6 +5327,171 @@ do
   end
   local ROW, PER_COL, COLW = 14, 5, 170
   local lastCols
+
+  -- Estilo moderno (como el de retail): una tarjeta por objeto con su icono, barra de tiempo y una fila por
+  -- jugador con el icono de lo que ha elegido (dado = Necesidad, moneda = Codicia, X = Pasar), nombre del color de
+  -- su clase y su numero; el que gana, resaltado. Opcion ns.db.ui.rollsStyle = "moderno".
+  function UI.RollsModern() return ns.db and ns.db.ui and ns.db.ui.rollsStyle == "moderno" end
+  local CHOICE_TEX = {
+    need = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", greed = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
+    de = "Interface\\Buttons\\UI-GroupLoot-DE-Up", tmog = "Interface\\Buttons\\UI-GroupLoot-Coin-Up",
+    pass = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
+  }
+  local cards, mrows = {}, {}
+  local MROW, MCOLW, HEAD = 18, 180, 40
+  local paintModern, hideModern
+  local function qualityRGB(link)
+    local hex = string.match(tostring(link or ""), "|c%x%x(%x%x%x%x%x%x)")
+    if hex then
+      return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+    end
+    local q = tonumber(string.match(tostring(link or ""), "|cnIQ(%d)"))
+    local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if c then return c.r, c.g, c.b end
+    return 0.6, 0.6, 0.6
+  end
+  local function itemIcon(link)
+    local id = tonumber(string.match(tostring(link or ""), "item:(%d+)"))
+    if not id then return nil end
+    local f = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    local ok, tex = pcall(f, id)
+    return ok and tex or nil
+  end
+  local function card(i)
+    local c = cards[i]
+    if c then return c end
+    c = CreateFrame("Frame", nil, rp, "BackdropTemplate")
+    c:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    c.stripe = c:CreateTexture(nil, "ARTWORK"); c.stripe:SetTexture(WHITE)
+    c.stripe:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0); c.stripe:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0); c.stripe:SetWidth(3)
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(30, 30); c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 9, -5)
+    if c.icon.SetTexCoord then c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    c.iconBorder = c:CreateTexture(nil, "BACKGROUND"); c.iconBorder:SetTexture(WHITE)
+    c.iconBorder:SetPoint("TOPLEFT", c.icon, "TOPLEFT", -1, 1); c.iconBorder:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 1, -1)
+    c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal"); c.name:SetJustifyH("LEFT")
+    c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, -1)
+    if c.name.SetWordWrap then c.name:SetWordWrap(false) end
+    c.status = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); c.status:SetJustifyH("LEFT")
+    c.status:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
+    c.bar = CreateFrame("StatusBar", nil, c)
+    c.bar:SetStatusBarTexture(WHITE); c.bar:SetHeight(2)
+    c.bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 3, 0); c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 0)
+    c.bar:SetMinMaxValues(0, 1)
+    cards[i] = c
+    return c
+  end
+  local function mrow(i)
+    local w = mrows[i]
+    if w then return w end
+    w = CreateFrame("Frame", nil, rp)
+    w:SetHeight(MROW)
+    w.hl = w:CreateTexture(nil, "BACKGROUND"); w.hl:SetTexture(WHITE); w.hl:SetAllPoints(w)
+    w.icon = w:CreateTexture(nil, "ARTWORK"); w.icon:SetSize(16, 16); w.icon:SetPoint("LEFT", w, "LEFT", 2, 0)
+    w.name = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); w.name:SetJustifyH("LEFT")
+    w.name:SetPoint("LEFT", w.icon, "RIGHT", 5, 0)
+    if w.name.SetWordWrap then w.name:SetWordWrap(false) end
+    w.num = w:CreateFontString(nil, "OVERLAY", "GameFontNormal"); w.num:SetJustifyH("RIGHT")
+    w.num:SetPoint("RIGHT", w, "RIGHT", -4, 0)
+    w.name:SetPoint("RIGHT", w.num, "LEFT", -4, 0)
+    mrows[i] = w
+    return w
+  end
+  hideModern = function()
+    for _, c in ipairs(cards) do c:Hide() end
+    for _, w in ipairs(mrows) do w:Hide() end
+    if rp then rp:SetScript("OnUpdate", nil) end
+  end
+  local function classRGB(name)
+    local cls = ns.RollsClassOf and ns.RollsClassOf(name)
+    local cc = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    if cc then return cc.r, cc.g, cc.b end
+    return 0.9, 0.9, 0.9
+  end
+  paintModern = function(blocks)
+    local maxCols = 1
+    for _, blk in ipairs(blocks) do maxCols = math.max(maxCols, math.ceil(#blk.rows / PER_COL)) end
+    local W = math.max(300, 12 + maxCols * MCOLW)
+    rp:SetWidth(W); lastCols = maxCols
+    local y, nr = -6, 0
+    local live = {}
+    for bi, blk in ipairs(blocks) do
+      local r = blk.r
+      local n = #blk.rows
+      local cols = (n > PER_COL) and math.ceil(n / PER_COL) or 1
+      local rowsH = math.min(n, PER_COL) * MROW
+      local c = card(bi)
+      c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", 6, y); c:SetSize(W - 12, HEAD + rowsH + 6)
+      local qr, qg, qb = qualityRGB(r.link)
+      c:SetBackdropColor(0.08, 0.08, 0.1, 0.95); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
+      c.stripe:SetVertexColor(qr, qg, qb, 1); c.iconBorder:SetVertexColor(qr, qg, qb, 1)
+      c.icon:SetTexture(itemIcon(r.link) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      c.name:SetText(r.link); c.name:SetWidth(W - 70)
+      local st
+      if r.winner then st = "|cffffd040" .. L("gana ") .. r.winner .. "|r"
+      elseif r.allpass then st = "|cff909090" .. L("todos pasan") .. "|r"
+      else
+        local chosen = 0
+        for _, row in ipairs(blk.rows) do if not row.pending then chosen = chosen + 1 end end
+        st = "|cffb0b0b0" .. chosen .. "/" .. n .. " " .. L("han elegido") .. "|r"
+      end
+      c.status:SetText(st)
+      if r.done or r.winner or r.allpass then c.bar:Hide()
+      else
+        c.bar:Show(); c.bar:SetStatusBarColor(qr, qg, qb, 0.9)
+        live[#live + 1] = { bar = c.bar, r = r }
+      end
+      c:Show()
+      local colW = (cols > 1) and MCOLW or (W - 24)
+      for i, row in ipairs(blk.rows) do
+        nr = nr + 1
+        local w = mrow(nr)
+        local col, ri = math.floor((i - 1) / PER_COL), (i - 1) % PER_COL
+        if cols == 1 then col, ri = 0, i - 1 end
+        w:ClearAllPoints(); w:SetPoint("TOPLEFT", c, "TOPLEFT", 6 + col * colW, -HEAD - ri * MROW); w:SetWidth(colW - 6)
+        if w.SetFrameLevel and c.GetFrameLevel then w:SetFrameLevel((c:GetFrameLevel() or 1) + 1) end
+        local cr, cg, cb = classRGB(row.name)
+        w.name:SetText(row.name); w.name:SetTextColor(cr, cg, cb)
+        if row.pending then
+          w.icon:SetTexture(CHOICE_TEX.need); w.icon:SetAlpha(0.2)
+          w.name:SetAlpha(0.45); w.num:SetText("|cff606060...|r")
+        else
+          w.icon:SetTexture(CHOICE_TEX[row.c or ""] or CHOICE_TEX.pass); w.icon:SetAlpha(1)
+          w.name:SetAlpha(row.c == "pass" and 0.55 or 1)
+          w.num:SetText(row.n and ((row.win and "|cffffd040" or "|cffffffff") .. row.n .. "|r") or
+            ("|c" .. (ns.ROLL_COLOR[row.c or ""] or "ffffffff") .. ns.RollChoiceText(row.c) .. "|r"))
+        end
+        if row.win then w.hl:SetVertexColor(1, 0.82, 0.2, 0.16); w.hl:Show() else w.hl:Hide() end
+        w:Show()
+      end
+      y = y - (HEAD + rowsH + 6) - 6
+    end
+    for i = #blocks + 1, #cards do cards[i]:Hide() end
+    for i = nr + 1, #mrows do mrows[i]:Hide() end
+    rp:SetHeight(math.max(40, -y))
+    -- barras de tiempo: se mueven solas mientras haya tiradas abiertas
+    if #live > 0 then
+      local acc = 0
+      local function tick()
+        local now = GetTime()
+        for _, l in ipairs(live) do
+          local total = math.max(1, (l.r.ends or now) - (l.r.t0 or now))
+          l.bar:SetValue(math.max(0, math.min(1, ((l.r.ends or now) - now) / total)))
+        end
+      end
+      tick()
+      rp:SetScript("OnUpdate", function(_, el)
+        acc = acc + (el or 0)
+        if acc >= 0.1 then acc = 0; tick() end
+      end)
+    else
+      rp:SetScript("OnUpdate", nil)
+    end
+  end
+  function UI.RollsSetModern(on)
+    ns.db.ui.rollsStyle = on and "moderno" or nil
+    if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
+  end
+  function UI.RollsCardsForTests() return cards, mrows end
   function UI.RollsPaint(rolls)
     build()
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
@@ -5336,7 +5501,7 @@ do
       local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
         (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
       lines[#lines + 1] = head
-      local blk = { head = head, cells = {} }
+      local blk = { head = head, cells = {}, rows = {}, r = r }
       blocks[#blocks + 1] = blk
       -- una fila por persona; con numero, de mayor a menor (el que gana arriba)
       local names, seen = {}, {}
@@ -5357,16 +5522,27 @@ do
         local win = (r.winner == name)
         add((win and "|cffffd040" .. name .. "|r" or name) .. "  |c" .. col .. ns.RollChoiceText(p.c) .. "|r" ..
           (p.n and ("  |cffffffff" .. p.n .. "|r") or "") .. (win and ("  |cffffd040<< " .. L("gana") .. "|r") or ""))
+        blk.rows[#blk.rows + 1] = { name = name, c = p.c, n = p.n, win = win }
       end
       if not r.done then
         for _, name in ipairs(group) do
-          if not seen[key(name)] then add(name .. "  |cff606060...|r") end
+          if not seen[key(name)] then add(name .. "  |cff606060...|r"); blk.rows[#blk.rows + 1] = { name = name, pending = true } end
         end
       end
       if #blk.cells == 0 then add("|cff606060" .. L("nadie ha elegido aún") .. "|r") end
     end
     rp.txt:SetText(table.concat(lines, "\n"))
     rp.txt:Hide()
+    if UI.RollsModern() then
+      for i = 1, #pool do pool[i]:Hide() end
+      rp:SetBackdropColor(0.03, 0.03, 0.05, 0.94); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
+      paintModern(blocks)
+      anchor()
+      rp:Show()
+      return
+    end
+    hideModern()
+    rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
     -- ancho: una columna normal, o tantas columnas de 5 como haga falta en banda
     local maxCols = 1
     for _, blk in ipairs(blocks) do maxCols = math.max(maxCols, math.ceil(#blk.cells / PER_COL)) end

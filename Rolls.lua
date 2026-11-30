@@ -3,14 +3,15 @@
 -- Debajo de las ventanas de tirada del juego sale una lista con lo que ha elegido cada jugador del grupo, su numero
 -- cuando sale y quien gana. No hace falta que los demas tengan el addon: se lee de los mensajes de botin del chat
 -- (CHAT_MSG_LOOT), con los textos del propio juego (LOOT_ROLL_NEED, LOOT_ROLL_ROLLED_NEED...), asi que vale en
--- cualquier idioma. Opcion de Ajustes, apagada de serie (ns.db.rollsOn). Es solo local: no toca la mascota ni la
+-- cualquier idioma. Opcion de Ajustes, activada de serie (ns.db.rollsOn = false la apaga). Es solo local: no toca la mascota ni la
 -- sincronizacion.
 local ADDON, ns = ...
 local L = function(...) return ns.L(...) end
 
 local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
 
-function ns.RollsOn() return ns.db and ns.db.rollsOn and true or false end
+-- activada de serie: solo se apaga si se quita en Ajustes (rollsOn = false)
+function ns.RollsOn() return ns.db ~= nil and ns.db.rollsOn ~= false end
 
 ---------------------------------------------------------------------------
 -- Textos del juego -> patrones
@@ -220,6 +221,11 @@ function ns.RollsStart(rollID, rollTime)
   prune()
   local r = { id = rollID, link = link, item = itemId(link), t0 = GetTime(), players = {}, order = {},
     ends = GetTime() + (tonumber(rollTime) or 60000) / 1000 }
+  -- si vuelve a salir el mismo objeto, las tiradas terminadas de antes de ese objeto se quitan de la ventana
+  for i = #rolls, 1, -1 do
+    local o = rolls[i]
+    if o.item == r.item and (o.done or o.winner or o.allpass or GetTime() > (o.ends or 0)) then table.remove(rolls, i) end
+  end
   -- lo que ya habia en el historial de botin de este mismo objeto es de tiradas de antes: no es de esta
   r.oldDrops = ns.RollsHistoryKeys and ns.RollsHistoryKeys(r.item) or {}
   rolls[#rolls + 1] = r

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.63.0
+- Loot rolls: now on by default (can be turned off in Settings). In raids players are shown in columns of 5 so the window is not so tall. When the same item drops again, the finished rolls of that item are cleared from the window.
+- Tiradas de botin: ahora vienen activadas de serie (se pueden quitar en Ajustes). En banda los jugadores salen en columnas de 5 para que no ocupe tanto hacia abajo. Si vuelve a salir el mismo objeto, se quitan de la ventana las tiradas ya terminadas de ese objeto.
+
 ## 1.62.3
 - Loot roll window: it no longer jumps back to its previous place while you drag it (each roll message repainted it and re-anchored it).
 - Ventana de tiradas: ya no vuelve al sitio de antes mientras la arrastras (cada mensaje de tirada la repintaba y la recolocaba).

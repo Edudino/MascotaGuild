@@ -57,7 +57,7 @@ local function tabAjustes(S, out)
   add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Tiradas de botín: ver quién elige Necesidad, Codicia o Pasar ") .. c("muted", L("(debajo de la ventana de tirada del juego)")),
-    yesno(ns.RollsOn()), function() ns.db.rollsOn = (not ns.RollsOn()) or nil; UI.RefreshWindow() end, kind(ns.RollsOn()))
+    yesno(ns.RollsOn()), function() ns.db.rollsOn = not ns.RollsOn(); UI.RefreshWindow() end, kind(ns.RollsOn()))
   add(out, L("Al entrar en una mazmorra, avisar de lo que te falta de tu BiS que cae ahí ") .. c("muted", L("(también /mascota bis aqui)")),
     yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),

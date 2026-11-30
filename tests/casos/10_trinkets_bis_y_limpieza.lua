@@ -295,8 +295,9 @@ local _ = (function()
   env.UnitName = function(u) return ({ player = "Eva Luz", party1 = "Ana Ruiz", party2 = "Beto Sol" })[u] end
   local r = n.ParseLootRollMsg("Tirada de Necesidad: 87 para " .. link .. " por Ana Ruiz-Forever")
   check(r and r.kind == "roll" and r.num == 87 and r.name == "Ana Ruiz" and r.item == link, "lee una tirada con el orden cambiado (%1$d...)")
+  check(n.RollsOn(), "viene activada de serie")
   -- apagado: no hace nada
-  n.db.rollsOn = nil
+  n.db.rollsOn = false
   n.RollsStart(1, 60000)
   check(#n.RollsActive() == 0, "apagado no sigue nada")
   n.db.rollsOn = true
@@ -388,14 +389,26 @@ local _ = (function()
   check(r11.players["Beto Sol"] and r11.players["Beto Sol"].n == 12 and not r11.players["Ana Ruiz"], "y si coge lo suyo")
   n.RollsOnLoot("Ana Ruiz ha seleccionado Codicia para: " .. link3)
   check(r11.players["Ana Ruiz"] and r11.players["Ana Ruiz"].c == "greed" and r10.players["Ana Ruiz"].c == "need", "el chat va a la tirada nueva")
+  local still = false
+  for _, x in ipairs(n.RollsActive()) do if x == r10 then still = true end end
+  check(not still, "la tirada terminada del mismo objeto se quita al salir la nueva")
   env.C_LootHistory = nil
+  env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
+  -- en banda: columnas de 5 personas
+  env.GetNumGroupMembers = function() return 12 end
+  local link4 = "|cffa335ee|Hitem:888::::::::60:::::|h[Botas de banda]|h|r"
+  env.GetLootRollItemLink = function() return link4 end
+  n.RollsStart(20, 60000)
+  for i = 1, 12 do n.RollsOnLoot("Jugador" .. i .. " ha seleccionado Codicia para: " .. link4) end
+  check(n.UI.RollsColumnsForTests() == 3, "12 personas en banda van en 3 columnas de 5")
+  env.GetNumGroupMembers = function() return 3 end
   env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
   n.RollsOnLoot("Todos han pasado de: " .. link2)
   check(string.find(rp.txt:GetText(), "todos pasan", 1, true) ~= nil, "y cuando todos pasan")
   check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")
   local ok = pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end)
   check(ok, "Ajustes con la opcion se pinta")
-  n.db.rollsOn = nil
+  n.db.rollsOn = false
   for _, k in ipairs({ "LOOT_ROLL_NEED", "LOOT_ROLL_GREED", "LOOT_ROLL_PASSED", "LOOT_ROLL_NEED_SELF", "LOOT_ROLL_ROLLED_NEED",
       "LOOT_ROLL_ROLLED_GREED", "LOOT_ROLL_WON", "LOOT_ROLL_ALL_PASSED" }) do G[k] = nil end
   n.RollsResetPatterns()

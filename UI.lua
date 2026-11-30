@@ -5272,6 +5272,7 @@ end
 -- Tiradas de botin (Rolls.lua): debajo de las ventanas de tirada del juego, quien ha elegido que y con que numero
 do
   local rp
+  local moving, placed = false, false -- (variables propias: no campos del marco)
   local function build()
     if rp then return rp end
     rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
@@ -5287,23 +5288,23 @@ do
     if rp.SetClampedToScreen then rp:SetClampedToScreen(true) end
     rp:RegisterForDrag("LeftButton")
     -- mientras se arrastra no se recoloca (cada mensaje de tirada repinta la ventana y la devolvia al sitio de antes)
-    rp:SetScript("OnDragStart", function(self) self.moving = true; self:StartMoving() end)
+    rp:SetScript("OnDragStart", function(self) moving = true; self:StartMoving() end)
     rp:SetScript("OnDragStop", function(self)
-      self:StopMovingOrSizing(); self.moving = nil; savePos(self, "rollsPos"); self.placed = true
+      self:StopMovingOrSizing(); moving = false; savePos(self, "rollsPos"); placed = true
     end)
     rp:SetScript("OnHide", function(self)
-      if self.moving then self:StopMovingOrSizing(); self.moving = nil; savePos(self, "rollsPos") end
-      self.placed = nil
+      if moving then self:StopMovingOrSizing(); moving = false; savePos(self, "rollsPos") end
+      placed = false
     end)
     rp:Hide()
     ns.RollsSetPanel(rp)
     return rp
   end
   local function anchor()
-    if rp.moving then return end
+    if moving then return end
     if ns.db.ui.rollsPos then
       -- con sitio guardado se coloca una vez al salir; despues se deja donde este
-      if not rp.placed then restorePos(rp, "rollsPos", "TOP", 0, -180); rp.placed = ns.db.ui.rollsPos and true end
+      if not placed then restorePos(rp, "rollsPos", "TOP", 0, -180); placed = ns.db.ui.rollsPos ~= nil end
       if ns.db.ui.rollsPos then return end
     end
     rp:ClearAllPoints()
@@ -5311,15 +5312,32 @@ do
     if gc and gc.IsShown and gc:IsShown() then rp:SetPoint("TOP", gc, "BOTTOM", 0, -4)
     else rp:SetPoint("TOP", UIParent, "TOP", 0, -180) end
   end
+  -- cada fila es su propio texto: asi en banda los jugadores van en columnas de 5 (no ocupa tanto hacia abajo).
+  -- rp.txt (oculto) guarda todo seguido, para las pruebas y para /mascota tiradas.
+  local pool = {}
+  local function cell(i)
+    local fs = pool[i]
+    if not fs then
+      fs = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      fs:SetJustifyH("LEFT")
+      if fs.SetWordWrap then fs:SetWordWrap(false) end
+      pool[i] = fs
+    end
+    return fs
+  end
+  local ROW, PER_COL, COLW = 14, 5, 170
+  local lastCols
   function UI.RollsPaint(rolls)
     build()
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
     local group = ns.RollsGroup()
-    local lines = {}
+    local lines, blocks = {}, {}
     for _, r in ipairs(rolls) do
       local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
         (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
       lines[#lines + 1] = head
+      local blk = { head = head, cells = {} }
+      blocks[#blocks + 1] = blk
       -- una fila por persona; con numero, de mayor a menor (el que gana arriba)
       local names, seen = {}, {}
       local key = function(x) return (string.gsub(string.lower(x), "[%s%-'`]", "")) end
@@ -5332,31 +5350,56 @@ do
         if (px.n or -1) ~= (py.n or -1) then return (px.n or -1) > (py.n or -1) end
         return x < y
       end)
-      local any = false
+      local function add(t) blk.cells[#blk.cells + 1] = t; lines[#lines + 1] = "   " .. t end
       for _, name in ipairs(names) do
         local p = r.players[name]
         local col = ns.ROLL_COLOR[p.c or ""] or "ffffffff"
         local win = (r.winner == name)
-        lines[#lines + 1] = "   " .. (win and "|cffffd040" .. name .. "|r" or name) .. "  |c" .. col .. ns.RollChoiceText(p.c) .. "|r" ..
-          (p.n and ("  |cffffffff" .. p.n .. "|r") or "") .. (win and ("  |cffffd040<< " .. L("gana") .. "|r") or "")
-        any = true
+        add((win and "|cffffd040" .. name .. "|r" or name) .. "  |c" .. col .. ns.RollChoiceText(p.c) .. "|r" ..
+          (p.n and ("  |cffffffff" .. p.n .. "|r") or "") .. (win and ("  |cffffd040<< " .. L("gana") .. "|r") or ""))
       end
       if not r.done then
         for _, name in ipairs(group) do
-          if not seen[key(name)] then lines[#lines + 1] = "   " .. name .. "  |cff606060...|r"; any = true end
+          if not seen[key(name)] then add(name .. "  |cff606060...|r") end
         end
       end
-      if not any then lines[#lines + 1] = "   |cff606060" .. L("nadie ha elegido aún") .. "|r" end
+      if #blk.cells == 0 then add("|cff606060" .. L("nadie ha elegido aún") .. "|r") end
     end
     rp.txt:SetText(table.concat(lines, "\n"))
-    local h = (rp.txt.GetStringHeight and rp.txt:GetStringHeight()) or (#lines * 14)
-    rp:SetHeight(math.max(30, (tonumber(h) or 0) + 12))
+    rp.txt:Hide()
+    -- ancho: una columna normal, o tantas columnas de 5 como haga falta en banda
+    local maxCols = 1
+    for _, blk in ipairs(blocks) do maxCols = math.max(maxCols, math.ceil(#blk.cells / PER_COL)) end
+    local colW = (maxCols > 1) and COLW or 344
+    local W = math.max(360, 16 + maxCols * colW)
+    rp:SetWidth(W); lastCols = maxCols
+    local used, y = 0, -6
+    for _, blk in ipairs(blocks) do
+      used = used + 1
+      local h = cell(used)
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, y); h:SetWidth(W - 16); h:SetText(blk.head); h:Show()
+      y = y - ROW
+      local n = #blk.cells
+      local cols = (n > PER_COL) and math.ceil(n / PER_COL) or 1
+      for i, t in ipairs(blk.cells) do
+        used = used + 1
+        local fs = cell(used)
+        local c, rI = math.floor((i - 1) / PER_COL), (i - 1) % PER_COL
+        if cols == 1 then c, rI = 0, i - 1 end
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", rp, "TOPLEFT", 18 + c * colW, y - rI * ROW)
+        fs:SetWidth((cols > 1 and colW or 334) - 8); fs:SetText(t); fs:Show()
+      end
+      y = y - math.min(n, cols > 1 and PER_COL or n) * ROW - 4
+    end
+    for i = used + 1, #pool do pool[i]:Hide() end
+    rp:SetHeight(math.max(30, -y + 4))
     anchor()
     rp:Show()
   end
+  function UI.RollsColumnsForTests() return lastCols end
   function UI.RollsResetPos()
     ns.db.ui.rollsPos = nil
-    if rp then rp.placed = nil; anchor() end
+    if rp then placed = false; anchor() end
   end
   function UI.RollsPanelForTests() return rp end
 end

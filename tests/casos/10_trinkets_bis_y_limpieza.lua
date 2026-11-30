@@ -394,6 +394,16 @@ local _ = (function()
   check(not still, "la tirada terminada del mismo objeto se quita al salir la nueva")
   env.C_LootHistory = nil
   env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
+  -- objeto que aun no esta cargado al empezar (una llave): se reintenta y sale igual
+  local keyLink = "|cffffffff|Hitem:31704::::::::70:::::|h[Llave]|h|r"
+  local kc = 0
+  env.GetLootRollItemLink = function() kc = kc + 1; if kc < 3 then return nil end return keyLink end
+  local nBefore = #n.RollsActive()
+  n.RollsStart(30, 60000)
+  H.Settle(3)
+  local gotKey = false
+  for _, x in ipairs(n.RollsActive()) do if x.link == keyLink then gotKey = true end end
+  check(gotKey and kc >= 3 and #n.RollsActive() >= math.min(nBefore + 1, 6), "un objeto que tarda en cargar (llave) sale igual")
   -- en banda: columnas de 5 personas
   env.GetNumGroupMembers = function() return 12 end
   local link4 = "|cffa335ee|Hitem:888::::::::60:::::|h[Botas de banda]|h|r"

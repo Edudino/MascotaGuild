@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.63.1
+- Loot rolls: items the game had not loaded yet when the roll started (keys, recipes, things you had never seen) now also show up: it retries for a few seconds.
+- Tiradas de botin: los objetos que el juego aun no tenia cargados al empezar la tirada (llaves, recetas, cosas que no habias visto nunca) ahora tambien salen: se reintenta unos segundos.
+
 ## 1.63.0
 - Loot rolls: now on by default (can be turned off in Settings). In raids players are shown in columns of 5 so the window is not so tall. When the same item drops again, the finished rolls of that item are cleared from the window.
 - Tiradas de botin: ahora vienen activadas de serie (se pueden quitar en Ajustes). En banda los jugadores salen en columnas de 5 para que no ocupe tanto hacia abajo. Si vuelve a salir el mismo objeto, se quitan de la ventana las tiradas ya terminadas de ese objeto.

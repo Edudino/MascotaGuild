@@ -214,10 +214,18 @@ local function prune()
   end
 end
 
-function ns.RollsStart(rollID, rollTime)
+function ns.RollsStart(rollID, rollTime, tries)
   if not ns.RollsOn() then return end
+  for _, o in ipairs(rolls) do if o.id == rollID and not o.done then return end end
+  if GetLootRollItemInfo then pcall(GetLootRollItemInfo, rollID) end -- (pide el objeto al juego si no lo tiene)
   local link = GetLootRollItemLink and select(2, pcall(GetLootRollItemLink, rollID))
-  if type(link) ~= "string" or not notSecret(link) then return end
+  if type(link) ~= "string" or not notSecret(link) or not string.find(link, "item:", 1, true) then
+    -- objeto aun sin cargar (pasa con llaves, recetas, cosas que no has visto nunca): se reintenta un poco
+    if (tries or 0) < 10 and C_Timer then
+      C_Timer.After(0.5, function() pcall(ns.RollsStart, rollID, rollTime, (tries or 0) + 1) end)
+    end
+    return
+  end
   prune()
   local r = { id = rollID, link = link, item = itemId(link), t0 = GetTime(), players = {}, order = {},
     ends = GetTime() + (tonumber(rollTime) or 60000) / 1000 }

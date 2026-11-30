@@ -248,8 +248,16 @@ local function finish(r)
   end
 end
 
+-- CANCEL_LOOT_ROLL salta tambien cuando TU eliges (se cierra tu ventana), no solo al acabar la tirada: no se da por
+-- terminada (si no, dejaban de salir los que aun no habian elegido). Se termina con el ganador, "todos pasan" o al
+-- pasar su tiempo.
 function ns.RollsCancel(rollID)
-  for _, r in ipairs(rolls) do if r.id == rollID then finish(r) end end
+  for _, r in ipairs(rolls) do
+    if r.id == rollID and not r.done then
+      local left = math.max(0, (r.ends or GetTime()) - GetTime())
+      C_Timer.After(left + 3, function() if not r.done then finish(r); refresh() end end)
+    end
+  end
   refresh()
 end
 

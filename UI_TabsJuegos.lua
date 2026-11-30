@@ -200,6 +200,11 @@ local function tabFichas(S, out, inp)
     if officer and se.prize and not se.delivered then
       local wk = se.week
       add(out, txt, L("Entregado"), function() ns.MarkDelivered(wk) end, "success")
+      add(out, c("muted", L("   ¿No hay premio para esta semana?")), L("Quitar premio"), function()
+        local ok, err = ns.ClearPrize(wk)
+        if not ok and err then ns.Print(err) end
+        UI.RefreshWindow()
+      end, "danger")
     else
       add(out, txt)
     end

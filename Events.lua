@@ -809,10 +809,19 @@ function ns.SetPrize(text)
   return true, txt
 end
 
-function ns.ClearPrize()
+function ns.ClearPrize(week)
   if not ns.AmOfficer() then return false, L("solo los oficiales pueden quitar el premio") end
-  if not (ns.S and ns.S.prize) then return false, L("no hay premio puesto") end
-  ns.AddOwn("ZQ;" .. ns.Num(GetServerTime()) .. ";0" .. ns.RankTag())
+  if ns.S and ns.S.prize and not week then
+    ns.AddOwn("ZQ;" .. ns.Num(GetServerTime()) .. ";0" .. ns.RankTag())
+    return true
+  end
+  -- sin premio esta semana: el de la ultima semana terminada que aun no se haya entregado (o la que se diga)
+  local se
+  for _, x in ipairs((ns.S and ns.S.seasons) or {}) do
+    if x.prize and not x.delivered and (not week or x.week == week) then se = x end
+  end
+  if not se then return false, L("no hay premio puesto") end
+  ns.AddOwn("ZQ;" .. ns.Num(GetServerTime()) .. ";" .. se.week .. ns.RankTag())
   return true
 end
 

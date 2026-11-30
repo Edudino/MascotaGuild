@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.64.0
+- Loot rolls: in a group, those who have not chosen yet no longer disappear when you choose (the game closes your roll window, and that ended the roll in the list). Casino: an officer can now remove the prize of a week that has already ended and not been delivered (e.g. if it was removed just after the Sunday night close), with the new button under that week or /mascota premio quitar.
+- Tiradas de botin: en grupo ya no desaparecen los que aun no han elegido cuando eliges tu (el juego cierra tu ventana de tirada y eso daba la tirada por terminada). Casino: un oficial ya puede quitar el premio de una semana ya terminada y sin entregar (por ejemplo si se quito justo despues del cierre del domingo por la noche), con el boton nuevo debajo de esa semana o /mascota premio quitar.
+
 ## 1.63.2
 - Loot rolls: in raids everyone now shows from the start (with '...' until they choose), in columns of 5, not only those who have already chosen.
 - Tiradas de botin: en banda ahora salen todos desde el principio (con '...' hasta que eligen), en columnas de 5, no solo los que ya han elegido.

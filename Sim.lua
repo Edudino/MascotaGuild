@@ -101,7 +101,8 @@ function Sim.Parse(id, payload)
     r.text = ns.SanitizeText(ns.Unesc(f[3] or ""), 80)
     if r.text == "" then return nil end
   elseif k == "ZQ" then
-    r.quit = true -- retirar el premio de la semana (ZQ;t;0;rango)
+    r.quit = true -- retirar el premio de la semana (ZQ;t;0;rango) o el de una semana ya terminada (ZQ;t;semana;rango)
+    r.week = floor(tonumber(f[3]) or 0)
   elseif k == "RL" then
     r.on = (f[3] == "1") -- cerrar (1) o permitir (0) el addon en banda (RL;t;1;rango)
   elseif k == "U" then
@@ -2944,7 +2945,15 @@ function Sim.Apply(S, r)
       album(S, T, "prize", "Premio del casino de esta semana: " .. r.text .. " (lo pone " .. whoS(r.a) .. "). ¡Gana quien tenga más fichas el domingo por la noche!")
     end
   elseif k == "ZQ" then
-    if byOfficer(r) and S.prize then
+    if byOfficer(r) and r.week and r.week > 0 then
+      -- premio de una semana ya terminada que aun no se ha entregado (p. ej. se quito justo despues del cierre)
+      for _, se in ipairs(S.seasons or {}) do
+        if se.week == r.week and se.prize and not se.delivered then
+          album(S, T, "prize", "El premio de la semana del casino ya terminada (" .. se.prize .. ") lo ha retirado " .. whoS(r.a) .. ".")
+          se.prize = nil
+        end
+      end
+    elseif byOfficer(r) and S.prize then
       album(S, T, "prize", "El premio del casino de esta semana (" .. S.prize .. ") lo ha retirado " .. whoS(r.a) .. ".")
       S.prize = nil
     end

@@ -289,6 +289,7 @@ local _ = (function()
   n.RollsResetPatterns()
   local link = "|cff0070dd|Hitem:16711::::::::60:::::|h[Botas Oficioscuro]|h|r"
   local link2 = "|cff1eff00|Hitem:12345::::::::60:::::|h[Cosa verde]|h|r"
+  local saved = { env.GetLootRollItemLink, env.GetNumGroupMembers, env.UnitExists, env.UnitName }
   env.GetLootRollItemLink = function(id) return id == 1 and link or link2 end
   env.GetNumGroupMembers = function() return 3 end
   env.UnitExists = function(u) return u == "party1" or u == "party2" end
@@ -404,6 +405,16 @@ local _ = (function()
   local gotKey = false
   for _, x in ipairs(n.RollsActive()) do if x.link == keyLink then gotKey = true end end
   check(gotKey and kc >= 3 and #n.RollsActive() >= math.min(nBefore + 1, 6), "un objeto que tarda en cargar (llave) sale igual")
+  -- cerrar tu ventana al elegir (CANCEL_LOOT_ROLL) no termina la tirada: siguen saliendo los que faltan
+  local link5 = "|cff1eff00|Hitem:999::::::::60:::::|h[Capa]|h|r"
+  env.GetLootRollItemLink = function() return link5 end
+  n.RollsStart(40, 4000)
+  n.RollsOnLoot("Has seleccionado Codicia para: " .. link5)
+  n.RollsCancel(40)
+  local r40 = n.RollsActive()[#n.RollsActive()]
+  check(r40.link == link5 and not r40.done and string.find(rp.txt:GetText(), "Beto Sol  |cff606060...", 1, true), "al elegir tu siguen saliendo los que faltan por elegir")
+  H.Settle(9)
+  check(r40.done, "y se termina al pasar su tiempo")
   -- en banda: columnas de 5 personas
   local oldUE, oldUN = env.UnitExists, env.UnitName
   env.IsInRaid = function() return true end
@@ -430,5 +441,24 @@ local _ = (function()
   for _, k in ipairs({ "LOOT_ROLL_NEED", "LOOT_ROLL_GREED", "LOOT_ROLL_PASSED", "LOOT_ROLL_NEED_SELF", "LOOT_ROLL_ROLLED_NEED",
       "LOOT_ROLL_ROLLED_GREED", "LOOT_ROLL_WON", "LOOT_ROLL_ALL_PASSED" }) do G[k] = nil end
   n.RollsResetPatterns()
-  env.GetLootRollItemLink, env.GetNumGroupMembers, env.UnitExists, env.UnitName = nil, nil, nil, nil
+  env.GetLootRollItemLink, env.GetNumGroupMembers, env.UnitExists, env.UnitName = saved[1], saved[2], saved[3], saved[4]
+end)()
+
+-- 114: quitar el premio de una semana que acaba de terminar (si se quita justo despues del cierre)
+local _ = (function()
+  print("114. premio de una semana ya terminada")
+  H.Slash(beto, "premio 50g"); H.Settle(5)
+  check(S(eva).prize == "50g", "premio puesto")
+  local wk = S(ana).casinoWeek
+  H.Wait(ana.ns.Sim.WeekStart(wk + 1) - H.world.server + 600, 3 * 3600)
+  local se = S(eva).seasons[#S(eva).seasons]
+  check(se and se.week == wk and se.prize == "50g", "la semana se cierra con el premio")
+  H.Slash(caro, "premio quitar"); H.Settle(5)
+  check(S(eva).seasons[#S(eva).seasons].prize == "50g", "un no-oficial no lo puede quitar")
+  H.Slash(beto, "premio quitar"); H.Settle(10)
+  check(S(eva).seasons[#S(eva).seasons].prize == nil and S(ana).seasons[#S(ana).seasons].prize == nil, "el oficial quita el premio de la semana ya terminada")
+  check(lastChat(eva, "ya terminada"), "todos ven el aviso")
+  check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos coinciden")
+  local okUI = pcall(function() beto.ns.UI.OpenTab("fichas") end)
+  check(okUI, "pestaña del casino sin errores")
 end)()

@@ -599,3 +599,19 @@ local _ = (function()
   check(okT, "la pestana se abre")
   n.db.rollsOn = false
 end)()
+
+-- 118: tooltip del objeto en la ventana de tiradas
+local _ = (function()
+  print("118. tooltip en las tiradas")
+  local n, env = eva.ns, eva.env
+  local saved = env.GameTooltip
+  local got
+  env.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+    SetHyperlink = function(_, l) got = l end }
+  n.UI.RollsItemTipForTests(UIParent or {}, "|cffa335ee|Hitem:5555::::::::60:::::|h[Espada epica]|h|r")
+  check(got == "item:5555::::::::60:::::", "al pasar el raton sale el tooltip del objeto (" .. tostring(got) .. ")")
+  got = nil
+  n.UI.RollsItemTipForTests(UIParent or {}, "texto sin enlace")
+  check(got == nil, "sin enlace no hace nada")
+  env.GameTooltip = saved
+end)()

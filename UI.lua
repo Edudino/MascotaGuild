@@ -5274,6 +5274,24 @@ end
 do
   local rp
   local moving, placed = false, false -- (variables propias: no campos del marco)
+  -- raton encima de un objeto: su tooltip; mayus/ctrl + clic: enlazarlo en el chat o probarselo (lo normal del juego)
+  local function itemTip(owner, link)
+    if not (GameTooltip and type(link) == "string" and string.find(link, "item:", 1, true)) then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+    pcall(GameTooltip.SetHyperlink, GameTooltip, string.match(link, "|H(item:[^|]+)|h") or link)
+    GameTooltip:Show()
+  end
+  local function tipHide() if GameTooltip then GameTooltip:Hide() end end
+  local function itemClick(link)
+    if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then pcall(HandleModifiedItemClick, link) end
+  end
+  local function hyperlinks(f)
+    if not f.SetHyperlinksEnabled then return end
+    f:SetHyperlinksEnabled(true)
+    f:SetScript("OnHyperlinkEnter", function(self, data, link) itemTip(self, link or data) end)
+    f:SetScript("OnHyperlinkLeave", tipHide)
+    f:SetScript("OnHyperlinkClick", function(_, data, link) itemClick(link or data) end)
+  end
   local function build()
     if rp then return rp end
     rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
@@ -5297,6 +5315,7 @@ do
       if moving then self:StopMovingOrSizing(); moving = false; savePos(self, "rollsPos") end
       placed = false
     end)
+    hyperlinks(rp) -- (estilo clasico: los enlaces del texto)
     rp:Hide()
     ns.RollsSetPanel(rp)
     return rp
@@ -5367,6 +5386,19 @@ do
     c.stripe:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0); c.stripe:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0); c.stripe:SetWidth(3)
     c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(30, 30); c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 9, -5)
     if c.icon.SetTexCoord then c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    -- el icono tambien enseña el tooltip (y mayus + clic lo enlaza)
+    c.iconHit = CreateFrame("Button", nil, c)
+    c.iconHit:SetAllPoints(c.icon)
+    c.iconHit:SetScript("OnEnter", function(self) itemTip(self, c.link) end)
+    c.iconHit:SetScript("OnLeave", tipHide)
+    c.iconHit:SetScript("OnClick", function() itemClick(c.link) end)
+    hyperlinks(c)
+    -- la tarjeta coge el raton (por los enlaces): arrastrarla mueve la ventana entera
+    for _, f in ipairs({ c, c.iconHit }) do
+      f:RegisterForDrag("LeftButton")
+      f:SetScript("OnDragStart", function() local fn = rp:GetScript("OnDragStart"); if fn then fn(rp) end end)
+      f:SetScript("OnDragStop", function() local fn = rp:GetScript("OnDragStop"); if fn then fn(rp) end end)
+    end
     c.iconBorder = c:CreateTexture(nil, "BACKGROUND"); c.iconBorder:SetTexture(WHITE)
     c.iconBorder:SetPoint("TOPLEFT", c.icon, "TOPLEFT", -1, 1); c.iconBorder:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 1, -1)
     c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal"); c.name:SetJustifyH("LEFT")
@@ -5426,7 +5458,7 @@ do
       c:SetBackdropColor(0.08, 0.08, 0.1, 0.95); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
       c.stripe:SetVertexColor(qr, qg, qb, 1); c.iconBorder:SetVertexColor(qr, qg, qb, 1)
       c.icon:SetTexture(itemIcon(r.link) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      c.name:SetText(r.link); c.name:SetWidth(W - 70)
+      c.name:SetText(r.link); c.name:SetWidth(W - 70); c.link = r.link
       local st
       if r.winner then st = "|cffffd040" .. L("gana ") .. r.winner .. "|r"
       elseif r.allpass then st = "|cff909090" .. L("todos pasan") .. "|r"
@@ -5493,6 +5525,7 @@ do
     if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
   end
   function UI.RollsCardsForTests() return cards, mrows end
+  UI.RollsItemTipForTests = itemTip
   function UI.RollsPaint(rolls)
     build()
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end

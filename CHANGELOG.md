@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.67.1
+- Loot rolls: hovering the item (its name, or its icon in the modern style) shows its tooltip; shift-click links it in chat as usual.
+- Tiradas de botin: al pasar el raton por el objeto (su nombre, o su icono en el estilo moderno) sale su tooltip; mayus + clic lo enlaza en el chat como siempre.
+
 ## 1.67.0
 - New tab You > Features with the loot rolls (and their style), the BiS reminder when entering a dungeon, the trinket bar and copying your gear for the simulator. The roll style row now names both options and the button shows the one in use (click to switch). BiS lists updated to OneForAll - Forever 6.5.0: Arms and Fury warriors now have Devilsaur Gauntlets and Devilsaur Leggings; 55 slots have different alternatives in Guild > BiS.
 - Nueva pestana Tu > Funcionalidades con las tiradas de botin (y su estilo), el aviso de BiS al entrar en mazmorra, la barra de trinkets y copiar tu equipo para el simulador. La fila del estilo de tiradas ahora dice las dos opciones y el boton muestra la que esta puesta (al pulsarlo cambia). Listas de BiS actualizadas a OneForAll - Forever 6.5.0: guerrero Armas y Furia pasan a Guantes de demosaurio y Leotardos de demosaurio; 55 huecos cambian sus alternativas en Guild > BiS.

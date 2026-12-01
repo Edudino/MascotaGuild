@@ -269,7 +269,7 @@ do
   if dani.online then H.Logout(dani) end
   for d = 1, 4 do
     for i = 1, 30 do local cl = ({ beto, caro, eva })[(i % 3) + 1]; quests(cl, 1); cl.ns.Flush(); H.Settle(2, 1) end
-    H.Wait(86400, 3600)
+    H.Wait(86400, 6 * 3600)
   end
   H.Login(dani)
   dani.noWhisper = true

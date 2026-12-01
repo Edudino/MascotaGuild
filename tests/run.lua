@@ -19,6 +19,8 @@ for _, name in ipairs(CASES) do
     chunk, err = loadfile(path, "t", env)
   end
   if not chunk then error(err) end
+  local t0 = os.clock()
   local ok, e = xpcall(chunk, debug.traceback)
+  if os.getenv("TIEMPOS") then io.stderr:write(string.format("%-28s %6.1f s\n", name, os.clock() - t0)) end
   if not ok then print("ERROR en " .. path .. ": " .. tostring(e)); os.exit(2) end
 end

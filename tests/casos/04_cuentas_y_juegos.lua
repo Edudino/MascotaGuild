@@ -237,7 +237,7 @@ do
 local nowT = H.world.server
 local wk = beto.ns.Sim.WeekIndex(nowT)
 local nextMon = beto.ns.Sim.WeekStart(wk + 1) + 3600
-H.Wait(nextMon - nowT, 3600)
+H.Wait(nextMon - nowT, 6 * 3600)
 local tplayers = { beto, caro, eva, fran, alt }
 for _, cl in ipairs(tplayers) do
   if not cl.online then H.Login(cl); H.Settle(30) end
@@ -253,14 +253,14 @@ local tt = S(eva).tour
 check(tt and #tt.players == 5 and tt.pot == 5 * 20, "5 inscritos y 100 fichas de bote")
 -- hasta el jueves: sorteo
 local ws = beto.ns.Sim.WeekStart(beto.ns.Sim.WeekIndex(H.world.server))
-H.Wait(ws + 3 * 86400 + 600 - H.world.server, 3600)
+H.Wait(ws + 3 * 86400 + 600 - H.world.server, 6 * 3600)
 tt = S(eva).tour
 check(tt.state == "running" and tt.size == 8 and tt.R == 3, "sorteo: cuadro de 8 con 3 rondas (" .. tostring(tt.size) .. ")")
 local byes = 0
 for _, m in ipairs(tt.rounds[1]) do if not m.b then byes = byes + 1 end end
 check(byes == 3, "3 jugadores pasan sin jugar la primera ronda")
 -- viernes: la primera ronda; uno se juega a mano y el resto se tira solo
-H.Wait(ws + 4 * 86400 + 600 - H.world.server, 3600)
+H.Wait(ws + 4 * 86400 + 600 - H.world.server, 6 * 3600)
 local played = false
 for _, cl in ipairs(tplayers) do
   local m = cl.ns.MyTourMatch()
@@ -285,7 +285,7 @@ check(played, "había un combate que jugar")
 -- hasta el domingo por la noche: las demás se tiran solas
 local chipsBefore = {}
 for _, cl in ipairs(tplayers) do chipsBefore[cl] = cl.ns.Chips() end
-H.Wait(ws + 7 * 86400 - 1800 - H.world.server, 3600)
+H.Wait(ws + 7 * 86400 - 1800 - H.world.server, 6 * 3600)
 tt = S(eva).tour
 check(tt.state == "done" and tt.champ and tt.second, "el domingo a las 23:00 hay campeón")
 local champCl
@@ -296,11 +296,11 @@ local okUT, errUT = pcall(function() eva.ns.UI.OpenTab("torneo"); eva.ns.UI.Refr
 check(okUT, "pestaña Torneo sin errores " .. tostring(errUT or ""))
 check(allEqual(H.Hashes(tplayers)), "todos coinciden tras el torneo")
 -- semana con pocos inscritos: se cancela y se devuelve
-H.Wait(beto.ns.Sim.WeekStart(beto.ns.Sim.WeekIndex(H.world.server) + 1) + 3600 - H.world.server, 3600)
+H.Wait(beto.ns.Sim.WeekStart(beto.ns.Sim.WeekIndex(H.world.server) + 1) + 3600 - H.world.server, 6 * 3600)
 beto.ns.TourSignup(); H.Settle(5)
 local c0b = beto.ns.Chips()
 check(S(eva).tour.inscr[K(beto)] and S(eva).tour.pot == 20, "la entrada (20 fichas) va al bote")
-H.Wait(3 * 86400, 3600)
+H.Wait(3 * 86400, 6 * 3600)
 check(S(beto).tour.state == "cancel" and beto.ns.Chips() >= c0b, "con 1 inscrito se cancela y se devuelve la entrada")
 end
 

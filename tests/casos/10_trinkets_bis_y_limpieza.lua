@@ -450,7 +450,7 @@ local _ = (function()
   H.Slash(beto, "premio 50g"); H.Settle(5)
   check(S(eva).prize == "50g", "premio puesto")
   local wk = S(ana).casinoWeek
-  H.Wait(ana.ns.Sim.WeekStart(wk + 1) - H.world.server + 600, 3 * 3600)
+  H.Wait(ana.ns.Sim.WeekStart(wk + 1) - H.world.server + 600, 2 * 86400)
   local se = S(eva).seasons[#S(eva).seasons]
   check(se and se.week == wk and se.prize == "50g", "la semana se cierra con el premio")
   H.Slash(caro, "premio quitar"); H.Settle(5)

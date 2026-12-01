@@ -11,4 +11,5 @@ ignore:
   - CLAUDE.md
   - tools
   - PROTOCOLO.md
+  - IMPORTAR.md
   - .luacheckrc

@@ -290,6 +290,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.UI.ResetLayout()
   elseif cmd == "sim" or cmd == "simulador" then
     ns.SimExportShow()
+  elseif cmd == "importar" or cmd == "import" then
+    ns.UI.ShowInput(L("Importar del simulador (BiS, consumibles, encantamientos)"),
+      L("Pega el texto del simulador (Ctrl+V) y pulsa Importar."), function(txt) return ns.SimImport(txt) end)
   elseif (cmd == "tiradas" or cmd == "rolls") and rest == "reset" then
     ns.UI.RollsResetPos()
     ns.Print(L("Ventana de tiradas: vuelta a su sitio (debajo de las tiradas del juego)."))

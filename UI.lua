@@ -5296,6 +5296,53 @@ do
   end
 end
 
+-- Ventana para pegar un texto (importar del simulador): caja editable grande y boton Importar. fn(texto) devuelve
+-- ok, lineas; si ok se cierra y se ensena el resumen en el chat.
+do
+  local inf
+  function UI.ShowInput(title, hint, fn, initial)
+    if not inf then
+      inf = CreateFrame("Frame", "MascotaGuildInputFrame", UIParent, "BackdropTemplate")
+      inf:SetSize(600, 380); inf:SetPoint("CENTER"); inf:SetFrameStrata("DIALOG")
+      inf:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+      inf:SetBackdropColor(0.05, 0.05, 0.07, 0.95); inf:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+      inf:EnableMouse(true); inf:SetMovable(true); inf:SetClampedToScreen(true); inf:RegisterForDrag("LeftButton")
+      inf:SetScript("OnDragStart", function(self) self:StartMoving() end)
+      inf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+      inf.title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      inf.title:SetPoint("TOPLEFT", inf, "TOPLEFT", 12, -10)
+      inf.hint = inf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      inf.hint:SetPoint("BOTTOMLEFT", inf, "BOTTOMLEFT", 12, 12); inf.hint:SetWidth(440); inf.hint:SetJustifyH("LEFT")
+      local close = CreateFrame("Button", nil, inf, "UIPanelCloseButton")
+      close:SetPoint("TOPRIGHT", inf, "TOPRIGHT", 0, 0)
+      local sf = CreateFrame("ScrollFrame", "MascotaGuildInputScroll", inf, "UIPanelScrollFrameTemplate")
+      sf:SetPoint("TOPLEFT", inf, "TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", inf, "BOTTOMRIGHT", -32, 40)
+      local eb = CreateFrame("EditBox", nil, sf)
+      eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550); eb:SetMaxLetters(0)
+      eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+      eb:SetScript("OnEscapePressed", function() inf:Hide() end)
+      sf:SetScrollChild(eb)
+      sf:EnableMouse(true)
+      sf:SetScript("OnMouseDown", function() eb:SetFocus() end)
+      inf.eb = eb
+      inf.go = button(inf, 110, 24, L("Importar"), "success", function()
+        local ok, lines = inf.fn(inf.eb:GetText() or "")
+        for _, l in ipairs(lines or {}) do ns.Print(l) end
+        if ok then inf:Hide(); UI.RefreshWindow() end
+      end)
+      inf.go:SetPoint("BOTTOMRIGHT", inf, "BOTTOMRIGHT", -12, 8)
+      if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "MascotaGuildInputFrame") end
+    end
+    inf.fn = fn
+    inf.title:SetText(title or "Guild Helper")
+    inf.hint:SetText(hint or L("Pega el texto con Ctrl+V y pulsa Importar."))
+    inf.eb:SetText(initial or "")
+    inf:Show()
+    inf.eb:SetFocus()
+  end
+  function UI.InputFrameForTests() return inf end
+end
+
 -- Tiradas de botin (Rolls.lua): debajo de las ventanas de tirada del juego, quien ha elegido que y con que numero
 do
   local rp

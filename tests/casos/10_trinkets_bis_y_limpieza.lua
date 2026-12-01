@@ -675,3 +675,83 @@ local _ = (function()
   n.UI.TrinketInit(false)
   env.MouseIsOver, env.C_Container = saved[1], saved[2]
 end)()
+
+-- 121: importar del simulador (BiS, consumibles, encantamientos) y editar Preparacion a mano
+local _ = (function()
+  print("121. importar del simulador")
+  local n, env = eva.ns, eva.env
+  local d, e = n.JsonDecode('{"a":[1,2,{"b":"x\\"y"}],"c":true,"d":null,"e":-3.5}')
+  check(d and d.a[3].b == 'x"y' and d.c == true and d.e == -3.5, "lee JSON")
+  check(n.JsonDecode("{roto") == nil, "y rechaza JSON roto")
+  local cls = n.MyClassLevel()
+  local saved = { env.GetInventoryItemLink }
+  -- clase que no es la tuya: no se importa
+  local other = (cls == "MAGE") and "warrior" or "mage"
+  local ok, lines = n.SimImport('{"class":"' .. other .. '","spec":1,"bis":{"head":111}}')
+  check(not ok and string.find(lines[1], "otra clase", 1, true), "texto de otra clase: no se importa")
+  ok, lines = n.SimImport("esto no es json")
+  check(not ok, "texto roto: avisa")
+  -- equipo en el orden de WoWSims (con encantamientos) + mapa bis con alternativas + consumibles de WoWSims
+  local items = {}
+  for i = 1, 17 do items[i] = "{}" end
+  items[1] = '{"id":16914,"enchant":2588}'; items[15] = '{"id":19356,"enchant":2504}'; items[11] = '{"id":19403}'
+  local txt = '{"class":"' .. string.lower(cls) .. '","spec":2,"gear":{"items":[' .. table.concat(items, ",") .. ']},' ..
+    '"bis":{"neck":[18814,19885,1111]},' ..
+    '"consumables":{"flaskId":13512,"foodId":13931,"elixirIds":[13454,9155],"mhImbueId":20749,"offensivePotId":13444,"potions":[13444,5634]}}'
+  ok, lines = n.SimImport(txt)
+  check(ok, "importa (" .. table.concat(lines or {}, " / ") .. ")")
+  H.Settle(5)
+  local me = n.Me()
+  check(n.BisItem(n.S, me, cls, 2, 1) == 16914 and n.BisItem(n.S, me, cls, 2, 16) == 19356 and n.BisItem(n.S, me, cls, 2, 11) == 19403, "BiS de la spec 2 desde el equipo del simulador")
+  check(n.BisItem(n.S, me, cls, 2, 2) == 18814 and #n.SimBisAlts(2, 2) == 2, "el primero del mapa es el BiS y el resto alternativas")
+  check(n.BisItem(ana.ns.S, me, cls, 2, 1) == 16914, "y la guild ve tu BiS")
+  local rows, custom = n.PrepRowsFor(cls, 2, "caster", true)
+  local kinds = {}
+  for _, r in ipairs(rows) do kinds[#kinds + 1] = r.kind end
+  check(custom and table.concat(kinds, ",") == "flask,elixir,elixir,food,oil,potion,potion", "consumibles de WoWSims (" .. table.concat(kinds, ",") .. ")")
+  local ench = n.PrepEnchFor(cls, 2)
+  check(ench.head and ench.head.enchant == 2588 and ench.weapon and ench.weapon.enchant == 2504, "encantamientos sacados del equipo")
+  -- formato propio: lista de consumibles y mapa de encantamientos; sin spec = la que se diga por defecto
+  ok = n.SimImport('{"consumables":[{"kind":"flask","ids":[13510],"label":"Frasco titanes"},{"kind":"rara","ids":[1,2],"optional":true}],"enchants":{"wrist":{"enchant":1886,"name":"Brazales"},"legs":2543}}', 3)
+  rows = n.PrepRowsFor(cls, 3, "caster", true)
+  check(ok and #rows == 2 and rows[1].label == "Frasco titanes" and rows[2].kind == "other" and rows[2].opt and #rows[2].ids == 2, "lista de consumibles propia")
+  ench = n.PrepEnchFor(cls, 3)
+  check(ench.wrist.enchant == 1886 and ench.legs.enchant == 2543 and ench.head == nil, "mapa de encantamientos")
+  -- encantamiento exacto: el que llevas puesto
+  env.GetInventoryItemLink = function(_, slot) if slot == 9 then return "|cff1eff00|Hitem:999:1886::::::::60|h[Brazales]|h|r" elseif slot == 7 then return "|cff1eff00|Hitem:998:15::::::::60|h[Piernas]|h|r" end end
+  check(n.PrepSlotEnchantId(9) == 1886 and n.PrepSlotEnchantId(7) == 15 and n.PrepSlotEnchantId(1) == nil, "lee el encantamiento puesto")
+  -- exportar y volver a importar da lo mismo
+  local plan = n.SimExportPlan(3)
+  local pd = n.JsonDecode(plan)
+  check(pd and pd.spec == 3 and #pd.consumables == 2 and pd.enchants.wrist.enchant == 1886, "exporta la lista")
+  n.PrepCustomReset(3)
+  check(n.PrepCustom(3) == nil, "volver a la recomendada")
+  ok = n.SimImport(plan)
+  check(ok and #n.PrepRowsFor(cls, 3, "caster", true) == 2 and n.PrepEnchFor(cls, 3).wrist.enchant == 1886, "y se vuelve a importar igual")
+  -- editar a mano: partir de la recomendada
+  n.PrepCustomReset(1)
+  local cur = n.PrepCustomEnsure(cls, 1, n.PrepRole(cls, 1))
+  local nRec = #n.PrepRows(cls, 1, n.PrepRole(cls, 1))
+  check(cur and #cur.cons == nRec and cur.ench, "editar copia la lista recomendada")
+  table.remove(cur.cons, 1)
+  check(#n.PrepRowsFor(cls, 1, "x", true) == nRec - 1, "y se puede quitar una fila")
+  -- pantallas
+  local okUI = pcall(function()
+    n.UI.OpenTab("prep"); n.UI.RefreshWindow()
+    n.UI.OpenTab("bis"); n.UI.RefreshWindow()
+  end)
+  check(okUI, "Preparación y BiS con lo importado se pintan")
+  local o1, o2 = {}, {}
+  n.UI.prepRole, n.UI.prepSel = nil, { t = "ench", k = "head" }
+  local okP = pcall(n.UI.TabPrep, n.S, o1, o2)
+  local hasImport = false
+  for _, r in ipairs(o1) do if r.btn == "Importar" then hasImport = true end end
+  check(okP and hasImport and o2[1] and string.find(o2[1].label, "Encantamiento para el hueco", 1, true), "Preparación: importar y caja para el hueco elegido")
+  check(o2[1].fn("2588") and n.PrepEnchFor(cls, n.MySpec()).head.enchant == 2588, "poner un encantamiento a mano")
+  n.UI.prepSel = nil
+  check(pcall(function() n.UI.ShowInput("t", "h", function() return true, { "hecho" } end) end) and n.UI.InputFrameForTests():IsShown(), "ventana para pegar el texto")
+  n.UI.InputFrameForTests():Hide()
+  check(pcall(env.SlashCmdList["MASCOTAGUILD"], "importar"), "/mascota importar")
+  env.GetInventoryItemLink = saved[1]
+  for sp = 1, 4 do n.PrepCustomReset(sp) end
+end)()

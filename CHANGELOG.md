@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.69.0
+- Import from your simulator: one JSON text with your custom BiS (and alternatives), consumables and enchants (Guild > BiS > Import, Guild > Preparation > Import or /mascota import). The BiS is shared with the guild as usual; consumables and enchants are only for your character. Guild > Preparation can now also be edited by hand: change, mark optional or remove each consumable, add new ones, and set each enchant (number, kit or arcanum, or the one you wear); enchants with a number are checked exactly. Copy gives your current list in the same format.
+- Importar de tu simulador: un texto JSON con tu BiS personalizado (y alternativas), consumibles y encantamientos (Guild > BiS > Importar, Guild > Preparacion > Importar o /mascota importar). El BiS se comparte con la guild como siempre; consumibles y encantamientos son solo de tu personaje. Guild > Preparacion ahora tambien se edita a mano: cambiar, marcar opcional o quitar cada consumible, anadir nuevos, y poner cada encantamiento (numero, kit o arcano, o el que llevas); los encantamientos con numero se comprueban exactos. Copiar da tu lista actual en el mismo formato.
+
 ## 1.68.0
 - Trinket bar: fixed the swap list (right click) closing by itself and then never opening again. New option in You > Features: the list can open upwards or downwards from the bar. Key bindings in Game options > Keybindings > Guild Helper: use trinket 1 and 2, and open the swap list of each one.
 - Barra de trinkets: arreglado que la lista para cambiar (clic derecho) se cerraba sola y luego ya no volvia a abrirse. Opcion nueva en Tu > Funcionalidades: la lista puede abrirse hacia arriba o hacia abajo de la barra. Atajos de teclado en Opciones del juego > Atajos > Guild Helper: usar el trinket 1 y 2, y abrir la lista para cambiar cada uno.

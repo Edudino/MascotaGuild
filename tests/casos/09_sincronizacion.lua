@@ -521,7 +521,7 @@ local _ = (function()
     end
   end
   local missing = {}
-  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "Equipo.lua", "MinVer.lua", "Bundle.lua", "BisHere.lua", "Rolls.lua", "SimExport.lua", "UI.lua", "UI_TabsMascota.lua",
+  for _, f in ipairs({ "Comm.lua", "Commands.lua", "Core.lua", "Events.lua", "Equipo.lua", "MinVer.lua", "Bundle.lua", "BisHere.lua", "Rolls.lua", "SimExport.lua", "SimImport.lua", "UI.lua", "UI_TabsMascota.lua",
       "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "Prep.lua", "Tareas.lua",
       "Trinkets.lua", "Grindr.lua", "ClueWoW.lua", "BiS.lua" }) do
     local fh = io.open(root .. "/" .. f, "r")

@@ -278,7 +278,52 @@ function UI.TabPrep(S, out, inp)
     end
     out[#out + 1] = def
   end
-  local rows = ns.PrepRows(cls, spec, role)
+  -- lista personalizada (importada del simulador o editada a mano) para tu spec, si no has elegido otro rol arriba
+  local useCustom = (UI.prepRole == nil)
+  local rows, isCustom = ns.PrepRowsFor(cls, spec, role, useCustom)
+  local sel = UI.prepSel
+  local function editable()
+    return ns.PrepCustomEnsure(cls, spec, role)
+  end
+  -- caja para poner un objeto o encantamiento en lo elegido (Mayus+clic en un objeto, su numero o el de un encantamiento)
+  inp[#inp + 1] = { bis = true, maxLetters = 300,
+    label = (sel and sel.t == "ench") and L("Encantamiento para el hueco elegido (número de encantamiento, o Mayús+clic en el kit o arcano)")
+      or (sel and sel.t == "cons") and L("Consumible para la fila elegida (Mayús+clic en el objeto o su número; varios = cualquiera vale)")
+      or L("Añadir un consumible (Mayús+clic en el objeto o su número)"),
+    btn = (sel and L("Poner")) or L("Añadir"),
+    fn = function(txt)
+      local cur = editable()
+      if not cur then return false end
+      if sel and sel.t == "ench" then
+        local e = { item = tonumber(string.match(txt, "item:(%d+)")), spell = tonumber(string.match(txt, "enchant:(%d+)") or string.match(txt, "spell:(%d+)")) }
+        if not (e.item or e.spell) then e.enchant = tonumber(string.match(txt, "^%s*(%d+)%s*$")) end
+        if not (e.item or e.spell or e.enchant) then ns.Print(L("Pon el número del encantamiento o un enlace (Mayús+clic).")); return false end
+        cur.ench[sel.k] = e
+      else
+        local list = {}
+        for id in string.gmatch(txt, "item:(%d+)") do list[#list + 1] = tonumber(id) end
+        if #list == 0 then for id in string.gmatch(txt, "%d+") do list[#list + 1] = tonumber(id) end end
+        if #list == 0 then ns.Print(L("Pon un enlace de objeto (Mayús+clic) o su número.")); return false end
+        if sel and sel.t == "cons" and cur.cons[sel.i] then cur.cons[sel.i].ids = list
+        else cur.cons[#cur.cons + 1] = { label = "Consumible", kind = "other", ids = list } end
+      end
+      UI.prepSel = nil
+      UI.RefreshWindow()
+      return true
+    end }
+  local srcTxt = isCustom and c("accent", L("Lista personalizada")) or c("muted", L("Lista recomendada del addon"))
+  out[#out + 1] = { text = srcTxt .. c("muted", L("  (importa la del simulador o cambia las filas a mano)")),
+    btn = L("Importar"), kind = "success", fn = function()
+      UI.ShowInput(L("Importar del simulador (consumibles, encantamientos, BiS)"),
+        L("Pega el texto del simulador (Ctrl+V) y pulsa Importar. Se guarda para tu spec actual si el texto no dice otra."),
+        function(txt) return ns.SimImport(txt, spec) end)
+    end,
+    btn2 = L("Copiar"), kind2 = "ghost", fn2 = function()
+      UI.ShowCopy(L("Tu BiS, consumibles y encantamientos de esta spec (Ctrl+C)"), ns.SimExportPlan(spec))
+    end,
+    btn3 = ns.PrepCustom(spec) and L("Recomendada") or nil, kind3 = "ghost", fn3 = function()
+      ns.PrepCustomReset(spec); UI.prepSel = nil; UI.RefreshWindow()
+    end }
   local res = ns.PrepScan(rows)
   local pending, okCount, total = false, 0, 0
   for i, r in ipairs(rows) do
@@ -296,31 +341,74 @@ function UI.TabPrep(S, out, inp)
     else stTxt = c("red", L("falta")) end
     if not r.opt then total = total + 1; if st.status == "active" then okCount = okCount + 1 end end
     local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
-    out[#out + 1] = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
+    local row = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
+    if useCustom then
+      -- cambiar (elegir la fila y poner el objeto en la caja de arriba), marcar opcional o quitar
+      local chosen = sel and sel.t == "cons" and sel.i == i
+      row.btn, row.kind = chosen and L("Elegido") or L("Cambiar"), chosen and "primary" or "ghost"
+      row.fn = function() UI.prepSel = (not chosen) and { t = "cons", i = i } or nil; UI.RefreshWindow() end
+      row.btn2, row.kind2 = r.opt and L("Imprescindible") or L("Opcional"), "ghost"
+      row.fn2 = function() local cur = editable(); if cur and cur.cons[i] then cur.cons[i].opt = (not r.opt) or nil end; UI.RefreshWindow() end
+      row.btn3, row.kind3 = L("Quitar"), "ghost"
+      row.fn3 = function() local cur = editable(); if cur then table.remove(cur.cons, i) end; UI.prepSel = nil; UI.RefreshWindow() end
+    end
+    out[#out + 1] = row
   end
   add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
   gap(out)
   header(out, L("Equipo"))
   local noEnch, lowest, lowSlot = ns.PrepGear()
-  local recEnch = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+  local recEnch, enchCustom = ns.PrepEnchFor(cls, spec)
   if recEnch then
-    add(out, c("muted", L("Encantamientos recomendados para tu spec (pasa el ratón por encima para ver el tooltip):")))
+    add(out, c("muted", enchCustom and L("Tus encantamientos (personalizados; pasa el ratón para ver el tooltip):")
+      or L("Encantamientos recomendados para tu spec (pasa el ratón por encima para ver el tooltip):")),
+      enchCustom and L("Recomendados") or nil, function() ns.PrepCustomReset(spec, "ench"); UI.prepSel = nil; UI.RefreshWindow() end, "ghost")
     for _, k in ipairs(ns.PREP_ENCH_ORDER) do
       local en = recEnch[k]
-      if en then
-        local slot = ns.PREP_ENCH_SLOT[k]
-        local done = ns.PrepSlotEnchanted(slot)
-        local st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
-        local info = ns.PrepEnchInfo(en)
-        local what, item, ench, note = en, nil, nil, nil
+      local slot = ns.PREP_ENCH_SLOT[k]
+      local chosen = sel and sel.t == "ench" and sel.k == k
+      do -- todos los huecos que se suelen encantar, para poder poner uno que no venga en la lista
+        local st
+        local have = ns.PrepSlotEnchantId(slot)
+        local info, what, item, ench, note
+        if type(en) == "table" then
+          info = ns.PrepEnchCustomInfo(en)
+          if have == nil then st = c("muted", L("sin objeto"))
+          elseif en.enchant and have == en.enchant then st = c("green", L("encantado"))
+          elseif en.enchant and have > 0 then st = c("accent", L("lleva otro encantamiento"))
+          elseif have > 0 then st = c("green", L("encantado"))
+          else st = c("red", L("falta")) end
+        elseif en then
+          info = ns.PrepEnchInfo(en)
+          local done = ns.PrepSlotEnchanted(slot)
+          st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
+          if info and info.note then note = L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
+        else
+          st = c("muted", L("(sin encantamiento)"))
+        end
+        what = (type(en) == "string") and en or ""
         if info then
           if not info.loaded then pending = true end
           local col = info.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[info.quality] and ITEM_QUALITY_COLORS[info.quality].hex
           what = (info.icon and ("|T" .. info.icon .. ":16:16|t ") or "") .. (col and (col .. info.name .. "|r") or c("accent", info.name))
           item, ench = info.item, info.ench
-          if info.note then note = L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
         end
-        out[#out + 1] = { text = c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. what .. "   " .. st, item = item, ench = ench, note = note }
+        local row = { text = c("white", L(ns.SLOT_NAMES[slot] or "?")) .. "   " .. what .. "   " .. st, item = item, ench = ench, note = note }
+        -- elegir el hueco (y poner el encantamiento en la caja), usar el que llevas puesto o quitarlo
+        row.btn, row.kind = chosen and L("Elegido") or L("Cambiar"), chosen and "primary" or "ghost"
+        row.fn = function() UI.prepSel = (not chosen) and { t = "ench", k = k } or nil; UI.RefreshWindow() end
+        row.btn2, row.kind2 = L("Llevo"), "ghost"
+        row.fn2 = function()
+          local id = ns.PrepSlotEnchantId(slot)
+          if not id or id == 0 then ns.Print(L("Ese hueco no lleva encantamiento (o está vacío).")); return end
+          local cur = editable(); if cur then cur.ench[k] = { enchant = id } end
+          UI.RefreshWindow()
+        end
+        if en then
+          row.btn3, row.kind3 = L("Quitar"), "ghost"
+          row.fn3 = function() local cur = editable(); if cur then cur.ench[k] = nil end; UI.prepSel = nil; UI.RefreshWindow() end
+        end
+        out[#out + 1] = row
       end
     end
     add(out, c("muted", L("Los kits de armadura y los arcanos de cabeza y piernas cuentan como encantamiento.")))
@@ -568,6 +656,19 @@ do
 
     intro(out, L("Lista de mejor equipo (BiS) de cada personaje y spec. Parte de la lista base del addon y cada jugador puede cambiar sus huecos."))
     header(out, L("BiS de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or ""))
+    if mineChar then
+      -- lista del simulador: un texto con tu BiS (y si quieres consumibles y encantamientos) para esta spec
+      add(out, c("muted", L("¿Tienes una lista del simulador? Impórtala aquí (o cópiala para editarla).")), L("Importar"), function()
+        UI.ShowInput(L("Importar del simulador (BiS, consumibles, encantamientos)"),
+          L("Pega el texto del simulador (Ctrl+V) y pulsa Importar. Si no dice la spec, va a la que tienes elegida arriba."),
+          function(txt)
+            local ok, lines = ns.SimImport(txt, spec)
+            return ok, lines
+          end)
+      end, "success", L("Copiar"), function()
+        UI.ShowCopy(L("Tu BiS, consumibles y encantamientos de esta spec (Ctrl+C)"), ns.SimExportPlan(spec))
+      end, "ghost")
+    end
     local def = { text = L("Spec:") }
     local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
     for i = 1, 3 do
@@ -616,6 +717,17 @@ do
       rows[#rows + 1] = row
       if mineChar and UI.bisSlot == slot then -- selector: el BiS y sus alternativas, agrupadas por origen
         local opts = ns.BisOptions(cls, spec, slot)
+        -- las alternativas que trajo tu lista del simulador, delante de todo
+        local simAlts = ns.SimBisAlts(spec, slot)
+        if #simAlts > 0 then
+          rows[#rows + 1] = { text = c("accent", "   " .. L("De tu simulador")) }
+          for _, aid in ipairs(simAlts) do
+            local itx = ns.ItemText(aid)
+            local cur = (id == aid)
+            rows[#rows + 1] = { text = "   " .. itx, item = aid, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
+              fn = function() ns.SetBis(spec, slot, aid); UI.RefreshWindow() end }
+          end
+        end
         if #opts == 0 then
           rows[#rows + 1] = { text = c("muted", L("   No hay alternativas en el addon para este hueco: usa Mayús+clic en un objeto o su número.")) }
         else

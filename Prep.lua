@@ -217,7 +217,7 @@ function ns.PrepScan(rows)
       for nmf in pairs(fed) do if auras[nmf] then status = "active"; break end end
     elseif r.kind == "oil" then
       if oiled then status = "active" end
-    elseif r.kind == "flask" or r.kind == "elixir" then
+    elseif r.kind == "flask" or r.kind == "elixir" or r.kind == "other" then
       for _, id in ipairs(r.ids) do
         local sn = useSpellName(id)
         if sn and auras[sn] then status = "active"; showId = id; break end

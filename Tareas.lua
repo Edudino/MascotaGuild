@@ -77,10 +77,7 @@ function ns.TodoLeft(key)
 end
 
 -- Estudio dedicado: solo se enseña si el personaje tiene la perk aprendida. Devuelve nil, o segundos que faltan (0 = listo)
-function ns.TodoDedicatedStudy()
-  local id = ns.DS_SPELL
-  local known = call(IsPlayerSpell, id) or call(IsSpellKnown, id)
-  if not known then return nil end
+local function spellLeft(id)
   local start, dur
   if C_Spell and C_Spell.GetSpellCooldown then
     local cd = call(C_Spell.GetSpellCooldown, id)
@@ -90,6 +87,14 @@ function ns.TodoDedicatedStudy()
   start, dur = tonumber(start) or 0, tonumber(dur) or 0
   if dur <= 1.5 or start <= 0 then return 0 end
   return math.max(0, start + dur - (GetTime and GetTime() or 0))
+end
+ns.TodoSpellLeft = spellLeft
+
+function ns.TodoDedicatedStudy()
+  local id = ns.DS_SPELL
+  local known = call(IsPlayerSpell, id) or call(IsSpellKnown, id)
+  if not known then return nil end
+  return spellLeft(id)
 end
 
 ---------------------------------------------------------------------------
@@ -183,16 +188,76 @@ function ns.TodoScanTradeSkill()
   return found
 end
 
--- cooldowns guardados que siguen ahi y de profesiones que el personaje tiene; lista ordenada por nombre
+-- Cooldowns conocidos que se leen sin abrir la profesion (hechizo o objeto): salen tambien cuando estan listos.
+-- Si un id no existe en Forever simplemente no se conoce y no sale. Las transmutaciones comparten cooldown: una linea.
+ns.PROF_CD_SPELLS = {
+  { prof = "Costura", ids = { 18560 } },                         -- Tela lunar
+  { prof = "Peletería", ids = { 19047 } },                       -- Pellejo basto curtido
+  { prof = "Alquimia", name = "Transmutación", ids = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 } },
+}
+ns.PROF_CD_ITEMS = {
+  { prof = "Peletería", id = 15846 },                            -- Salero (Sal refinada)
+}
+local function profNorm(p) return (p and (ns.PROF_ALIAS[p] or ns.PROF_ES[p])) or p end
+ns.ProfNorm = profNorm
+
+local function spellName(id)
+  local n = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, id)
+  if not n and type(GetSpellInfo) == "function" then n = call(GetSpellInfo, id) end
+  return type(n) == "string" and n or nil
+end
+local function itemLeft(id)
+  local start, dur
+  local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  if type(f) == "function" then start, dur = call(f, id) end
+  start, dur = tonumber(start) or 0, tonumber(dur) or 0
+  if dur <= 1.5 or start <= 0 then return 0 end
+  return math.max(0, start + dur - (GetTime and GetTime() or 0))
+end
+function ns.TodoKnownCooldowns()
+  local out = {}
+  for _, e in ipairs(ns.PROF_CD_SPELLS) do
+    for _, id in ipairs(e.ids) do
+      if call(IsPlayerSpell, id) or call(IsSpellKnown, id) then
+        out[#out + 1] = { prof = e.prof, name = e.name and L(e.name) or spellName(id) or ("#" .. id), left = spellLeft(id) }
+        break
+      end
+    end
+  end
+  for _, e in ipairs(ns.PROF_CD_ITEMS) do
+    local n = tonumber(call(GetItemCount, e.id)) or 0
+    if n > 0 then
+      local nm = ns.ItemName and ns.ItemName(e.id) or ("#" .. e.id)
+      out[#out + 1] = { prof = e.prof, name = nm, left = itemLeft(e.id) }
+    end
+  end
+  return out
+end
+
+-- cooldowns guardados que siguen ahi y de profesiones que el personaje tiene, mas los conocidos; lista ordenada
+-- (el nombre de la profesion se normaliza: el juego dice "Sastrería" o "Tailoring" y la lista de profesiones "Costura")
 function ns.TodoProfCooldowns(profs)
   local t = ns.TodoData()
   local has = {}
-  for _, p in ipairs(profs or {}) do has[p.name] = true end
-  local out = {}
-  for k, e in pairs(t.pcd) do
-    if type(e) == "table" and (has[e.prof] or e.prof == "?" or next(has) == nil) then
+  for _, p in ipairs(profs or {}) do has[profNorm(p.name)] = true end
+  local out, seen = {}, {}
+  local function addE(prof, name, left)
+    prof = profNorm(prof)
+    if string.find(string.lower(name or ""), "ransmut", 1, true) then name = L("Transmutación") end
+    local key = prof .. ":" .. tostring(name)
+    if seen[key] then
+      local o = out[seen[key]]
+      o.left = math.max(o.left, left)
+      return
+    end
+    out[#out + 1] = { prof = prof, name = name, left = left }
+    seen[key] = #out
+  end
+  for _, e in ipairs(ns.TodoKnownCooldowns()) do addE(e.prof, e.name, e.left) end
+  for k, e in pairs(t.pcd) do -- orden indiferente: se ordena al final
+    if type(e) == "table" and (has[profNorm(e.prof)] or e.prof == "?" or next(has) == nil) then
       if (tonumber(e.exp) or 0) < now() - 86400 then t.pcd[k] = nil -- ya listo desde hace mas de un dia: se olvida
-      else out[#out + 1] = { prof = e.prof, name = e.name, left = math.max(0, (tonumber(e.exp) or 0) - now()) } end
+      else addE(e.prof, e.name, math.max(0, (tonumber(e.exp) or 0) - now())) end
     end
   end
   table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
@@ -207,7 +272,7 @@ function ns.TodoReadyList()
   local ds = ns.TodoDedicatedStudy()
   if ds and ds <= 0 then list[#list + 1] = L("Estudio dedicado") end
   for _, e in ipairs(ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})) do
-    if e.left <= 0 then list[#list + 1] = e.name .. " (" .. e.prof .. ")" end
+    if e.left <= 0 then list[#list + 1] = e.name .. " (" .. L(e.prof) .. ")" end
   end
   return list
 end

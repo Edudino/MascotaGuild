@@ -939,3 +939,30 @@ local _ = (function()
   n.BIS_BASE.WARRIOR, n.BIS_ALT.WARRIOR = base, alt
   n.db.ui.bisWho = nil
 end)()
+
+-- 128: cooldowns de profesion: nombre del juego distinto al de la lista (Sastreria/Tailoring = Costura) y tela lunar sin abrir la profesion
+local _ = (function()
+  print("128. cooldowns de profesion: tela lunar y nombres")
+  local n, env = eva.ns, eva.env
+  local oIPS, oCS = env.IsPlayerSpell, env.C_Spell
+  env.IsPlayerSpell = function() return false end
+  n.TodoData().pcd = {}
+  n.TodoData().pcd["Sastrería:Tela lunar"] = { prof = "Sastrería", name = "Tela lunar", exp = env.GetServerTime() + 3600 }
+  n.TodoData().pcd["Tailoring:Mooncloth"] = { prof = "Tailoring", name = "Mooncloth", exp = env.GetServerTime() + 3600 }
+  local l = n.TodoProfCooldowns({ { name = "Costura" } })
+  check(#l == 2 and l[1].prof == "Costura", "el cooldown guardado con el nombre del juego sale con la profesion de la lista")
+  n.TodoData().pcd = {}
+  env.IsPlayerSpell = function(id) return id == 18560 or id == 17187 or id == 11479 end
+  env.C_Spell = { GetSpellCooldown = function(id) if id == 18560 then return { startTime = env.GetTime() - 10, duration = 3600 } end return { startTime = 0, duration = 0 } end,
+    GetSpellName = function(id) return id == 18560 and "Tela lunar" or "Transmutar: Arcanita" end }
+  l = n.TodoProfCooldowns({ { name = "Costura" }, { name = "Alquimia" } })
+  local byName = {}
+  for _, e in ipairs(l) do byName[e.name] = e end
+  check(byName["Tela lunar"] and byName["Tela lunar"].left > 3000, "la tela lunar sale sin abrir la profesion, con lo que falta")
+  check(byName["Transmutación"] and byName["Transmutación"].left == 0 and #l == 2, "las transmutaciones salen en una sola linea, listas")
+  local ready = n.TodoReadyList()
+  local hasT = false
+  for _, r in ipairs(ready) do if string.find(r, "Transmutaci", 1, true) then hasT = true end end
+  check(hasT, "y entran en el aviso de cooldowns listos")
+  env.IsPlayerSpell, env.C_Spell = oIPS, oCS
+end)()

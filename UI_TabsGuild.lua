@@ -231,10 +231,10 @@ function UI.TabTareas(S, out, inp)
   local pc = ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})
   for _, e in ipairs(pc) do
     local st = (e.left <= 0) and c("green", L("listo")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(e.left) .. ")"))
-    add(out, c("white", e.name) .. c("muted", "  [" .. e.prof .. "]") .. "   " .. st)
+    add(out, c("white", e.name) .. c("muted", "  [" .. L(e.prof) .. "]") .. "   " .. st)
   end
   if #pc == 0 then
-    add(out, c("muted", L("Los cooldowns de profesión aparecen aquí después de abrir la ventana de cada profesión una vez.")))
+    add(out, c("muted", L("Tela lunar, transmutaciones y pellejo curtido salen solos. Otros cooldowns de profesión aparecen después de abrir la ventana de esa profesión una vez.")))
   end
   gap(out)
   header(out, L("Semanales"))

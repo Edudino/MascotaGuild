@@ -364,6 +364,86 @@ function ns.BisTooltipLines(id)
   end
   return out
 end
+
+-- De quien de la guild es BiS o sub-BiS (alternativa del selector) un objeto. Opcion ns.db.ui.bisWho (de serie
+-- apagada). Usa la clase y el rol del roster (RO) para elegir sus specs: tanque -> specs de tanque, sanador -> de
+-- sanador, DPS -> las demas; sin rol, todas. No cuenta a quien ya lo lleva puesto ni a ti (eso ya sale arriba).
+-- Devuelve dos listas de nombres (bis, sub) o nil. Se guarda unos segundos por objeto: el tooltip se pinta mucho.
+function ns.BisWhoOn() return ns.db and ns.db.ui and ns.db.ui.bisWho == true end
+local whoCache, whoAt = {}, {}
+local function specFits(cls, spec, role)
+  if not role or not ns.ROLES[role] then return true end
+  local pr = ns.PrepRole(cls, spec)
+  if role == "tank" then return pr == "tank" end
+  if role == "heal" then return pr == "heal" end
+  return pr ~= "tank" and pr ~= "heal"
+end
+function ns.BisWho(id)
+  id = tonumber(id)
+  local S = ns.S
+  if not id or not S or not ns.ready then return nil end
+  local now = GetTime and GetTime() or 0
+  if whoAt[id] and now - whoAt[id] < 5 then return whoCache[id].bis, whoCache[id].sub end
+  local me = ns.Me()
+  local chars = {}
+  for ch in pairs(S.roster or {}) do chars[#chars + 1] = ch end
+  table.sort(chars, function(a, b) return tostring(a) < tostring(b) end)
+  local bis, sub
+  for _, ch in ipairs(chars) do
+    local e = S.roster[ch]
+    local cls = e and e.class
+    local names = ns.SPEC_NAMES[cls or ""]
+    if ch ~= me and names then
+      local isBis, isSub, slotOf = {}, {}, nil
+      for spec = 1, 4 do
+        if names[spec] and specFits(cls, spec, e.role) then
+          for _, slot in ipairs(ns.GEAR_SLOTS) do
+            if ns.BisItem(S, ch, cls, spec, slot) == id then isBis[#isBis + 1] = L(names[spec]); slotOf = slot; break end
+          end
+          if #isBis == 0 or isBis[#isBis] ~= L(names[spec]) then
+            local lists = ns.BIS_ALT and ns.BIS_ALT[cls] and ns.BIS_ALT[cls][spec]
+            local found
+            for slot, l in pairs(lists or {}) do -- orden indiferente: solo se busca si esta
+              for _, v in ipairs(l) do if v == id then found = slot; break end end
+              if found then break end
+            end
+            if found then isSub[#isSub + 1] = L(names[spec]); slotOf = slotOf or found end
+          end
+        end
+      end
+      if (#isBis > 0 or #isSub > 0) and not (slotOf and ns.EquippedHas(S, ch, slotOf, id)) then
+        local nm = ns.Short(ch)
+        if #isBis > 0 then
+          bis = bis or {}
+          bis[#bis + 1] = nm .. " (" .. table.concat(isBis, ", ") .. ")"
+        else
+          sub = sub or {}
+          sub[#sub + 1] = nm .. " (" .. table.concat(isSub, ", ") .. ")"
+        end
+      end
+    end
+  end
+  whoCache[id], whoAt[id] = { bis = bis, sub = sub }, now
+  return bis, sub
+end
+-- lineas de tooltip "BiS de: ..." y "Sub-BiS de: ..." (como mucho 6 nombres por linea, y "+N")
+function ns.BisWhoLines(id)
+  if not ns.BisWhoOn() then return nil end
+  local bis, sub = ns.BisWho(id)
+  local out
+  local function line(lbl, color, l)
+    local shown = {}
+    for i = 1, math.min(#l, 6) do shown[i] = l[i] end
+    local txt = color .. lbl .. "|r " .. table.concat(shown, ", ")
+    if #l > 6 then txt = txt .. " +" .. (#l - 6) end
+    out = out or {}
+    out[#out + 1] = txt
+  end
+  if bis then line(L("BiS de:"), "|cff00ff96", bis) end
+  if sub then line(L("Sub-BiS de:"), "|cff7fd4ff", sub) end
+  return out
+end
+
 function ns.BisTooltipLine(id)
   local l = ns.BisTooltipLines(id)
   return l and l[1] or nil

@@ -254,6 +254,8 @@ local function tabFunciones(S, out)
   end
   add(out, L("Al entrar en una mazmorra, avisar de lo que te falta de tu BiS que cae ahí ") .. c("muted", L("(también /mascota bis aqui)")),
     yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
+  add(out, L("En el tooltip de los objetos, de quién de la guild es BiS o sub-BiS ") .. c("muted", L("(según su clase y rol del roster)")),
+    yesno(ns.BisWhoOn()), function() ns.db.ui.bisWho = (not ns.BisWhoOn()) or nil; UI.RefreshWindow() end, kind(ns.BisWhoOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
     yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
   if UI.TrinketShown() then

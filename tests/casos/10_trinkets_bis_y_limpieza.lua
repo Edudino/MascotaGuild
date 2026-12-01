@@ -913,3 +913,29 @@ local _ = (function()
   env.C_Container, env.InCombatLockdown, env.GetInventoryItemID, env.PickupInventoryItem, env.CursorHasItem = saved[1], saved[2], saved[3], saved[4], saved[5]
   env.C_Item = origLoc
 end)()
+
+-- 127: en el tooltip, de quien de la guild es BiS o sub-BiS un objeto (opcion apagada de serie)
+local _ = (function()
+  print("127. tooltip: de quien es BiS")
+  local n, St = eva.ns, S(eva)
+  check(not n.BisWhoOn() and n.BisWhoLines(12345) == nil, "viene apagado")
+  n.db.ui.bisWho = true
+  local saved = St.roster[caro.guid]
+  local base = n.BIS_BASE.WARRIOR
+  n.BIS_BASE.WARRIOR = { [1] = { [5] = 55501 }, [2] = { [5] = 55501 }, [3] = { [5] = 55503 } }
+  local alt = n.BIS_ALT.WARRIOR
+  n.BIS_ALT.WARRIOR = { [1] = { [5] = { 55501, 55502 } } }
+  St.roster[caro.guid] = { class = "WARRIOR", role = "dps", main = true, lvl = 60, t = 0 }
+  local bis = n.BisWho(55501)
+  check(bis and string.find(table.concat(bis, "|"), n.Short(caro.guid) .. " (", 1, true), "sale el nombre de quien lo tiene de BiS")
+  local _, sub = n.BisWho(55502)
+  check(sub and string.find(table.concat(sub, "|"), n.Short(caro.guid), 1, true), "y el de quien lo tiene de sub-BiS")
+  local b3 = n.BisWho(55503)
+  check(not (b3 and string.find(table.concat(b3, "|"), n.Short(caro.guid), 1, true)), "el BiS de la spec de tanque no cuenta para un DPS")
+  local ls = n.BisWhoLines(55501)
+  check(ls and string.find(ls[1], "BiS de:", 1, true), "linea del tooltip")
+  check(n.BisWho(55509) == nil, "un objeto que no es de nadie no sale")
+  St.roster[caro.guid] = saved
+  n.BIS_BASE.WARRIOR, n.BIS_ALT.WARRIOR = base, alt
+  n.db.ui.bisWho = nil
+end)()

@@ -2119,6 +2119,11 @@ do
     local id = data and data.id
     if not id or not notSecret(id) or not tip or not tip.AddLine then return end
     local lines = ns.BisTooltipLines(id)
+    local who = ns.BisWhoLines(id) -- de quien de la guild es BiS (opcion, de serie apagada)
+    if who then
+      lines = lines or {}
+      for _, l in ipairs(who) do lines[#lines + 1] = l end
+    end
     if lines then
       for _, line in ipairs(lines) do tip:AddLine(line) end
       if tip.Show then tip:Show() end

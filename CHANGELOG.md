@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.0
+- New option (off by default): item tooltips show who in the guild has that item as BiS or sub-BiS.
+- Nueva opción (apagada de serie): el tooltip de los objetos dice de quién de la guild es BiS o sub-BiS.
+
 ## 1.72.0
 - Trinket menu: in combat, the swap is queued (small icon on the trinket) and done when combat ends. Roll cards: even 1-pixel borders.
 - Menu de trinkets: en combate el cambio queda apuntado (icono pequeño en el trinket) y se hace al salir de combate. Tarjetas de tiradas: bordes iguales de 1 pixel.

@@ -15,7 +15,7 @@ ns.PREP_ROLE_NAMES = {
 -- Cada fila: key, label, kind (flask|elixir|food|oil|potion), ids = cualquiera de estos vale, opt = opcional
 local function R(key, label, kind, ids, opt) return { key = key, label = label, kind = kind, ids = ids, opt = opt and true or nil } end
 
-local FOOD_STR = { 250071, 250070 }
+local FOOD_STR = { 20452, 250071, 250070 } -- (Smoked Desert Dumplings: la que recomienda RankedBoost, 24/11)
 local FOOD_AGI = { 250072, 250069 }
 local FOOD_INT = { 13935, 13933, 250067, 250066 }
 local FOOD_HEAL = { 249870, 249869, 250067, 250066 }
@@ -91,7 +91,7 @@ ns.PREP_NAMES = {
   [250071] = "Filete de ciervo humeante", [250070] = "Bruscitti de oso", [250072] = "Filete de golpe veloz",
   [250069] = "Flanco al pimienta", [13935] = "Salmón asado", [13933] = "Estofado de langosta", [250067] = "Hachee de murciélago",
   [250066] = "Pamplona volador", [249870] = "Té de sabio", [249869] = "Té soleado", [250068] = "Estofado de tortuga sabroso",
-  [17222] = "Salchicha de araña",
+  [17222] = "Salchicha de araña", [20452] = "Smoked Desert Dumplings",
 }
 
 -- elixir de escuela del lanzador, segun clase y spec (opcional)
@@ -229,102 +229,19 @@ function ns.PrepScan(rows)
   return res
 end
 
--- Encantamientos recomendados por clase y spec (wowtbc.gg, pagina de BiS de cada spec en Forever). Los nombres van en
--- ingles como los da la fuente. Huecos: head, neck, back, chest, wrist, hands, legs, feet, weapon, offhand.
-ns.PREP_ENCH_SLOT = { head = 1, neck = 2, back = 15, chest = 5, wrist = 9, hands = 10, legs = 7, feet = 8, weapon = 16, offhand = 17 }
-ns.PREP_ENCH_ORDER = { "head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand" }
-do
-  local function P(t) return t end
-  local ARC, VOR = "Arcanum of Focus", "Lesser Arcanum of Voracity"
-  local KIT_M, KIT_W = "Mystic Rugged Armor Kit", "Wild Leather Armor Kit"
-  local CASTER = P{ head = ARC, neck = "Enchant Necklace - Spell Power", chest = KIT_M, wrist = "Enchant Bracer - Greater Spellpower", hands = KIT_M,
-    legs = ARC, feet = KIT_M, weapon = "Enchant Weapon - Revelation", offhand = "Enchant Off-Hand - Wisdom" }
-  local HEAL_PRIEST = P{ head = VOR, neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Healing Power",
-    hands = KIT_M, legs = VOR, feet = "Enchant Boots - Spirit", weapon = "Enchant Weapon - Insight", offhand = "Enchant Off-Hand - Wisdom" }
-  local HEAL_INT = P{ head = VOR, neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Major Intellect", wrist = "Enchant Bracer - Healing Power",
-    hands = KIT_M, legs = VOR, feet = KIT_M, weapon = "Enchant Weapon - Insight", offhand = "Enchant Off-Hand - Wisdom" }
-  local HEAL_DRUID = P{ head = VOR, neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Spirit",
-    hands = KIT_M, legs = VOR, feet = "Enchant Boots - Spirit", weapon = "Enchant Weapon - Mighty Spirit", offhand = "Enchant Off-Hand - Wisdom" }
-  local STR = P{ head = VOR, neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Greater Strength", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant Weapon - Crusader" }
-  local STR_FURY = P{ head = VOR, neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Greater Strength", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }
-  local RET = P{ head = VOR, neck = "Enchant Necklace - Spell Power", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Greater Strength", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant Weapon - Crusader" }
-  local AGI_2H = P{ head = VOR, neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Greater Agility", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant 2H Weapon - Agility" }
-  local AGI_MM = P{ head = VOR, neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Greater Agility", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant Weapon - Agility", offhand = "Enchant Weapon - Agility" }
-  local ROGUE = P{ head = VOR, neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats",
-    wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Greater Agility", legs = VOR, feet = "Enchant Boots - Greater Agility",
-    weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }
-  local TANK_WAR = P{ head = VOR, neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Superior Defense", chest = KIT_W,
-    wrist = "Enchant Bracer - Superior Stamina", hands = KIT_W, legs = KIT_W, feet = KIT_W, weapon = "Enchant Weapon - Crusader",
-    offhand = "Enchant Shield - Excellent Stamina" }
-  local TANK_DRUID = P{ head = VOR, neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Superior Defense", chest = KIT_W,
-    wrist = "Enchant Bracer - Superior Stamina", hands = KIT_W, legs = KIT_W, feet = KIT_W, weapon = "Enchant 2H Weapon - Agility" }
-  local TANK_PAL = P{ head = ARC, neck = "Enchant Necklace - Spell Power", back = "Enchant Cloak - Agility", chest = KIT_W,
-    wrist = "Enchant Bracer - Greater Spellpower", hands = KIT_W, legs = KIT_W, feet = KIT_W, weapon = "Enchant Weapon - Crusader",
-    offhand = "Enchant Shield - Excellent Stamina" }
-  ns.PREP_ENCH = {
-    WARRIOR = { STR, STR_FURY, TANK_WAR },
-    PALADIN = { HEAL_INT, TANK_PAL, RET, TANK_PAL },
-    HUNTER = { AGI_2H, AGI_MM, AGI_2H, AGI_2H },
-    ROGUE = { ROGUE, ROGUE, ROGUE },
-    PRIEST = { HEAL_PRIEST, HEAL_PRIEST, CASTER },
-    SHAMAN = { CASTER, STR, HEAL_INT },
-    MAGE = { CASTER, CASTER, CASTER },
-    WARLOCK = { CASTER, CASTER, CASTER },
-    DRUID = { CASTER, AGI_2H, HEAL_DRUID, TANK_DRUID },
-  }
-end
-
--- Ids de Forever de lo anterior, para ensenar el tooltip al pasar el raton. Salen de los datos de OneForAll - Forever
--- (smoergi, GPL-3.0; Data/Enchants.lua): s = hechizo del encantamiento, i = objeto (kits de armadura y arcanos). No se
--- buscan por nombre porque los nombres de arriba van en ingles y el cliente puede estar en otro idioma.
--- "Lesser Arcanum of Voracity" son 5 objetos con el mismo nombre (uno por estadistica): se ensena el primero con un aviso.
-ns.PREP_ENCH_IDS = {
-  ["Arcanum of Focus"] = { i = 18330 },
-  ["Enchant 2H Weapon - Agility"] = { s = 27837 },
-  ["Enchant Boots - Greater Agility"] = { s = 20023 },
-  ["Enchant Boots - Spirit"] = { s = 20024 },
-  ["Enchant Bracer - Greater Spellpower"] = { s = 1220624 },
-  ["Enchant Bracer - Healing Power"] = { s = 23802 },
-  ["Enchant Bracer - Superior Agility"] = { s = 1248599 },
-  ["Enchant Bracer - Superior Spirit"] = { s = 20009 },
-  ["Enchant Bracer - Superior Stamina"] = { s = 20011 },
-  ["Enchant Bracer - Superior Strength"] = { s = 20010 },
-  ["Enchant Chest - Greater Stats"] = { s = 20025 },
-  ["Enchant Chest - Major Intellect"] = { s = 20028 },
-  ["Enchant Cloak - Agility"] = { s = 1219587 },
-  ["Enchant Cloak - Superior Defense"] = { s = 20015 },
-  ["Enchant Gloves - Greater Agility"] = { s = 20012 },
-  ["Enchant Gloves - Greater Strength"] = { s = 20013 },
-  ["Enchant Necklace - Agility"] = { s = 1249059 },
-  ["Enchant Necklace - Healing Power"] = { s = 1249058 },
-  ["Enchant Necklace - Spell Power"] = { s = 1249057 },
-  ["Enchant Necklace - Strength"] = { s = 1249019 },
-  ["Enchant Off-Hand - Wisdom"] = { s = 1219579 },
-  ["Enchant Shield - Excellent Stamina"] = { s = 1219581 },
-  ["Enchant Weapon - Agility"] = { s = 23800 },
-  ["Enchant Weapon - Crusader"] = { s = 20034 },
-  ["Enchant Weapon - Insight"] = { s = 1248757 },
-  ["Enchant Weapon - Mighty Spirit"] = { s = 23803 },
-  ["Enchant Weapon - Revelation"] = { s = 1248805 },
-  ["Lesser Arcanum of Voracity"] = { i = 11645, variants = true },
-  ["Mystic Rugged Armor Kit"] = { i = 252487 },
-  ["Wild Leather Armor Kit"] = { i = 279258 },
-}
+-- Encantamientos recomendados por clase y spec: ns.PREP_ENCH y ns.PREP_ENCH_IDS estan en PrepEnch.lua, generado de las
+-- listas de BiS de WoW Forever de wowtbc.gg (tools/prep/encantamientos.py). Huecos: head, neck, back, chest, wrist,
+-- hands, legs, feet, weapon, offhand, ranged.
+ns.PREP_ENCH_SLOT = { head = 1, neck = 2, back = 15, chest = 5, wrist = 9, hands = 10, legs = 7, feet = 8, weapon = 16, offhand = 17, ranged = 18 }
+ns.PREP_ENCH_ORDER = { "head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged" }
+ns.PREP_ENCH = ns.PREP_ENCH or {}
+ns.PREP_ENCH_IDS = ns.PREP_ENCH_IDS or {}
 
 -- nombre, icono y como ensenar el tooltip de una entrada de ns.PREP_ENCH. nil si no se conoce el id.
 function ns.PrepEnchInfo(en)
   local d = ns.PREP_ENCH_IDS[en]
   if not d then return nil end
+  en = string.gsub(en, " %((%a+)%)$", "") -- (variante por estadistica: el nombre de la fuente no la lleva)
   if d.i then
     local nm = ns.ItemInfoName and ns.ItemInfoName(d.i)
     return { name = nm or en, loaded = nm ~= nil, icon = ns.ItemIcon and ns.ItemIcon(d.i), item = d.i, quality = ns.ItemQuality and ns.ItemQuality(d.i),

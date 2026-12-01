@@ -86,11 +86,11 @@ local _ = (function()
   check(total >= 25, "hay encantamientos distintos recomendados (" .. total .. ")")
   check(#missing == 0, "todos tienen id" .. (#missing > 0 and (": faltan " .. table.concat(missing, ", ")) or ""))
   local kit = n.PrepEnchInfo("Mystic Rugged Armor Kit")
-  check(kit and kit.item == 252487 and not kit.ench, "un kit de armadura se ensena como objeto")
+  check(kit and kit.ench == 1254770, "un kit de armadura se ensena con su hechizo")
   local en = n.PrepEnchInfo("Enchant Bracer - Superior Strength")
   check(en and en.ench == 20010 and not en.item and type(en.name) == "string", "un encantamiento se ensena como hechizo")
-  local vor = n.PrepEnchInfo("Lesser Arcanum of Voracity")
-  check(vor and vor.item == 11645 and vor.note, "el arcano de voracidad avisa de que hay 5 variantes")
+  local vA, vS = n.PrepEnchInfo("Lesser Arcanum of Voracity (Agility)"), n.PrepEnchInfo("Lesser Arcanum of Voracity (Strength)")
+  check(vA and vS and vA.ench == 15402 and vS.ench == 15397 and vA.name == "Lesser Arcanum of Voracity", "cada variante del arcano de voracidad lleva su hechizo (sin el sufijo en el nombre)")
   check(n.PrepEnchInfo("Algo que no existe") == nil, "un nombre desconocido no da info")
   -- la pestana de preparacion pinta las filas con objeto o hechizo para el tooltip
   local oC, oS = n.MyClassLevel, n.MySpec
@@ -100,14 +100,11 @@ local _ = (function()
   local okT, errT = pcall(n.UI.TabPrep, n.S, out, {})
   n.MyClassLevel, n.MySpec = oC, oS
   check(okT, "TabPrep no falla con un guerrero Armas" .. (okT and "" or ": " .. tostring(errT)))
-  local withItem, withEnch, withNote = 0, 0, 0
+  local withEnch = 0
   for _, row in ipairs(out) do
     if row.ench then withEnch = withEnch + 1 end
-    if row.item and row.text and string.find(row.text, "Kit", 1, true) or (row.item == 11645) then withItem = withItem + 1 end
-    if row.note then withNote = withNote + 1 end
   end
   check(withEnch >= 3, "las filas de encantamiento llevan hechizo para el tooltip (" .. withEnch .. ")")
-  check(withNote >= 1, "el arcano de voracidad lleva su aviso (" .. withNote .. ")")
 end)()
 
 -- 87: pestana Tareas (diarias y semanales)

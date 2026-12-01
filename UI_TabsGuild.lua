@@ -261,10 +261,30 @@ function UI.TabPrep(S, out, inp)
   local me = ns.Me()
   local cls = ns.MyClassLevel()
   local e = S and me and S.roster and S.roster[me]
-  local spec = ns.MySpec()
-  local role = UI.prepRole or ns.PrepRole(cls, spec, e and e.role)
+  -- spec y rol: los ultimos elegidos se guardan en tu personaje (ns.cdb.prepSpec / prepRole)
+  local cdb = ns.cdb or {}
+  local names = ns.SPEC_NAMES[cls or ""] or {}
+  local spec = tonumber(cdb.prepSpec) or ns.MySpec() or 1
+  if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = ns.MySpec() or 1 end
+  local override = UI.prepRole or cdb.prepRole
+  local defRole = ns.PrepRole(cls, spec, (spec == ns.MySpec()) and e and e.role or nil)
+  if override == defRole then override = nil end
+  local role = override or defRole
   add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
   header(out, L("Preparación de raid"))
+  do -- spec (cambia el rol recomendado y la lista personalizada que se usa)
+    local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
+    local function pick(sp) return function() cdb.prepSpec = sp; cdb.prepRole = nil; UI.prepRole = nil; UI.prepSel = nil; UI.RefreshWindow() end end
+    local def = { text = L("Spec:") }
+    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+    for i = 1, 3 do
+      local sp = 4 - i -- de derecha a izquierda
+      local sl = slots[i]
+      def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), pick(sp), (sp == spec) and "primary" or "ghost"
+    end
+    out[#out + 1] = def
+    if names[4] then out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = pick(4), kind = (spec == 4) and "primary" or "ghost" } end
+  end
   -- rol (por defecto el de tu clase y spec; se puede cambiar)
   local labels = {}
   for i, r in ipairs(ns.PREP_ROLES) do labels[i] = r end
@@ -274,12 +294,14 @@ function UI.TabPrep(S, out, inp)
     for i = 1, 3 do
       local r = labels[row * 3 + (4 - i)] -- de derecha a izquierda
       local sl = slots[i]
-      def[sl[1]], def[sl[2]], def[sl[3]] = L(ns.PREP_ROLE_NAMES[r]), function() UI.prepRole = r; UI.RefreshWindow() end, (r == role) and "primary" or "ghost"
+      def[sl[1]], def[sl[2]], def[sl[3]] = L(ns.PREP_ROLE_NAMES[r]), function()
+        UI.prepRole = (r ~= defRole) and r or nil; cdb.prepRole = UI.prepRole; UI.prepSel = nil; UI.RefreshWindow()
+      end, (r == role) and "primary" or "ghost"
     end
     out[#out + 1] = def
   end
   -- lista personalizada (importada del simulador o editada a mano) para tu spec, si no has elegido otro rol arriba
-  local useCustom = (UI.prepRole == nil)
+  local useCustom = (override == nil)
   local rows, isCustom = ns.PrepRowsFor(cls, spec, role, useCustom)
   local sel = UI.prepSel
   local function editable()
@@ -623,7 +645,7 @@ do
     local cls = (e and e.class) or (inf and inf.class)
     if mineChar then cls = ns.MyClassLevel() or cls end
     local names = ns.SPEC_NAMES[cls or ""] or {}
-    local spec = UI.bisSpec or (mineChar and ns.MySpec() or 1)
+    local spec = UI.bisSpec or (mineChar and (tonumber(ns.cdb and ns.cdb.bisSpec) or ns.MySpec()) or 1)
     if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = 1 end
     local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
 
@@ -674,11 +696,19 @@ do
     for i = 1, 3 do
       local sp = 4 - i -- los botones se colocan de derecha a izquierda
       local sl = slots[i]
-      def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), function() UI.bisSpec = sp; UI.RefreshWindow() end, (sp == spec) and "primary" or "ghost"
+      def[sl[1]], def[sl[2]], def[sl[3]] = specName(sp), function()
+        UI.bisSpec = sp; UI.bisSlot = nil
+        if mineChar and ns.cdb then ns.cdb.bisSpec = sp end -- se recuerda la ultima spec de tu propio BiS
+        UI.RefreshWindow()
+      end, (sp == spec) and "primary" or "ghost"
     end
     out[#out + 1] = def
     if names[4] then -- variante extra (Shockadin, Feral tanque, Supervivencia cuerpo a cuerpo)
-      out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = function() UI.bisSpec = 4; UI.RefreshWindow() end, kind = (spec == 4) and "primary" or "ghost" }
+      out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = function()
+        UI.bisSpec = 4; UI.bisSlot = nil
+        if mineChar and ns.cdb then ns.cdb.bisSpec = 4 end
+        UI.RefreshWindow()
+      end, kind = (spec == 4) and "primary" or "ghost" }
     end
 
     local have, total = 0, 0

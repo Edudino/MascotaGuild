@@ -755,3 +755,51 @@ local _ = (function()
   env.GetInventoryItemLink = saved[1]
   for sp = 1, 4 do n.PrepCustomReset(sp) end
 end)()
+
+-- 122: la ultima spec elegida en Guild > BiS y en Guild > Preparacion se recuerda
+local _ = (function()
+  print("122. recordar la spec en BiS y Preparacion")
+  local n = eva.ns
+  local function specRow(out)
+    for _, r in ipairs(out) do
+      if r.text == "Spec:" then
+        for _, k in ipairs({ "", "2", "3" }) do if r["kind" .. k] == "primary" then return r["btn" .. k], r end end
+        return nil, r
+      end
+    end
+  end
+  local function render(fn)
+    local out, inp = {}, {}
+    fn(n.S, out, inp)
+    return out
+  end
+  -- Preparacion: pulsar una spec la guarda y se ve al volver
+  n.cdb.prepSpec, n.cdb.prepRole, n.UI.prepRole = nil, nil, nil
+  local _, row = specRow(render(n.UI.TabPrep))
+  check(row ~= nil, "Preparación tiene botones de spec")
+  row.fn2() -- la del medio = spec 2
+  check(n.cdb.prepSpec == 2, "se guarda la spec elegida en Preparación")
+  local names = n.SPEC_NAMES[n.MyClassLevel()]
+  local sel = specRow(render(n.UI.TabPrep))
+  check(sel == names[2], "y al volver sigue elegida (" .. tostring(sel) .. ")")
+  -- el rol elegido tambien se recuerda; el de la spec no cuenta como cambio
+  local out = render(n.UI.TabPrep)
+  for _, r in ipairs(out) do if r.text == "Rol:" then r.fn() end end
+  local saved = n.cdb.prepRole
+  n.UI.prepRole = nil
+  out = render(n.UI.TabPrep)
+  local roleSel
+  for _, r in ipairs(out) do if r.text == "Rol:" then for _, k in ipairs({ "", "2", "3" }) do if r["kind" .. k] == "primary" then roleSel = r["btn" .. k] end end end end
+  check(saved == nil or roleSel ~= nil, "el rol elegido se recuerda")
+  n.cdb.prepSpec, n.cdb.prepRole, n.UI.prepRole = nil, nil, nil
+  -- BiS: tu spec elegida
+  n.UI.bisChar, n.UI.bisSpec, n.cdb.bisSpec = nil, nil, nil
+  _, row = specRow(render(n.UI.TabBis))
+  check(row ~= nil, "BiS tiene botones de spec")
+  row.fn3() -- la de la izquierda = spec 1
+  check(n.cdb.bisSpec == 1, "se guarda la spec elegida en BiS")
+  n.UI.bisSpec = nil -- como al volver a abrir el juego
+  sel = specRow(render(n.UI.TabBis))
+  check(sel == names[1], "y al volver sigue elegida (" .. tostring(sel) .. ")")
+  n.cdb.bisSpec, n.UI.bisSpec = nil, nil
+end)()

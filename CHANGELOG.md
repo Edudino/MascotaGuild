@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.68.0
+- Trinket bar: fixed the swap list (right click) closing by itself and then never opening again. New option in You > Features: the list can open upwards or downwards from the bar. Key bindings in Game options > Keybindings > Guild Helper: use trinket 1 and 2, and open the swap list of each one.
+- Barra de trinkets: arreglado que la lista para cambiar (clic derecho) se cerraba sola y luego ya no volvia a abrirse. Opcion nueva en Tu > Funcionalidades: la lista puede abrirse hacia arriba o hacia abajo de la barra. Atajos de teclado en Opciones del juego > Atajos > Guild Helper: usar el trinket 1 y 2, y abrir la lista para cambiar cada uno.
+
 ## 1.67.3
 - BiS lists updated to OneForAll - Forever 6.6.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.6.0 (Guild > BiS y el aviso de BiS al caer).

@@ -114,7 +114,7 @@ local _ = (function()
     if cl.env and cl.envBase then
       for k in pairs(cl.env) do
         if not cl.envBase[k] and type(k) == "string" and not (k == "MascotaGuildDB" or k == "MascotaGuildCharDB" or
-            string.find(k, "^SLASH_") or string.find(k, "^MascotaGuild") or k == "BINDING_HEADER_MASCOTAGUILD") then
+            string.find(k, "^SLASH_") or string.find(k, "^MascotaGuild") or k == "BINDING_HEADER_MASCOTAGUILD" or string.find(k, "^BINDING_NAME_")) then
           bad[k] = true
         end
       end
@@ -628,4 +628,50 @@ local _ = (function()
   n.UI.RollsSetModern(true)
   check(n.UI.RollsModern(), "y volver al moderno")
   n.db.ui.rollsStyle = was
+end)()
+
+-- 120: menu de trinkets: se vuelve a abrir despues de cerrarse solo, hacia arriba o abajo, y atajos de teclado
+local _ = (function()
+  print("120. menu de trinkets y atajos")
+  local n, env = eva.ns, eva.env
+  local saved = { env.MouseIsOver, env.C_Container }
+  env.C_Container = { GetContainerNumSlots = function() return 0 end }
+  env.MouseIsOver = nil -- (como si el cliente no lo tuviera)
+  n.UI.TrinketInit(true)
+  local bar = n.UI.TrinketFrame()
+  check(bar ~= nil, "hay barra")
+  n.UI.TrinketToggleMenu(13)
+  local m = n.UI.TrinketMenuFrame()
+  check(m and m:IsShown(), "clic derecho abre el menu")
+  -- raton fuera: el marco dice que no esta encima; a los 2 s se cierra
+  m.IsMouseOver = function() return false end
+  bar.IsMouseOver = function() return false end
+  local upd = m:GetScript("OnUpdate")
+  upd(m, 1); upd(m, 1.5)
+  check(not m:IsShown(), "se cierra solo con el raton lejos")
+  n.UI.TrinketToggleMenu(13)
+  local onShow = m:GetScript("OnShow"); if onShow then onShow(m) end
+  upd(m, 0.1)
+  check(m:IsShown(), "y se vuelve a abrir con otro clic derecho (no se cierra al momento)")
+  local anchor
+  m.SetPoint = function(_, p) anchor = p end
+  n.UI.TrinketSetMenuUp(true)
+  n.UI.TrinketToggleMenu(14)
+  check(anchor == "BOTTOMLEFT" and n.UI.TrinketMenuUp(), "hacia arriba de la barra")
+  n.UI.TrinketSetMenuUp(false)
+  n.UI.TrinketToggleMenu(14)
+  check(anchor == "TOPLEFT", "o hacia abajo")
+  m.SetPoint, m.IsMouseOver, bar.IsMouseOver = nil, nil, nil
+  check(env.BINDING_NAME_MASCOTAGUILD_TRINKETMENU1 ~= nil or _G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU1 ~= nil, "nombres de los atajos")
+  m:Hide()
+  check(pcall(env.SlashCmdList["MASCOTAGUILD"], "trinkets menu 2") and n.UI.TrinketMenuFrame():IsShown(), "el atajo abre el menu del trinket 2")
+  local f = io.open("../Bindings.xml"); local xml = f and f:read("*a") or ""; if f then f:close() end
+  check(string.find(xml, "CLICK MascotaGuildTrinket13:LeftButton", 1, true) and string.find(xml, "trinkets menu 1", 1, true), "Bindings.xml con usar y cambiar")
+  local out = {}
+  n.UITabs.tabFunciones(n.S, out)
+  local row
+  for _, r in ipairs(out) do if string.find(r.text or "", "Lista para cambiar", 1, true) then row = r end end
+  check(row and row.btn == "Hacia abajo", "opcion de la direccion en Funcionalidades")
+  n.UI.TrinketInit(false)
+  env.MouseIsOver, env.C_Container = saved[1], saved[2]
 end)()

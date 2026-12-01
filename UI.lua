@@ -1984,6 +1984,17 @@ local function setCd(cd, s, d)
   if (d or 0) > 1.5 and (s or 0) > 0 then pcall(cd.SetCooldown, cd, s, d) else pcall(cd.Clear, cd) end
 end
 
+-- atajos de teclado (Bindings.xml): usar cada trinket y abrir su menu. Los nombres salen en Opciones > Atajos.
+_G.BINDING_HEADER_MASCOTAGUILD = "Guild Helper"
+_G["BINDING_NAME_CLICK MascotaGuildTrinket13:LeftButton"] = L("Usar trinket 1")
+_G["BINDING_NAME_CLICK MascotaGuildTrinket14:LeftButton"] = L("Usar trinket 2")
+_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU1 = L("Cambiar trinket 1 (menú)")
+_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU2 = L("Cambiar trinket 2 (menú)")
+function ns.BindTrinketMenu(i)
+  if not tbar then UI.TrinketInit(true) end
+  if UI.TrinketToggleMenu then UI.TrinketToggleMenu(i == 2 and 14 or 13) end
+end
+
 function UI.TrinketMenuFill()
   if not tmenu then return end
   local list = ns.TrinketBagList()
@@ -2038,17 +2049,26 @@ function UI.TrinketToggleMenu(slot)
     tmenu.empty = tmenu:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tmenu.empty:SetPoint("TOPLEFT", tmenu, "TOPLEFT", 10, -10)
     tmenu:EnableMouse(true)
-    -- se cierra solo si el raton lleva un par de segundos lejos de la barra y del menu
+    -- se cierra solo si el raton lleva un par de segundos lejos de la barra y del menu. La cuenta vuelve a 0 cada
+    -- vez que se abre (antes se quedaba pasada y el menu se cerraba nada mas abrirlo), y si el cliente no tiene
+    -- MouseIsOver se usa el metodo :IsMouseOver() del marco.
     local away = 0
+    local function over(f)
+      if f.IsMouseOver then local ok, v = pcall(f.IsMouseOver, f); if ok then return v end end
+      if MouseIsOver then local ok, v = pcall(MouseIsOver, f); if ok then return v end end
+      return true -- sin forma de saberlo: no se cierra solo
+    end
+    tmenu:SetScript("OnShow", function() away = 0 end)
     tmenu:SetScript("OnUpdate", function(self, el)
-      local over = (MouseIsOver and (MouseIsOver(self) or MouseIsOver(tbar)))
-      if over then away = 0 else away = away + (el or 0); if away > 2 then self:Hide() end end
+      if over(self) or over(tbar) then away = 0 else away = away + (el or 0); if away > 2 then self:Hide() end end
     end)
   end
   if tmenu:IsShown() and tmenu.slot == slot then tmenu:Hide(); return end
   tmenu.slot = slot
   tmenu:ClearAllPoints()
-  tmenu:SetPoint("TOPLEFT", tbar, "BOTTOMLEFT", 0, -2)
+  -- hacia abajo (de serie) o hacia arriba de la barra (ns.db.ui.trinketMenuUp)
+  if UI.TrinketMenuUp() then tmenu:SetPoint("BOTTOMLEFT", tbar, "TOPLEFT", 0, 2)
+  else tmenu:SetPoint("TOPLEFT", tbar, "BOTTOMLEFT", 0, -2) end
   UI.TrinketMenuFill()
   tmenu:Show()
 end
@@ -2234,6 +2254,12 @@ function UI.TrinketSetLock(on)
   UI.TrinketApply()
 end
 function UI.TrinketFrame() return tbar end -- (para las pruebas)
+function UI.TrinketMenuFrame() return tmenu end -- (para las pruebas)
+function UI.TrinketMenuUp() return ns.db and ns.db.ui and ns.db.ui.trinketMenuUp and true or false end
+function UI.TrinketSetMenuUp(on)
+  ns.db.ui.trinketMenuUp = on and true or nil
+  if tmenu then tmenu:Hide() end
+end
 function UI.TrinketLocked() return ns.db and ns.db.ui and ns.db.ui.trinketLock and true or false end
 
 -- nil = siempre, "combate" = solo en combate, "instancia" = solo en mazmorras y bandas

@@ -1,0 +1,11 @@
+<Bindings>
+  <!-- Guild Helper: atajos de la barra de trinkets (los nombres se ponen en UI.lua, BINDING_NAME_...) -->
+  <Binding name="CLICK MascotaGuildTrinket13:LeftButton" header="MASCOTAGUILD" category="ADDONS"/>
+  <Binding name="CLICK MascotaGuildTrinket14:LeftButton" category="ADDONS"/>
+  <Binding name="MASCOTAGUILD_TRINKETMENU1" category="ADDONS">
+    if SlashCmdList and SlashCmdList.MASCOTAGUILD then SlashCmdList.MASCOTAGUILD("trinkets menu 1") end
+  </Binding>
+  <Binding name="MASCOTAGUILD_TRINKETMENU2" category="ADDONS">
+    if SlashCmdList and SlashCmdList.MASCOTAGUILD then SlashCmdList.MASCOTAGUILD("trinkets menu 2") end
+  </Binding>
+</Bindings>

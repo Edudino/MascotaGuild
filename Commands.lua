@@ -318,6 +318,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     local m = (rest == "combate" or rest == "combat") and "combate" or ((rest == "instancia" or rest == "instance") and "instancia") or nil
     ns.UI.TrinketSetShow(m)
     ns.Print(L("Barra de trinkets: se ve ") .. ((m == "combate" and L("solo en combate")) or (m == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")) .. ".")
+  elseif (cmd == "trinkets" or cmd == "trinket") and (rest == "menu 1" or rest == "menu 2") then
+    ns.BindTrinketMenu(rest == "menu 2" and 2 or 1) -- (atajo de teclado de Bindings.xml)
   elseif (cmd == "trinkets" or cmd == "trinket") and rest == "reset" then
     ns.UI.TrinketResetPos()
     ns.Print(L("Barra de trinkets: vuelta a su sitio."))

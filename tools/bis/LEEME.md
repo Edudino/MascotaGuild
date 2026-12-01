@@ -16,3 +16,12 @@ Para actualizarlos:
 - `generar.lua`: ejecuta los dos y reescribe los ficheros manteniendo su cabecera.
 
 Con los datos de OneForAll 6.3.0 da exactamente los ficheros de la 1.59.0. Esta carpeta no va en el paquete de CurseForge.
+
+## Automatico
+
+`.github/workflows/bis-oneforall.yml` mira cada dia (y a mano desde Actions > "BiS de OneForAll" > Run workflow) si
+hay una version nueva de OneForAll - Forever en CurseForge (proyecto 1714201). Si cambia las listas, regenera los dos
+ficheros, pasa las pruebas, sube la version del addon y abre una propuesta de cambio (pull request) con el resumen de
+`resumen.lua` (que objetos BiS cambian, por clase y spec). Aceptarla publica la version en CurseForge.
+
+- `resumen.lua`: `texlua tools/bis/resumen.lua <carpeta OneForAll> <BiS.lua anterior> <BisAlt.lua anterior>`.

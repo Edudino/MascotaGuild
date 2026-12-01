@@ -1,0 +1,114 @@
+name: BiS de OneForAll
+
+# Cada dia mira si hay una version nueva de OneForAll - Forever en CurseForge. Si la hay y cambia las listas de BiS,
+# regenera BiS.lua y BisAlt.lua (tools/bis/generar.lua), pasa las pruebas, sube la version del addon y deja una
+# propuesta de cambio (pull request) con el resumen de lo que cambia. Al aceptarla, release.yml lo publica.
+# Si GitHub no deja a Actions crear la propuesta, abre una incidencia con el enlace a la rama.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: bis-oneforall
+  cancel-in-progress: false
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    env:
+      OFA_PROJECT: "1714201"   # OneForAll - Forever en CurseForge
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ultima version de OneForAll
+        id: ofa
+        run: |
+          set -e
+          json=$(curl -sfL -A "Mozilla/5.0 (GuildHelper BiS check)" \
+            "https://www.curseforge.com/api/v1/mods/${OFA_PROJECT}/files?pageIndex=0&pageSize=10&sort=dateCreated&sortDescending=true&removeAlphas=true")
+          # la ultima de tipo Release (releaseType 1)
+          line=$(echo "$json" | jq -r '[.data[] | select(.releaseType == 1)][0] | "\(.id) \(.fileName)"')
+          fid=${line%% *}; fname=${line#* }
+          ver=$(echo "$fname" | sed -E 's/^OneForAll-([0-9][0-9.]*)\.zip$/\1/')
+          ours=$(grep -oE 'OneForAll - Forever [0-9][0-9.]*' BiS.lua | head -1 | awk '{print $4}')
+          echo "OneForAll en CurseForge: $ver (fichero $fid); el addon usa: $ours"
+          echo "fid=$fid" >> "$GITHUB_OUTPUT"
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          if [ -z "$ver" ] || [ "$ver" = "$fname" ]; then echo "No se entiende el nombre: $fname"; exit 1; fi
+          if [ "$ver" = "$ours" ]; then echo "nuevo=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git ls-remote --exit-code origin "refs/heads/bis/oneforall-$ver" >/dev/null 2>&1; then
+            echo "Ya hay una propuesta para $ver"; echo "nuevo=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "nuevo=si" >> "$GITHUB_OUTPUT"
+
+      - name: Bajar y regenerar
+        if: steps.ofa.outputs.nuevo == 'si'
+        id: gen
+        run: |
+          set -e
+          sudo apt-get update >/dev/null && sudo apt-get install -y lua5.1 unzip >/dev/null
+          mkdir -p /tmp/ofa && cd /tmp/ofa
+          curl -sfL -A "Mozilla/5.0 (GuildHelper BiS check)" -o ofa.zip \
+            "https://www.curseforge.com/api/v1/mods/${OFA_PROJECT}/files/${{ steps.ofa.outputs.fid }}/download"
+          unzip -q ofa.zip
+          cd "$GITHUB_WORKSPACE"
+          cp BiS.lua /tmp/BiS.old.lua; cp BisAlt.lua /tmp/BisAlt.old.lua
+          lua5.1 tools/bis/generar.lua /tmp/ofa/OneForAll "${{ steps.ofa.outputs.ver }}"
+          lua5.1 tools/bis/resumen.lua /tmp/ofa/OneForAll /tmp/BiS.old.lua /tmp/BisAlt.old.lua > /tmp/resumen.md
+          cat /tmp/resumen.md
+          # solo ha cambiado el numero de version de la cabecera: no hay nada que proponer
+          if git diff --quiet -I 'OneForAll - Forever' -- BiS.lua BisAlt.lua; then
+            echo "Las listas no cambian con OneForAll ${{ steps.ofa.outputs.ver }}."
+            echo "cambia=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "cambia=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pruebas
+        if: steps.gen.outputs.cambia == 'si'
+        run: |
+          for f in *.lua; do luac5.1 -p "$f"; done
+          cd tests && lua5.1 run.lua ..
+
+      - name: Proponer el cambio
+        if: steps.gen.outputs.cambia == 'si'
+        run: |
+          set -e
+          ver="${{ steps.ofa.outputs.ver }}"
+          cur=$(grep -oE 'ns.VERSION = "[0-9.]+"' Data.lua | grep -oE '[0-9.]+')
+          next=$(echo "$cur" | awk -F. '{print $1"."$2"."$3+1}')
+          lua5.1 tools/nueva_version.lua "$next" \
+            "BiS lists updated to OneForAll - Forever $ver (Guild > BiS and the BiS drop alert)." \
+            "Listas de BiS actualizadas a OneForAll - Forever $ver (Guild > BiS y el aviso de BiS al caer)."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="bis/oneforall-$ver"
+          git checkout -b "$branch"
+          git add BiS.lua BisAlt.lua Data.lua MascotaGuild.toc CHANGELOG.md
+          git commit -q -m "$next: listas de BiS de OneForAll $ver"
+          git push -q origin "$branch"
+          {
+            echo "OneForAll - Forever **$ver** ha cambiado las listas de BiS. Esta propuesta regenera BiS.lua y BisAlt.lua"
+            echo "y sube el addon a la **$next**. Las pruebas han pasado. Al aceptarla (merge) se publica en CurseForge."
+            echo
+            cat /tmp/resumen.md
+          } > /tmp/cuerpo.md
+          if ! gh pr create --base main --head "$branch" --title "BiS: OneForAll $ver (addon $next)" --body-file /tmp/cuerpo.md; then
+            {
+              echo "No he podido crear la propuesta (GitHub no deja a Actions crear pull requests en este repositorio:"
+              echo "Settings > Actions > General > Allow GitHub Actions to create and approve pull requests)."
+              echo "Los cambios estan en la rama \`$branch\`: se puede abrir la propuesta a mano desde ella."
+              echo
+              cat /tmp/cuerpo.md
+            } > /tmp/incidencia.md
+            gh issue create --title "BiS: OneForAll $ver (addon $next)" --body-file /tmp/incidencia.md
+          fi

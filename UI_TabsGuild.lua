@@ -259,22 +259,48 @@ end
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
 function UI.TabPrep(S, out, inp)
   local me = ns.Me()
-  local cls = ns.MyClassLevel()
-  local e = S and me and S.roster and S.roster[me]
-  -- spec y rol: los ultimos elegidos se guardan en tu personaje (ns.cdb.prepSpec / prepRole)
+  -- como en Guild > BiS: tu preparacion (con lo que llevas) o la de otro personaje de la guild (solo la lista)
+  local ch = UI.prepChar or me
+  if ch ~= me and not ((S.roster and S.roster[ch]) or (ns.rosterInfo and ns.rosterInfo[ch])) then ch = me; UI.prepChar = nil end
+  local mine = (ch == me)
+  local e = S and S.roster and S.roster[ch]
+  local inf = ns.rosterInfo and ns.rosterInfo[ch]
+  local cls = mine and ns.MyClassLevel() or ((e and e.class) or (inf and inf.class))
+  -- spec: la ultima elegida se guarda en tu personaje (ns.cdb.prepSpec); la de otro, solo mientras la miras
   local cdb = ns.cdb or {}
   local names = ns.SPEC_NAMES[cls or ""] or {}
-  local spec = tonumber(cdb.prepSpec) or ns.MySpec() or 1
-  if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = ns.MySpec() or 1 end
-  local override = UI.prepRole or cdb.prepRole
-  local defRole = ns.PrepRole(cls, spec, (spec == ns.MySpec()) and e and e.role or nil)
-  if override == defRole then override = nil end
-  local role = override or defRole
+  local spec = mine and (tonumber(cdb.prepSpec) or ns.MySpec() or 1) or (UI.prepViewSpec or 1)
+  if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = mine and (ns.MySpec() or 1) or 1 end
+  local role = ns.PrepRole(cls, spec, (mine and spec == ns.MySpec()) and e and e.role or nil)
   add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
-  header(out, L("Preparación de raid"))
-  do -- spec (cambia el rol recomendado y la lista personalizada que se usa)
+  inp[#inp + 1] = { kind = "picker", label = L("Ver la preparación de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
+    options = function()
+      local opts, seen = {}, {}
+      local function addc(c2)
+        if seen[c2] then return end
+        seen[c2] = true
+        opts[#opts + 1] = { value = c2, text = charName(S, c2) }
+      end
+      addc(me)
+      for c2 in pairs(S.roster or {}) do addc(c2) end
+      table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
+      return opts
+    end,
+    fn = function(o) UI.prepChar = (o.value ~= me) and o.value or nil; UI.prepViewSpec = nil; UI.prepSel = nil; UI.RefreshWindow() end }
+  header(out, mine and L("Preparación de raid") or (L("Preparación de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or "")))
+  if not mine then
+    add(out, c("muted", L("Lista recomendada de su clase y spec. Lo que lleva cada uno no se comparte.")), L("Volver a la mía"), function()
+      UI.prepChar = nil; UI.prepViewSpec = nil; UI.RefreshWindow()
+    end, "ghost")
+  end
+  do -- spec (cambia la lista que se usa)
     local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
-    local function pick(sp) return function() cdb.prepSpec = sp; cdb.prepRole = nil; UI.prepRole = nil; UI.prepSel = nil; UI.RefreshWindow() end end
+    local function pick(sp)
+      return function()
+        if mine then cdb.prepSpec = sp else UI.prepViewSpec = sp end
+        UI.prepSel = nil; UI.RefreshWindow()
+      end
+    end
     local def = { text = L("Spec:") }
     local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
     for i = 1, 3 do
@@ -285,23 +311,32 @@ function UI.TabPrep(S, out, inp)
     out[#out + 1] = def
     if names[4] then out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = pick(4), kind = (spec == 4) and "primary" or "ghost" } end
   end
-  -- rol (por defecto el de tu clase y spec; se puede cambiar)
-  local labels = {}
-  for i, r in ipairs(ns.PREP_ROLES) do labels[i] = r end
-  for row = 0, 1 do
-    local def = { text = (row == 0) and L("Rol:") or "" }
-    local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
-    for i = 1, 3 do
-      local r = labels[row * 3 + (4 - i)] -- de derecha a izquierda
-      local sl = slots[i]
-      def[sl[1]], def[sl[2]], def[sl[3]] = L(ns.PREP_ROLE_NAMES[r]), function()
-        UI.prepRole = (r ~= defRole) and r or nil; cdb.prepRole = UI.prepRole; UI.prepSel = nil; UI.RefreshWindow()
-      end, (r == role) and "primary" or "ghost"
+  if not mine then
+    -- la de otro: solo la lista (sin mirar mochila ni equipo, que no se comparten)
+    gap(out); header(out, L("Consumibles"))
+    for _, r in ipairs(ns.PrepRows(cls, spec)) do
+      local id = r.ids[1] or 0
+      local ic = ns.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+      local alts = (#r.ids > 1) and c("muted", "  (" .. L("o ") .. (#r.ids - 1) .. L(" más") .. ")") or ""
+      out[#out + 1] = { text = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "") .. "   |T" .. ic .. ":16:16|t " ..
+        (ns.PrepName(id)) .. alts, item = id }
     end
-    out[#out + 1] = def
+    local rec = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+    if rec then
+      gap(out); header(out, L("Encantamientos"))
+      for _, k in ipairs(ns.PREP_ENCH_ORDER) do
+        local en = rec[k]
+        if en then
+          local info = ns.PrepEnchInfo(en)
+          local what = info and ((info.icon and ("|T" .. info.icon .. ":16:16|t ") or "") .. c("accent", info.name)) or en
+          out[#out + 1] = { text = c("white", L(ns.SLOT_NAMES[ns.PREP_ENCH_SLOT[k]] or "?")) .. "   " .. what, ench = info and info.ench, item = info and info.item }
+        end
+      end
+    end
+    return
   end
-  -- lista personalizada (importada del simulador o editada a mano) para tu spec, si no has elegido otro rol arriba
-  local useCustom = (override == nil)
+  -- lista personalizada (importada del simulador o editada a mano) de esa spec, si la hay
+  local useCustom = true
   local rows, isCustom = ns.PrepRowsFor(cls, spec, role, useCustom)
   local sel = UI.prepSel
   local function editable()

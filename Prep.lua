@@ -92,6 +92,10 @@ ns.PREP_NAMES = {
   [250069] = "Flanco al pimienta", [13935] = "Salmón asado", [13933] = "Estofado de langosta", [250067] = "Hachee de murciélago",
   [250066] = "Pamplona volador", [249870] = "Té de sabio", [249869] = "Té soleado", [250068] = "Estofado de tortuga sabroso",
   [17222] = "Salchicha de araña", [20452] = "Smoked Desert Dumplings",
+  [250338] = "Elixir de los sabios", [250348] = "Elixir de la ballena", [20750] = "Aceite de zahorí", [277502] = "Scroll of Imbue Precision",
+  [277500] = "Scroll of Imbue Greater Flame", [277493] = "Scroll of Cat Familiar", [6373] = "Elixir de poder de fuego",
+  [8423] = "Compuesto de corteza cerebral", [274274] = "Flask of Natural Aggression", [12217] = "Chile de aliento de dragón",
+  [9187] = "Elixir de agilidad superior", [3824] = "Aceite de sombras",
 }
 
 -- elixir de escuela del lanzador, segun clase y spec (opcional)
@@ -121,8 +125,86 @@ function ns.PrepRole(cls, spec, rosterRole)
   return "caster" -- mago, brujo y desconocidos
 end
 
--- filas de preparacion para esa clase, spec y rol: copia de la tabla del rol (mas el elixir de escuela si toca)
+-- Listas propias de una spec (guias de Wowhead para WoW Forever, apartado de consumibles de banda, revisadas el
+-- 01/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
+-- elixir de escuela. Cada fila: cualquiera de sus ids vale.
+do
+  local CRIT = { 250338, 250351, 250337, 250348, 13452 } -- +2% crit: el mas barato (no se suman entre si)
+  local WIZ = { 20750, 20749 }                            -- Wizard Oil o Brilliant Wizard Oil
+  local SPELL_FOOD = { 13933, 13935 }
+  local function mage(school, scroll)
+    local t = {
+      R("flask", "Frasco", "flask", { 13512 }),
+      R("crit", "Elixir de +2% crítico (el más barato)", "elixir", CRIT),
+      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+      R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+      R("food", "Comida", "food", SPELL_FOOD),
+      R("oil", "Aceite de mago", "oil", WIZ),
+      R("scroll", "Pergamino", "other", scroll, true),
+      R("pot1", "Poción de maná", "potion", { 13444 }, true),
+      R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
+    }
+    if school then table.insert(t, 5, R("school", "Elixir de tu escuela de magia", "elixir", { school }, true)) end
+    return t
+  end
+  local function lock(schools)
+    return {
+      R("flask", "Frasco", "flask", { 13512 }),
+      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+      R("school", "Elixir de tu escuela de magia", "elixir", schools),
+      R("owl", "Elixir del búho", "elixir", { 250337 }),
+      R("food", "Comida", "food", SPELL_FOOD),
+      R("oil", "Aceite de mago (o tu piedra de hechizo o de fuego)", "oil", WIZ, true),
+      R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
+      R("pot2", "Poción de maná", "potion", { 13444 }, true),
+      R("cortex", "Compuesto de corteza cerebral", "other", { 8423 }, true),
+    }
+  end
+  ns.PREP_SPEC = {
+    MAGE = { mage(nil, { 277502, 277493 }), mage(6373, { 277500, 277493 }), mage(17708, { 277502, 277493 }) },
+    WARLOCK = { lock({ 9264 }), lock({ 9264, 6373 }), lock({ 9264, 6373 }) },
+    PRIEST = { [3] = {
+      R("flask", "Frasco", "flask", { 13512 }),
+      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+      R("school", "Elixir de poder de las sombras", "elixir", { 9264 }),
+      R("owl", "Elixir del búho", "elixir", { 250337 }),
+      R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+      R("food", "Comida", "food", SPELL_FOOD),
+      R("oil", "Aceite de mago", "oil", WIZ),
+      R("pot1", "Poción de maná", "potion", { 13444 }, true),
+      R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
+    } },
+    HUNTER = { [1] = {
+      R("flask", "Frasco", "flask", { 274274, 13510 }),
+      R("el1", "Elixir de agilidad o crítico", "elixir", { 13452, 250350 }),
+      R("food", "Comida", "food", { 250072, 12217 }),
+      R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20748 }, true),
+      R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
+      R("pot2", "Poción de maná", "potion", { 13444 }, true),
+    } },
+    SHAMAN = { [2] = {
+      R("flask", "Frasco", "flask", { 13512 }),
+      R("el1", "Elixir de fuerza o crítico", "elixir", { 250351 }),
+      R("el2", "Elixir de agilidad", "elixir", { 9187 }),
+      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+      R("food", "Comida", "food", { 20452, 250071, 250070 }),
+      R("oil", "Aceite de sombras", "oil", { 3824 }),
+      R("pot1", "Poción de maná", "potion", { 13444 }, true),
+    } },
+  }
+end
+
+-- filas de preparacion para esa clase y spec: la lista propia de la spec si la hay; si no (o si se pide otro rol),
+-- copia de la tabla del rol (mas el elixir de escuela si toca)
 function ns.PrepRows(cls, spec, role)
+  spec = tonumber(spec) or 1
+  local own = ns.PREP_SPEC[cls or ""] and ns.PREP_SPEC[cls][spec]
+  if own and (role == nil or role == ns.PrepRole(cls, spec)) then
+    local out = {}
+    for i, r in ipairs(own) do out[i] = r end
+    return out
+  end
+  role = role or ns.PrepRole(cls, spec)
   local base = ns.PREP[role] or ns.PREP.caster
   local out = {}
   for i, r in ipairs(base) do out[i] = r end

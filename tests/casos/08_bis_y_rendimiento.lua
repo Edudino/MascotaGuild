@@ -47,8 +47,10 @@ local _ = (function()
         check(hasSchool, "el mago de escarcha lleva el elixir de poder de escarcha")
         local rowsF = P.PrepRows("MAGE", 2, "caster")
         local fireSchool = false
-        for _, r in ipairs(rowsF) do if r.key == "school" then fireSchool = true end end
-        check(not fireSchool, "el mago de fuego no lleva elixir de escuela")
+        for _, r in ipairs(rowsF) do if r.key == "school" then fireSchool = (r.ids[1] == 6373) end end
+        check(fireSchool, "el mago de fuego lleva el elixir de poder de fuego (lista propia de la spec)")
+        local nPal = P.PrepRows("PALADIN", 3)
+        check(#nPal == #P.PREP.str, "una spec sin lista propia usa la de su rol")
         check(#P.PREP.caster == 7, "PrepRows no cambia la tabla original")
         local res = P.PrepScan(rows)
         check(#res == #rows and res[1].status == "missing", "sin buffs ni mochila todo falta")

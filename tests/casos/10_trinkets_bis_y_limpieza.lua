@@ -746,8 +746,10 @@ local _ = (function()
   local okP = pcall(n.UI.TabPrep, n.S, o1, o2)
   local hasImport = false
   for _, r in ipairs(o1) do if r.btn == "Importar" then hasImport = true end end
-  check(okP and hasImport and o2[1] and string.find(o2[1].label, "Encantamiento para el hueco", 1, true), "Preparación: importar y caja para el hueco elegido")
-  check(o2[1].fn("2588") and n.PrepEnchFor(cls, n.MySpec()).head.enchant == 2588, "poner un encantamiento a mano")
+  local box
+  for _, f2 in ipairs(o2) do if f2.label and string.find(f2.label, "Encantamiento para el hueco", 1, true) then box = f2 end end
+  check(okP and hasImport and box, "Preparación: importar y caja para el hueco elegido")
+  check(box and box.fn("2588") and n.PrepEnchFor(cls, n.MySpec()).head.enchant == 2588, "poner un encantamiento a mano")
   n.UI.prepSel = nil
   check(pcall(function() n.UI.ShowInput("t", "h", function() return true, { "hecho" } end) end) and n.UI.InputFrameForTests():IsShown(), "ventana para pegar el texto")
   n.UI.InputFrameForTests():Hide()
@@ -782,15 +784,10 @@ local _ = (function()
   local names = n.SPEC_NAMES[n.MyClassLevel()]
   local sel = specRow(render(n.UI.TabPrep))
   check(sel == names[2], "y al volver sigue elegida (" .. tostring(sel) .. ")")
-  -- el rol elegido tambien se recuerda; el de la spec no cuenta como cambio
   local out = render(n.UI.TabPrep)
-  for _, r in ipairs(out) do if r.text == "Rol:" then r.fn() end end
-  local saved = n.cdb.prepRole
-  n.UI.prepRole = nil
-  out = render(n.UI.TabPrep)
-  local roleSel
-  for _, r in ipairs(out) do if r.text == "Rol:" then for _, k in ipairs({ "", "2", "3" }) do if r["kind" .. k] == "primary" then roleSel = r["btn" .. k] end end end end
-  check(saved == nil or roleSel ~= nil, "el rol elegido se recuerda")
+  local hasRole = false
+  for _, r in ipairs(out) do if r.text == "Rol:" then hasRole = true end end
+  check(not hasRole, "ya no hay botones de rol: la lista va por spec")
   n.cdb.prepSpec, n.cdb.prepRole, n.UI.prepRole = nil, nil, nil
   -- BiS: tu spec elegida
   n.UI.bisChar, n.UI.bisSpec, n.cdb.bisSpec = nil, nil, nil
@@ -854,4 +851,30 @@ local _ = (function()
   check(r.done, "y se da por terminada sola al pasar su tiempo")
   n.db.rollsOn = false
   env.C_Container, env.GetLootRollItemLink = saved[1], saved[2]
+end)()
+
+-- 125: Preparacion por spec y la de otro personaje (como en Guild > BiS)
+local _ = (function()
+  print("125. preparacion por spec y de otros")
+  local n = eva.ns
+  local mg = n.PrepRows("MAGE", 1)
+  check(mg[1].kind == "flask" and mg[1].ids[1] == 13512 and #mg >= 8, "lista propia del mago arcano")
+  check(#n.PrepRows("WARLOCK", 3) > 0 and n.PrepRows("SHAMAN", 2)[1].ids[1] == 13512, "brujo y chaman mejora con su lista")
+  -- ver la de otro personaje
+  local other
+  for c2, e2 in pairs(n.S.roster or {}) do if c2 ~= n.Me() and e2.class then other = c2 end end
+  if other then
+    n.UI.prepChar = other
+    local out, inp = {}, {}
+    local ok = pcall(n.UI.TabPrep, n.S, out, inp)
+    local hasBack, hasImport = false, false
+    for _, r in ipairs(out) do
+      if r.btn == "Volver a la mía" then hasBack = true end
+      if r.btn == "Importar" then hasImport = true end
+    end
+    check(ok and hasBack and not hasImport, "la de otro: su lista, sin importar ni editar, y botón para volver")
+    n.UI.prepChar = nil
+  end
+  local out, inp = {}, {}
+  check(pcall(n.UI.TabPrep, n.S, out, inp) and inp[1] and inp[1].kind == "picker", "selector para ver la de otro personaje")
 end)()

@@ -3,7 +3,7 @@
 --   Los anillos (11/12) y los abalorios (13/14) comparten lista (se usa la del 11 y la del 13).
 -- ns.BIS_SRC[id] = origen: D|mazmorra|jefe, Q|mision, P|oficio, J|JcJ|grupo, S|conjunto, W = drop de mundo (BoE).
 --   Los objetos sin entrada no tienen origen conocido.
--- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.5.0 (smoergi, GPL-3.0). Los nombres de
+-- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.6.0 (smoergi, GPL-3.0). Los nombres de
 -- mazmorras, jefes y misiones van en ingles tal como vienen en esos datos.
 local ADDON, ns = ...
 ns.BIS_ALT = ns.BIS_ALT or {}
@@ -254,7 +254,7 @@ ns.BIS_SRC = {
   [279910]="Q|Mapping the Way Forward", [280010]="D|Shaper's Terrace|Titanosaur", [280011]="D|Shaper's Terrace|Titanosaur", [280012]="D|Shaper's Terrace|Ravasaur Hunters",
   [280015]="D|Shaper's Terrace|Venomridge", [280016]="D|Shaper's Terrace|Venomridge", [280018]="D|Shaper's Terrace|Thunderhoof", [280019]="D|Shaper's Terrace|Thunderhoof",
   [280020]="D|Shaper's Terrace|Thunderhoof", [280021]="D|Shaper's Terrace|Direhorn Matriarch", [280024]="D|Shaper's Terrace|Nanaya", [280025]="D|Shaper's Terrace|Nanaya",
-  [280027]="D|Shaper's Terrace|Snowtalon", [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt", [280032]="D|Shaper's Terrace|Bolt",
+  [280027]="D|Shaper's Terrace|King Op", [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt", [280032]="D|Shaper's Terrace|Bolt",
   [280045]="D|Shaper's Terrace|Direhorn Matriarch", [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner", [280059]="D|Blackmaw Hold|Bonesnout the Unbroken",
   [280060]="D|Blackmaw Hold|Bonesnout the Unbroken", [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw", [280065]="D|Blackmaw Hold|Blackmaw Behemoth",
   [280071]="D|Blackmaw Hold|Unbound Spirit", [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice",

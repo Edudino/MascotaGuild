@@ -73,6 +73,20 @@ for _, c in ipairs(ORDER) do
   end
 end
 
+-- de donde sale cada objeto (Guild > BiS, el aviso al entrar en mazmorra)
+local SA, SB = loadNs(oldAlt).BIS_SRC or {}, loadNs("BisAlt.lua").BIS_SRC or {}
+local src = {}
+do
+  local ids = {}
+  for id in pairs(SA) do ids[id] = true end
+  for id in pairs(SB) do ids[id] = true end
+  local list = {}
+  for id in pairs(ids) do if SA[id] ~= SB[id] then list[#list + 1] = id end end
+  table.sort(list)
+  local function show(v) return v and (string.gsub(string.gsub(v, "^%a|", ""), "|", ", ")) or "(sin origen)" end
+  for _, id in ipairs(list) do src[#src + 1] = "- " .. item(id) .. ": " .. show(SA[id]) .. " -> " .. show(SB[id]) end
+end
+
 print("### Objeto BiS de cada hueco")
 if nBase == 0 then print("Sin cambios.") else print(table.concat(out, "\n")) end
 print("")
@@ -83,4 +97,9 @@ else
   for _, k in ipairs(altSpecs) do parts[#parts + 1] = k .. " (" .. altSpecs[k] .. ")" end
   print(nAlt .. " huecos con alternativas cambiadas: " .. table.concat(parts, ", ") .. ".")
 end
-io.stderr:write("cambios: " .. nBase .. " BiS, " .. nAlt .. " alternativas\n")
+print("")
+print("### De donde sale cada objeto")
+if #src == 0 then print("Sin cambios.")
+elseif #src > 40 then print(#src .. " objetos cambian de origen (los primeros 40):\n" .. table.concat(src, "\n", 1, 40))
+else print(table.concat(src, "\n")) end
+io.stderr:write("cambios: " .. nBase .. " BiS, " .. nAlt .. " alternativas, " .. #src .. " origenes\n")

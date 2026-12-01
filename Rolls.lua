@@ -238,6 +238,10 @@ function ns.RollsStart(rollID, rollTime, tries)
   r.oldDrops = ns.RollsHistoryKeys and ns.RollsHistoryKeys(r.item) or {}
   rolls[#rolls + 1] = r
   while #rolls > 6 do table.remove(rolls, 1) end
+  -- por si el juego no avisa del final (desconexion, tirada que no llega a cerrarse): se da por terminada al rato
+  if C_Timer then
+    C_Timer.After((r.ends - GetTime()) + 10, function() if not r.done then pcall(ns.RollsCancel, r.id) end end)
+  end
   refresh()
 end
 

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.69.3
+- Review fixes. Trinket bar: with the default 'cast on key down' setting the key bindings (and possibly the click) did not use the trinket; now they do, and the right-click menu only toggles when you release the button. Loot rolls: a roll the game never closes (disconnect) ends by itself when its time runs out. Preparation: an empty custom row no longer causes errors.
+- Arreglos de la revision. Barra de trinkets: con la opcion de serie 'lanzar al pulsar la tecla' los atajos de teclado (y puede que el clic) no usaban el trinket; ahora si, y el menu del clic derecho solo se abre o cierra al soltar el boton. Tiradas de botin: una tirada que el juego no llega a cerrar (desconexion) se termina sola al acabar su tiempo. Preparacion: una fila personalizada vacia ya no da errores.
+
 ## 1.69.2
 - Trinket bar: the key bound to each trinket is shown on top of it, like on the action bars. The key bindings are now called 'Guild Helper: ...' (the modern client lists them all under AddOns without the addon header).
 - Barra de trinkets: la tecla asignada a cada trinket sale encima de el, como en las barras de accion. Los atajos ahora se llaman 'Guild Helper: ...' (el cliente moderno los pone todos bajo Addons sin la cabecera del addon).

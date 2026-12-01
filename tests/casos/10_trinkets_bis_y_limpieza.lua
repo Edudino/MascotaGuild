@@ -822,3 +822,36 @@ local _ = (function()
   n.UI.TrinketInit(false)
   env.GetBindingKey, env.GetBindingText, env.C_Container = saved[1], saved[2], saved[3]
 end)()
+
+-- 124: revision: clic derecho de los trinkets solo al soltar (el boton recibe bajar y subir) y tiradas que nunca se cierran
+local _ = (function()
+  print("124. revision: trinkets al soltar y tiradas sin final")
+  local n, env = eva.ns, eva.env
+  local saved = { env.C_Container, env.GetLootRollItemLink }
+  env.C_Container = { GetContainerNumSlots = function() return 0 end }
+  n.UI.TrinketInit(true)
+  local b = n.UI.TrinketFrame().slots[1]
+  local m = n.UI.TrinketMenuFrame()
+  if m then m:Hide() end
+  local post = b:GetScript("PostClick")
+  post(b, "RightButton", true)
+  m = n.UI.TrinketMenuFrame()
+  check(not (m and m:IsShown()), "al bajar el boton derecho no hace nada")
+  post(b, "RightButton", false)
+  m = n.UI.TrinketMenuFrame()
+  check(m and m:IsShown(), "al soltarlo abre el menu (y no se abre y cierra en el mismo clic)")
+  m:Hide()
+  n.UI.TrinketInit(false)
+  -- tirada de la que el juego no avisa del final
+  n.db.rollsOn = true
+  local link = "|cff1eff00|Hitem:4242::::::::60:::::|h[Sin final]|h|r"
+  env.GetLootRollItemLink = function() return link end
+  n.RollsStart(77, 2000)
+  local r
+  for _, x in ipairs(n.RollsActive()) do if x.id == 77 then r = x end end
+  check(r and not r.done, "la tirada empieza")
+  H.Settle(20)
+  check(r.done, "y se da por terminada sola al pasar su tiempo")
+  n.db.rollsOn = false
+  env.C_Container, env.GetLootRollItemLink = saved[1], saved[2]
+end)()

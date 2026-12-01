@@ -208,7 +208,7 @@ function ns.PrepScan(rows)
   local oiled = weaponOiled()
   local res = {}
   for i, r in ipairs(rows) do
-    local status, showId, count = "missing", r.ids[1], 0
+    local status, showId, count = "missing", r.ids[1] or 0, 0
     for _, id in ipairs(r.ids) do
       local c = bagCount(id)
       if c > 0 and count == 0 then showId, count = id, c end

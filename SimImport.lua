@@ -205,8 +205,9 @@ function ns.PrepRowsFor(cls, spec, role, useCustom)
   local cur = useCustom and ns.PrepCustom(spec)
   if cur and cur.cons then
     local out = {}
-    for i, r in ipairs(cur.cons) do
-      out[i] = { key = "c" .. i, label = r.label or "Consumible", kind = r.kind or "other", ids = r.ids or {}, opt = r.opt and true or nil, custom = true }
+    for i, r in ipairs(cur.cons) do -- (mismo orden que cur.cons: los botones de cada fila usan su posicion)
+      out[i] = { key = "c" .. i, label = r.label or "Consumible", kind = r.kind or "other", ids = type(r.ids) == "table" and r.ids or {},
+        opt = r.opt and true or nil, custom = true }
     end
     return out, true
   end

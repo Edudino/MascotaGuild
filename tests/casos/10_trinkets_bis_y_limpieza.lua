@@ -803,3 +803,22 @@ local _ = (function()
   check(sel == names[1], "y al volver sigue elegida (" .. tostring(sel) .. ")")
   n.cdb.bisSpec, n.UI.bisSpec = nil, nil
 end)()
+
+-- 123: la tecla asignada sale encima de cada trinket; los atajos llevan el nombre del addon
+local _ = (function()
+  print("123. tecla encima de los trinkets")
+  local n, env = eva.ns, eva.env
+  local saved = { env.GetBindingKey, env.GetBindingText, env.C_Container }
+  env.C_Container = { GetContainerNumSlots = function() return 0 end }
+  env.GetBindingKey = function(cmd) if cmd == "CLICK MascotaGuildTrinket13:LeftButton" then return "SHIFT-1" end end
+  env.GetBindingText = nil
+  check(n.TrinketHotkey(13) == "s-1" and n.TrinketHotkey(14) == nil, "abrevia la tecla como en las barras de accion")
+  n.UI.TrinketInit(true)
+  local bar = n.UI.TrinketFrame()
+  n.UI.TrinketRefresh()
+  check(bar.slots[1].hotkey:GetText() == "s-1" and bar.slots[2].hotkey:GetText() == "", "se ve encima del trinket")
+  local name = env["BINDING_NAME_CLICK MascotaGuildTrinket13:LeftButton"] or _G["BINDING_NAME_CLICK MascotaGuildTrinket13:LeftButton"]
+  check(name and string.find(name, "^Guild Helper: ") ~= nil, "el atajo lleva el nombre del addon")
+  n.UI.TrinketInit(false)
+  env.GetBindingKey, env.GetBindingText, env.C_Container = saved[1], saved[2], saved[3]
+end)()

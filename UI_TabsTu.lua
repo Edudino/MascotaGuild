@@ -263,7 +263,7 @@ local function tabFunciones(S, out)
     local smTxt = (sm == "combate" and L("solo en combate")) or (sm == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")
     add(out, L("   Lista para cambiar de trinket (clic derecho): ") .. c("muted", L("hacia abajo o hacia arriba de la barra")),
       UI.TrinketMenuUp() and L("Hacia arriba") or L("Hacia abajo"), function() UI.TrinketSetMenuUp(not UI.TrinketMenuUp()); UI.RefreshWindow() end, "ghost")
-    add(out, c("muted", L("   Atajos de teclado: Opciones del juego > Atajos > Guild Helper (usar y cambiar cada trinket).")))
+    add(out, c("muted", L("   Atajos de teclado: Opciones del juego > Atajos > Addons (los que empiezan por Guild Helper). La tecla sale encima de cada trinket.")))
     add(out, L("   Cuándo se ve la barra: ") .. c("white", smTxt), L("Cambiar"), function()
       UI.TrinketSetShow((sm == nil and "combate") or (sm == "combate" and "instancia") or nil)
       UI.RefreshWindow()

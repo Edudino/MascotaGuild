@@ -1985,11 +1985,28 @@ local function setCd(cd, s, d)
 end
 
 -- atajos de teclado (Bindings.xml): usar cada trinket y abrir su menu. Los nombres salen en Opciones > Atajos.
-_G.BINDING_HEADER_MASCOTAGUILD = "Guild Helper"
-_G["BINDING_NAME_CLICK MascotaGuildTrinket13:LeftButton"] = L("Usar trinket 1")
-_G["BINDING_NAME_CLICK MascotaGuildTrinket14:LeftButton"] = L("Usar trinket 2")
-_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU1 = L("Cambiar trinket 1 (menú)")
-_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU2 = L("Cambiar trinket 2 (menú)")
+-- (el cliente moderno no ensena las cabeceras de Bindings.xml: todo sale bajo "Addons", asi que el nombre del addon va
+-- delante de cada atajo)
+_G["BINDING_NAME_CLICK MascotaGuildTrinket13:LeftButton"] = "Guild Helper: " .. L("Usar trinket 1")
+_G["BINDING_NAME_CLICK MascotaGuildTrinket14:LeftButton"] = "Guild Helper: " .. L("Usar trinket 2")
+_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU1 = "Guild Helper: " .. L("Cambiar trinket 1 (menú)")
+_G.BINDING_NAME_MASCOTAGUILD_TRINKETMENU2 = "Guild Helper: " .. L("Cambiar trinket 2 (menú)")
+
+-- tecla asignada a un hueco de la barra, abreviada como en las barras de accion (s-1, c-F, a-3...)
+function ns.TrinketHotkey(slot)
+  if type(GetBindingKey) ~= "function" then return nil end
+  local ok, key = pcall(GetBindingKey, "CLICK MascotaGuildTrinket" .. slot .. ":LeftButton")
+  if not ok or type(key) ~= "string" or key == "" then return nil end
+  local txt = key
+  if type(GetBindingText) == "function" then
+    local ok2, t = pcall(GetBindingText, key, true)
+    if ok2 and type(t) == "string" and t ~= "" then txt = t end
+  end
+  txt = string.gsub(txt, "SHIFT%-", "s-"); txt = string.gsub(txt, "CTRL%-", "c-"); txt = string.gsub(txt, "ALT%-", "a-")
+  txt = string.gsub(txt, "META%-", "m-"); txt = string.gsub(txt, "BUTTON", "B"); txt = string.gsub(txt, "MOUSEWHEELUP", "MwU")
+  txt = string.gsub(txt, "MOUSEWHEELDOWN", "MwD"); txt = string.gsub(txt, "NUMPAD", "N")
+  return txt
+end
 function ns.BindTrinketMenu(i)
   if not tbar then UI.TrinketInit(true) end
   if UI.TrinketToggleMenu then UI.TrinketToggleMenu(i == 2 and 14 or 13) end
@@ -2077,6 +2094,7 @@ function UI.TrinketRefresh()
   if not tbar or not tbar:IsShown() then return end
   for _, b in ipairs(tbar.slots) do
     local e = ns.TrinketEquipped(b.slotId)
+    if b.hotkey then b.hotkey:SetText(ns.TrinketHotkey(b.slotId) or "") end
     b.item = e
     b.icon:SetTexture(e and e.icon or TRINKET_NONE_ICON)
     setCd(b.cd, ns.TrinketEquippedCooldown(b.slotId))
@@ -2170,6 +2188,12 @@ local function buildTrinketBar()
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(b)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(b); b.hl:SetColorTexture(1, 1, 1, 0.15)
     pcall(function() b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b) end)
+    -- la tecla asignada, arriba a la derecha como en las barras de accion (por encima del cooldown)
+    b.hotkeyLayer = CreateFrame("Frame", nil, b)
+    b.hotkeyLayer:SetAllPoints(b)
+    if b.hotkeyLayer.SetFrameLevel and b.GetFrameLevel then b.hotkeyLayer:SetFrameLevel((b:GetFrameLevel() or 1) + 3) end
+    b.hotkey = b.hotkeyLayer:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+    b.hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3); b.hotkey:SetJustifyH("RIGHT")
     b:SetScript("PostClick", function(self, btn) if btn == "RightButton" then UI.TrinketToggleMenu(self.slotId) end end)
     b:SetScript("OnEnter", function(self)
       tipOn(self, function()
@@ -2231,7 +2255,9 @@ local function ensureWatcher()
   watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
   watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
   watcher:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+  watcher:RegisterEvent("UPDATE_BINDINGS")
   watcher:SetScript("OnEvent", function(_, ev)
+    if ev == "UPDATE_BINDINGS" then pcall(UI.TrinketRefresh); return end
     if pendingApply or (ev ~= "PLAYER_REGEN_ENABLED" and ns.db.ui.trinketShow == "instancia") then pcall(UI.TrinketApply) end
   end)
 end

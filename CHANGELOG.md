@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.69.2
+- Trinket bar: the key bound to each trinket is shown on top of it, like on the action bars. The key bindings are now called 'Guild Helper: ...' (the modern client lists them all under AddOns without the addon header).
+- Barra de trinkets: la tecla asignada a cada trinket sale encima de el, como en las barras de accion. Los atajos ahora se llaman 'Guild Helper: ...' (el cliente moderno los pone todos bajo Addons sin la cabecera del addon).
+
 ## 1.69.1
 - Guild > BiS and Guild > Preparation remember the last spec you chose (and Preparation also the role), also after closing the game. Preparation now has spec buttons: each spec has its own recommended role and its own custom list.
 - Guild > BiS y Guild > Preparacion recuerdan la ultima spec que elegiste (y Preparacion tambien el rol), tambien al cerrar el juego. Preparacion tiene ahora botones de spec: cada spec tiene su rol recomendado y su propia lista personalizada.

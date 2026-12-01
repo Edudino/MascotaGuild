@@ -2028,8 +2028,20 @@ function UI.TrinketMenuFill()
       r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(r); r.hl:SetColorTexture(1, 1, 1, 0.12)
       pcall(function() r.cd = CreateFrame("Cooldown", nil, r, "CooldownFrameTemplate"); r.cd:SetAllPoints(r.icon) end)
       r:SetScript("OnClick", function(self)
-        local ok, why = ns.TrinketEquip(self.entry, tmenu.slot)
-        if not ok and why then ns.Print(why) end
+        local slot = tmenu.slot
+        if InCombatLockdown and InCombatLockdown() and ns.TrinketQueueOn() then
+          -- en combate: se apunta y se cambia al salir (volver a elegir el mismo lo quita de la cola)
+          local q = ns.TrinketQueued(slot)
+          if q and q.id == self.entry.id then
+            ns.TrinketQueue(slot, nil); ns.Print(L("Cambio de trinket cancelado."))
+          else
+            ns.TrinketQueue(slot, self.entry); ns.Print(L("Se cambiará al salir de combate: ") .. (self.entry.name or ""))
+          end
+        else
+          ns.TrinketQueue(slot, nil)
+          local ok, why = ns.TrinketEquip(self.entry, slot)
+          if not ok and why then ns.Print(why) end
+        end
         tmenu:Hide()
         UI.TrinketRefresh()
       end)
@@ -2098,6 +2110,12 @@ function UI.TrinketRefresh()
     b.item = e
     b.icon:SetTexture(e and e.icon or TRINKET_NONE_ICON)
     setCd(b.cd, ns.TrinketEquippedCooldown(b.slotId))
+    -- el que se pondra al salir de combate, en pequenito abajo a la izquierda
+    local q = ns.TrinketQueued(b.slotId)
+    if b.queued then
+      if q then b.queued:SetTexture(q.icon or TRINKET_NONE_ICON); b.queued:Show(); b.queuedBg:Show()
+      else b.queued:Hide(); b.queuedBg:Hide() end
+    end
   end
   if tmenu and tmenu:IsShown() then UI.TrinketMenuFill() end
 end
@@ -2194,6 +2212,10 @@ local function buildTrinketBar()
     b.hotkeyLayer = CreateFrame("Frame", nil, b)
     b.hotkeyLayer:SetAllPoints(b)
     if b.hotkeyLayer.SetFrameLevel and b.GetFrameLevel then b.hotkeyLayer:SetFrameLevel((b:GetFrameLevel() or 1) + 3) end
+    b.queuedBg = b.hotkeyLayer:CreateTexture(nil, "OVERLAY"); b.queuedBg:SetTexture(WHITE); b.queuedBg:SetVertexColor(1, 0.82, 0.2, 1)
+    b.queuedBg:SetSize(18, 18); b.queuedBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -3, -3); b.queuedBg:Hide()
+    b.queued = b.hotkeyLayer:CreateTexture(nil, "OVERLAY", nil, 1); b.queued:SetSize(16, 16)
+    b.queued:SetPoint("CENTER", b.queuedBg, "CENTER", 0, 0); b.queued:Hide()
     b.hotkey = b.hotkeyLayer:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
     b.hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3); b.hotkey:SetJustifyH("RIGHT")
     -- (PostClick llega al bajar y al subir: el menu solo se abre o cierra al soltar el boton derecho)
@@ -2261,6 +2283,10 @@ local function ensureWatcher()
   watcher:RegisterEvent("UPDATE_BINDINGS")
   watcher:SetScript("OnEvent", function(_, ev)
     if ev == "UPDATE_BINDINGS" then pcall(UI.TrinketRefresh); return end
+    if ev == "PLAYER_REGEN_ENABLED" and (ns.TrinketQueued(13) or ns.TrinketQueued(14)) then
+      -- los cambios que se pidieron en combate
+      C_Timer.After(0.2, function() if pcall(ns.TrinketFlushQueue) then pcall(UI.TrinketRefresh) end end)
+    end
     if pendingApply or (ev ~= "PLAYER_REGEN_ENABLED" and ns.db.ui.trinketShow == "instancia") then pcall(UI.TrinketApply) end
   end)
 end
@@ -5398,7 +5424,7 @@ do
     if rp then return rp end
     rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
     rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
-    rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx and UI.OnePx(rp) or 1 })
     rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
     rp.txt = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     rp.txt:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, -6); rp.txt:SetWidth(344)
@@ -5479,13 +5505,25 @@ do
     local ok, tex = pcall(f, id)
     return ok and tex or nil
   end
+  -- un pixel de pantalla de verdad: con la escala de la interfaz, un borde de "1" sale a veces de 1 y a veces de 2 pixeles
+  -- (un lado mas gordo que otro). Se ajusta el grosor y la posicion a la rejilla de pixeles.
+  -- (en UI y no como local: este fichero ya esta en el limite de 200 variables locales)
+  function UI.OnePx(f)
+    local ok, px = pcall(function()
+      local _, h = GetPhysicalScreenSize()
+      return 768 / h / f:GetEffectiveScale()
+    end)
+    return (ok and type(px) == "number" and px > 0 and px < 4) and px or 1
+  end
+  function UI.SnapPx(f, v) local px = UI.OnePx(f); return math.floor(v / px + 0.5) * px end
   local function card(i)
     local c = cards[i]
     if c then return c end
     c = CreateFrame("Frame", nil, rp, "BackdropTemplate")
-    c:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    c:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx(rp) })
+    -- la franja de calidad y la barra de tiempo van por dentro del borde (antes lo tapaban y parecia un marco mas gordo)
     c.stripe = c:CreateTexture(nil, "ARTWORK"); c.stripe:SetTexture(WHITE)
-    c.stripe:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0); c.stripe:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0); c.stripe:SetWidth(3)
+    c.stripe:SetPoint("TOPLEFT", c, "TOPLEFT", UI.OnePx(rp), -UI.OnePx(rp)); c.stripe:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", UI.OnePx(rp), UI.OnePx(rp)); c.stripe:SetWidth(3)
     c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(30, 30); c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 9, -5)
     if c.icon.SetTexCoord then c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
     -- el icono tambien enseña el tooltip (y mayus + clic lo enlaza)
@@ -5510,7 +5548,7 @@ do
     c.status:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
     c.bar = CreateFrame("StatusBar", nil, c)
     c.bar:SetStatusBarTexture(WHITE); c.bar:SetHeight(2)
-    c.bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 3, 0); c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 0)
+    c.bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 3 + UI.OnePx(rp), UI.OnePx(rp)); c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -UI.OnePx(rp), UI.OnePx(rp))
     c.bar:SetMinMaxValues(0, 1)
     cards[i] = c
     return c
@@ -5555,7 +5593,7 @@ do
       local cols = (n > PER_COL) and math.ceil(n / PER_COL) or 1
       local rowsH = math.min(n, PER_COL) * MROW
       local c = card(bi)
-      c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", 6, y); c:SetSize(W - 12, HEAD + rowsH + 6)
+      c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", UI.SnapPx(rp, 6), UI.SnapPx(rp, y)); c:SetSize(UI.SnapPx(rp, W - 12), UI.SnapPx(rp, HEAD + rowsH + 6))
       local qr, qg, qb = qualityRGB(r.link)
       c:SetBackdropColor(0.08, 0.08, 0.1, 0.95); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
       c.stripe:SetVertexColor(qr, qg, qb, 1); c.iconBorder:SetVertexColor(qr, qg, qb, 1)

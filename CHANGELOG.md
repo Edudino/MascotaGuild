@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.72.0
+- Trinket menu: in combat, the swap is queued (small icon on the trinket) and done when combat ends. Roll cards: even 1-pixel borders.
+- Menu de trinkets: en combate el cambio queda apuntado (icono pequeño en el trinket) y se hace al salir de combate. Tarjetas de tiradas: bordes iguales de 1 pixel.
+
 ## 1.71.0
 - Guild > Preparation is now per spec, like Guild > BiS: you see your spec (spec buttons to look at the others), and you can view the list of any guild member. Role buttons are gone. Mage (3 specs), Warlock (3), Shadow Priest, Beast Mastery Hunter and Enhancement Shaman now have their own consumable list from Wowhead's WoW Forever raid guides (updated up to 30 Nov), e.g. scrolls and the cheapest +2% crit elixir for mages; the other specs still use the list of their role (RankedBoost) because their guides only cover leveling for now.
 - Guild > Preparacion va ahora por spec, como Guild > BiS: ves tu spec (con botones para ver las demas) y puedes mirar la lista de cualquiera de la guild. Ya no hay botones de rol. Mago (3 specs), Brujo (3), Sacerdote Sombras, Cazador Bestias y Chaman Mejora tienen ya su propia lista de consumibles sacada de las guias de banda de Wowhead para WoW Forever (actualizadas hasta el 30/11), por ejemplo pergaminos y el elixir de +2% critico mas barato para magos; el resto de specs sigue con la lista de su rol (RankedBoost) porque sus guias de momento solo cubren la subida de nivel.

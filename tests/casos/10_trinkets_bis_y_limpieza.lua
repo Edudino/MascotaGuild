@@ -878,3 +878,38 @@ local _ = (function()
   local out, inp = {}, {}
   check(pcall(n.UI.TabPrep, n.S, out, inp) and inp[1] and inp[1].kind == "picker", "selector para ver la de otro personaje")
 end)()
+
+-- 126: cambio de trinket en combate: se apunta, se ve en pequeno y se hace al salir de combate
+local _ = (function()
+  print("126. cambio de trinket en cola")
+  local n, env = eva.ns, eva.env
+  local saved = { env.C_Container, env.InCombatLockdown, env.GetInventoryItemID, env.PickupInventoryItem, env.CursorHasItem }
+  local equipped = { [13] = 1001, [14] = 1002 }
+  local bagItems = { { id = 2002, icon = "icono2002", link = "|cff0070dd|Hitem:2002::::::::60|h[Otro]|h|r" } }
+  env.C_Container = { GetContainerNumSlots = function(b) return b == 0 and #bagItems or 0 end,
+    GetContainerItemInfo = function(b, s) local it = bagItems[s]; return it and { itemID = it.id, iconFileID = it.icon, hyperlink = it.link } end,
+    PickupContainerItem = function(b, s) env.__cursor = bagItems[s].id end }
+  env.PickupInventoryItem = function(slot) local old = equipped[slot]; equipped[slot] = env.__cursor; env.__cursor = nil; bagItems[1].id = old end
+  env.CursorHasItem = function() return env.__cursor ~= nil end
+  env.GetInventoryItemID = function(_, slot) return equipped[slot] end
+  local origLoc = env.C_Item
+  env.C_Item = setmetatable({ GetItemInfoInstant = function() return nil, nil, nil, "INVTYPE_TRINKET" end }, { __index = origLoc })
+  local combat = false
+  env.InCombatLockdown = function() return combat end
+  n.UI.TrinketInit(true)
+  local bar = n.UI.TrinketFrame()
+  combat = true
+  check(n.TrinketQueueOn(), "viene activado")
+  n.TrinketQueue(13, { id = 2002, icon = "icono2002", name = "Otro" })
+  n.UI.TrinketRefresh()
+  check(bar.slots[1].queued:IsShown() and not bar.slots[2].queued:IsShown(), "se ve en pequeño en el trinket que va a cambiar")
+  check(n.TrinketFlushQueue() == false and equipped[13] == 1001, "en combate no cambia nada")
+  combat = false
+  n.TrinketFlushQueue()
+  check(equipped[13] == 2002 and n.TrinketQueued(13) == nil, "al salir de combate se pone y sale de la cola")
+  n.UI.TrinketRefresh()
+  check(not bar.slots[1].queued:IsShown(), "y el aviso pequeño desaparece")
+  n.UI.TrinketInit(false)
+  env.C_Container, env.InCombatLockdown, env.GetInventoryItemID, env.PickupInventoryItem, env.CursorHasItem = saved[1], saved[2], saved[3], saved[4], saved[5]
+  env.C_Item = origLoc
+end)()

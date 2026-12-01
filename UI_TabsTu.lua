@@ -261,6 +261,11 @@ local function tabFunciones(S, out)
       yesno(UI.TrinketLocked()), function() UI.TrinketSetLock(not UI.TrinketLocked()); UI.RefreshWindow() end, kind(UI.TrinketLocked()))
     local sm = UI.TrinketShowMode()
     local smTxt = (sm == "combate" and L("solo en combate")) or (sm == "instancia" and L("solo en mazmorras y bandas")) or L("siempre")
+    add(out, L("   En combate, dejar el cambio de trinket apuntado y hacerlo al salir: ") .. c("muted", L("(sale en pequeño en la esquina del trinket)")),
+      yesno(ns.TrinketQueueOn()), function()
+        if ns.TrinketQueueOn() then ns.db.ui.trinketQueue = false; ns.TrinketQueue(13, nil); ns.TrinketQueue(14, nil) else ns.db.ui.trinketQueue = nil end
+        UI.TrinketRefresh(); UI.RefreshWindow()
+      end, kind(ns.TrinketQueueOn()))
     add(out, L("   Lista para cambiar de trinket (clic derecho): ") .. c("muted", L("hacia abajo o hacia arriba de la barra")),
       UI.TrinketMenuUp() and L("Hacia arriba") or L("Hacia abajo"), function() UI.TrinketSetMenuUp(not UI.TrinketMenuUp()); UI.RefreshWindow() end, "ghost")
     add(out, c("muted", L("   Atajos de teclado: Opciones del juego > Atajos > Addons (los que empiezan por Guild Helper). La tecla sale encima de cada trinket.")))

@@ -97,3 +97,38 @@ function ns.TrinketEquip(e, slot)
   if stuck then return false, L("No se ha podido cambiar el trinket (¿en combate?).") end
   return true
 end
+
+---------------------------------------------------------------------------
+-- Cambio en cola: en combate no se puede cambiar de trinket, asi que se apunta y se hace al salir de combate.
+-- Opcion ns.db.ui.trinketQueue (activada de serie; false la apaga). Solo en memoria: al recargar se olvida.
+---------------------------------------------------------------------------
+local queue = {} -- [13|14] = { id, icon, name }
+function ns.TrinketQueueOn() return not (ns.db and ns.db.ui and ns.db.ui.trinketQueue == false) end
+function ns.TrinketQueued(slot) return queue[slot] end
+function ns.TrinketQueue(slot, e)
+  if slot ~= 13 and slot ~= 14 then return end
+  if e and e.id then queue[slot] = { id = e.id, icon = e.icon, name = e.name } else queue[slot] = nil end
+end
+-- al salir de combate: pone lo que haya en cola (busca el objeto en la mochila, que puede haberse movido)
+function ns.TrinketFlushQueue()
+  if InCombatLockdown and InCombatLockdown() then return false end
+  local done = false
+  for _, slot in ipairs({ 13, 14 }) do
+    local q = queue[slot]
+    if q then
+      queue[slot] = nil
+      local cur = ns.TrinketEquipped(slot)
+      if not (cur and cur.id == q.id) then
+        local found
+        for _, e in ipairs(ns.TrinketBagList()) do if e.id == q.id then found = e; break end end
+        if found then
+          local ok, why = ns.TrinketEquip(found, slot)
+          if ok then ns.Print(L("Trinket cambiado al salir de combate: ") .. (q.name or ("#" .. q.id)))
+          elseif why then ns.Print(why) end
+          done = true
+        end
+      end
+    end
+  end
+  return done
+end

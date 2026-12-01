@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.67.3
+- BiS lists updated to OneForAll - Forever 6.6.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.6.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.67.2
 - Loot rolls: the modern style (icons, like retail) is now the default. The classic text style can still be chosen in You > Features.
 - Tiradas de botin: el estilo moderno (iconos, como en retail) es ahora el de serie. El clasico de texto se puede seguir eligiendo en Tu > Funcionalidades.

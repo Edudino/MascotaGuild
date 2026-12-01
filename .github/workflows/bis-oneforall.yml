@@ -1,9 +1,10 @@
 name: BiS de OneForAll
 
 # Cada dia mira si hay una version nueva de OneForAll - Forever en CurseForge. Si la hay y cambia las listas de BiS,
-# regenera BiS.lua y BisAlt.lua (tools/bis/generar.lua), pasa las pruebas, sube la version del addon y deja una
-# propuesta de cambio (pull request) con el resumen de lo que cambia. Al aceptarla, release.yml lo publica.
-# Si GitHub no deja a Actions crear la propuesta, abre una incidencia con el enlace a la rama.
+# regenera BiS.lua y BisAlt.lua (tools/bis/generar.lua), pasa las pruebas y, si todo va bien, sube la version del addon
+# a main y lanza release.yml: se publica solo en CurseForge, con el resumen de lo que cambia en el CHANGELOG del commit.
+# Si el cambio es enorme (mas de 60 BiS distintos, algo raro en los datos) o no se puede subir a main, deja una
+# propuesta de cambio (pull request) para revisarla a mano.
 on:
   schedule:
     - cron: "41 5 * * *"
@@ -13,6 +14,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 
 concurrency:
   group: bis-oneforall
@@ -79,11 +81,12 @@ jobs:
           for f in *.lua; do luac5.1 -p "$f"; done
           cd tests && lua5.1 run.lua ..
 
-      - name: Proponer el cambio
+      - name: Publicar (o proponer si es raro)
         if: steps.gen.outputs.cambia == 'si'
         run: |
           set -e
           ver="${{ steps.ofa.outputs.ver }}"
+          nbis=$(lua5.1 tools/bis/resumen.lua /tmp/ofa/OneForAll /tmp/BiS.old.lua /tmp/BisAlt.old.lua 2>&1 >/dev/null | grep -oE '[0-9]+ BiS' | grep -oE '[0-9]+')
           cur=$(grep -oE 'ns.VERSION = "[0-9.]+"' Data.lua | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
           next=$(echo "$cur" | awk -F. '{print $1"."$2"."$3+1}')
           lua5.1 tools/nueva_version.lua "$next" \
@@ -91,24 +94,27 @@ jobs:
             "Listas de BiS actualizadas a OneForAll - Forever $ver (Guild > BiS y el aviso de BiS al caer)."
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="bis/oneforall-$ver"
-          git checkout -b "$branch"
           git add BiS.lua BisAlt.lua Data.lua MascotaGuild.toc CHANGELOG.md
-          git commit -q -m "$next: listas de BiS de OneForAll $ver"
-          git push -q origin "$branch"
+          git commit -q -F - <<EOF
+          $next: listas de BiS de OneForAll $ver
+
+          $(cat /tmp/resumen.md)
+          EOF
+          if [ "${nbis:-0}" -le 60 ] && git push -q origin HEAD:main; then
+            echo "Subido a main: $next. Lanzo la publicacion."
+            gh workflow run release.yml --ref main
+            exit 0
+          fi
+          # cambio enorme o main ha cambiado mientras tanto: propuesta para revisar a mano
+          branch="bis/oneforall-$ver"
+          git push -q origin "HEAD:refs/heads/$branch"
           {
-            echo "OneForAll - Forever **$ver** ha cambiado las listas de BiS. Esta propuesta regenera BiS.lua y BisAlt.lua"
-            echo "y sube el addon a la **$next**. Las pruebas han pasado. Al aceptarla (merge) se publica en CurseForge."
+            echo "OneForAll - Forever **$ver** ha cambiado las listas de BiS ($nbis objetos BiS distintos). No lo he publicado solo"
+            echo "porque es un cambio muy grande o main cambio mientras tanto. Esta propuesta sube el addon a la **$next**;"
+            echo "las pruebas han pasado. Al aceptarla (merge) se publica en CurseForge."
             echo
             cat /tmp/resumen.md
           } > /tmp/cuerpo.md
           if ! gh pr create --base main --head "$branch" --title "BiS: OneForAll $ver (addon $next)" --body-file /tmp/cuerpo.md; then
-            {
-              echo "No he podido crear la propuesta (GitHub no deja a Actions crear pull requests en este repositorio:"
-              echo "Settings > Actions > General > Allow GitHub Actions to create and approve pull requests)."
-              echo "Los cambios estan en la rama \`$branch\`: se puede abrir la propuesta a mano desde ella."
-              echo
-              cat /tmp/cuerpo.md
-            } > /tmp/incidencia.md
-            gh issue create --title "BiS: OneForAll $ver (addon $next)" --body-file /tmp/incidencia.md
+            gh issue create --title "BiS: OneForAll $ver (addon $next)" --body-file /tmp/cuerpo.md
           fi

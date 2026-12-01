@@ -75,7 +75,8 @@ for id in pairs(used) do ids[#ids+1] = id end
 table.sort(ids)
 local n, known = 0, 0
 local sl = {}
-local function esc(s) return (s:gsub("\\", "\\\\"):gsub('"', '\\"')) end
+-- (los textos vienen de fuera: sin saltos de linea ni caracteres de control, y con \ y " escapados)
+local function esc(s) return (s:gsub("%c", " "):gsub("\\", "\\\\"):gsub('"', '\\"')) end
 for _, id in ipairs(ids) do
   n = n + 1
   local v = src[id]

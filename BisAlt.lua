@@ -3,7 +3,7 @@
 --   Los anillos (11/12) y los abalorios (13/14) comparten lista (se usa la del 11 y la del 13).
 -- ns.BIS_SRC[id] = origen: D|mazmorra|jefe, Q|mision, P|oficio, J|JcJ|grupo, S|conjunto, W = drop de mundo (BoE).
 --   Los objetos sin entrada no tienen origen conocido.
--- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.6.0 (smoergi, GPL-3.0). Los nombres de
+-- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.7.1 (smoergi, GPL-3.0). Los nombres de
 -- mazmorras, jefes y misiones van en ingles tal como vienen en esos datos.
 local ADDON, ns = ...
 ns.BIS_ALT = ns.BIS_ALT or {}
@@ -198,7 +198,41 @@ ns.BIS_SRC = {
   [22407]="D|Stratholme|Cannon Master Willey", [22408]="D|Stratholme|Baron Rivendare", [22409]="D|Stratholme|Baron Rivendare", [22410]="D|Stratholme|Baron Rivendare",
   [22411]="D|Stratholme|Baron Rivendare", [22412]="D|Stratholme|Baron Rivendare", [22433]="D|Scholomance|Darkmaster Gandling", [22472]="D|Dire Maul: East|Isalien",
   [23197]="W", [23198]="D|Stratholme|Magistrate Barthilas", [23199]="W", [23200]="D|Scholomance|Instructor Malicia",
-  [23201]="D|Scholomance|Instructor Malicia", [23203]="W", [220606]="P|Encantamiento", [228175]="P|Encantamiento",
+  [23201]="D|Scholomance|Instructor Malicia", [23203]="W", [220606]="P|Encantamiento", [226772]="S|Dungeon Set 2",
+  [226773]="S|Dungeon Set 2", [226774]="S|Dungeon Set 2", [226775]="S|Dungeon Set 2", [226776]="S|Dungeon Set 2",
+  [226777]="S|Dungeon Set 2", [226778]="S|Dungeon Set 2", [226779]="S|Dungeon Set 2", [226780]="S|Dungeon Set 2",
+  [226781]="S|Dungeon Set 2", [226782]="S|Dungeon Set 2", [226783]="S|Dungeon Set 2", [226784]="S|Dungeon Set 2",
+  [226785]="S|Dungeon Set 2", [226786]="S|Dungeon Set 2", [226787]="S|Dungeon Set 2", [226788]="S|Dungeon Set 2",
+  [226789]="S|Dungeon Set 2", [226790]="S|Dungeon Set 2", [226792]="S|Dungeon Set 2", [226793]="S|Dungeon Set 2",
+  [226794]="S|Dungeon Set 2", [226795]="S|Dungeon Set 2", [226796]="S|Dungeon Set 2", [226797]="S|Dungeon Set 2",
+  [226798]="S|Dungeon Set 2", [226799]="S|Dungeon Set 2", [226801]="S|Dungeon Set 2", [226802]="S|Dungeon Set 2",
+  [226803]="S|Dungeon Set 2", [226804]="S|Dungeon Set 2", [226825]="S|Dungeon Set 2", [226826]="S|Dungeon Set 2",
+  [226827]="S|Dungeon Set 2", [226828]="S|Dungeon Set 2", [226829]="S|Dungeon Set 2", [226830]="S|Dungeon Set 2",
+  [226831]="S|Dungeon Set 2", [226832]="S|Dungeon Set 2", [226857]="S|Dungeon Set 2", [226859]="S|Dungeon Set 2",
+  [226860]="S|Dungeon Set 2", [226861]="S|Dungeon Set 2", [226862]="S|Dungeon Set 2", [226865]="S|Dungeon Set 2",
+  [226866]="S|Dungeon Set 2", [226867]="S|Dungeon Set 2", [226868]="S|Dungeon Set 2", [226869]="S|Dungeon Set 2",
+  [226870]="S|Dungeon Set 2", [226871]="S|Dungeon Set 2", [226872]="S|Dungeon Set 2", [226881]="S|Dungeon Set 2",
+  [226882]="S|Dungeon Set 2", [226883]="S|Dungeon Set 2", [226884]="S|Dungeon Set 2", [226885]="S|Dungeon Set 2",
+  [226886]="S|Dungeon Set 2", [226887]="S|Dungeon Set 2", [226888]="S|Dungeon Set 2", [226905]="S|Dungeon Set 2",
+  [226907]="S|Dungeon Set 2", [226908]="S|Dungeon Set 2", [226909]="S|Dungeon Set 2", [226910]="S|Dungeon Set 2",
+  [226911]="S|Dungeon Set 2", [226912]="S|Dungeon Set 2", [226929]="S|Dungeon Set 2", [226930]="S|Dungeon Set 2",
+  [226931]="S|Dungeon Set 2", [226932]="S|Dungeon Set 2", [226933]="S|Dungeon Set 2", [226934]="S|Dungeon Set 2",
+  [226935]="S|Dungeon Set 2", [226936]="S|Dungeon Set 2", [226945]="S|Dungeon Set 2", [226946]="S|Dungeon Set 2",
+  [226947]="S|Dungeon Set 2", [226948]="S|Dungeon Set 2", [226949]="S|Dungeon Set 2", [226950]="S|Dungeon Set 2",
+  [226951]="S|Dungeon Set 2", [226952]="S|Dungeon Set 2", [226953]="S|Dungeon Set 2", [226955]="S|Dungeon Set 2",
+  [226956]="S|Dungeon Set 2", [226957]="S|Dungeon Set 2", [226958]="S|Dungeon Set 2", [226959]="S|Dungeon Set 2",
+  [226960]="S|Dungeon Set 2", [226969]="S|Dungeon Set 2", [226970]="S|Dungeon Set 2", [226971]="S|Dungeon Set 2",
+  [226972]="S|Dungeon Set 2", [226973]="S|Dungeon Set 2", [226974]="S|Dungeon Set 2", [226975]="S|Dungeon Set 2",
+  [226976]="S|Dungeon Set 2", [226977]="S|Dungeon Set 2", [226978]="S|Dungeon Set 2", [226980]="S|Dungeon Set 2",
+  [226981]="S|Dungeon Set 2", [226982]="S|Dungeon Set 2", [226983]="S|Dungeon Set 2", [226985]="S|Dungeon Set 2",
+  [226986]="S|Dungeon Set 2", [226987]="S|Dungeon Set 2", [226988]="S|Dungeon Set 2", [226989]="S|Dungeon Set 2",
+  [226990]="S|Dungeon Set 2", [226991]="S|Dungeon Set 2", [226992]="S|Dungeon Set 2", [227001]="S|Dungeon Set 2",
+  [227002]="S|Dungeon Set 2", [227003]="S|Dungeon Set 2", [227004]="S|Dungeon Set 2", [227005]="S|Dungeon Set 2",
+  [227006]="S|Dungeon Set 2", [227007]="S|Dungeon Set 2", [227008]="S|Dungeon Set 2", [227009]="S|Dungeon Set 2",
+  [227010]="S|Dungeon Set 2", [227011]="S|Dungeon Set 2", [227012]="S|Dungeon Set 2", [227013]="S|Dungeon Set 2",
+  [227014]="S|Dungeon Set 2", [227015]="S|Dungeon Set 2", [227016]="S|Dungeon Set 2", [227017]="S|Dungeon Set 2",
+  [227018]="S|Dungeon Set 2", [227019]="S|Dungeon Set 2", [227020]="S|Dungeon Set 2", [227021]="S|Dungeon Set 2",
+  [227022]="S|Dungeon Set 2", [227023]="S|Dungeon Set 2", [227024]="S|Dungeon Set 2", [228175]="P|Encantamiento",
   [228176]="P|Encantamiento", [249237]="P|Encantamiento", [249385]="P|Encantamiento", [249396]="P|Encantamiento",
   [249398]="P|Encantamiento", [249469]="P|Encantamiento", [249473]="P|Encantamiento", [250553]="P|Herrería",
   [250555]="P|Herrería", [250563]="P|Herrería", [250572]="P|Herrería", [250573]="P|Herrería",
@@ -258,6 +292,6 @@ ns.BIS_SRC = {
   [280045]="D|Shaper's Terrace|Direhorn Matriarch", [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner", [280059]="D|Blackmaw Hold|Bonesnout the Unbroken",
   [280060]="D|Blackmaw Hold|Bonesnout the Unbroken", [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw", [280065]="D|Blackmaw Hold|Blackmaw Behemoth",
   [280071]="D|Blackmaw Hold|Unbound Spirit", [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice",
-  [280078]="D|Blackmaw Hold|Gortek the Apprentice", [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [287019]="S|The Deadmines",
-  [287020]="S|The Deadmines",
+  [280078]="D|Blackmaw Hold|Gortek the Apprentice", [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [287019]="S|Alcaz Prison",
+  [287020]="S|Alcaz Prison",
 }

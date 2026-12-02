@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.3
+- BiS lists updated to OneForAll - Forever 6.7.1 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.7.1 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.73.2
 - Loot rolls: two copies of the same item rolling at once are now tracked separately.
 - Tiradas: dos objetos iguales a la vez se siguen por separado, cada uno con lo suyo.

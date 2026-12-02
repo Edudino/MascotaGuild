@@ -837,20 +837,25 @@ do
       add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
     end
     for _, r in ipairs(rows) do out[#out + 1] = r end
-    -- lo que me falta, agrupado por mazmorra (solo para mi personaje y mi spec actual)
-    if mineChar and spec == (ns.MySpec and ns.MySpec() or 1) then
-      local by = ns.BisMissingByDungeon()
+    -- lo que falta de esta lista (la spec elegida, de cualquier personaje), agrupado por mazmorra; cada objeto en su
+    -- fila con icono y tooltip, como la lista de arriba
+    if cls then
+      local by = ns.BisMissingByDungeon(spec, ch, cls)
       local dl = {}
-      for dn, list in pairs(by) do dl[#dl + 1] = { dn = dn, list = list } end
+      for dn, list in pairs(by) do dl[#dl + 1] = { dn = dn, list = list } end -- orden indiferente: se ordena abajo
       table.sort(dl, function(a, b) if #a.list ~= #b.list then return #a.list > #b.list end return a.dn < b.dn end)
       if #dl > 0 then
-        header(out, L("Lo que te falta, por mazmorra"))
+        header(out, mineChar and L("Lo que te falta, por mazmorra") or L("Lo que le falta, por mazmorra"))
         for _, d in ipairs(dl) do
-          local parts = {}
-          for _, e in ipairs(d.list) do parts[#parts + 1] = ns.ItemName(e.id) .. (e.boss and c("muted", " (" .. e.boss .. ")") or "") end
-          add(out, c("white", d.dn) .. "  " .. c("accent", tostring(#d.list)) .. "   " .. table.concat(parts, ", "))
+          add(out, c("accent", d.dn) .. "  " .. c("muted", "(" .. #d.list .. ")"))
+          for _, e in ipairs(d.list) do
+            out[#out + 1] = { text = "   " .. c("white", L(ns.SLOT_NAMES[e.slot] or "?")) .. "   " .. ns.ItemText(e.id) ..
+              (e.boss and c("muted", "   " .. e.boss) or ""), item = e.id }
+          end
         end
-        add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Tú > Funcionalidades).")))
+        if mineChar then
+          add(out, c("muted", L("Al entrar en una de estas mazmorras el addon te lo recuerda en el chat (se puede quitar en Tú > Funcionalidades).")))
+        end
       end
     end
   end

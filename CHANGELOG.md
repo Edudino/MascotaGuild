@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.5
+- BiS tab: the by-dungeon list now shows for every spec and character, one row per item with icon and tooltip.
+- Pestaña BiS: lo que falta por mazmorra sale en todas las specs y personajes, con cada objeto en su fila con icono y tooltip.
+
 ## 1.73.4
 - Preparation: enchants updated from today's wowtbc.gg lists (holy and protection paladin, restoration shaman, arcane mage, feral tank); warlock and beast mastery hunter consumables updated from the new Wowhead guides.
 - Preparación: encantamientos al día con las listas de wowtbc.gg de hoy (paladín sagrado y protección, chamán restauración, mago arcano, feral tanque); consumibles de brujo y cazador de bestias al día con las guías nuevas de Wowhead.

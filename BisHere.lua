@@ -47,19 +47,25 @@ function ns.IOwnItem(id)
   return false
 end
 
--- lo que me falta de mi BiS (spec actual), con su mazmorra y jefe. Cada objeto una vez (anillos y abalorios repetidos).
-function ns.BisMissingByDungeon()
+-- lo que falta del BiS, con su mazmorra y jefe. Cada objeto una vez (anillos y abalorios repetidos).
+-- Sin argumentos: tu personaje y tu spec actual. Con (spec, ch, cls): esa spec, o el BiS de otro personaje (para otro
+-- se mira su equipo compartido; para ti, tambien las bolsas).
+function ns.BisMissingByDungeon(spec, ch, cls)
   local S, me = ns.S, ns.Me()
   if not S or not me then return {} end
-  local cls = ns.MyClassLevel and ns.MyClassLevel() or select(2, UnitClass("player"))
-  local spec = ns.MySpec and ns.MySpec() or 1
+  ch = ch or me
+  if ch == me then cls = cls or (ns.MyClassLevel and ns.MyClassLevel() or select(2, UnitClass("player"))) end
+  if not cls then return {} end
+  spec = spec or (ch == me and ns.MySpec and ns.MySpec()) or 1
   local by, seen = {}, {}
   for _, slot in ipairs(ns.GEAR_SLOTS) do
-    local id = ns.BisItem(S, me, cls, spec, slot)
+    local id = ns.BisItem(S, ch, cls, spec, slot)
     if id and not seen[id] then
       seen[id] = true
       local dn, boss = dungeonOf(id)
-      if dn and not ns.IOwnItem(id) then
+      local have
+      if ch == me then have = ns.IOwnItem(id) else have = ns.EquippedHas(S, ch, slot, id) end
+      if dn and not have then
         by[dn] = by[dn] or {}
         table.insert(by[dn], { id = id, slot = slot, boss = boss })
       end

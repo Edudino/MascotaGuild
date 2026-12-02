@@ -1023,3 +1023,18 @@ local _ = (function()
   n.RollsResetPatterns()
   env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.C_LootHistory = saved[1], saved[2], saved[3], saved[4]
 end)()
+
+-- 130: lo que falta por mazmorra, para cualquier spec y personaje
+local _ = (function()
+  print("130. BiS que falta por mazmorra, cualquier spec")
+  local n = eva.ns
+  local base, src = n.BIS_BASE.WARRIOR, n.BIS_SRC
+  n.BIS_BASE.WARRIOR = { [1] = { [5] = 66601 }, [3] = { [5] = 66603, [1] = 66604 } }
+  n.BIS_SRC = setmetatable({ [66601] = "D|Deadmines|Van Cleef", [66603] = "D|Scholomance|Gandling", [66604] = "Q|Una mision" }, { __index = src })
+  local by = n.BisMissingByDungeon(3, caro.guid, "WARRIOR")
+  check(by["Scholomance"] and by["Scholomance"][1].id == 66603 and by["Scholomance"][1].boss == "Gandling" and not by["The Deadmines"],
+    "sale la mazmorra de la spec elegida, no la de otra")
+  by = n.BisMissingByDungeon(1, caro.guid, "WARRIOR")
+  check(by["The Deadmines"] and by["The Deadmines"][1].id == 66601, "y cambia al cambiar de spec")
+  n.BIS_BASE.WARRIOR, n.BIS_SRC = base, src
+end)()

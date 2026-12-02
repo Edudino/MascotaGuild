@@ -1566,3 +1566,4 @@ E["Piedra de hechizo o de fuego (va junto al aceite)"] = "Spellstone or fireston
 E["Piedra de salud"] = "Healthstone"
 E["Poción de maná o runa"] = "Mana potion or rune"
 E["Munición"] = "Ammo"
+E["Lo que le falta, por mazmorra"] = "What they are missing, by dungeon"

@@ -147,22 +147,25 @@ do
     if school then table.insert(t, 5, R("school", "Elixir de tu escuela de magia", "elixir", { school }, true)) end
     return t
   end
-  local function lock(schools)
+  local function lock(schools, stones)
     return {
       R("flask", "Frasco", "flask", { 13512 }),
       R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
       R("school", "Elixir de tu escuela de magia", "elixir", schools),
       R("owl", "Elixir del búho", "elixir", { 250337 }),
       R("food", "Comida", "food", SPELL_FOOD),
-      R("oil", "Aceite de mago (o tu piedra de hechizo o de fuego)", "oil", WIZ, true),
-      R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
-      R("pot2", "Poción de maná", "potion", { 13444 }, true),
+      R("oil", "Aceite de mago", "oil", WIZ),
+      R("stone", "Piedra de hechizo o de fuego (va junto al aceite)", "potion", stones),
+      R("pot1", "Poción de daño de hechizos", "potion", { 250937 }),
+      R("hs", "Piedra de salud", "potion", { 9421, 19012, 19013, 5510, 19010, 19011 }),
+      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662, 20520 }, true),
       R("cortex", "Compuesto de corteza cerebral", "other", { 8423 }, true),
     }
   end
   ns.PREP_SPEC = {
     MAGE = { mage(nil, { 277502, 277493 }), mage(6373, { 277500, 277493 }), mage(17708, { 277502, 277493 }) },
-    WARLOCK = { lock({ 9264 }), lock({ 9264, 6373 }), lock({ 9264, 6373 }) },
+    -- (guias de brujo revisadas el 02/12: piedra de hechizo/fuego + aceite, poción de daño y piedra de salud de base)
+    WARLOCK = { lock({ 9264 }, { 13603 }), lock({ 9264, 6373 }, { 13603, 13701 }), lock({ 9264, 6373 }, { 13701 }) },
     PRIEST = { [3] = {
       R("flask", "Frasco", "flask", { 13512 }),
       R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
@@ -180,7 +183,8 @@ do
       R("food", "Comida", "food", { 250072, 12217 }),
       R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20748 }, true),
       R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-      R("pot2", "Poción de maná", "potion", { 13444 }, true),
+      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
+      R("ammo", "Munición", "potion", { 274387, 274388 }),
     } },
     SHAMAN = { [2] = {
       R("flask", "Frasco", "flask", { 13512 }),

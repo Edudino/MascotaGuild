@@ -1562,3 +1562,7 @@ E["En el tooltip de los objetos, de quién de la guild es BiS o sub-BiS "] = "In
 E["(según su clase y rol del roster)"] = "(by their class and roster role)"
 E["Transmutación"] = "Transmutation"
 E["Tela lunar, transmutaciones y pellejo curtido salen solos. Otros cooldowns de profesión aparecen después de abrir la ventana de esa profesión una vez."] = "Mooncloth, transmutes and cured hide show up on their own. Other profession cooldowns appear after you open that profession's window once."
+E["Piedra de hechizo o de fuego (va junto al aceite)"] = "Spellstone or firestone (stacks with the oil)"
+E["Piedra de salud"] = "Healthstone"
+E["Poción de maná o runa"] = "Mana potion or rune"
+E["Munición"] = "Ammo"

@@ -24,7 +24,7 @@ SPECS = {
 }
 SLOTS = ["head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged"]
 # mismo nombre, distinto hechizo (uno por estadistica): se distinguen en la clave
-VARIANT = {15397: " (Strength)", 15402: " (Agility)", 15406: " (Spirit)"}
+VARIANT = {15397: " (Strength)", 15402: " (Agility)", 15404: " (Intellect)", 15406: " (Spirit)"}
 URL = "https://wowtbc.gg/page-data/warcraftforever/bis-list/{}/page-data.json"
 
 

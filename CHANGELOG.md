@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.4
+- Preparation: enchants updated from today's wowtbc.gg lists (holy and protection paladin, restoration shaman, arcane mage, feral tank); warlock and beast mastery hunter consumables updated from the new Wowhead guides.
+- Preparación: encantamientos al día con las listas de wowtbc.gg de hoy (paladín sagrado y protección, chamán restauración, mago arcano, feral tanque); consumibles de brujo y cazador de bestias al día con las guías nuevas de Wowhead.
+
 ## 1.73.3
 - BiS lists updated to OneForAll - Forever 6.7.1 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.7.1 (Guild > BiS y el aviso de BiS al caer).

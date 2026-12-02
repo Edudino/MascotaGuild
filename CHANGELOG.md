@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.2
+- Loot rolls: two copies of the same item rolling at once are now tracked separately.
+- Tiradas: dos objetos iguales a la vez se siguen por separado, cada uno con lo suyo.
+
 ## 1.73.1
 - Profession cooldowns: Mooncloth, transmutes and Cured Rugged Hide show up without opening the profession, also when ready; fixed cooldowns hidden because the game and the addon named the profession differently.
 - Cooldowns de profesión: tela lunar, transmutaciones y pellejo curtido salen sin abrir la profesión, también cuando están listos; arreglado que se ocultaran por llamarse distinto la profesión en el juego y en el addon.

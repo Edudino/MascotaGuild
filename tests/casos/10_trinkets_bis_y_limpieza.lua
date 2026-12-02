@@ -966,3 +966,60 @@ local _ = (function()
   check(hasT, "y entran en el aviso de cooldowns listos")
   env.IsPlayerSpell, env.C_Spell = oIPS, oCS
 end)()
+
+-- 129: el mismo objeto dos veces a la vez: cada tirada con lo suyo (por el numero del enlace o por el historial)
+local _ = (function()
+  print("129. dos tiradas del mismo objeto a la vez")
+  local n, env = eva.ns, eva.env
+  local G = _G
+  local oNeed, oGreed, oWon = G.LOOT_ROLL_NEED, G.LOOT_ROLL_GREED, G.LOOT_ROLL_WON
+  local saved = { env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.C_LootHistory }
+  G.LOOT_ROLL_NEED = "|HlootHistory:%d|h[Botin]|h: %s ha seleccionado Necesidad para: %s"
+  G.LOOT_ROLL_GREED = "|HlootHistory:%d|h[Botin]|h: %s ha seleccionado Codicia para: %s"
+  G.LOOT_ROLL_WON = "|HlootHistory:%d|h[Botin]|h: %s gana: %s"
+  n.RollsResetPatterns()
+  local link = "|cff0070dd|Hitem:4242::::::::60:::::|h[Capa doble]|h|r"
+  env.GetLootRollItemLink = function() return link end
+  env.UnitExists = function(u) return u == "party1" or u == "party2" end
+  env.UnitName = function(u) return ({ player = "Eva Luz", party1 = "Ana Ruiz", party2 = "Beto Sol" })[u] end
+  env.C_LootHistory = nil
+  local oOn = n.db.rollsOn
+  n.db.rollsOn = true
+  local function pref(id) return "|HlootHistory:" .. id .. "|h[Botin]|h: " end
+  -- con el numero en el enlace: va exacto aunque se elija primero en la segunda
+  n.RollsStart(201, 60000); n.RollsStart(202, 60000)
+  local a, b
+  for _, x in ipairs(n.RollsActive()) do if x.id == 201 then a = x elseif x.id == 202 then b = x end end
+  check(a and b and not a.done and not b.done, "las dos tiradas abiertas a la vez")
+  n.RollsOnLoot(pref(202) .. "Ana Ruiz ha seleccionado Codicia para: " .. link)
+  n.RollsOnLoot(pref(201) .. "Ana Ruiz ha seleccionado Necesidad para: " .. link)
+  n.RollsOnLoot(pref(202) .. "Beto Sol gana: " .. link)
+  check(a.players["Ana Ruiz"].c == "need" and b.players["Ana Ruiz"].c == "greed", "cada eleccion en su tirada")
+  check(b.winner == "Beto Sol" and b.done and not a.winner and not a.done, "el ganador en la suya, y la otra sigue abierta")
+  n.RollsOnLoot(pref(201) .. "Ana Ruiz gana: " .. link)
+  check(a.winner == "Ana Ruiz" and a.done, "la primera tambien termina con su ganador")
+  -- sin numero util en el chat: el historial (un drop por objeto) deja cada tirada como su drop
+  n.RollsStart(301, 60000); n.RollsStart(302, 60000)
+  local c3, d3
+  for _, x in ipairs(n.RollsActive()) do if x.id == 301 then c3 = x elseif x.id == 302 then d3 = x end end
+  n.RollsOnLoot(pref(9) .. "Ana Ruiz ha seleccionado Necesidad para: " .. link) -- va a la primera libre
+  n.RollsOnLoot(pref(9) .. "Ana Ruiz ha seleccionado Codicia para: " .. link) -- y esta a la otra
+  n.RollsOnLoot(pref(9) .. "Beto Sol gana: " .. link) -- el chat no sabe de cual: cierra la primera
+  local drops = {
+    { lootListID = 77, itemHyperlink = link, rollInfos = { { playerName = "Ana Ruiz", state = 3 } } },
+    { lootListID = 78, itemHyperlink = link, winner = { playerName = "Beto Sol" }, rollInfos = {
+      { playerName = "Ana Ruiz", state = 0, roll = 50 }, { playerName = "Beto Sol", state = 0, roll = 90, isWinner = true } } },
+  }
+  env.C_LootHistory = { GetAllEncounterInfos = function() return { { encounterID = 3 } } end,
+    GetSortedDropsForEncounter = function() return drops end }
+  n.RollsFromHistory()
+  local function winnerOf(r) return r.winner end
+  local won, open = (winnerOf(c3) and c3 or d3), (winnerOf(c3) and d3 or c3)
+  check(won.players["Ana Ruiz"].c == "need" and won.players["Ana Ruiz"].n == 50 and won.players["Beto Sol"].n == 90, "la tirada con ganador tiene lo de su drop")
+  check(open.players["Ana Ruiz"].c == "greed" and not open.players["Beto Sol"] and not open.winner and not open.done, "la otra sigue abierta con lo suyo")
+  check(won ~= open and won.drop ~= open.drop, "cada una con un drop distinto")
+  n.db.rollsOn = oOn
+  G.LOOT_ROLL_NEED, G.LOOT_ROLL_GREED, G.LOOT_ROLL_WON = oNeed, oGreed, oWon
+  n.RollsResetPatterns()
+  env.GetLootRollItemLink, env.UnitExists, env.UnitName, env.C_LootHistory = saved[1], saved[2], saved[3], saved[4]
+end)()

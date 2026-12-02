@@ -68,6 +68,7 @@ local function match(p, msg)
   for k, kind in ipairs(p.kinds) do
     local v = caps[k]
     if kind == "d" then out.num = tonumber(v)
+    elseif kind == "skip" then out.hid = out.hid or tonumber(v) -- numero del enlace "lootHistory:N" (la tirada)
     elseif kind == "s" then
       if not out.item and string.find(v, "item:", 1, true) then out.item = v
       elseif not out.name then out.name = v end
@@ -119,7 +120,7 @@ function ns.ParseLootRollMsg(msg)
   for _, d in ipairs(patterns()) do
     local m = match(d.p, msg)
     if m and (not d.other or m.name) and (d.kind ~= "roll" or m.num) then
-      local r = { kind = d.kind, choice = d.choice, item = m.item, num = m.num }
+      local r = { kind = d.kind, choice = d.choice, item = m.item, num = m.num, hid = m.hid }
       if d.other then r.name = cleanName(m.name) else r.name = cleanName(UnitName and UnitName("player") or "?") end
       return r
     end
@@ -185,9 +186,14 @@ end
 
 -- a que tirada va un mensaje: si sale otra vez el mismo objeto, el mensaje es de la tirada que aun le falta ese dato
 -- (las abiertas antes que las terminadas); nunca se pisa lo que ya tenia una tirada vieja
-local function findRoll(link, name, want)
+-- Si el mensaje trae el numero de la tirada (enlace "lootHistory:N" del cliente moderno) y es de una tirada nuestra,
+-- va a esa directamente: asi dos objetos iguales a la vez no se mezclan.
+local function findRoll(link, name, want, hid)
   local id = itemId(link)
   local function same(r) return (id and r.item == id) or r.link == link end
+  if hid then
+    for _, r in ipairs(rolls) do if r.id == hid and same(r) then return r end end
+  end
   local function free(r)
     if want == "won" then return not r.winner and not r.allpass end
     if r.winner or r.allpass then return false end
@@ -277,13 +283,13 @@ function ns.RollsOnLoot(msg)
   end
   local name = short(m.name)
   if m.kind == "allpass" then
-    local r = findRoll(m.item, name, "won")
+    local r = findRoll(m.item, name, "won", m.hid)
     if r then r.allpass = true; finish(r) end
   elseif m.kind == "won" then
-    local r = findRoll(m.item, name, "won")
+    local r = findRoll(m.item, name, "won", m.hid)
     if r then r.winner = playerIn(r, name); finish(r) end
   else
-    local r = findRoll(m.item, name, m.kind)
+    local r = findRoll(m.item, name, m.kind, m.hid)
     if not r then return end
     name = playerIn(r, name)
     local p = r.players[name]
@@ -372,15 +378,47 @@ function ns.RollsFromHistory()
   local modern = eachModernDrop(function(key, d)
     local id = itemId(d.itemHyperlink)
     local r = claimed[key]
+    -- ¿hay otra tirada abierta o reciente del mismo objeto? (dos iguales a la vez: el chat no siempre sabe de cual es)
+    local twins = 0
+    for _, x in ipairs(rolls) do if x.item == id then twins = twins + 1 end end
     if not r then
-      -- un drop nuevo es de la primera tirada de ese objeto que aun no tiene el suyo y no lo tenia ya de antes
+      -- un drop nuevo es de la tirada de ese objeto que aun no tiene el suyo y no lo tenia ya de antes: la de su
+      -- mismo numero si coincide, si no la que mas se parece a lo que ya ha dicho el chat, si no la primera
+      local best, bestScore
       for _, x in ipairs(rolls) do
-        if x.item == id and not x.drop and not (x.oldDrops and x.oldDrops[key]) then r = x; break end
+        if x.item == id and not x.drop and not (x.oldDrops and x.oldDrops[key]) then
+          local score = 0
+          if d.lootListID and x.id == d.lootListID then score = 1000 end
+          for _, ri in ipairs(d.rollInfos or {}) do
+            local nm = type(ri.playerName) == "string" and notSecret(ri.playerName) and playerIn(x, short(ri.playerName))
+            local p = nm and x.players[nm]
+            if p then
+              local ch = MODERN_STATE[ri.state]
+              if p.c and ch then score = score + ((p.c == ch) and 1 or -1) end
+              if p.n and tonumber(ri.roll) and tonumber(ri.roll) > 0 then score = score + ((p.n == tonumber(ri.roll)) and 2 or -2) end
+            end
+          end
+          if not best or score > bestScore then best, bestScore = x, score end
+        end
       end
+      r = best
       if not r then return end
       r.drop = key; claimed[key] = r
     end
+    if twins > 1 then
+      -- con dos iguales el historial manda: la tirada queda exactamente como su drop (lo que el chat puso en la
+      -- otra se corrige), y se termina o se reabre segun diga el juego
+      r.players, r.order, r.winner = {}, {}, nil
+      if not (d.winner or d.allPassed) and r.done and GetTime() < (r.ends or 0) + 3 then r.done = nil end
+    end
     for _, ri in ipairs(d.rollInfos or {}) do fill(r, ri.playerName, MODERN_STATE[ri.state], ri.roll, ri.isWinner) end
+    if twins > 1 then
+      if not r.winner and type(d.winner) == "table" and type(d.winner.playerName) == "string" and notSecret(d.winner.playerName) then
+        r.winner = playerIn(r, short(d.winner.playerName))
+      end
+      r.allpass = d.allPassed and true or nil
+      if r.winner or r.allpass then finish(r) end
+    end
   end)
   if not modern and H.GetNumItems and H.GetItem and H.GetPlayerInfo then
     -- historial antiguo: cada objeto lleva el rollID de START_LOOT_ROLL, asi que se casa exacto

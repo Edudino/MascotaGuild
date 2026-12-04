@@ -5432,6 +5432,24 @@ do
     if rp.txt.SetSpacing then rp.txt:SetSpacing(2) end
     -- se arrastra con el boton izquierdo y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio)
     rp:SetMovable(true); rp:EnableMouse(true)
+    -- X para cerrarla: oculta las tiradas que hay ahora; si empieza otra, la ventana vuelve a salir con la nueva
+    rp.close = CreateFrame("Button", nil, rp, "UIPanelCloseButton")
+    rp.close:SetSize(20, 20); rp.close:SetPoint("TOPRIGHT", rp, "TOPRIGHT", 1, 1)
+    if rp.close.SetFrameLevel then rp.close:SetFrameLevel((rp:GetFrameLevel() or 1) + 10) end
+    rp.close:SetScript("OnClick", function()
+      for _, r in ipairs(ns.RollsActive and ns.RollsActive() or {}) do r.uiHidden = true end
+      rp:Hide()
+    end)
+    -- estilo clasico: la rueda sobre la ventana pasa por la gente de todas las tiradas (en el moderno, cada tarjeta la suya)
+    if rp.EnableMouseWheel then rp:EnableMouseWheel(true) end
+    rp:SetScript("OnMouseWheel", function(self, delta)
+      if UI.RollsModern() or not self.blocks then return end
+      for _, blk in ipairs(self.blocks) do
+        local n = #blk.cells
+        blk.r.uiScroll = math.max(0, math.min(math.max(0, n - PER_COL), (blk.r.uiScroll or 0) - delta))
+      end
+      if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
+    end)
     if rp.SetClampedToScreen then rp:SetClampedToScreen(true) end
     rp:RegisterForDrag("LeftButton")
     -- mientras se arrastra no se recoloca (cada mensaje de tirada repinta la ventana y la devolvia al sitio de antes)
@@ -5473,8 +5491,22 @@ do
     end
     return fs
   end
-  local ROW, PER_COL, COLW = 14, 5, 170
+  -- Se ven 5 personas por objeto y el resto con la rueda del raton (en banda, con un patron que todos pueden tirar,
+  -- las columnas hacian la ventana enorme). El desplazamiento va en cada tirada (r.uiScroll); el orden pone arriba
+  -- a quien ha elegido (Necesidad primero, de mayor a menor numero) y abajo a quien falta.
+  local ROW, PER_COL = 14, 5
   local lastCols
+  function UI.RollsScroll(r, delta, n)
+    if not r then return end
+    local maxOff = math.max(0, (n or 0) - PER_COL)
+    r.uiScroll = math.max(0, math.min(maxOff, (r.uiScroll or 0) - (delta or 0)))
+    if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
+  end
+  local function viewRange(r, n)
+    local off = math.max(0, math.min(math.max(0, n - PER_COL), r.uiScroll or 0))
+    r.uiScroll = off
+    return off + 1, math.min(n, off + PER_COL), off
+  end
 
   -- Estilo moderno (como el de retail): una tarjeta por objeto con su icono, barra de tiempo y una fila por
   -- jugador con el icono de lo que ha elegido (dado = Necesidad, moneda = Codicia, X = Pasar), nombre del color de
@@ -5550,6 +5582,11 @@ do
     c.bar:SetStatusBarTexture(WHITE); c.bar:SetHeight(2)
     c.bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 3 + UI.OnePx(rp), UI.OnePx(rp)); c.bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -UI.OnePx(rp), UI.OnePx(rp))
     c.bar:SetMinMaxValues(0, 1)
+    -- rueda del raton: pasa por la gente de esta tirada; a la derecha, cuales se ven
+    c.more = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); c.more:SetJustifyH("RIGHT")
+    c.more:SetPoint("TOPRIGHT", c, "TOPRIGHT", -6, -24)
+    if c.EnableMouseWheel then c:EnableMouseWheel(true) end
+    c:SetScript("OnMouseWheel", function(self, delta) UI.RollsScroll(self.roll, delta, self.nrows) end)
     cards[i] = c
     return c
   end
@@ -5581,18 +5618,18 @@ do
     return 0.9, 0.9, 0.9
   end
   paintModern = function(blocks)
-    local maxCols = 1
-    for _, blk in ipairs(blocks) do maxCols = math.max(maxCols, math.ceil(#blk.rows / PER_COL)) end
-    local W = math.max(300, 12 + maxCols * MCOLW)
-    rp:SetWidth(W); lastCols = maxCols
+    local W = math.max(300, 12 + MCOLW)
+    rp:SetWidth(W); lastCols = 1
     local y, nr = -6, 0
     local live = {}
     for bi, blk in ipairs(blocks) do
       local r = blk.r
       local n = #blk.rows
-      local cols = (n > PER_COL) and math.ceil(n / PER_COL) or 1
+      local first, last, off = viewRange(r, n)
       local rowsH = math.min(n, PER_COL) * MROW
       local c = card(bi)
+      c.roll, c.nrows = r, n
+      if n > PER_COL then c.more:SetText(first .. "-" .. last .. " / " .. n .. "  " .. L("(rueda)")); c.more:Show() else c.more:Hide() end
       c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", UI.SnapPx(rp, 6), UI.SnapPx(rp, y)); c:SetSize(UI.SnapPx(rp, W - 12), UI.SnapPx(rp, HEAD + rowsH + 6))
       local qr, qg, qb = qualityRGB(r.link)
       c:SetBackdropColor(0.08, 0.08, 0.1, 0.95); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
@@ -5614,13 +5651,13 @@ do
         live[#live + 1] = { bar = c.bar, r = r }
       end
       c:Show()
-      local colW = (cols > 1) and MCOLW or (W - 24)
-      for i, row in ipairs(blk.rows) do
+      local colW = W - 24
+      for i = first, last do
+        local row = blk.rows[i]
         nr = nr + 1
         local w = mrow(nr)
-        local col, ri = math.floor((i - 1) / PER_COL), (i - 1) % PER_COL
-        if cols == 1 then col, ri = 0, i - 1 end
-        w:ClearAllPoints(); w:SetPoint("TOPLEFT", c, "TOPLEFT", 6 + col * colW, -HEAD - ri * MROW); w:SetWidth(colW - 6)
+        local ri = i - first
+        w:ClearAllPoints(); w:SetPoint("TOPLEFT", c, "TOPLEFT", 6, -HEAD - ri * MROW); w:SetWidth(colW - 6)
         if w.SetFrameLevel and c.GetFrameLevel then w:SetFrameLevel((c:GetFrameLevel() or 1) + 1) end
         local cr, cg, cb = classRGB(row.name)
         w.name:SetText(row.name); w.name:SetTextColor(cr, cg, cb)
@@ -5668,6 +5705,9 @@ do
   UI.RollsItemTipForTests = itemTip
   function UI.RollsPaint(rolls)
     build()
+    local shown = {}
+    for _, r in ipairs(rolls) do if not r.uiHidden then shown[#shown + 1] = r end end -- (las cerradas con la X no)
+    rolls = shown
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
     local group = ns.RollsGroup()
     local lines, blocks = {}, {}
@@ -5717,12 +5757,10 @@ do
     end
     hideModern()
     rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
-    -- ancho: una columna normal, o tantas columnas de 5 como haga falta en banda
-    local maxCols = 1
-    for _, blk in ipairs(blocks) do maxCols = math.max(maxCols, math.ceil(#blk.cells / PER_COL)) end
-    local colW = (maxCols > 1) and COLW or 344
-    local W = math.max(360, 16 + maxCols * colW)
-    rp:SetWidth(W); lastCols = maxCols
+    -- una columna; de cada objeto se ven 5 personas y el resto con la rueda del raton (sobre la ventana: mueve todos)
+    local W = 360
+    rp:SetWidth(W); lastCols = 1
+    rp.blocks = blocks
     local used, y = 0, -6
     for _, blk in ipairs(blocks) do
       used = used + 1
@@ -5730,16 +5768,15 @@ do
       h:ClearAllPoints(); h:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, y); h:SetWidth(W - 16); h:SetText(blk.head); h:Show()
       y = y - ROW
       local n = #blk.cells
-      local cols = (n > PER_COL) and math.ceil(n / PER_COL) or 1
-      for i, t in ipairs(blk.cells) do
+      local first, last = viewRange(blk.r, n)
+      if n > PER_COL then h:SetText(blk.head .. "  |cff808080" .. first .. "-" .. last .. " / " .. n .. "|r") end
+      for i = first, last do
         used = used + 1
         local fs = cell(used)
-        local c, rI = math.floor((i - 1) / PER_COL), (i - 1) % PER_COL
-        if cols == 1 then c, rI = 0, i - 1 end
-        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", rp, "TOPLEFT", 18 + c * colW, y - rI * ROW)
-        fs:SetWidth((cols > 1 and colW or 334) - 8); fs:SetText(t); fs:Show()
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", rp, "TOPLEFT", 18, y - (i - first) * ROW)
+        fs:SetWidth(334 - 8); fs:SetText(blk.cells[i]); fs:Show()
       end
-      y = y - math.min(n, cols > 1 and PER_COL or n) * ROW - 4
+      y = y - (last - first + 1) * ROW - 4
     end
     for i = used + 1, #pool do pool[i]:Hide() end
     rp:SetHeight(math.max(30, -y + 4))

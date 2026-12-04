@@ -424,7 +424,20 @@ local _ = (function()
   env.GetLootRollItemLink = function() return link4 end
   n.RollsStart(20, 60000)
   for i = 1, 8 do n.RollsOnLoot("Jugador" .. i .. " ha seleccionado Codicia para: " .. link4) end
-  check(n.UI.RollsColumnsForTests() >= 3, "en banda van en columnas de 5")
+  check(n.UI.RollsColumnsForTests() == 1, "en banda una columna: se ven 5 y el resto con la rueda")
+  local r20
+  for _, x in ipairs(n.RollsActive()) do if x.id == 20 then r20 = x end end
+  n.UI.RollsScroll(r20, -1, 12)
+  check(r20.uiScroll == 1, "la rueda baja una persona")
+  n.UI.RollsScroll(r20, -50, 12)
+  check(r20.uiScroll == 7, "y no pasa del final (" .. tostring(r20.uiScroll) .. ")")
+  n.UI.RollsScroll(r20, 50, 12)
+  check(r20.uiScroll == 0, "ni del principio")
+  rp.close:GetScript("OnClick")(rp.close)
+  check(not rp:IsShown() and r20.uiHidden, "la X cierra la ventana")
+  n.RollsOnLoot("Jugador9 ha seleccionado Codicia para: " .. link4)
+  check(not rp:IsShown(), "y no vuelve a salir por la misma tirada")
+  for _, x in ipairs(n.RollsActive()) do x.uiHidden = nil end
   local blk = string.match(rp.txt:GetText(), "Botas de banda.*$") or ""
   blk = string.match(blk, "^(.-)\n|c") or blk -- solo el bloque de esta tirada
   local _, pend = string.gsub(blk, "Jugador%d+  |cff606060%.%.%.", "")

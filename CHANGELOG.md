@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.6
+- Loot rolls: 5 people per item and the rest with the mouse wheel (no more huge window in raids with patterns); new X to close the window until the next roll.
+- Tiradas: se ven 5 personas por objeto y el resto con la rueda del ratón (se acabó la ventana enorme en banda con patrones); nueva X para cerrarla hasta la siguiente tirada.
+
 ## 1.73.5
 - BiS tab: the by-dungeon list now shows for every spec and character, one row per item with icon and tooltip.
 - Pestaña BiS: lo que falta por mazmorra sale en todas las specs y personajes, con cada objeto en su fila con icono y tooltip.

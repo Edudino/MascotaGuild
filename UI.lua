@@ -5625,7 +5625,7 @@ do
     for bi, blk in ipairs(blocks) do
       local r = blk.r
       local n = #blk.rows
-      local first, last, off = viewRange(r, n)
+      local first, last = viewRange(r, n)
       local rowsH = math.min(n, PER_COL) * MROW
       local c = card(bi)
       c.roll, c.nrows = r, n

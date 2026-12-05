@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.73.9
+- BiS lists updated to OneForAll - Forever 6.9.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.9.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.73.8
 - BiS lists updated to OneForAll - Forever 6.8.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.8.0 (Guild > BiS y el aviso de BiS al caer).

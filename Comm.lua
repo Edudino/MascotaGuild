@@ -100,13 +100,54 @@ local function sendOne(m)
   return "fail"                                                -- p. ej. 12 = destinatario desconectado
 end
 
+-- Susurros a alguien que se ha desconectado: el servidor contesta en el chat "No se ha encontrado al jugador X" (un
+-- mensaje por susurro: spam). Si el aviso llega justo despues de un susurro del addon, se oculta, se tiran los
+-- susurros que quedaban para esa persona y no se le vuelve a susurrar en 5 minutos. (La lista de la guild no sirve
+-- para saberlo: tarda en actualizarse y a veces da por desconectado a quien si esta.)
+local recentW, goneAt = {}, {}
+Comm.notFoundHidden = 0
+local function wkey(name) return name and string.lower(ns.StripRealm(name) or name) or "" end
+local function isGone(target)
+  local k = wkey(target)
+  return goneAt[k] ~= nil and now() - goneAt[k] < 300
+end
+Comm.IsGone = isGone
+local function dropWhispersTo(k)
+  for i = #whisperQ, 1, -1 do if wkey(whisperQ[i].target) == k then table.remove(whisperQ, i) end end
+end
+local notFoundPat
+function Comm.OnNotFound(msg)
+  if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
+  if not notFoundPat then
+    local tpl = ERR_CHAT_PLAYER_NOT_FOUND_S or "No player named '%s' is currently playing."
+    notFoundPat = "^" .. string.gsub(string.gsub(tpl, "([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"), "%%s", "(.+)") .. "$"
+  end
+  local name = string.match(msg, notFoundPat)
+  if not name then return false end
+  local k = wkey(name)
+  if recentW[k] and now() - recentW[k] < 30 then
+    goneAt[k] = now()
+    dropWhispersTo(k)
+    Comm.notFoundHidden = Comm.notFoundHidden + 1
+    return true
+  end
+  return false
+end
+do
+  local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+  if type(add) == "function" then
+    pcall(add, "CHAT_MSG_SYSTEM", function(_, _, msg) return Comm.OnNotFound(msg) end)
+  end
+end
+
 local function sendWhispers()
   local sent = 0
   while wTokens >= 1 and sent < 6 and #whisperQ > 0 do
     if not canSend() then return end
     local m = whisperQ[1]
-    local r = sendOne(m)
+    local r = isGone(m.target) and "fail" or sendOne(m)
     if r == "ok" then
+      recentW[wkey(m.target)] = now()
       table.remove(whisperQ, 1); wTokens = wTokens - 1; sent = sent + 1
     elseif r == "retry" then
       wTokens = 0; return
@@ -1012,7 +1053,7 @@ function Comm.RequestGaps()
       local names = {}
       for guid, name in pairs(Comm.peerName) do
         local ps, p = Comm.peerSeq[guid], Comm.peers[guid]
-        if ps and p and not p.old and (ps[d.a] or 0) >= to and t - p.t < C.SUMMARY_EVERY * 2 + 60
+        if ps and p and not p.old and (ps[d.a] or 0) >= to and t - p.t < C.SUMMARY_EVERY * 2 + 60 and not isGone(name)
           and (p.ver == ns.VERSION or ns.VersionNewer(p.ver, "1.53.1")) then names[#names + 1] = name end
       end
       table.sort(names)

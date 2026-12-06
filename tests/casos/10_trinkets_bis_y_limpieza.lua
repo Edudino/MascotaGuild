@@ -1063,3 +1063,23 @@ local _ = (function()
   check(by["The Deadmines"] and by["The Deadmines"][1].id == 66601, "y cambia al cambiar de spec")
   n.BIS_BASE.WARRIOR, n.BIS_SRC = base, src
 end)()
+
+-- 131: susurros a desconectados: el "no se ha encontrado al jugador" del addon se oculta y no se le vuelve a susurrar
+local _ = (function()
+  print("131. susurros a jugadores desconectados")
+  local C = eva.ns.Comm
+  local tpl = _G.ERR_CHAT_PLAYER_NOT_FOUND_S or "No player named '%s' is currently playing."
+  local before = eva.sent or 0
+  C.Send("K;1", "WHISPER", "Ido Lejos")
+  C.Send("K;2", "WHISPER", "Ido Lejos")
+  C.Pump()
+  local after = eva.sent or 0
+  check(after > before, "el primer susurro sale")
+  check(C.OnNotFound(string.format(tpl, "Ido Lejos")) == true, "el aviso justo despues de un susurro del addon se oculta")
+  check(C.IsGone("Ido Lejos"), "y se le da por desconectado unos minutos")
+  C.Send("K;3", "WHISPER", "Ido Lejos")
+  C.Pump()
+  check((eva.sent or 0) == after, "ya no se le susurra mas")
+  check(C.OnNotFound(string.format(tpl, "Otro Mas")) == false, "el aviso de un susurro tuyo normal sigue saliendo")
+  check(C.OnNotFound("Mensaje del sistema cualquiera") == false, "otros mensajes no se tocan")
+end)()

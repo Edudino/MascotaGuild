@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.74.2
+- Fixed the "player not found" chat spam: the addon no longer keeps whispering people who went offline, and hides that notice when it was caused by the addon.
+- Arreglado el spam de "no se ha encontrado al jugador": el addon ya no sigue susurrando a quien se ha desconectado y oculta ese aviso cuando lo ha provocado él.
+
 ## 1.74.1
 - Simulator export: hunters now include their pet family ("pet") when the pet is out.
 - Exportar para el simulador: los cazadores mandan la familia de su mascota ("pet") si la llevan fuera.

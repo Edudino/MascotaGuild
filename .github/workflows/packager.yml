@@ -18,4 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # GitHub no deja notas de version de mas de 125000 letras y el CHANGELOG completo ya pasa: al paquete (y a la
+      # version de GitHub) van solo las 40 ultimas versiones; el completo sigue en el repositorio.
+      - name: Recortar el CHANGELOG
+        run: |
+          awk '/^## /{n++} n<=40' CHANGELOG.md > /tmp/cl.md && mv /tmp/cl.md CHANGELOG.md
+          wc -c CHANGELOG.md
       - uses: BigWigsMods/packager@v2

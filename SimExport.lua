@@ -226,6 +226,12 @@ function ns.SimExport()
     gear = { items = gear },
     bagItems = bags,
   }
+  -- cazador: la familia de la mascota que lleva fuera, tal como la da el juego (el simulador acepta ingles o espanol);
+  -- sin mascota fuera no se manda y el simulador usa la de su preset
+  if cls == "hunter" and UnitExists and safe(UnitExists, "pet") then
+    local fam = safe(UnitCreatureFamily, "pet")
+    if type(fam) == "string" and fam ~= "" and not (issecretvalue and issecretvalue(fam)) then data.pet = fam end
+  end
   if #data.professions == 0 then data.professions.__list = true end
   if #bags == 0 then bags.__list = true end
   return ns.JsonEncode(data), #bags, pending

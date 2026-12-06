@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.74.1
+- Simulator export: hunters now include their pet family ("pet") when the pet is out.
+- Exportar para el simulador: los cazadores mandan la familia de su mascota ("pet") si la llevan fuera.
+
 ## 1.74.0
 - Preparation: consumables per spec from the updated Wowhead raid guides for almost every spec (warrior, paladin, hunter, rogue, priest, shaman, druid, mage, warlock); protection warrior enchants updated from wowtbc.gg.
 - Preparación: consumibles por spec de las guías de banda de Wowhead actualizadas para casi todas las specs (guerrero, paladín, cazador, pícaro, sacerdote, chamán, druida, mago, brujo); encantamientos de guerrero protección al día con wowtbc.gg.

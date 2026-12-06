@@ -524,6 +524,18 @@ local _ = (function()
   local _, cnt = string.gsub(string.match(txt, '"items":(%b[])'), "%b{}", "")
   check(cnt == 17, "17 huecos en el orden del simulador (" .. cnt .. ")")
   check(string.find(txt, '"professions":[{"level":300,"name":"Tailoring"}]', 1, true) ~= nil, "profesiones en ingles")
+  check(string.find(txt, '"pet"', 1, true) == nil, "un mago no manda mascota")
+  local oUE, oUCF = env.UnitExists, env.UnitCreatureFamily
+  env.UnitClass = function() return "Cazador", "HUNTER" end
+  env.UnitExists = function(u) return u == "pet" end
+  env.UnitCreatureFamily = function(u) return u == "pet" and "Raptor" or nil end
+  txt = n.SimExport()
+  check(string.find(txt, '"pet":"Raptor"', 1, true) ~= nil, "un cazador con la mascota fuera manda su familia")
+  env.UnitExists = function() return false end
+  txt = n.SimExport()
+  check(string.find(txt, '"pet"', 1, true) == nil, "sin mascota fuera no se manda")
+  env.UnitExists, env.UnitCreatureFamily = oUE, oUCF
+  env.UnitClass = function() return "Mago", "MAGE" end
   check(pcall(env.SlashCmdList["MASCOTAGUILD"], "sim"), "/mascota sim abre la ventana para copiar")
   check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Tu > Simulador se pinta")
   for _, k in ipairs(keys) do env[k] = saved[k] end

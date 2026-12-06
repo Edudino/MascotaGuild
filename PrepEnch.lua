@@ -8,7 +8,7 @@ ns.PREP_ENCH = {
   WARRIOR = {
     { head = "Lesser Arcanum of Voracity (Strength)", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Greater Strength", legs = "Lesser Arcanum of Voracity (Strength)", feet = "Enchant Boots - Greater Agility", weapon = "Enchant Weapon - Crusader" }, -- arms-warrior
     { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Greater Strength", legs = "Arcanum of Rapidity", feet = "Enchant Boots - Greater Agility", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }, -- fury-warrior
-    { head = "Lesser Arcanum of Constitution", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Superior Defense", chest = "Enchant Chest - Major Stamina", wrist = "Enchant Bracer - Superior Stamina", hands = "Rugged Armor Kit", legs = "Lesser Arcanum of Constitution", feet = "Rugged Armor Kit", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Shield - Excellent Stamina" }, -- protection-warrior
+    { head = "Lesser Arcanum of Voracity (Stamina)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Major Stamina", wrist = "Enchant Bracer - Superior Stamina", hands = "Enchant Gloves - Greater Strength", legs = "Lesser Arcanum of Voracity (Stamina)", feet = "Enchant Boots - Greater Stamina", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Shield - Excellent Stamina" }, -- protection-warrior
   },
   PALADIN = {
     { head = "Lesser Arcanum of Voracity (Intellect)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Superior Intellect", wrist = "Enchant Bracer - Healing Power", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Intellect)", feet = "Mystic Rugged Armor Kit", weapon = "Enchant Weapon - Insight", offhand = "Enchant Off-Hand - Wisdom" }, -- holy-paladin
@@ -60,6 +60,7 @@ ns.PREP_ENCH_IDS = {
   ["Arcanum of Rapidity"] = { s = 22840 },
   ["Enchant 2H Weapon - Agility"] = { s = 27837 },
   ["Enchant Boots - Greater Agility"] = { s = 20023 },
+  ["Enchant Boots - Greater Stamina"] = { s = 20020 },
   ["Enchant Boots - Spirit"] = { s = 20024 },
   ["Enchant Bracer - Greater Spellpower"] = { s = 1220624 },
   ["Enchant Bracer - Healing Power"] = { s = 23802 },
@@ -90,6 +91,7 @@ ns.PREP_ENCH_IDS = {
   ["Lesser Arcanum of Voracity (Agility)"] = { s = 15402 },
   ["Lesser Arcanum of Voracity (Intellect)"] = { s = 15404 },
   ["Lesser Arcanum of Voracity (Spirit)"] = { s = 15406 },
+  ["Lesser Arcanum of Voracity (Stamina)"] = { s = 15400 },
   ["Lesser Arcanum of Voracity (Strength)"] = { s = 15397 },
   ["Mystic Rugged Armor Kit"] = { s = 1254770 },
   ["Rugged Armor Kit"] = { s = 19057 },

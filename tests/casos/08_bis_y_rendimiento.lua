@@ -49,7 +49,7 @@ local _ = (function()
         local fireSchool = false
         for _, r in ipairs(rowsF) do if r.key == "school" then fireSchool = (r.ids[1] == 6373) end end
         check(fireSchool, "el mago de fuego lleva el elixir de poder de fuego (lista propia de la spec)")
-        local nPal = P.PrepRows("PALADIN", 3)
+        local nPal = P.PrepRows("WARRIOR", 1)
         check(#nPal == #P.PREP.str, "una spec sin lista propia usa la de su rol")
         check(#P.PREP.caster == 7, "PrepRows no cambia la tabla original")
         local res = P.PrepScan(rows)

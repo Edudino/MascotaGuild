@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.74.0
+- Preparation: consumables per spec from the updated Wowhead raid guides for almost every spec (warrior, paladin, hunter, rogue, priest, shaman, druid, mage, warlock); protection warrior enchants updated from wowtbc.gg.
+- Preparación: consumibles por spec de las guías de banda de Wowhead actualizadas para casi todas las specs (guerrero, paladín, cazador, pícaro, sacerdote, chamán, druida, mago, brujo); encantamientos de guerrero protección al día con wowtbc.gg.
+
 ## 1.73.9
 - BiS lists updated to OneForAll - Forever 6.9.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.9.0 (Guild > BiS y el aviso de BiS al caer).

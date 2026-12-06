@@ -126,7 +126,7 @@ function ns.PrepRole(cls, spec, rosterRole)
 end
 
 -- Listas propias de una spec (guias de Wowhead para WoW Forever, apartado de consumibles de banda, revisadas el
--- 01/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
+-- 06/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
 -- elixir de escuela. Cada fila: cualquiera de sus ids vale.
 do
   local CRIT = { 250338, 250351, 250337, 250348, 13452 } -- +2% crit: el mas barato (no se suman entre si)
@@ -147,6 +147,39 @@ do
     if school then table.insert(t, 5, R("school", "Elixir de tu escuela de magia", "elixir", { school }, true)) end
     return t
   end
+  local STR_FOOD = { 20452, 250071, 250070 }
+  local function hunter(surv)
+    local t = {}
+    local function add(r) if r then t[#t + 1] = r end end
+    for _, r in ipairs({
+      R("flask", "Frasco", "flask", surv and { 274274, 274275 } or { 274274, 13510 }),
+      R("agi", "Elixir de agilidad", "elixir", { 13452 }),
+      surv and R("str", "Elixir de fuerza", "elixir", { 9206 }, true) or false,
+      R("ap", "Poder de ataque (Juju)", "other", { 12460 }, true),
+      R("bl", "Tierras Devastadas (agilidad)", "other", { 8412 }, true),
+      R("crit", "Elixir de +2% crítico", "elixir", { 250338 }, true),
+      R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+      R("food", "Comida", "food", { 250072, 12217 }),
+      surv and R("oil", "Piedra de afilar", "oil", { 18262, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20748 }, true),
+      R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
+      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
+      R("ammo", "Munición", "potion", { 274387, 274388 }),
+    }) do add(r) end
+    return t
+  end
+  local function rogue()
+    return {
+      R("flask", "Frasco", "flask", { 274275, 274274, 274273, 274276, 13510 }),
+      R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
+      R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
+      R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820, 246948 }, true),
+      R("bl", "Tierras Devastadas", "other", { 8412, 8410 }, true),
+      R("hp", "Elixir de salud", "elixir", { 250335, 250329 }, true),
+      R("food", "Comida", "food", { 13932, 13934, 250069, 250072 }),
+      R("oil", "Venenos", "oil", { 8928, 8985 }),
+      R("pot1", "Poción de combate", "potion", { 250943, 250953, 250951 }, true),
+    }
+  end
   local function lock(schools, stones)
     return {
       R("flask", "Frasco", "flask", { 13512 }),
@@ -166,35 +199,130 @@ do
     MAGE = { mage(nil, { 277502, 277493 }), mage(6373, { 277500, 277493 }), mage(17708, { 277502, 277493 }) },
     -- (guias de brujo revisadas el 02/12: piedra de hechizo/fuego + aceite, poción de daño y piedra de salud de base)
     WARLOCK = { lock({ 9264 }, { 13603 }), lock({ 9264, 6373 }, { 13603, 13701 }), lock({ 9264, 6373 }, { 13701 }) },
-    PRIEST = { [3] = {
-      R("flask", "Frasco", "flask", { 13512 }),
-      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
-      R("school", "Elixir de poder de las sombras", "elixir", { 9264 }),
-      R("owl", "Elixir del búho", "elixir", { 250337 }),
-      R("mana", "Elixir de maná", "elixir", { 250341 }, true),
-      R("food", "Comida", "food", SPELL_FOOD),
-      R("oil", "Aceite de mago", "oil", WIZ),
-      R("pot1", "Poción de maná", "potion", { 13444 }, true),
-      R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
-    } },
-    HUNTER = { [1] = {
-      R("flask", "Frasco", "flask", { 274274, 13510 }),
-      R("el1", "Elixir de agilidad o crítico", "elixir", { 13452, 250350 }),
-      R("food", "Comida", "food", { 250072, 12217 }),
-      R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20748 }, true),
-      R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
-      R("ammo", "Munición", "potion", { 274387, 274388 }),
-    } },
-    SHAMAN = { [2] = {
-      R("flask", "Frasco", "flask", { 13512 }),
-      R("el1", "Elixir de fuerza o crítico", "elixir", { 250351 }),
-      R("el2", "Elixir de agilidad", "elixir", { 9187 }),
-      R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
-      R("food", "Comida", "food", { 20452, 250071, 250070 }),
-      R("oil", "Aceite de sombras", "oil", { 3824 }),
-      R("pot1", "Poción de maná", "potion", { 13444 }, true),
-    } },
+    PRIEST = {
+      [2] = {
+        R("flask", "Frasco", "flask", { 13511 }),
+        R("mana", "Elixir de maná", "elixir", { 20007 }),
+        R("food", "Comida", "food", { 18254 }),
+        R("oil", "Aceite de maná", "oil", { 20748 }),
+        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("rune", "Runa", "potion", { 20520, 12662 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+      },
+      [3] = {
+        R("flask", "Frasco", "flask", { 13512 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+        R("school", "Elixir de poder de las sombras", "elixir", { 9264 }),
+        R("owl", "Elixir del búho", "elixir", { 250337 }),
+        R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+        R("food", "Comida", "food", SPELL_FOOD),
+        R("oil", "Aceite de mago", "oil", WIZ),
+        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
+      },
+    },
+    HUNTER = { hunter(), hunter(), hunter(true) },
+    ROGUE = { rogue(), rogue(), rogue() },
+    WARRIOR = {
+      [2] = {
+        R("flask", "Frasco", "flask", { 13510 }),
+        R("str", "Fuerza (Juju)", "other", { 12451 }),
+        R("agi", "Elixir de agilidad o crítico", "elixir", { 13452 }),
+        R("ap", "Poder de ataque (Juju)", "other", { 12460 }),
+        R("hp", "Elixir de salud y armadura", "elixir", { 250329 }, true),
+        R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
+        R("food", "Comida", "food", STR_FOOD),
+        R("oil", "Piedra de afilar", "oil", { 12404 }),
+        R("pot1", "Poción de ira", "potion", { 13442 }, true),
+      },
+      [3] = {
+        R("flask", "Frasco", "flask", { 13510, 274275 }),
+        R("str", "Elixir de fuerza", "elixir", { 12451, 9206, 250351 }),
+        R("hp", "Elixir de salud", "elixir", { 250329, 250335 }),
+        R("armor", "Elixir de armadura", "elixir", { 13445 }, true),
+        R("agi", "Elixir de agilidad", "elixir", { 13452, 9187, 250328 }, true),
+        R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820, 246948 }, true),
+        R("food", "Comida (aguante o fuerza)", "food", { 250081, 250068, 16766, 17222, 250070, 250071, 250065, 13810 }),
+        R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829, 3824 }),
+        R("pot1", "Poción de ira", "potion", { 13442, 5633 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+      },
+    },
+    PALADIN = {
+      [2] = {
+        R("flask", "Frasco", "flask", { 13510, 274275, 13512 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454, 9155 }),
+        R("hp", "Elixir de salud", "elixir", { 250329, 250335 }),
+        R("str", "Elixir de fuerza", "elixir", { 12451, 9206, 250351 }, true),
+        R("armor", "Elixir de armadura", "elixir", { 13445 }, true),
+        R("food", "Comida (aguante o daño de hechizos)", "food", { 250081, 250068, 16766, 17222, 13933, 13935, 6887 }),
+        R("oil", "Aceite o piedra para el arma", "oil", { 3829, 3824, 20750 }),
+        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+      },
+      [3] = {
+        R("flask", "Frasco", "flask", { 13512 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+        R("str", "Elixir de fuerza o crítico", "elixir", { 250351 }),
+        R("fire", "Elixir de poder de fuego superior", "elixir", { 21546 }, true),
+        R("hp", "Elixir de salud", "elixir", { 250329 }, true),
+        R("other", "Juju o Tierras Devastadas", "other", { 8410, 8412, 8423, 12460, 12820 }, true),
+        R("food", "Comida", "food", { 13933, 12217, 21151, 18269 }),
+        R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20749, 12404, 18262, 12643 }),
+        R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
+        R("pot2", "Poción de maná", "potion", { 13444 }, true),
+      },
+    },
+    SHAMAN = {
+      [1] = {
+        R("flask", "Frasco", "flask", { 13512 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+        R("school", "Elixir de naturaleza o de fuego", "elixir", { 250343, 6373 }),
+        R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+        R("int", "Elixir de intelecto", "elixir", { 9179 }, true),
+        R("food", "Comida", "food", SPELL_FOOD),
+        R("oil", "Aceite de mago", "oil", WIZ),
+        R("cortex", "Compuesto de corteza cerebral", "other", { 8423 }, true),
+        R("pot1", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
+      },
+      [2] = {
+        R("flask", "Frasco", "flask", { 13512 }),
+        R("el1", "Elixir de fuerza o crítico", "elixir", { 250351 }),
+        R("el2", "Elixir de agilidad", "elixir", { 9187 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
+        R("hp", "Elixir de salud", "elixir", { 250329 }, true),
+        R("mana", "Elixir de maná", "elixir", { 250341 }, true),
+        R("ap", "Poder de ataque (Juju)", "other", { 12820, 246948, 12460 }, true),
+        R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
+        R("food", "Comida", "food", { 13928, 250067, 12217 }),
+        R("oil", "Aceite de sombras", "oil", { 3824 }),
+        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("rune", "Runa", "potion", { 12662, 20520 }, true),
+      },
+    },
+    DRUID = {
+      [1] = {
+        R("flask", "Frasco", "flask", { 13512, 274273, 274274, 274276 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454, 247754, 250342, 9155 }),
+        R("school", "Elixir de naturaleza", "elixir", { 250343 }),
+        R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338, 250348 }),
+        R("mana", "Elixir de maná", "elixir", { 250339, 250340, 20007, 250341 }, true),
+        R("int", "Elixir de intelecto", "elixir", { 250353, 9179, 250354 }, true),
+        R("food", "Comida", "food", { 21072, 274971, 13931, 13935, 250066 }),
+        R("oil", "Aceite de mago", "oil", { 20744, 20746, 20750 }),
+        R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
+        R("pot2", "Poción de maná o runa", "potion", { 13444, 20520, 12662 }, true),
+      },
+      [2] = {
+        R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
+        R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
+        R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820 }, true),
+        R("hp", "Elixir de salud", "elixir", { 250329, 250335 }, true),
+        R("food", "Comida", "food", { 250072, 250069, 250070, 250071, 20452 }),
+        R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829 }, true),
+        R("pot1", "Poción de combate", "potion", { 13442, 13444, 250955, 9224, 250943, 13446 }, true),
+      },
+    },
   }
 end
 

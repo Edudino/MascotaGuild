@@ -336,6 +336,26 @@ function ns.PlayerOf(g)
   return (S and S.acct and S.acct[g]) or g
 end
 
+-- ¿Sigue en la guild? Solo para mostrar (rankings, roster, selectores, tooltip): la simulacion no lo usa porque la
+-- lista de la guild es de cada uno. Si la lista no esta cargada, todos cuentan (mejor de mas que quitar a alguien).
+local inSet, inSetFor, inSetS
+local function guildKnown() return IsInGuild and IsInGuild() and ns.rosterInfo and next(ns.rosterInfo) ~= nil end
+function ns.CharInGuild(g)
+  if not g or not guildKnown() or g == ns.Me() then return true end
+  return ns.rosterInfo[g] ~= nil
+end
+-- un jugador (cuenta) sigue si alguno de sus personajes sigue
+function ns.PlayerInGuild(a)
+  if not a or not guildKnown() then return true end
+  if ns.SamePlayer(a, ns.MyKey and ns.MyKey()) or a == ns.Me() then return true end
+  local t = GetTime and GetTime() or 0
+  if inSetFor ~= ns.rosterInfo or inSetS ~= ns.S or t - (ns._inSetT or 0) > 10 then
+    inSet, inSetFor, inSetS, ns._inSetT = {}, ns.rosterInfo, ns.S, t
+    for g in pairs(ns.rosterInfo) do inSet[g] = true; inSet[ns.PlayerOf(g)] = true end -- orden indiferente
+  end
+  return inSet[a] == true
+end
+
 -- tus personajes conocidos (de esta cuenta)
 function ns.MyChars()
   local S, key = ns.S, ns.MyKey()

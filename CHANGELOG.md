@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.75.1
+- People who left the guild no longer count anywhere: roster, characters, BiS and preparation pickers, the BiS tooltip, rankings, chips, Wowdle and caretaker of the day.
+- Quien se ha ido de la guild ya no cuenta para nada: roster, personajes, selectores de BiS y preparación, tooltip de BiS, rankings, fichas, Wowdle y cuidador del día.
+
 ## 1.75.0
 - Roster: officers can now edit other people's entries (Guild > Roster > Officers > Edit): remove someone who left the guild, change their role or main/alt, and add members who are not signed up.
 - Roster: los oficiales pueden editar a los demás (Guild > Roster > Oficiales > Editar): quitar a quien se fue de la guild, cambiar su rol o main/alter, y apuntar a los miembros que faltan.

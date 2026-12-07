@@ -1118,3 +1118,17 @@ local _ = (function()
   caro.ns.SetRoster("heal"); H.Settle(10)
   check(allEqual(H.Hashes({ beto, caro, eva })), "y todos siguen coincidiendo")
 end)()
+
+-- 133: quien se ha ido de la guild no cuenta en roster, rankings, selectores ni tooltip
+local _ = (function()
+  print("133. quien se fue de la guild no cuenta")
+  local n = eva.ns
+  local oInfo = n.rosterInfo
+  n.rosterInfo = {}
+  check(n.CharInGuild("Player-9-NOPE") and n.PlayerInGuild("Player-9-NOPE"), "sin lista de la guild cargada, todos cuentan")
+  n.rosterInfo = { [eva.guid] = { name = "Eva" }, [beto.guid] = { name = "Beto" } }
+  check(n.CharInGuild(beto.guid) and not n.CharInGuild(caro.guid), "con la lista, quien no sale en ella no cuenta")
+  check(n.PlayerInGuild(n.PlayerOf(beto.guid)) and not n.PlayerInGuild(n.PlayerOf(caro.guid)), "y lo mismo por jugador")
+  check(n.CharInGuild(eva.guid), "tu siempre cuentas")
+  n.rosterInfo = oInfo
+end)()

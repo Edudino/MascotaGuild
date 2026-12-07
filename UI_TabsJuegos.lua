@@ -178,7 +178,7 @@ local function tabFichas(S, out, inp)
   add(out, c("white", "Casino") .. L("   tragaperras, dados, crash, deathroll, torneo y el bote común"))
   gap(out); header(out, L("Ranking de la semana"))
   local list = {}
-  for a, v in pairs(S.chips) do list[#list + 1] = { a = a, v = v } end
+  for a, v in pairs(S.chips) do if ns.PlayerInGuild(a) then list[#list + 1] = { a = a, v = v } end end
   table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.a < y.a end)
   if #list == 0 then add(out, c("muted", L("Nadie tiene fichas todavía esta semana."))) end
   local medal = { "accent", "ffd9d9e6", "ffd99a59" }
@@ -320,7 +320,7 @@ local function tabRanking(S, out)
     local list = {}
     for ch, e in pairs(S.gear or {}) do
       local avg = tonumber(ns.GearAvg(e.s))
-      if avg and avg > 0 then list[#list + 1] = { v = avg, name = classColor(S.roster and S.roster[ch] and S.roster[ch].class, charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
+      if avg and avg > 0 then list[#list + 1] = { ch = ch, v = avg, name = classColor(S.roster and S.roster[ch] and S.roster[ch].class, charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
     end
     table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.sort < y.sort end)
     rankList(out, list, L("de nivel medio"), me)
@@ -366,7 +366,7 @@ local function tabWowdle(S, out, inp)
   gap(out); header(out, L("Hoy en la guild"))
   local today = S.wdl[w.day] or {}
   local list = {}
-  for a, att in pairs(today) do list[#list + 1] = { a = a, att = att } end
+  for a, att in pairs(today) do if ns.PlayerInGuild(a) then list[#list + 1] = { a = a, att = att } end end
   table.sort(list, function(x, y)
     local ax, ay = (x.att == 0) and 99 or x.att, (y.att == 0) and 99 or y.att
     if ax ~= ay then return ax < ay end
@@ -385,7 +385,7 @@ local function tabWowdle(S, out, inp)
     end
   end
   local rk = {}
-  for a, p in pairs(pts) do rk[#rk + 1] = { a = a, p = p } end
+  for a, p in pairs(pts) do if ns.PlayerInGuild(a) then rk[#rk + 1] = { a = a, p = p } end end
   table.sort(rk, function(x, y) if x.p ~= y.p then return x.p > y.p end return x.a < y.a end)
   if #rk == 0 then add(out, c("muted", L("Sin partidas esta semana."))) end
   for i = 1, min(10, #rk) do add(out, i .. ".  " .. nm(rk[i].a) .. "   " .. c("accent", rk[i].p .. L(" puntos"))) end

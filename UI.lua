@@ -294,6 +294,7 @@ end
 local function caretakerToday(S)
   local best, who = 0, nil
   for a, v in pairs(S.today or {}) do
+    if not ns.PlayerInGuild(a) then v = 0 end -- quien se fue de la guild no cuenta
     if v > best or (v == best and who and a < who) then best, who = v, a end
   end
   return who, best
@@ -3144,6 +3145,14 @@ UI.RANKS = RANKS
 function UI.SetRankKind(k) rankKind = k end
 
 local function rankList(out, list, unit, me)
+  -- quien se ha ido de la guild no sale en los rankings
+  do
+    local keep = {}
+    for _, e in ipairs(list) do
+      if (not e.a or ns.PlayerInGuild(e.a)) and (not e.ch or ns.CharInGuild(e.ch)) then keep[#keep + 1] = e end
+    end
+    list = keep
+  end
   if #list == 0 then add(out, c("muted", L("Todavía no hay nadie en este ranking."))); return end
   local medal = { "accent", "ffd9d9e6", "ffd99a59" }
   local mine

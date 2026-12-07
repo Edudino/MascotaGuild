@@ -126,7 +126,7 @@ local function tabRoster(S, out, inp)
 
   -- personajes apuntados
   local list = {}
-  for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do t[#t + 1] = k end table.sort(t) return t end)()) do
+  for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do if ns.CharInGuild(k) then t[#t + 1] = k end end table.sort(t) return t end)()) do
     local e = roster[c2]
     local online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me
     list[#list + 1] = { c = c2, e = e, name = charName(S, c2), online = online }
@@ -344,7 +344,7 @@ function UI.TabPrep(S, out, inp)
         opts[#opts + 1] = { value = c2, text = charName(S, c2) }
       end
       addc(me)
-      for c2 in pairs(S.roster or {}) do addc(c2) end
+      for c2 in pairs(S.roster or {}) do if ns.CharInGuild(c2) then addc(c2) end end
       table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
       return opts
     end,
@@ -578,9 +578,9 @@ local function tabPersonajes(S, out)
       online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me,
     }
   end
-  for c2 in pairs(roster) do addChar(c2) end
-  for c2 in pairs(S.gear or {}) do addChar(c2) end
-  for c2 in pairs(S.prof or {}) do addChar(c2) end
+  for c2 in pairs(roster) do if ns.CharInGuild(c2) then addChar(c2) end end
+  for c2 in pairs(S.gear or {}) do if ns.CharInGuild(c2) then addChar(c2) end end
+  for c2 in pairs(S.prof or {}) do if ns.CharInGuild(c2) then addChar(c2) end end
   table.sort(list, function(x, y)
     if x.online ~= y.online then return x.online and true or false end
     return x.name < y.name
@@ -755,7 +755,7 @@ do
           opts[#opts + 1] = { value = c2, text = charName(S, c2) }
         end
         addc(me)
-        for c2 in pairs(S.roster or {}) do addc(c2) end
+        for c2 in pairs(S.roster or {}) do if ns.CharInGuild(c2) then addc(c2) end end
         for c2 in pairs(S.gear or {}) do addc(c2) end
         table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
         return opts

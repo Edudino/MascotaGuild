@@ -386,7 +386,7 @@ function ns.BisWho(id)
   if whoAt[id] and now - whoAt[id] < 5 then return whoCache[id].bis, whoCache[id].sub end
   local me = ns.Me()
   local chars = {}
-  for ch in pairs(S.roster or {}) do chars[#chars + 1] = ch end
+  for ch in pairs(S.roster or {}) do if ns.CharInGuild(ch) then chars[#chars + 1] = ch end end -- (quien se fue, no)
   table.sort(chars, function(a, b) return tostring(a) < tostring(b) end)
   local bis, sub
   for _, ch in ipairs(chars) do

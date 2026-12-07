@@ -151,10 +151,9 @@ local _ = (function()
   check(#n.TodoProfCooldowns({ { name = "Herrería" } }) == 0, "el de una profesion que no tienes no sale")
   -- aviso al entrar
   local printed, raid = {}, {}
-  local oPrint, oRN, oRWF = n.Print, env.RaidNotice_AddMessage, env.RaidWarningFrame
+  local oPrint, oHook = n.Print, n.BigAlertHook
   n.Print = function(m) printed[#printed + 1] = m end
-  env.RaidNotice_AddMessage = function(_, m) raid[#raid + 1] = m end
-  env.RaidWarningFrame = {}
+  n.BigAlertHook = function(m) raid[#raid + 1] = m end
   env.C_Spell = { GetSpellCooldown = function() return { startTime = 0, duration = 0 } end }
   n.TodoSet("writ", true, "d"); n.TodoSet("indemand", true, "w"); n.TodoSet("foh", true, "w")
   check(n.TodoLoginReminder() == true and #printed == 1 and #raid == 1, "al entrar avisa por chat y por aviso de raid si hay cooldowns listos")
@@ -177,7 +176,7 @@ local _ = (function()
   n.TodoLoginReminder()
   check(#printed == 0 and #raid == 0, "se puede silenciar en Ajustes (chat y pantalla)")
   n.db.notif = nil
-  n.Print, env.RaidNotice_AddMessage, env.RaidWarningFrame = oPrint, oRN, oRWF
+  n.Print, n.BigAlertHook = oPrint, oHook
   env.C_Spell = { GetSpellCooldown = function() return { startTime = env.GetTime() - 100, duration = 82800 } end }
   n.TodoData().pcd["Alquimia:Transmutar"].exp = env.GetServerTime() - 10
   check(#n.TodoReadyList() == 1, "sin la perk lista solo el cooldown de profesion ya cumplido")

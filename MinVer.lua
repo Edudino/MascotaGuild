@@ -101,8 +101,8 @@ function ns.ReadOnlyWarn(force)
     L("). Actualízala en CurseForge: hasta entonces no puedes jugar y tus aportaciones se guardan y se mandarán al actualizar.")
   ns.Print("|cffff4444" .. msg .. "|r")
   -- el aviso grande respeta "Avisos grandes en pantalla" (Tu > Avisos); el del chat sale siempre
-  if ns.Notif().screenAll and RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, L("Guild Helper: actualiza el addon"), ChatTypeInfo["RAID_WARNING"])
+  if ns.Notif().screenAll then
+    pcall(ns.BigAlert, L("Guild Helper: actualiza el addon"), { r = 1, g = 0.28, b = 0 })
   end
 end
 

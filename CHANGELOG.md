@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.76.2
+- Fixed the RaidWarning.lua "secret number" error in raids: the addon's big alerts now use their own frame instead of the game's raid warning frame.
+- Arreglado el error de RaidWarning.lua ("secret number") en banda: los avisos grandes del addon usan ahora un marco propio en vez del de avisos de banda del juego.
+
 ## 1.76.1
 - Forever names: "Name-Surname" without realm is no longer cut down to the first name; invites and whispers use the form Forever expects ("Name-Surname"), and the "player not found" filter now recognises names written either way.
 - Nombres de Forever: "Nombre-Apellido" sin reino ya no se queda solo en el nombre; invitar y susurrar usan la forma que pide Forever ("Nombre-Apellido"), y el filtro de "no se ha encontrado al jugador" reconoce el nombre escrito de cualquier forma.

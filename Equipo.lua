@@ -466,8 +466,8 @@ function ns.BisDrop(link)
   end
   if ns.NotifOn("bis", "screen") then
     local nm = string.match(link, "%[(.-)%]") or ("#" .. id)
-    if RaidNotice_AddMessage and RaidWarningFrame then
-      pcall(RaidNotice_AddMessage, RaidWarningFrame, L("¡BiS!") .. " " .. nm .. " (" .. list .. ")", { r = 0, g = 1, b = 0.59 })
+    do
+      pcall(ns.BigAlert, L("¡BiS!") .. " " .. nm .. " (" .. list .. ")", { r = 0, g = 1, b = 0.59 })
     end
     if ns.Sfx then ns.Sfx("jackpot") end
   end

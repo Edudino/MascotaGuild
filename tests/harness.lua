@@ -197,6 +197,8 @@ function H.Login(cl)
     end
     chunk("MascotaGuild", ns)
   end
+  -- los avisos grandes del addon (ns.BigAlert) se apuntan en el chat de prueba como antes los de RaidNotice
+  ns.BigAlertHook = function(msg) table.insert(cl.chat, "[RW] " .. msg) end
   cl.envKeys0 = {}
   if os.getenv("AUDIT") then for k in pairs(env) do cl.envKeys0[k] = true end end
   if world.caps then ns.HOUR_CAPS = world.caps end

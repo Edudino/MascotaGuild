@@ -5229,8 +5229,8 @@ function UI.Notify(text, big)
   end
   UI.Say(text)
   snd(8959)
-  if big and RaidNotice_AddMessage and RaidWarningFrame then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, "Casino: " .. text, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+  if big then
+    pcall(ns.BigAlert, "Casino: " .. text)
   end
   if win and win:IsShown() then UI.RefreshWindow() end
 end
@@ -5294,8 +5294,8 @@ function UI.Alert(e)
   if not screenOn then return end
   if e.k == "death" then showFuneral(); return end
   if e.k == "diary" then UI.Say(L("He escrito en mi diario. Leedlo (pestaña Diario), que salís vosotros.")); return end
-  if RaidNotice_AddMessage and RaidWarningFrame then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, "Guild Helper: " .. e.x, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+  do
+    pcall(ns.BigAlert, "Guild Helper: " .. e.x)
   end
   local PlaySound = function(id) if ns.Notif().sound then return realPlaySound(id) end end
   if e.k == "hatch" or e.k == "stage" or e.k == "branch" or e.k == "legend" or e.k == "rescued" or e.k == "exp_back" then

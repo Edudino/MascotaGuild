@@ -690,3 +690,62 @@ function ns.FmtTime(sec)
   if m > 0 then return m .. " min " .. floor(sec % 60) .. " s" end
   return floor(sec) .. " s"
 end
+
+---------------------------------------------------------------------------
+-- Aviso grande en pantalla, en un marco propio. Antes se usaba el de avisos de banda del juego (RaidWarningFrame),
+-- pero escribir en el desde un addon lo "contamina": en banda, cuando luego llega un aviso de verdad con valores
+-- secretos, el juego da error en RaidWarning.lua ("execution tainted by MascotaGuild"). No volver a usar
+-- RaidNotice_AddMessage.
+---------------------------------------------------------------------------
+local bigF, bigLines
+function ns.BigAlert(text, color)
+  if type(text) ~= "string" or text == "" then return end
+  if ns.BigAlertHook then pcall(ns.BigAlertHook, text) end -- (las pruebas lo usan para ver los avisos)
+  if not CreateFrame or not UIParent then return end
+  if not bigF then
+    bigF = CreateFrame("Frame", "MascotaGuildBigAlert", UIParent)
+    bigF:SetSize(800, 120)
+    bigF:SetPoint("TOP", UIParent, "TOP", 0, -215)
+    if bigF.SetFrameStrata then bigF:SetFrameStrata("HIGH") end
+    if bigF.EnableMouse then bigF:EnableMouse(false) end
+    bigLines = {}
+    for i = 1, 3 do
+      local fs = bigF:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+      fs:SetPoint("TOP", bigF, "TOP", 0, -(i - 1) * 30)
+      fs:SetWidth(800)
+      fs:Hide()
+      bigLines[i] = { fs = fs, t = 0 }
+    end
+    bigF:SetScript("OnUpdate", function()
+      local now, any = GetTime(), false
+      for _, l in ipairs(bigLines) do
+        if l.fs:IsShown() then
+          local age = now - l.t
+          if age > 8 then l.fs:Hide()
+          else
+            any = true
+            if l.fs.SetAlpha then l.fs:SetAlpha(age > 6 and (8 - age) / 2 or 1) end
+          end
+        end
+      end
+      if not any then bigF:Hide() end
+    end)
+  end
+  -- la mas nueva arriba; las demas bajan una linea
+  for i = #bigLines, 2, -1 do
+    local prev, cur = bigLines[i - 1], bigLines[i]
+    cur.t = prev.t
+    cur.fs:SetText(prev.fs:GetText() or "")
+    if prev.fs:IsShown() then cur.fs:Show() else cur.fs:Hide() end
+    local r, g, b = prev.fs:GetTextColor()
+    if r then cur.fs:SetTextColor(r, g, b) end
+  end
+  local c = color or { r = 1, g = 0.82, b = 0 }
+  local first = bigLines[1]
+  first.fs:SetText(text)
+  first.fs:SetTextColor(c.r or 1, c.g or 0.82, c.b or 0)
+  if first.fs.SetAlpha then first.fs:SetAlpha(1) end
+  first.t = GetTime()
+  first.fs:Show()
+  bigF:Show()
+end

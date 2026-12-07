@@ -307,8 +307,8 @@ function ns.TodoLoginReminder()
   if #lines == 0 then return false end
   for _, txt in ipairs(lines) do
     if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
-    if ns.NotifOn("tareas", "screen") and RaidNotice_AddMessage and RaidWarningFrame then
-      pcall(RaidNotice_AddMessage, RaidWarningFrame, txt, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] or { r = 1, g = 0.8, b = 0 })
+    if ns.NotifOn("tareas", "screen") then
+      pcall(ns.BigAlert, txt)
     end
   end
   return true

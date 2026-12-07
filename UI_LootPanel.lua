@@ -1,0 +1,211 @@
+-- Guild Helper - ventanita de reparto del maestro despojador (Botin.lua), con el estilo del panel de tiradas:
+-- tarjeta del objeto (icono, franja y nombre del color de su calidad, tooltip), quien lo reservo y las tiradas
+-- ordenadas con el boton Dar. Sin tirada en curso y con el cuerpo abierto, lista el botin con el boton Tirar.
+-- Solo la ve un oficial que es maestro despojador. Se mueve arrastrando y recuerda la posicion (ns.db.ui.lootPos).
+local ADDON, ns = ...
+local L = ns.L
+
+local W, ROW, MAXROWS = 320, 20, 10
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local P, rows, closedKey
+
+local function safe(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d, e, f, g, h, i, j = pcall(fn, ...)
+  if ok then return a, b, c, d, e, f, g, h, i, j end
+end
+
+local function itemInfo(id, link)
+  local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local name, ilink, q, _, _, _, _, _, _, icon = safe(gi, link or id)
+  if not icon then icon = safe(C_Item and C_Item.GetItemIconByID, id) or safe(GetItemIcon, id) end
+  local r, g, b = 1, 1, 1
+  if q then
+    local cr, cg, cb = safe(C_Item and C_Item.GetItemQualityColor, q)
+    if not cr then cr, cg, cb = safe(GetItemQualityColor, q) end
+    if cr then r, g, b = cr, cg, cb end
+  end
+  return name or ns.ItemName(id) or ("#" .. id), ilink or link, icon or 134400, r, g, b
+end
+
+local function tip(owner, id, link)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if link and string.find(link, "item:", 1, true) then pcall(GameTooltip.SetHyperlink, GameTooltip, link)
+  else pcall(GameTooltip.SetItemByID, GameTooltip, id) end
+  GameTooltip:Show()
+end
+
+local function savePos()
+  local point, _, relPoint, x, y = P:GetPoint()
+  ns.db.ui.lootPos = { point, relPoint, x, y }
+end
+local function restorePos()
+  local p = ns.db and ns.db.ui and ns.db.ui.lootPos
+  P:ClearAllPoints()
+  local ok = type(p) == "table" and p[1] and pcall(P.SetPoint, P, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+  if not ok then P:ClearAllPoints(); P:SetPoint("CENTER", UIParent, "CENTER", 360, 80) end
+end
+
+local function button(parent, text, w, fn)
+  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  b:SetSize(w, 18)
+  b:SetText(text)
+  b:SetScript("OnClick", fn)
+  return b
+end
+
+-- una fila: icono pequeno opcional, texto y un boton a la derecha
+local function row(i)
+  if rows[i] then return rows[i] end
+  local r = CreateFrame("Frame", nil, P)
+  r:SetSize(W - 16, ROW)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+  r.txt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.txt:SetJustifyH("LEFT")
+  r.btn = button(r, "", 52, function(self) if self.fn then self.fn() end end)
+  r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+  r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
+  if r.EnableMouse then r:EnableMouse(true) end
+  r:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
+  r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  rows[i] = r
+  return r
+end
+
+local function build()
+  if P then return end
+  P = CreateFrame("Frame", "MascotaGuildLootPanel", UIParent, "BackdropTemplate")
+  P:SetSize(W, 120)
+  if P.SetFrameStrata then P:SetFrameStrata("HIGH") end
+  P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+  P:SetBackdropColor(0.04, 0.04, 0.06, 0.92)
+  P:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
+  P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
+  P:RegisterForDrag("LeftButton")
+  P:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  P:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos() end)
+  P.title = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 8, -6)
+  P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
+  P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
+  P.close:SetScript("OnClick", function() closedKey = P.key; P:Hide() end)
+  -- tarjeta del objeto (tirada en curso)
+  P.card = CreateFrame("Frame", nil, P, "BackdropTemplate")
+  P.card:SetPoint("TOPLEFT", P, "TOPLEFT", 6, -22); P.card:SetSize(W - 12, 46)
+  P.card:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+  P.card:SetBackdropColor(0.08, 0.08, 0.11, 1)
+  P.card.stripe = P.card:CreateTexture(nil, "ARTWORK"); P.card.stripe:SetTexture(WHITE)
+  P.card.stripe:SetPoint("TOPLEFT", P.card, "TOPLEFT", 1, -1); P.card.stripe:SetPoint("BOTTOMLEFT", P.card, "BOTTOMLEFT", 1, 1)
+  P.card.stripe:SetWidth(3)
+  P.card.icon = P.card:CreateTexture(nil, "ARTWORK"); P.card.icon:SetSize(32, 32)
+  P.card.icon:SetPoint("LEFT", P.card, "LEFT", 9, 0)
+  P.card.name = P.card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  P.card.name:SetPoint("TOPLEFT", P.card.icon, "TOPRIGHT", 7, -1); P.card.name:SetPoint("RIGHT", P.card, "RIGHT", -6, 0)
+  P.card.name:SetJustifyH("LEFT")
+  P.card.sr = P.card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  P.card.sr:SetPoint("BOTTOMLEFT", P.card.icon, "BOTTOMRIGHT", 7, 1); P.card.sr:SetPoint("RIGHT", P.card, "RIGHT", -6, 0)
+  P.card.sr:SetJustifyH("LEFT")
+  if P.card.EnableMouse then P.card:EnableMouse(true) end
+  P.card:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
+  P.card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  P.card:RegisterForDrag("LeftButton")
+  P.card:SetScript("OnDragStart", function() P:StartMoving() end)
+  P.card:SetScript("OnDragStop", function() P:StopMovingOrSizing(); savePos() end)
+  P.announce = button(P, L("Anunciar"), 80, function() ns.LootAnnounce() end)
+  P.cancel = button(P, L("Cancelar"), 80, function() ns.LootCancelRoll(); ns.LootPanelPaint() end)
+  P.more = P:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  rows = {}
+  restorePos()
+end
+
+local KIND = { sr2 = "SR x2", sr = "SR", ms = "Principal", os = "Secundaria" }
+
+function ns.LootPanelShown() return P ~= nil and P:IsShown() end
+
+function ns.LootPanelPaint()
+  local roll = ns.LootRoll
+  local corpse = ns.lootWindowOpen and ns.LootWindowItems() or {}
+  local can = ns.AmOfficer() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter()))
+  if not can then if P then P:Hide() end return end
+  build()
+  local key = roll and ("r" .. roll.id .. ":" .. tostring(roll.t)) or "c"
+  if closedKey and closedKey == key then P:Hide() return end
+  closedKey = nil
+  P.key = key
+  local y = -24
+  local n = 0
+  local function nextRow()
+    n = n + 1
+    local r = row(n)
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y)
+    y = y - ROW
+    r:Show()
+    return r
+  end
+  if roll then
+    P.title:SetText(L("Reparto"))
+    local name, link, icon, cr, cg, cb = itemInfo(roll.id, roll.link)
+    P.card:Show()
+    P.card.itemId, P.card.link = roll.id, link
+    P.card.icon:SetTexture(icon)
+    P.card.stripe:SetVertexColor(cr, cg, cb, 1)
+    P.card:SetBackdropBorderColor(cr * 0.6, cg * 0.6, cb * 0.6, 1)
+    P.card.name:SetText(name); P.card.name:SetTextColor(cr, cg, cb)
+    local res = ns.ReservedBy(roll.id, roll.inst)
+    local names = {}
+    for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
+    P.card.sr:SetText(#names > 0 and ("SR: " .. table.concat(names, ", ")) or L("Sin reservas: principal /roll, secundaria /roll 99"))
+    y = -72
+    P.announce:ClearAllPoints(); P.announce:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.announce:Show()
+    P.cancel:ClearAllPoints(); P.cancel:SetPoint("LEFT", P.announce, "RIGHT", 6, 0); P.cancel:Show()
+    y = y - 24
+    local list = ns.LootSortedRolls()
+    if #list == 0 then
+      local r = nextRow()
+      r.itemId = nil; r.icon:Hide(); r.btn:Hide()
+      r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+      r.txt:SetText("|cff9d9d9d" .. L("Esperando tiradas...") .. "|r")
+    end
+    for i, e in ipairs(list) do
+      if i > MAXROWS then break end
+      local r = nextRow()
+      r.itemId = nil; r.icon:Hide()
+      r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
+      local col = (i == 1) and "|cff40ff40" or "|cffffffff"
+      r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. e.roll .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
+        "  +" .. e.plus .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
+      r.btn:SetText(L("Dar")); r.btn:Show()
+      r.btn.fn = function()
+        local ok, a = ns.LootGive(e.guid, e.kind)
+        if not ok then ns.Print(a)
+        elseif a == false then ns.Print(L("Apuntado, pero no se ha podido dar con el maestro despojador: dáselo a mano.")) end
+        ns.LootPanelPaint()
+      end
+    end
+    if #list > MAXROWS then
+      P.more:ClearAllPoints(); P.more:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y - 2)
+      P.more:SetText("+" .. (#list - MAXROWS)); P.more:Show()
+      y = y - 16
+    else P.more:Hide() end
+  else
+    P.title:SetText(L("Botín del cuerpo"))
+    P.card:Hide(); P.announce:Hide(); P.cancel:Hide(); P.more:Hide()
+    local inst = ns.LootCurrentRaid()
+    for _, it in ipairs(corpse) do
+      local r = nextRow()
+      local name, link, icon, cr, cg, cb = itemInfo(it.id, it.link)
+      r.itemId, r.link = it.id, link
+      r.icon:SetTexture(icon); r.icon:Show()
+      r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r.icon, "RIGHT", 4, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
+      local res = ns.ReservedBy(it.id, inst)
+      local hex = string.format("|cff%02x%02x%02x", math.floor(cr * 255), math.floor(cg * 255), math.floor(cb * 255))
+      r.txt:SetText(hex .. name .. "|r" .. (#res > 0 and ("  |cff9d9d9d" .. #res .. " SR|r") or ""))
+      r.btn:SetText(L("Tirar")); r.btn:Show()
+      r.btn.fn = function() ns.LootStartRoll(inst, it.id, it.link, it.slot); ns.LootAnnounce(); ns.LootPanelPaint() end
+    end
+  end
+  for i = n + 1, #rows do rows[i]:Hide() end
+  P:SetHeight(-y + 8)
+  P:Show()
+end

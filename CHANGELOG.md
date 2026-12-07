@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.76.3
+- Loot: the master looter now gets a small movable window in the style of the roll panel: corpse loot with Roll buttons, and during a roll the item card (icon, quality colour, tooltip), reserves and sorted rolls with Give.
+- Botín: el maestro despojador tiene una ventanita movible con el estilo del panel de tiradas: el botín del cuerpo con botón Tirar y, durante la tirada, la tarjeta del objeto (icono, color de calidad, tooltip), las reservas y las tiradas ordenadas con Dar.
+
 ## 1.76.2
 - Fixed the RaidWarning.lua "secret number" error in raids: the addon's big alerts now use their own frame instead of the game's raid warning frame.
 - Arreglado el error de RaidWarning.lua ("secret number") en banda: los avisos grandes del addon usan ahora un marco propio en vez del de avisos de banda del juego.

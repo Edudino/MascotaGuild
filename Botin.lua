@@ -282,8 +282,15 @@ end
 -- tirada en curso (la lleva quien reparte): { inst, id, link, slot, rolls = { [guid] = {...} }, order = {} }
 ns.LootRoll = nil
 
+-- repinta la ventanita de reparto (UI_LootPanel.lua) y la pestana si esta abierta
+function ns.LootRefresh()
+  if ns.LootPanelPaint then pcall(ns.LootPanelPaint) end
+  if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
+end
+
 function ns.LootStartRoll(inst, id, link, slot)
   ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime() }
+  ns.LootRefresh()
   return ns.LootRoll
 end
 
@@ -318,7 +325,7 @@ function ns.LootOnSystem(msg)
   if r.rolls[guid] then r.rolls[guid].again = true; return true end -- solo cuenta la primera
   r.rolls[guid] = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
   r.order[#r.order + 1] = guid
-  if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
+  ns.LootRefresh()
   return true
 end
 
@@ -372,10 +379,11 @@ function ns.LootGive(guid, kind)
   local note = (award == "ms") and L(" (+1)") or ""
   pcall(SendChatMessage, r.link .. " -> " .. name .. note, safe(IsInRaid) and "RAID" or (safe(IsInGroup) and "PARTY") or "SAY")
   ns.LootRoll = nil
+  ns.LootRefresh()
   return true, given
 end
 
-function ns.LootCancelRoll() ns.LootRoll = nil end
+function ns.LootCancelRoll() ns.LootRoll = nil; ns.LootRefresh() end
 
 ---------------------------------------------------------------------------
 -- Tooltip: quien ha reservado este objeto esta semana
@@ -410,14 +418,14 @@ ev:SetScript("OnEvent", function(_, event, a1)
     local ids = {}
     for _, it in ipairs(items) do ids[#ids + 1] = it.id end
     pcall(learn, ids)
-    -- al que reparte se le abre la pestana de botin
-    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() and ns.UI and ns.UI.OpenTab then
+    -- al que reparte (oficial y maestro despojador) le sale la ventanita de reparto
+    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() then
       ns.lootWindowOpen = true
-      pcall(ns.UI.OpenTab, "botin")
+      ns.LootRefresh()
     end
   elseif event == "LOOT_CLOSED" then
     ns.lootWindowOpen = nil
-    if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
+    ns.LootRefresh()
   elseif event == "START_LOOT_ROLL" then
     if not notSecret(a1) then return end
     local link = safe(GetLootRollItemLink, a1)

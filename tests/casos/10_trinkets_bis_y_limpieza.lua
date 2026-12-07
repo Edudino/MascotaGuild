@@ -228,7 +228,7 @@ local _ = (function()
   local ALPHA = { "", "0", "1", "-1", "99999999999999999999", "1e308", "nan", "x", "Player-4184-0A1B2C3D", "Player-1-X",
     ";", "=", ",", "#", ":", "~", "|", "%", "1=2", "a#1", "1.2.3", "ñ", string.rep("z", 200), "C;1;2", "I;1;Nombre;1",
     "s1.2.3", "r1", "999:abc", "5:abc", "z" }
-  local KINDS = { "R", "S", "D", "Q", "P", "K", "B", "N", "Z", "V", "X", "", "RR" }
+  local KINDS = { "R", "S", "D", "Q", "P", "K", "B", "N", "Z", "V", "X", "", "RR", "L" }
   local seed = 12345
   local function rnd(m) seed = (seed * 1103515245 + 12345) % 2147483648; return (seed % m) + 1 end
   local errors, first = 0, nil
@@ -1168,6 +1168,8 @@ local _ = (function()
   local saved = { env.IsInRaid, env.GetNumGroupMembers, env.UnitExists, env.UnitName, env.UnitGUID }
   local units = { raid1 = { "Beto Gil", beto.guid }, raid2 = { "Caro Paz", caro.guid }, raid3 = { "Eva Luz", eva.guid } }
   env.IsInRaid = function() return true end
+  local oIIG = env.IsInGroup
+  env.IsInGroup = function() return true end
   env.GetNumGroupMembers = function() return 3 end
   env.UnitExists = function(u) return units[u] ~= nil or u == "player" end
   env.UnitName = function(u) return units[u] and units[u][1] or saved[4](u) end
@@ -1214,6 +1216,36 @@ local _ = (function()
   check(beto.ns.ResetPlusOnes(), "poner los +1 a cero")
   H.Settle(10)
   check(eva.ns.PlusOf(beto.guid) == 0, "a cero para todos")
+  -- ventanita para tirar (la recibe toda la banda del grupo de la guild)
+  check(n.IsGuildGroup(), "es un grupo de la guild")
+  local rolled
+  env.RandomRoll = function(lo, hi) rolled = hi end
+  n.OnLootMsg("Beto Gil", { "L", "r", "111", "30", "4242", tostring(INST) })
+  check(n.RollPopupShown(), "sale la ventanita para tirar")
+  n.DoRoll(99)
+  check(rolled == 99, "el boton de secundaria tira /roll 99")
+  n.OnLootMsg("Beto Gil", { "L", "e", "4242" })
+  check(not n.RollPopupShown(), "y se cierra cuando se reparte")
+  local oUIG = env.UnitIsInMyGuild
+  env.UnitIsInMyGuild = function(u) return u == "raid1" end
+  check(not n.IsGuildGroup(), "con mayoria de fuera no es grupo de la guild")
+  n.OnLootMsg("Beto Gil", { "L", "r", "111", "30", "4243", tostring(INST) })
+  check(not n.RollPopupShown(), "y no sale la ventanita")
+  env.UnitIsInMyGuild = oUIG
+  -- verdes automaticos
+  local gave = {}
+  env.GetNumLootItems = function() return 2 end
+  env.GetLootSlotLink = function(s) return s == 1 and "|cff1eff00|Hitem:5555::|h[Verde]|h|r" or "|cffa335ee|Hitem:6666::|h[Morado]|h|r" end
+  env.GetLootSlotInfo = function(s) return nil, nil, 1, nil, s == 1 and 2 or 4 end
+  env.GetMasterLootCandidate = function(s, i) return ({ "Beto Gil", "Caro Paz" })[i] end
+  env.GiveMasterLoot = function(s, i) gave[#gave + 1] = s .. ":" .. i end
+  env.GetLootMethod = function() return "master", 0, 1 end
+  env.UnitIsUnit = function(a, b) return a == "raid1" and b == "player" end
+  check(n.LootGiveGreens() == 0, "apagado no da nada")
+  n.db.ui.lootGreens, n.db.ui.lootGreensTo = true, "Caro Paz"
+  check(n.LootGiveGreens() == 1 and gave[1] == "1:2", "encendido da el verde a quien se eligio y no toca el morado")
+  n.db.ui.lootGreens, n.db.ui.lootGreensTo = nil, nil
+  env.IsInGroup = oIIG
   env.IsInRaid, env.GetNumGroupMembers, env.UnitExists, env.UnitName, env.UnitGUID = saved[1], saved[2], saved[3], saved[4], saved[5]
   check(pcall(function() eva.ns.UI.OpenTab("botin"); eva.ns.UI.RefreshWindow() end), "la pestana Botin se pinta")
   check(pcall(function() beto.ns.UI.OpenTab("botin"); beto.ns.UI.RefreshWindow() end), "y la del oficial tambien")

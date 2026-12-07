@@ -126,7 +126,7 @@ function ns.LootPanelShown() return P ~= nil and P:IsShown() end
 function ns.LootPanelPaint()
   local roll = ns.LootRoll
   local corpse = ns.lootWindowOpen and ns.LootWindowItems() or {}
-  local can = ns.AmOfficer() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter()))
+  local can = ns.AmOfficer() and ns.IsGuildGroup() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter()))
   if not can then if P then P:Hide() end return end
   build()
   local key = roll and ("r" .. roll.id .. ":" .. tostring(roll.t)) or "c"

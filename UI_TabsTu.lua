@@ -256,6 +256,8 @@ local function tabFunciones(S, out)
     yesno(ns.BisHereOn()), function() ns.db.bisHereOff = ns.BisHereOn() and true or nil; UI.RefreshWindow() end, kind(ns.BisHereOn()))
   add(out, L("En el tooltip de los objetos, de quién de la guild es BiS o sub-BiS ") .. c("muted", L("(según su clase y rol del roster)")),
     yesno(ns.BisWhoOn()), function() ns.db.ui.bisWho = (not ns.BisWhoOn()) or nil; UI.RefreshWindow() end, kind(ns.BisWhoOn()))
+  add(out, L("Ventanita para tirar los dados cuando el que reparte empieza una tirada ") .. c("muted", L("(solo en grupos de la guild)")),
+    yesno(ns.RollPopupOn()), function() ns.db.ui.rollPopup = (not ns.RollPopupOn()) and nil or false; UI.RefreshWindow() end, kind(ns.RollPopupOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
     yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
   if UI.TrinketShown() then

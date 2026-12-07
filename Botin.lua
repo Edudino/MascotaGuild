@@ -260,6 +260,24 @@ local function groupMembers()
 end
 ns.LootGroupMembers = groupMembers
 
+-- ¿Grupo de hermandad? Como en el juego (el bonus de guild): al menos la mitad del grupo, sin contarte a ti, es de tu
+-- guild. El reparto, la ventanita de tirar y los verdes automaticos solo funcionan asi (en grupos de fuera, no).
+function ns.IsGuildGroup()
+  if not safe(IsInGroup) then return false end
+  local mine = safe(GetGuildInfo, "player")
+  if not mine then return false end
+  local total, same = 0, 0
+  for _, m in ipairs(groupMembers()) do
+    if not safe(UnitIsUnit, m.unit, "player") then
+      total = total + 1
+      local inG = safe(UnitIsInMyGuild, m.unit)
+      if inG == nil then inG = (safe(GetGuildInfo, m.unit) == mine) end
+      if inG then same = same + 1 end
+    end
+  end
+  return total > 0 and same * 2 >= total
+end
+
 local function memberByName(name)
   local k = normName(name)
   for _, m in ipairs(groupMembers()) do
@@ -288,10 +306,46 @@ function ns.LootRefresh()
   if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
 end
 
+-- canal de la banda para los mensajes de addon de las tiradas
+local function groupChan()
+  if safe(IsInRaid) then return "RAID" end
+  if safe(IsInGroup) then return "PARTY" end
+end
+ns.LOOT_ROLL_SECS = 30
+
 function ns.LootStartRoll(inst, id, link, slot)
-  ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime() }
+  local token = math.random(100000, 999999)
+  ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime(), token = token }
+  -- a toda la banda con el addon le sale la ventanita con botones para tirar (UI_RollPopup.lua)
+  local chan = ns.IsGuildGroup() and groupChan()
+  if chan and ns.Comm then ns.Comm.Send("L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0), chan) end
   ns.LootRefresh()
   return ns.LootRoll
+end
+
+local function endRollMsg(r)
+  local chan = groupChan()
+  if r and r.token and chan and ns.Comm then ns.Comm.Send("L;e;" .. r.token, chan) end
+end
+
+-- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda  /  L;e;token (se acabo)
+function ns.OnLootMsg(sender, f)
+  if f[2] == "r" then
+    local id, secs, token, inst = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6])
+    if id and id > 0 and token and ns.RollPopupShow and ns.IsGuildGroup() then
+      ns.RollPopupShow({ id = id, secs = math.max(5, math.min(120, secs or 30)), token = token, inst = inst, from = sender })
+    end
+  elseif f[2] == "e" then
+    local token = tonumber(f[3])
+    if token and ns.RollPopupEnd then ns.RollPopupEnd(token) end
+  end
+end
+
+-- tirar desde la ventanita: principal 1-100, secundaria 1-99
+function ns.DoRoll(hi)
+  local rr = (C_RandomRoll and C_RandomRoll.RandomRoll) or RandomRoll
+  if type(rr) == "function" then return pcall(rr, 1, hi) end
+  return false
 end
 
 function ns.LootAnnounce()
@@ -378,12 +432,44 @@ function ns.LootGive(guid, kind)
   local name = (m and m.name) or ns.Short(guid)
   local note = (award == "ms") and L(" (+1)") or ""
   pcall(SendChatMessage, r.link .. " -> " .. name .. note, safe(IsInRaid) and "RAID" or (safe(IsInGroup) and "PARTY") or "SAY")
+  endRollMsg(r)
   ns.LootRoll = nil
   ns.LootRefresh()
   return true, given
 end
 
-function ns.LootCancelRoll() ns.LootRoll = nil; ns.LootRefresh() end
+function ns.LootCancelRoll() endRollMsg(ns.LootRoll); ns.LootRoll = nil; ns.LootRefresh() end
+
+---------------------------------------------------------------------------
+-- Reparto automatico de los verdes (oficial y maestro despojador): se dan solos a quien se elija
+-- (ns.db.ui.lootGreens = true; ns.db.ui.lootGreensTo = nombre, vacio = a ti)
+---------------------------------------------------------------------------
+function ns.LootGreensOn() return ns.db and ns.db.ui and ns.db.ui.lootGreens == true end
+function ns.LootGreensTo() return (ns.db and ns.db.ui and ns.db.ui.lootGreensTo) or ns.MyName() or "" end
+
+function ns.LootGiveGreens()
+  if not ns.LootGreensOn() or not ns.AmOfficer() or not ns.AmMasterLooter() or not ns.IsGuildGroup() then return 0 end
+  local key = normName(ns.LootGreensTo())
+  if key == "" then return 0 end
+  local given = 0
+  local n = safe(GetNumLootItems) or 0
+  for slot = n, 1, -1 do
+    local link = safe(GetLootSlotLink, slot)
+    local _, _, _, _, q = safe(GetLootSlotInfo, slot)
+    if itemIdOf(link) and tonumber(q) == 2 then
+      for i = 1, 40 do
+        local cand = safe(GetMasterLootCandidate, slot, i)
+        if not cand then break end
+        local ck = normName(cand)
+        if ck == key or string.sub(ck, 1, #key) == key then
+          if pcall(GiveMasterLoot, slot, i) then given = given + 1 end
+          break
+        end
+      end
+    end
+  end
+  return given
+end
 
 ---------------------------------------------------------------------------
 -- Tooltip: quien ha reservado este objeto esta semana
@@ -414,12 +500,13 @@ ev:SetScript("OnEvent", function(_, event, a1)
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then
     if not ns.LootCurrentRaid() then return end
+    pcall(ns.LootGiveGreens)
     local items = ns.LootWindowItems()
     local ids = {}
     for _, it in ipairs(items) do ids[#ids + 1] = it.id end
     pcall(learn, ids)
     -- al que reparte (oficial y maestro despojador) le sale la ventanita de reparto
-    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() then
+    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() and ns.IsGuildGroup() then
       ns.lootWindowOpen = true
       ns.LootRefresh()
     end

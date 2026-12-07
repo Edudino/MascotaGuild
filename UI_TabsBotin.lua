@@ -185,6 +185,27 @@ local function tabBotin(S, out, inp)
     end, "danger")
   end
 
+  -- verdes automaticos (oficial que reparte)
+  if officer then
+    gap(out)
+    header(out, L("Verdes automáticos"))
+    local on = ns.LootGreensOn()
+    add(out, L("Dar solos los objetos verdes al abrir el cuerpo (si eres maestro despojador en un grupo de la guild): ") ..
+      c("white", ns.LootGreensTo()), on and L("Sí") or "No", function()
+        ns.db.ui.lootGreens = (not on) or nil; UI.RefreshWindow()
+      end, on and "primary" or "ghost")
+    inp[#inp + 1] = { kind = "picker", label = L("A quién se dan los verdes"), btn = L("Elegir"), placeholder = L("Elige a alguien de la banda..."),
+      options = function()
+        local opts, seen = {}, {}
+        local function addo(nm) if nm and nm ~= "" and not seen[nm] then seen[nm] = true; opts[#opts + 1] = { value = nm, text = nm } end end
+        addo(ns.MyName())
+        for _, m in ipairs(ns.LootGroupMembers()) do addo(ns.StripRealm(m.name)) end
+        addo(ns.db.ui.lootGreensTo)
+        return opts
+      end,
+      fn = function(o) ns.db.ui.lootGreensTo = o.value; ns.Print(L("Los verdes se darán a ") .. o.value); UI.RefreshWindow() end }
+  end
+
   -- historial
   gap(out)
   header(out, L("Últimos objetos repartidos"))

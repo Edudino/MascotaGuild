@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.0
+- Loot: modern roll window for everyone (Main spec / Off spec / Pass buttons, quality colours, tooltip, timer, your reserve) when the master looter starts a roll; automatic distribution of green items to a chosen player for officers; all loot features only work in guild groups.
+- Botín: ventanita moderna para tirar para todos (botones Principal / Secundaria / Pasar, color de calidad, tooltip, barra de tiempo y tu reserva) cuando el maestro despojador empieza una tirada; reparto automático de los verdes a quien elija el oficial; todo el reparto solo funciona en grupos de la guild.
+
 ## 1.76.3
 - Loot: the master looter now gets a small movable window in the style of the roll panel: corpse loot with Roll buttons, and during a roll the item card (icon, quality colour, tooltip), reserves and sorted rolls with Give.
 - Botín: el maestro despojador tiene una ventanita movible con el estilo del panel de tiradas: el botín del cuerpo con botón Tirar y, durante la tirada, la tarjeta del objeto (icono, color de calidad, tooltip), las reservas y las tiradas ordenadas con Dar.

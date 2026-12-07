@@ -1291,6 +1291,11 @@ function Comm.OnMessage(text, channel, sender)
     if channel == "WHISPER" then onGapRequest(sender, ns.Split(text, ";")) end
   elseif kind == "B" then
     onBulk(sender, text, channel)
+  elseif kind == "L" then
+    -- tirada de botin del maestro despojador (Botin.lua): ventanita con botones para tirar
+    if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnLootMsg then
+      ns.OnLootMsg(sender, ns.Split(text, ";"))
+    end
   end
 end
 

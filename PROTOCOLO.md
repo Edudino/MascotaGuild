@@ -39,6 +39,7 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
 
 - Los de juego (`G CR L H J A D BS TE GM BJ`) llevan al final una semilla `~numero` (`ns.AddOwn`).
 - `RX;t;guid;rol;main;clase;nivel;rN` (1.75+): un oficial apunta, cambia o quita (rol `-`) del roster a otro personaje.
+- Mensaje `L` (1.77+, por RAID/PARTY, no es registro): `L;r;objeto;segundos;token;banda` el maestro despojador empieza una tirada (a todos les sale la ventanita para tirar) y `L;e;token` se acabó. Las versiones viejas lo ignoran.
 - Botín de banda (1.76+, Botin.lua): `LS;t;inst;nombre;id,id...` botín visto en una banda; `SR;t;inst;semana;id;id` reservas (0 = hueco libre; la semana es Sim.LootWeek, miércoles 04:00 UTC); `SK;t;inst;semana;1|0;rN` bloquear reservas; `LA;t;inst;id;guid;sr|ms|os|de;rN` adjudicar (ms suma +1); `LX;t;idRegistroLA;rN` deshacer; `PZ;t;rN` +1 a cero.
 - Las acciones de oficial (`X Z U GB Y RX SK LA LX PZ`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
 - `RN` (La Huida) va troceado: `RN;t;semilla;trozo;total;movimientos`.

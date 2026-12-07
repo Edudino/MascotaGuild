@@ -906,7 +906,7 @@ function ns.InviteRaiders()
     if #list >= 5 and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and (GetNumGroupMembers and (GetNumGroupMembers() or 0) >= 2) then
       pcall1(convert)
     end
-    pcall1(invite, p.full)
+    pcall1(invite, ns.TellName(p.full or p.name)) -- (en Forever, "Nombre-Apellido")
     if list[i + 1] then C_Timer.After(0.5, step) end
   end
   step()

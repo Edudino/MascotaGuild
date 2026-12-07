@@ -8,7 +8,7 @@
 - Nunca escribir un archivo con `open(f,'w').write(open(f).read()...)`: lo vacía (así se rompió el .toc en 1.3.2).
 - Solo caracteres Latin-1 en los textos: la fuente de WoW no tiene →, ←, —, ✓ ni emojis.
 - Todo lo que afecte al estado de la mascota tiene que ser determinista (sin pairs() sin ordenar, sin math.random) y usar ns.Rand / ns.Hash.
-- Identidad = GUID del personaje (ns.Me()). Los nombres de Forever llevan espacio ("Nombre Apellido"): nunca identificar por nombre. Los nombres se publican con el registro I y se muestran con ns.Short(guid).
+- Identidad = GUID del personaje (ns.Me()). Los nombres de Forever llevan espacio ("Nombre Apellido"): nunca identificar por nombre. Los nombres se publican con el registro I y se muestran con ns.Short(guid). El juego los da como "Nombre Apellido-Reino", "Nombre-Apellido-Reino" o "Nombre-Apellido": ns.StripRealm deja "Nombre Apellido", ns.TellName "Nombre-Apellido" (lo que quieren susurrar e invitar en Forever) y ns.NameKey sirve para comparar. Prueba 135.
 - Wowdle: la lista ns.WOWDLE_CODED (cifrada; ns.WordleEncode("PALABRA") da el texto a añadir) es SOLO para añadir al final (no reordenar ni borrar), o cambiarían las palabras de días pasados y futuros.
 - Los registros de juego (G, CR, L, H, J, A, D, BS, TE, GM, BJ) llevan al final una semilla al azar "~numero" que pone ns.AddOwn; los resultados usan r.seed, nunca solo r.id.
 - El crash y el blackjack mezclan la semilla con ns.C.CASINO_SALT y vueltas extra (mitigacion anti-trampas: que un script externo no rehaga la formula a ojo). No es un cierre real (el codigo es publico). Si cambias esa formula, sube ns.PROTO.

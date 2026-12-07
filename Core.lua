@@ -473,10 +473,36 @@ function ns.MyName()
   return name
 end
 
--- quita el reino de un nombre "Nombre Apellido-Reino"
+-- Nombre guardado de un personaje, sin reino y con espacio: "Nombre Apellido". El juego lo da de varias formas:
+-- "Nombre Apellido-Reino", "Nombre-Apellido-Reino" o "Nombre-Apellido" (sin reino). Antes se quitaba siempre lo que
+-- iba tras el ultimo guion, y "Nombre-Apellido" se quedaba en "Nombre".
+local function myRealm()
+  local r = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName())
+  return type(r) == "string" and string.lower((string.gsub(r, "[%s%-]", ""))) or nil
+end
 function ns.StripRealm(name)
   if type(name) ~= "string" then return nil end
-  return (string.gsub(name, "%-[^%-]*$", ""))
+  local _, hy = string.gsub(name, "%-", "")
+  if hy == 0 then return name end
+  local a, b = string.match(name, "^(.-)%-([^%-]+)$")
+  if not a then return name end
+  if hy >= 2 or string.find(a, " ", 1, true) or string.lower(b) == myRealm() then
+    name = a -- lo de despues del ultimo guion es el reino
+  end
+  return (string.gsub(name, "%-", " ")) -- "Nombre-Apellido" -> "Nombre Apellido"
+end
+
+-- nombre para susurrar o invitar: en Forever el juego lo quiere con guion y sin espacio ("Nombre-Apellido")
+function ns.TellName(name)
+  local n = ns.StripRealm(name)
+  if not n then return nil end
+  return (string.gsub(n, " ", "-"))
+end
+
+-- clave para comparar nombres escritos de formas distintas (con espacio, con guion, con o sin reino)
+function ns.NameKey(name)
+  local n = ns.StripRealm(name)
+  return n and string.lower((string.gsub(n, "[%s']", ""))) or ""
 end
 
 ns.names = {} -- GUID -> nombre (de la lista de la guild y de los resumenes)

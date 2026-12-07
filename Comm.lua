@@ -106,7 +106,7 @@ end
 -- para saberlo: tarda en actualizarse y a veces da por desconectado a quien si esta.)
 local recentW, goneAt = {}, {}
 Comm.notFoundHidden = 0
-local function wkey(name) return name and string.lower(ns.StripRealm(name) or name) or "" end
+local function wkey(name) return ns.NameKey(name) end
 local function isGone(target)
   local k = wkey(target)
   return goneAt[k] ~= nil and now() - goneAt[k] < 300

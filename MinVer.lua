@@ -162,7 +162,7 @@ function ns.WarnOldVersions()
       g.oldWarned[guid] = day
       local msg = L("[Guild Helper] Tienes una versión antigua del addon (") .. tostring(p.ver) .. L("). Actualízala en CurseForge: la actual es la ") ..
         ns.VERSION .. L(". Con versiones viejas la guild no se sincroniza bien. Gracias!")
-      if pcall(SendChatMessage, msg, "WHISPER", nil, name) then n = n + 1 end
+      if pcall(SendChatMessage, msg, "WHISPER", nil, ns.TellName(name) or name) then n = n + 1 end
     end
   end
   for guid, d in pairs(g.oldWarned) do if day - d > 7 then g.oldWarned[guid] = nil end end

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.3
+- BiS lists updated to OneForAll - Forever 6.11.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.11.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.77.2
 - Big alerts (dailies, weeklies...) no longer overlap when one of them takes two lines.
 - Los avisos grandes (diarias, semanales...) ya no se pisan cuando alguno ocupa dos líneas.

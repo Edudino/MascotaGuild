@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.2
+- Big alerts (dailies, weeklies...) no longer overlap when one of them takes two lines.
+- Los avisos grandes (diarias, semanales...) ya no se pisan cuando alguno ocupa dos líneas.
+
 ## 1.77.1
 - Loot: the roll window now lasts 60 seconds.
 - Botín: la ventanita para tirar dura ahora 60 segundos.

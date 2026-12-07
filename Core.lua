@@ -711,8 +711,11 @@ function ns.BigAlert(text, color)
     bigLines = {}
     for i = 1, 3 do
       local fs = bigF:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-      fs:SetPoint("TOP", bigF, "TOP", 0, -(i - 1) * 30)
+      -- cada linea va debajo de la anterior (no a una altura fija): si un aviso ocupa dos lineas, no se pisan
+      if i == 1 then fs:SetPoint("TOP", bigF, "TOP", 0, 0)
+      else fs:SetPoint("TOP", bigLines[i - 1].fs, "BOTTOM", 0, -6) end
       fs:SetWidth(800)
+      if fs.SetWordWrap then fs:SetWordWrap(true) end
       fs:Hide()
       bigLines[i] = { fs = fs, t = 0 }
     end

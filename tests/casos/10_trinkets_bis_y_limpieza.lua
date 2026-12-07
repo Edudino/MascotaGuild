@@ -1132,3 +1132,88 @@ local _ = (function()
   check(n.CharInGuild(eva.guid), "tu siempre cuentas")
   n.rosterInfo = oInfo
 end)()
+
+-- 134: botin de banda: reservas (SR, doble), bloqueo, tiradas ordenadas, adjudicar, +1, deshacer, poner a cero
+local _ = (function()
+  print("134. botin de banda con SR y +1")
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(20)
+  local INST = 5000
+  local week = eva.ns.LootWeek()
+  eva.ns.AddOwn("LS;" .. eva.ns.Num(eva.env.GetServerTime()) .. ";" .. INST .. ";Cumbre Hyjal;111,222")
+  H.Settle(10)
+  check(#beto.ns.LootItems(INST) == 2 and beto.ns.LootRaidName(INST) == "Cumbre Hyjal", "el botin visto en la banda llega a todos")
+  check(eva.ns.SetReserves(INST, 111, 111), "Eva reserva el mismo objeto dos veces")
+  check(caro.ns.AddReserve(INST, 111) and caro.ns.AddReserve(INST, 222), "Caro reserva dos objetos")
+  local ok3, e3 = caro.ns.AddReserve(INST, 333)
+  check(not ok3 and e3, "no se puede una tercera")
+  H.Settle(10)
+  local rb = beto.ns.ReservedBy(111, INST)
+  check(#rb == 2 and rb[1].ch == eva.guid and rb[1].n == 2, "la reserva doble va primero")
+  local tl = beto.ns.ReserveTooltipLines(111)
+  check(tl and string.find(tl[1], "x2", 1, true), "el tooltip dice quien lo ha reservado")
+  check(not eva.ns.LockReserves(INST, true), "solo un oficial bloquea")
+  check(beto.ns.LockReserves(INST, true), "el oficial bloquea las reservas")
+  H.Settle(10)
+  check(eva.ns.ReservesLocked(INST), "bloqueadas para todos")
+  local okL = caro.ns.RemoveReserve(INST, 1)
+  check(not okL, "con el bloqueo ya no se pueden cambiar")
+  -- una reserva de otra semana no cuenta
+  local st = eva.ns.Sim.NewState(1000)
+  local T = eva.env.GetServerTime()
+  st = eva.ns.Sim.Run(st, { eva.ns.Sim.Parse("Player-Q#1", "SR;" .. T .. ";" .. INST .. ";" .. (week - 1) .. ";111;0") }, T + 1) or st
+  check(next(st.sr) == nil or not st.sr[INST .. ":" .. (week - 1)], "una reserva de otra semana no cuenta")
+  -- tiradas: Beto reparte
+  local env = beto.env
+  local saved = { env.IsInRaid, env.GetNumGroupMembers, env.UnitExists, env.UnitName, env.UnitGUID }
+  local units = { raid1 = { "Beto Gil", beto.guid }, raid2 = { "Caro Paz", caro.guid }, raid3 = { "Eva Luz", eva.guid } }
+  env.IsInRaid = function() return true end
+  env.GetNumGroupMembers = function() return 3 end
+  env.UnitExists = function(u) return units[u] ~= nil or u == "player" end
+  env.UnitName = function(u) return units[u] and units[u][1] or saved[4](u) end
+  env.UnitGUID = function(u) return units[u] and units[u][2] or saved[5](u) end
+  local tpl = _G.RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"
+  local n = beto.ns
+  n.LootStartRoll(INST, 111, "[Objeto 111]", nil)
+  n.LootOnSystem(string.format(tpl, "Caro Paz", 95, 1, 100))
+  n.LootOnSystem(string.format(tpl, "Eva Luz", 3, 1, 100))
+  n.LootOnSystem(string.format(tpl, "Beto Gil", 99, 1, 100))
+  n.LootOnSystem(string.format(tpl, "Caro Paz", 100, 1, 100))
+  local rs = n.LootSortedRolls()
+  check(#rs == 3 and rs[1].guid == eva.guid and rs[1].kind == "sr2" and rs[2].guid == caro.guid and rs[2].kind == "sr", "orden: SR doble, SR y luego principal")
+  check(rs[2].again, "la segunda tirada de Caro sale marcada y no cuenta")
+  check(n.LootGive(eva.guid, "sr2"), "se le da a Eva")
+  H.Settle(10)
+  local S = eva.ns.S
+  check(#S.awards >= 1 and S.awards[#S.awards].who == eva.guid and S.awards[#S.awards].kind == "sr" and (S.plus[eva.guid] or 0) == 0, "ganar con reserva no suma +1")
+  n.LootStartRoll(INST, 222, "[Objeto 222]", nil)
+  n.LootOnSystem(string.format(tpl, "Eva Luz", 90, 1, 99))
+  n.LootOnSystem(string.format(tpl, "Beto Gil", 10, 1, 100))
+  rs = n.LootSortedRolls()
+  check(rs[1].guid == beto.guid and rs[1].kind == "ms" and rs[2].kind == "os", "principal antes que secundaria")
+  n.LootGive(beto.guid, "ms")
+  H.Settle(10)
+  check(eva.ns.PlusOf(beto.guid) == 1, "ganar en principal suma +1")
+  n.LootStartRoll(INST, 333, "[Objeto 333]", nil)
+  n.LootOnSystem(string.format(tpl, "Beto Gil", 90, 1, 100))
+  n.LootOnSystem(string.format(tpl, "Eva Luz", 20, 1, 100))
+  rs = n.LootSortedRolls()
+  check(rs[1].guid == eva.guid, "con un +1, Beto va detras aunque saque mas")
+  n.LootCancelRoll()
+  local last = eva.ns.S.awards[#eva.ns.S.awards]
+  check(beto.ns.UndoAward(last.id), "deshacer la ultima adjudicacion")
+  H.Settle(10)
+  check(eva.ns.PlusOf(beto.guid) == 0, "y se le quita el +1")
+  n.LootStartRoll(INST, 222, "[Objeto 222]", nil)
+  n.LootOnSystem(string.format(tpl, "Beto Gil", 10, 1, 100))
+  n.LootGive(beto.guid, "ms")
+  H.Settle(10)
+  check(eva.ns.PlusOf(beto.guid) == 1, "otra vez +1")
+  check(beto.ns.ResetPlusOnes(), "poner los +1 a cero")
+  H.Settle(10)
+  check(eva.ns.PlusOf(beto.guid) == 0, "a cero para todos")
+  env.IsInRaid, env.GetNumGroupMembers, env.UnitExists, env.UnitName, env.UnitGUID = saved[1], saved[2], saved[3], saved[4], saved[5]
+  check(pcall(function() eva.ns.UI.OpenTab("botin"); eva.ns.UI.RefreshWindow() end), "la pestana Botin se pinta")
+  check(pcall(function() beto.ns.UI.OpenTab("botin"); beto.ns.UI.RefreshWindow() end), "y la del oficial tambien")
+  check(allEqual(H.Hashes({ beto, caro, eva })), "y todos siguen coincidiendo")
+end)()

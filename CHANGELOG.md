@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.76.0
+- New Guild > Loot tab: soft reserves (2 per raid and week, double reserve allowed, cleared on the Wednesday reset, officers lock them), +1 (main spec wins without a reserve; officers reset it), master looter roll window with sorted rolls (double SR > SR > main > off, then fewer +1, then roll) and one-click give, raid loot list that fills itself, reserves in tooltips and loot history.
+- Nueva pestaña Guild > Botín: reservas (2 por banda y semana, se puede reservar doble, se borran con el reinicio del miércoles, los oficiales las bloquean), +1 (al ganar en principal sin reserva; los oficiales lo ponen a cero), ventana de reparto del maestro despojador con las tiradas ordenadas (SR doble > SR > principal > secundaria, luego menos +1 y luego dado) y dar con un clic, lista de botín de cada banda que se llena sola, reservas en el tooltip e historial.
+
 ## 1.75.2
 - Notifications: the big "update the addon" warning now respects "Big on-screen alerts", and the dungeon BiS reminder respects the BiS chat setting.
 - Avisos: el aviso grande de "actualiza el addon" respeta "Avisos grandes en pantalla", y el recordatorio de BiS al entrar en mazmorra respeta el chat de Objetos BiS.

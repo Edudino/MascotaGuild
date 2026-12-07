@@ -1,0 +1,427 @@
+-- Guild Helper - botin de banda con reservas (SR) y +1
+--
+-- Reglas de la guild (Sons of Odyn):
+--   * 2 reservas por banda y semana; se puede reservar el mismo objeto dos veces (reserva doble, mas prioridad).
+--   * Las reservas se borran solas con el reinicio de bandas de Europa (miercoles 04:00 UTC: Sim.LootWeek).
+--   * Un oficial bloquea las reservas al empezar la banda: las que lleguen despues no cuentan.
+--   * Orden en cada tirada: reserva doble > reserva > principal (/roll) > secundaria (/roll 99); dentro de cada grupo,
+--     menos +1 primero y luego el dado.
+--   * +1: solo los objetos ganados en principal sin reserva. Se ponen a cero cuando lo decide un oficial.
+--
+-- Todo lo compartido va en registros (Sim.lua): LS botin visto en una banda, SR reservas, SK bloqueo, LA adjudicar,
+-- LX deshacer, PZ +1 a cero. Lo de este fichero es de cada cliente: leer el botin, recoger las tiradas del chat y
+-- darle el objeto al ganador con el maestro despojador.
+local ADDON, ns = ...
+local L = ns.L
+
+local function safe(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d, e, f = pcall(fn, ...)
+  if ok then return a, b, c, d, e, f end
+end
+local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
+
+local MIN_QUALITY = 3 -- desde azul (raro) se apunta el botin de la banda y se puede repartir
+
+---------------------------------------------------------------------------
+-- Semana, banda actual y lectura del estado
+---------------------------------------------------------------------------
+function ns.LootWeek(t) return ns.Sim.LootWeek(t or GetServerTime()) end
+
+-- banda en la que estas (instancia de banda): id de instancia y nombre
+function ns.LootCurrentRaid()
+  local inInst, itype = safe(IsInInstance)
+  if not inInst or itype ~= "raid" then return nil end
+  local name, _, _, _, _, _, _, instID = safe(GetInstanceInfo)
+  if not instID or not notSecret(instID) then return nil end
+  return tonumber(instID), (notSecret(name) and name) or ("#" .. tostring(instID))
+end
+
+-- bandas conocidas (las que alguien de la guild ya ha visto), ordenadas por nombre
+function ns.LootRaids()
+  local S = ns.S
+  local list = {}
+  for k, rl in pairs(S and S.raidLoot or {}) do list[#list + 1] = { inst = tonumber(k), name = rl.name or k } end -- orden indiferente
+  local cur, cname = ns.LootCurrentRaid()
+  if cur and not (S and S.raidLoot[tostring(cur)]) then list[#list + 1] = { inst = cur, name = cname } end
+  table.sort(list, function(a, b) return a.name < b.name end)
+  return list
+end
+
+function ns.LootRaidName(inst)
+  local S = ns.S
+  local rl = S and S.raidLoot[tostring(inst)]
+  if rl and rl.name and rl.name ~= "" then return rl.name end
+  local cur, cname = ns.LootCurrentRaid()
+  if cur == inst then return cname end
+  return "#" .. tostring(inst)
+end
+
+-- objetos conocidos de una banda, ordenados por nombre
+function ns.LootItems(inst)
+  local S = ns.S
+  local rl = S and S.raidLoot[tostring(inst)]
+  local list = {}
+  for k in pairs(rl and rl.items or {}) do list[#list + 1] = tonumber(k) end -- orden indiferente: se ordena
+  table.sort(list, function(a, b)
+    local na, nb = ns.ItemName(a) or "", ns.ItemName(b) or ""
+    if na ~= nb then return na < nb end
+    return a < b
+  end)
+  return list
+end
+
+-- reservas de la semana de una banda: { [personaje] = { id, id } }
+function ns.ReservesFor(inst, week)
+  local S = ns.S
+  return (S and S.sr[inst .. ":" .. (week or ns.LootWeek())]) or {}
+end
+-- (lo que acabas de reservar tarda un momento en aplicarse: mientras, vale lo que mandaste, para que dos clics
+-- seguidos no se pisen)
+local pendingSR = {}
+function ns.MyReserves(inst)
+  local p = pendingSR[inst]
+  if p and p.week == ns.LootWeek() and GetTime() - p.t < 15 then return p.list end
+  return ns.ReservesFor(inst)[ns.Me()] or {}
+end
+function ns.ReservesLocked(inst, week)
+  local S = ns.S
+  return S and S.srLock[inst .. ":" .. (week or ns.LootWeek())] ~= nil
+end
+
+-- quien ha reservado un objeto esta semana: { { ch, n } } (n = 2 si es reserva doble). inst nil = en cualquier banda
+function ns.ReservedBy(id, inst)
+  local S = ns.S
+  local out = {}
+  if not S or not id then return out end
+  local week = ns.LootWeek()
+  local keys = {}
+  for key in pairs(S.sr) do keys[#keys + 1] = key end -- orden indiferente: se ordena
+  table.sort(keys)
+  local seen = {}
+  for _, key in ipairs(keys) do
+    local ki, kw = string.match(key, "^(%d+):(%d+)$")
+    if tonumber(kw) == week and (not inst or tonumber(ki) == inst) then
+      for ch, list in pairs(S.sr[key]) do -- orden indiferente: se ordena
+        local n = 0
+        for _, x in ipairs(list) do if x == id then n = n + 1 end end
+        if n > 0 and ns.CharInGuild(ch) then
+          if seen[ch] then seen[ch].n = math.max(seen[ch].n, n) else seen[ch] = { ch = ch, n = n }; out[#out + 1] = seen[ch] end
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return (ns.Short(a.ch) or "") < (ns.Short(b.ch) or "") end)
+  return out
+end
+
+function ns.PlusOf(ch)
+  local S = ns.S
+  return (S and S.plus[ch]) or 0
+end
+
+---------------------------------------------------------------------------
+-- Acciones (registros)
+---------------------------------------------------------------------------
+function ns.SetReserves(inst, i1, i2)
+  if not inst then return false, L("elige una banda") end
+  if ns.ReservesLocked(inst) then return false, L("las reservas de esta banda ya están bloqueadas esta semana") end
+  ns.AddOwn("SR;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (i1 or 0) .. ";" .. (i2 or 0))
+  local list = {}
+  if (i1 or 0) > 0 then list[#list + 1] = i1 end
+  if (i2 or 0) > 0 then list[#list + 1] = i2 end
+  pendingSR[inst] = { list = list, t = GetTime(), week = ns.LootWeek() }
+  return true
+end
+
+-- anade una reserva en el primer hueco libre (o reemplaza la segunda si ya hay dos)
+function ns.AddReserve(inst, id)
+  id = tonumber(id)
+  if not id or id <= 0 then return false, L("objeto no válido") end
+  local cur = ns.MyReserves(inst)
+  local a, b = cur[1] or 0, cur[2] or 0
+  if a == 0 then a = id elseif b == 0 then b = id else return false, L("ya tienes 2 reservas: quita una primero") end
+  return ns.SetReserves(inst, a, b)
+end
+
+function ns.RemoveReserve(inst, idx)
+  local cur = ns.MyReserves(inst)
+  local list = { cur[1] or 0, cur[2] or 0 }
+  list[idx] = 0
+  if list[1] == 0 then list[1], list[2] = list[2], 0 end
+  return ns.SetReserves(inst, list[1], list[2])
+end
+
+local function officerOnly()
+  if not ns.AmOfficer() then return false, L("solo los oficiales") end
+  return true
+end
+
+function ns.LockReserves(inst, on)
+  local ok, e = officerOnly()
+  if not ok then return ok, e end
+  ns.AddOwn("SK;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (on and "1" or "0") .. ns.RankTag())
+  return true
+end
+
+-- kind: "sr" (con su reserva), "ms" (principal, suma +1), "os" (secundaria), "de" (desencantar / banco)
+function ns.AwardLoot(inst, id, guid, kind)
+  local ok, e = officerOnly()
+  if not ok then return ok, e end
+  if not guid then return false, L("no se sabe quién es el ganador") end
+  ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. ns.RankTag())
+  return true
+end
+
+function ns.UndoAward(ref)
+  local ok, e = officerOnly()
+  if not ok then return ok, e end
+  ns.AddOwn("LX;" .. ns.Num(GetServerTime()) .. ";" .. ref .. ns.RankTag())
+  return true
+end
+
+function ns.ResetPlusOnes()
+  local ok, e = officerOnly()
+  if not ok then return ok, e end
+  ns.AddOwn("PZ;" .. ns.Num(GetServerTime()) .. ns.RankTag())
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Botin visto en la banda: se comparte para que la lista de reservas se vaya llenando sola
+---------------------------------------------------------------------------
+local published = {}
+local function learn(ids)
+  local inst, name = ns.LootCurrentRaid()
+  if not inst or not ns.ready or not ns.S then return end
+  local rl = ns.S.raidLoot[tostring(inst)]
+  local new = {}
+  for _, id in ipairs(ids) do
+    local k = inst .. ":" .. id
+    if not published[k] and not (rl and rl.items[tostring(id)]) then published[k] = true; new[#new + 1] = id end
+  end
+  if #new == 0 then return end
+  ns.AddOwn("LS;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.Esc(name or "") .. ";" .. table.concat(new, ","))
+end
+
+local function itemIdOf(link) return type(link) == "string" and notSecret(link) and tonumber(string.match(link, "item:(%d+)")) end
+
+-- objetos de la ventana de botin abierta: { slot, id, link, q }
+function ns.LootWindowItems()
+  local out = {}
+  local n = safe(GetNumLootItems) or 0
+  for slot = 1, n do
+    local link = safe(GetLootSlotLink, slot)
+    local id = itemIdOf(link)
+    if id then
+      local _, _, _, _, q = safe(GetLootSlotInfo, slot)
+      q = tonumber(q) or 0
+      if q >= MIN_QUALITY then out[#out + 1] = { slot = slot, id = id, link = link, q = q } end
+    end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Maestro despojador y tiradas
+---------------------------------------------------------------------------
+function ns.AmMasterLooter()
+  local getm = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
+  local method, pIdx, rIdx = safe(getm)
+  if not (method == "master" or method == 2) then return false end
+  if rIdx then return safe(UnitIsUnit, "raid" .. rIdx, "player") == true end
+  return pIdx == 0
+end
+
+local function normName(n)
+  -- "Nombre Apellido", "Nombre-Apellido" o con "-Reino" al final: se comparan sin espacios ni guiones
+  if type(n) ~= "string" or not notSecret(n) then return "" end
+  return string.lower((string.gsub(n, "[%s%-']", "")))
+end
+
+-- miembros de la banda: { name, guid, unit, key }
+local function groupMembers()
+  local out = {}
+  local raid = safe(IsInRaid)
+  local n = raid and (safe(GetNumGroupMembers) or 0) or 0
+  local units = {}
+  if raid then for i = 1, n do units[#units + 1] = "raid" .. i end
+  else units = { "player", "party1", "party2", "party3", "party4" } end
+  for _, u in ipairs(units) do
+    if safe(UnitExists, u) then
+      local name = safe(UnitName, u)
+      local guid = safe(UnitGUID, u)
+      if type(name) == "string" and notSecret(name) and type(guid) == "string" and notSecret(guid) then
+        out[#out + 1] = { name = name, guid = guid, unit = u, key = normName(name) }
+      end
+    end
+  end
+  return out
+end
+ns.LootGroupMembers = groupMembers
+
+local function memberByName(name)
+  local k = normName(name)
+  for _, m in ipairs(groupMembers()) do
+    if m.key ~= "" and (m.key == k or string.sub(k, 1, #m.key) == m.key) then return m end
+  end
+end
+
+-- "Fulano saca 57 (1-100)": patron sacado de la plantilla del juego (RANDOM_ROLL_RESULT)
+local rollPat
+local function rollPattern()
+  if rollPat then return rollPat end
+  local tpl = RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"
+  local p = string.gsub(tpl, "([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
+  p = string.gsub(p, "%%s", "(.+)")
+  p = string.gsub(p, "%%d", "(%%d+)")
+  rollPat = "^" .. p .. "$"
+  return rollPat
+end
+
+-- tirada en curso (la lleva quien reparte): { inst, id, link, slot, rolls = { [guid] = {...} }, order = {} }
+ns.LootRoll = nil
+
+function ns.LootStartRoll(inst, id, link, slot)
+  ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime() }
+  return ns.LootRoll
+end
+
+function ns.LootAnnounce()
+  local r = ns.LootRoll
+  if not r then return false end
+  local res = ns.ReservedBy(r.id, r.inst)
+  local txt
+  if #res > 0 then
+    local names = {}
+    for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " (x2)" or "") end
+    txt = r.link .. " SR: " .. table.concat(names, ", ") .. " - /roll"
+  else
+    txt = r.link .. " - " .. L("Principal /roll, secundaria /roll 99")
+  end
+  local chan = (safe(IsInRaid) and ((safe(UnitIsGroupLeader, "player") or safe(UnitIsGroupAssistant, "player")) and "RAID_WARNING" or "RAID")) or
+    (safe(IsInGroup) and "PARTY") or nil
+  if not chan then ns.Print(txt); return true end
+  if string.len(txt) > 255 then txt = string.sub(txt, 1, 255) end
+  return pcall(SendChatMessage, txt, chan) and true or false
+end
+
+-- tirada del chat del sistema
+function ns.LootOnSystem(msg)
+  local r = ns.LootRoll
+  if not r or type(msg) ~= "string" or not notSecret(msg) then return false end
+  local who, roll, lo, hi = string.match(msg, rollPattern())
+  roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
+  if not who or not roll or lo ~= 1 or (hi ~= 100 and hi ~= 99) then return false end
+  local m = memberByName(who)
+  local guid = m and m.guid or ("?" .. who)
+  if r.rolls[guid] then r.rolls[guid].again = true; return true end -- solo cuenta la primera
+  r.rolls[guid] = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
+  r.order[#r.order + 1] = guid
+  if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
+  return true
+end
+
+-- tiradas ordenadas: { guid, name, roll, kind ("sr2","sr","ms","os"), plus, again }
+function ns.LootSortedRolls()
+  local r = ns.LootRoll
+  if not r then return {} end
+  local res = {}
+  for _, e in ipairs(ns.ReservedBy(r.id, r.inst)) do res[e.ch] = e.n end
+  local rank = { sr2 = 1, sr = 2, ms = 3, os = 4 }
+  local out = {}
+  for _, g in ipairs(r.order) do
+    local e = r.rolls[g]
+    local kind = (e.hi == 99) and "os" or "ms"
+    if e.hi == 100 and res[g] then kind = (res[g] > 1) and "sr2" or "sr" end
+    out[#out + 1] = { guid = g, name = e.name, roll = e.roll, kind = kind, plus = ns.PlusOf(g), again = e.again, rank = rank[kind] }
+  end
+  table.sort(out, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.plus ~= b.plus then return a.plus < b.plus end
+    if a.roll ~= b.roll then return a.roll > b.roll end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- dar el objeto: con maestro despojador y la ventana de botin abierta se le asigna; siempre se apunta la adjudicacion
+function ns.LootGive(guid, kind)
+  local r = ns.LootRoll
+  if not r then return false, L("no hay ninguna tirada") end
+  if string.sub(guid, 1, 1) == "?" then return false, L("ese jugador no está en tu banda") end
+  local award = (kind == "sr2") and "sr" or kind
+  local ok, e = ns.AwardLoot(r.inst, r.id, guid, award)
+  if not ok then return ok, e end
+  local given = false
+  if r.slot and ns.AmMasterLooter() then
+    local who
+    for _, m in ipairs(groupMembers()) do if m.guid == guid then who = m end end
+    for i = 1, 40 do
+      local cand = safe(GetMasterLootCandidate, r.slot, i)
+      local ck = normName(cand)
+      if cand and who and (ck == who.key or string.sub(ck, 1, #who.key) == who.key) then
+        given = pcall(GiveMasterLoot, r.slot, i) and true or false
+        break
+      end
+    end
+  end
+  local m
+  for _, x in ipairs(groupMembers()) do if x.guid == guid then m = x end end
+  local name = (m and m.name) or ns.Short(guid)
+  local note = (award == "ms") and L(" (+1)") or ""
+  pcall(SendChatMessage, r.link .. " -> " .. name .. note, safe(IsInRaid) and "RAID" or (safe(IsInGroup) and "PARTY") or "SAY")
+  ns.LootRoll = nil
+  return true, given
+end
+
+function ns.LootCancelRoll() ns.LootRoll = nil end
+
+---------------------------------------------------------------------------
+-- Tooltip: quien ha reservado este objeto esta semana
+---------------------------------------------------------------------------
+function ns.ReserveTooltipLines(id)
+  local res = ns.ReservedBy(id)
+  if #res == 0 then return nil end
+  local names = {}
+  for i = 1, math.min(#res, 8) do
+    local e = res[i]
+    names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") .. ((ns.PlusOf(e.ch) > 0) and (" +" .. ns.PlusOf(e.ch)) or "")
+  end
+  local txt = "|cfff48cba" .. L("Reservado por:") .. "|r " .. table.concat(names, ", ")
+  if #res > 8 then txt = txt .. " +" .. (#res - 8) end
+  return { txt }
+end
+
+---------------------------------------------------------------------------
+-- Eventos
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("LOOT_OPENED")
+ev:RegisterEvent("LOOT_CLOSED")
+pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
+ev:RegisterEvent("CHAT_MSG_SYSTEM")
+ev:SetScript("OnEvent", function(_, event, a1)
+  if event == "CHAT_MSG_SYSTEM" then
+    pcall(ns.LootOnSystem, a1)
+  elseif event == "LOOT_OPENED" then
+    if not ns.LootCurrentRaid() then return end
+    local items = ns.LootWindowItems()
+    local ids = {}
+    for _, it in ipairs(items) do ids[#ids + 1] = it.id end
+    pcall(learn, ids)
+    -- al que reparte se le abre la pestana de botin
+    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() and ns.UI and ns.UI.OpenTab then
+      ns.lootWindowOpen = true
+      pcall(ns.UI.OpenTab, "botin")
+    end
+  elseif event == "LOOT_CLOSED" then
+    ns.lootWindowOpen = nil
+    if ns.UI and ns.UI.RefreshWindow then pcall(ns.UI.RefreshWindow) end
+  elseif event == "START_LOOT_ROLL" then
+    if not notSecret(a1) then return end
+    local link = safe(GetLootRollItemLink, a1)
+    local id = itemIdOf(link)
+    if id then pcall(learn, { id }) end
+  end
+end)

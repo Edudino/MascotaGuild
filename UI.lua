@@ -785,13 +785,13 @@ end
 -- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
-  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "tareas", "ranking", "reclutar" } },
+  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "botin", "tareas", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "funciones", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
-  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", tareas = "Tareas", ranking = "Ranking", reclutar = "Reclutar",
+  roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", botin = "Botín", tareas = "Tareas", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
   perfil = "Mi perfil", logros = "Logros", funciones = "Funcionalidades", ajustes = "Ajustes", ayuda = "Ayuda",
 }
@@ -4967,6 +4967,7 @@ function UI.RefreshWindow()
     elseif currentTab == "profesiones" then ns.UITabs.tabProfesiones(S, out, inp)
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
     elseif currentTab == "prep" then UI.TabPrep(S, out, inp)
+    elseif currentTab == "botin" then ns.UITabs.tabBotin(S, out, inp)
     elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
     elseif currentTab == "reclutar" then ns.UITabs.tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then ns.UITabs.tabAjustes(S, out)

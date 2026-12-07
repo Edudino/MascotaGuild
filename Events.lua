@@ -2160,6 +2160,8 @@ do
     if not id or not notSecret(id) or not tip or not tip.AddLine then return end
     local lines = ns.BisTooltipLines(id)
     local who = ns.BisWhoLines(id) -- de quien de la guild es BiS (opcion, de serie apagada)
+    local srl = ns.ReserveTooltipLines and ns.ReserveTooltipLines(id) -- quien lo ha reservado esta semana
+    if srl then who = who or {}; for _, l in ipairs(srl) do who[#who + 1] = l end end
     if who then
       lines = lines or {}
       for _, l in ipairs(who) do lines[#lines + 1] = l end

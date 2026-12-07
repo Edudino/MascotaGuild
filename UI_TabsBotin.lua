@@ -1,0 +1,210 @@
+-- Guild Helper - pestana Guild > Botin: reservas (SR), +1, reparto del maestro despojador e historial (Botin.lua)
+local ADDON, ns = ...
+local K = ns.UIK
+local US = K.state
+ns.UITabs = ns.UITabs or {}
+local L, UI, add, c, charName, classColor = K.L, K.UI, K.add, K.c, K.charName, K.classColor
+local gap, header, intro = K.gap, K.header, K.intro
+
+local KIND_TXT = { sr2 = "SR x2", sr = "SR", ms = "Principal", os = "Secundaria", de = "Desencantar" }
+local function kindTxt(k) return L(KIND_TXT[k] or k) end
+
+local function nameOf(S, ch)
+  local e = S.roster and S.roster[ch]
+  return classColor(e and e.class, charName(S, ch))
+end
+
+local function tabBotin(S, out, inp)
+  local officer = ns.AmOfficer()
+  intro(out, L("Reservas (2 por banda y semana; se puede reservar dos veces lo mismo), +1 y reparto del botín. ") ..
+    c("muted", L("Las reservas se borran con el reinicio del miércoles.")))
+
+  -- reparto en curso (quien reparte)
+  local roll = ns.LootRoll
+  if roll and officer then
+    header(out, L("Tirada en curso"))
+    out[#out + 1] = { text = "   " .. roll.link, item = roll.id,
+      btn = L("Cancelar"), fn = function() ns.LootCancelRoll(); UI.RefreshWindow() end, kind = "ghost",
+      btn2 = L("Anunciar otra vez"), fn2 = function() ns.LootAnnounce() end, kind2 = "ghost" }
+    local res = ns.ReservedBy(roll.id, roll.inst)
+    if #res > 0 then
+      local names = {}
+      for _, e in ipairs(res) do names[#names + 1] = nameOf(S, e.ch) .. (e.n > 1 and c("accent", " x2") or "") end
+      add(out, c("muted", L("Reservado por: ")) .. table.concat(names, ", "))
+    end
+    local rolls = ns.LootSortedRolls()
+    if #rolls == 0 then add(out, c("muted", L("Esperando tiradas (/roll principal, /roll 99 secundaria)..."))) end
+    for i, r in ipairs(rolls) do
+      local give = function()
+        local ok, a = ns.LootGive(r.guid, r.kind)
+        if not ok then ns.Print(a) elseif a == false and ns.lootWindowOpen then
+          ns.Print(L("Apuntado, pero no se ha podido dar con el maestro despojador: dáselo a mano."))
+        end
+        UI.RefreshWindow()
+      end
+      out[#out + 1] = {
+        text = "   " .. (i == 1 and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
+          c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
+        btn = L("Dar"), fn = give, kind = (i == 1) and "primary" or "ghost",
+      }
+    end
+    gap(out)
+  end
+
+  -- ventana de botin abierta (maestro despojador): empezar tiradas
+  if ns.lootWindowOpen and officer and not roll then
+    local inst = ns.LootCurrentRaid()
+    header(out, L("Botín del cuerpo"))
+    for _, it in ipairs(ns.LootWindowItems()) do
+      local res = ns.ReservedBy(it.id, inst)
+      local names = {}
+      for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
+      out[#out + 1] = { text = "   " .. ns.ItemText(it.id) .. (#names > 0 and c("muted", "   SR: " .. table.concat(names, ", ")) or ""),
+        item = it.id,
+        btn = L("Tirar"), fn = function() ns.LootStartRoll(inst, it.id, it.link, it.slot); ns.LootAnnounce(); UI.RefreshWindow() end,
+        kind = "primary" }
+    end
+    gap(out)
+  end
+
+  -- elegir banda
+  local raids = ns.LootRaids()
+  local cur = ns.LootCurrentRaid()
+  if not US.lootInst then US.lootInst = cur or (raids[1] and raids[1].inst) end
+  header(out, L("Banda"))
+  if #raids == 0 then
+    add(out, c("muted", L("Todavía no se conoce ninguna banda. La lista se llena sola en cuanto alguien de la guild con el addon ve botín dentro de una banda; mientras, entra en la banda o pega el enlace del objeto abajo.")))
+  else
+    local def
+    for i, r in ipairs(raids) do
+      if (i - 1) % 3 == 0 then def = { text = "" }; out[#out + 1] = def end
+      local slot = (i - 1) % 3
+      local keys = ({ { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } })[slot + 1]
+      def[keys[1]] = r.name
+      def[keys[2]] = function() US.lootInst = r.inst; UI.RefreshWindow() end
+      def[keys[3]] = (US.lootInst == r.inst) and "primary" or "ghost"
+    end
+  end
+  local inst = US.lootInst
+  if inst then
+    local locked = ns.ReservesLocked(inst)
+    gap(out)
+    header(out, L("Tus reservas en ") .. ns.LootRaidName(inst) .. (locked and c("red", L("  (bloqueadas)")) or ""))
+    local mine = ns.MyReserves(inst)
+    for i = 1, 2 do
+      local id = mine[i]
+      if id then
+        out[#out + 1] = { text = "   " .. i .. ".  " .. ns.ItemText(id), item = id,
+          btn = (not locked) and L("Quitar") or nil, fn = function()
+            local ok, e = ns.RemoveReserve(inst, i); if not ok then ns.Print(e) end
+          end, kind = "ghost" }
+      else
+        add(out, "   " .. i .. ".  " .. c("muted", L("(libre)")))
+      end
+    end
+    if not locked then
+      inp[#inp + 1] = { label = L("Reservar un objeto: pega su enlace (Mayús+clic) o escribe su número"), btn = L("Reservar"), fn = function(txt)
+        local id = tonumber(string.match(txt or "", "item:(%d+)") or string.match(txt or "", "^%s*(%d+)%s*$"))
+        if not id then ns.Print(L("No es un objeto válido.")) return false end
+        local ok, e = ns.AddReserve(inst, id)
+        if not ok then ns.Print(e) return false end
+        return true
+      end }
+    end
+
+    -- botin conocido de la banda
+    local items = ns.LootItems(inst)
+    if #items > 0 then
+      gap(out)
+      header(out, L("Botín de la banda") .. c("muted", "  (" .. #items .. ")"))
+      for _, id in ipairs(items) do
+        local res = ns.ReservedBy(id, inst)
+        local bis = ns.BisSpecsOf and ns.BisSpecsOf(id)
+        out[#out + 1] = {
+          text = "   " .. ns.ItemText(id) .. (bis and c("green", L("  tu BiS")) or "") ..
+            (#res > 0 and c("muted", "   " .. #res .. " SR") or ""),
+          item = id,
+          btn = (not locked) and L("Reservar") or nil, fn = function()
+            local ok, e = ns.AddReserve(inst, id); if not ok then ns.Print(e) end
+          end, kind = "ghost" }
+      end
+    end
+
+    -- reservas de la guild
+    local all = ns.ReservesFor(inst)
+    local byItem, order = {}, {}
+    for ch, list in pairs(all) do -- orden indiferente: se ordena
+      if ns.CharInGuild(ch) then
+        local cnt = {}
+        for _, id in ipairs(list) do cnt[id] = (cnt[id] or 0) + 1 end
+        for id, n in pairs(cnt) do -- orden indiferente
+          if not byItem[id] then byItem[id] = {}; order[#order + 1] = id end
+          byItem[id][#byItem[id] + 1] = { ch = ch, n = n }
+        end
+      end
+    end
+    table.sort(order, function(a, b) return (ns.ItemName(a) or "") < (ns.ItemName(b) or "") end)
+    gap(out)
+    header(out, L("Reservas de la guild esta semana") .. c("muted", "  (" .. #order .. ")"))
+    if #order == 0 then add(out, c("muted", L("Nadie ha reservado nada todavía."))) end
+    for _, id in ipairs(order) do
+      local l = byItem[id]
+      table.sort(l, function(a, b) if a.n ~= b.n then return a.n > b.n end return charName(S, a.ch) < charName(S, b.ch) end)
+      local names = {}
+      for _, e in ipairs(l) do names[#names + 1] = nameOf(S, e.ch) .. (e.n > 1 and c("accent", " x2") or "") end
+      out[#out + 1] = { text = "   " .. ns.ItemText(id) .. "   " .. table.concat(names, ", "), item = id }
+    end
+
+    if officer then
+      gap(out)
+      header(out, L("Oficiales"))
+      add(out, locked and L("Las reservas de esta banda están bloqueadas esta semana.") or
+        L("Bloquea las reservas al empezar la banda: las que lleguen después no cuentan."),
+        locked and L("Desbloquear") or L("Bloquear"), function()
+          local ok, e = ns.LockReserves(inst, not locked); if not ok then ns.Print(e) end
+        end, locked and "ghost" or "primary")
+    end
+  end
+
+  -- +1
+  gap(out)
+  header(out, "+1")
+  add(out, c("muted", L("Suma +1 quien gana un objeto en principal sin reserva. En cada tirada va antes quien tiene menos.")))
+  local plist = {}
+  for ch, n in pairs(S.plus or {}) do -- orden indiferente: se ordena
+    if n > 0 and ns.CharInGuild(ch) then plist[#plist + 1] = { ch = ch, n = n } end
+  end
+  table.sort(plist, function(a, b) if a.n ~= b.n then return a.n > b.n end return charName(S, a.ch) < charName(S, b.ch) end)
+  if #plist == 0 then add(out, c("muted", L("Nadie tiene +1."))) end
+  local parts = {}
+  for _, e in ipairs(plist) do parts[#parts + 1] = nameOf(S, e.ch) .. c("accent", " +" .. e.n) end
+  if #parts > 0 then K.para(out, table.concat(parts, c("muted", ",  "))) end
+  if officer then
+    add(out, c("muted", L("Ponerlos a cero (por ejemplo, al empezar una fase nueva)")), L("Poner a cero"), function()
+      local ok, e = ns.ResetPlusOnes(); if not ok then ns.Print(e) end
+    end, "danger")
+  end
+
+  -- historial
+  gap(out)
+  header(out, L("Últimos objetos repartidos"))
+  local aw = S.awards or {}
+  if #aw == 0 then add(out, c("muted", L("Todavía no se ha repartido nada."))) end
+  local shown = 0
+  for i = #aw, 1, -1 do
+    local a = aw[i]
+    if ns.CharInGuild(a.who) then
+      shown = shown + 1
+      if shown > 25 then break end
+      out[#out + 1] = {
+        text = "   " .. c("muted", date("%d/%m", a.t) .. "  ") .. ns.ItemText(a.item) .. "  " .. nameOf(S, a.who) ..
+          c("muted", "  " .. kindTxt(a.kind)),
+        item = a.item,
+        btn = officer and L("Deshacer") or nil, fn = function()
+          local ok, e = ns.UndoAward(a.id); if not ok then ns.Print(e) end
+        end, kind = "ghost" }
+    end
+  end
+end
+
+ns.UITabs.tabBotin = tabBotin

@@ -11,7 +11,8 @@ local Sim = {}
 ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
-local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true, RX = true }
+local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true, RX = true,
+  SK = true, LA = true, LX = true, PZ = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -244,6 +245,33 @@ function Sim.Parse(id, payload)
       r.lvl = floor(tonumber(f[7]) or 0)
       if r.lvl < 0 or r.lvl > 200 then r.lvl = 0 end
     end
+  -- Botin de banda (SR+1, Botin.lua): LS botin visto en una banda, SR reservas, SK bloquear reservas, LA adjudicar,
+  -- LX deshacer una adjudicacion, PZ poner los +1 a cero
+  elseif k == "LS" then
+    r.inst = floor(tonumber(f[3]) or 0)
+    r.name = ns.SanitizeText(ns.Unesc(f[4] or ""), 40)
+    r.items = {}
+    for it in string.gmatch(f[5] or "", "%d+") do
+      local id = tonumber(it)
+      if id and id > 0 and id < 10000000 and #r.items < 30 then r.items[#r.items + 1] = id end
+    end
+    if r.inst <= 0 or #r.items == 0 then return nil end
+  elseif k == "SR" then
+    r.inst, r.week = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1)
+    r.i1, r.i2 = floor(tonumber(f[5]) or 0), floor(tonumber(f[6]) or 0)
+    if r.inst <= 0 or r.week < 0 or r.i1 < 0 or r.i2 < 0 or r.i1 > 9999999 or r.i2 > 9999999 then return nil end
+  elseif k == "SK" then
+    r.inst, r.week, r.on = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1), (f[5] == "1")
+    if r.inst <= 0 or r.week < 0 then return nil end
+  elseif k == "LA" then
+    r.inst, r.item, r.target, r.kind = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0), f[5], f[6]
+    if r.item <= 0 or r.item > 9999999 or type(r.target) ~= "string" or not string.find(r.target, "^Player%-[%w%-]+$")
+      or not (r.kind == "ms" or r.kind == "os" or r.kind == "sr" or r.kind == "de") then return nil end
+  elseif k == "LX" then
+    r.ref = f[3]
+    if type(r.ref) ~= "string" or not string.find(r.ref, "#%d+$") then return nil end
+  elseif k == "PZ" then
+    -- (sin campos)
   elseif k == "GB" then
     r.m, r.d = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
     if r.m < 1 or r.m > 12 or r.d < 1 or r.d > 31 then return nil end
@@ -3015,6 +3043,48 @@ function Sim.Apply(S, r)
     sp["s" .. r.slot] = (r.item > 0) and r.item or nil
   elseif k == "EQ" then
     S.gear[r.char] = { s = r.gear, t = T }
+  elseif k == "LS" then
+    local rl = S.raidLoot[tostring(r.inst)]
+    if not rl then rl = { name = r.name, items = {} }; S.raidLoot[tostring(r.inst)] = rl end
+    if r.name ~= "" then rl.name = r.name end
+    for _, id in ipairs(r.items) do rl.items[tostring(id)] = true end
+  elseif k == "SR" then
+    -- solo vale en su semana y antes de que se bloqueen las reservas de esa banda esa semana
+    local key = r.inst .. ":" .. r.week
+    local lock = S.srLock[key]
+    if r.week == Sim.LootWeek(T) and not (lock and T >= lock) then
+      local wk = S.sr[key]
+      if not wk then wk = {}; S.sr[key] = wk end
+      local list = {}
+      if r.i1 > 0 then list[#list + 1] = r.i1 end
+      if r.i2 > 0 then list[#list + 1] = r.i2 end
+      wk[r.char] = (#list > 0) and list or nil
+    end
+  elseif k == "SK" then
+    if byOfficer(r) then S.srLock[r.inst .. ":" .. r.week] = r.on and T or nil end
+  elseif k == "LA" then
+    if byOfficer(r) then
+      local a = { id = r.id, inst = r.inst, item = r.item, who = r.target, kind = r.kind, t = T, by = r.char }
+      S.awards[#S.awards + 1] = a
+      if r.kind == "ms" then S.plus[r.target] = (S.plus[r.target] or 0) + 1 end
+      while #S.awards > 600 do table.remove(S.awards, 1) end
+    end
+  elseif k == "LX" then
+    if byOfficer(r) then
+      for i = #S.awards, 1, -1 do
+        local a = S.awards[i]
+        if a.id == r.ref then
+          if a.kind == "ms" and a.t >= (S.plusReset or 0) and (S.plus[a.who] or 0) > 0 then
+            S.plus[a.who] = S.plus[a.who] - 1
+            if S.plus[a.who] == 0 then S.plus[a.who] = nil end
+          end
+          table.remove(S.awards, i)
+          break
+        end
+      end
+    end
+  elseif k == "PZ" then
+    if byOfficer(r) then S.plus, S.plusReset = {}, T end
   elseif k == "RO" or (k == "RX" and byOfficer(r)) then
     -- RX: lo hace un oficial para otro personaje (quitar a quien se fue de la guild, cambiarle el rol, apuntarlo)
     local ch = (k == "RX") and r.target or r.char
@@ -3051,6 +3121,11 @@ end
 ---------------------------------------------------------------------------
 -- API publica
 ---------------------------------------------------------------------------
+-- semana de botin: empieza el miercoles a las 04:00 UTC (reinicio de bandas en Europa)
+local LOOT_EPOCH = 1796184000 -- miercoles 02/12/2026 04:00 UTC
+function Sim.LootWeek(t) return floor(((t or 0) - LOOT_EPOCH) / 604800) + 1000 end
+function Sim.LootWeekStart(w) return LOOT_EPOCH + (w - 1000) * 604800 end
+
 function Sim.NewState(t0)
   local S = {
     t = t0, gen = 0, day = Sim.DayIndex(t0),
@@ -3099,6 +3174,11 @@ function Sim.Upgrade(S)
   S.tourLog = S.tourLog or {}
   S.evUnlocked = S.evUnlocked or {}
   S.roster = S.roster or {}
+  S.raidLoot = S.raidLoot or {} -- [instancia] = { name, items = { [id] = true } } (botin visto en esa banda)
+  S.sr = S.sr or {}             -- ["instancia:semana"] = { [personaje] = { id, id } } (reservas)
+  S.srLock = S.srLock or {}     -- ["instancia:semana"] = hora del bloqueo
+  S.awards = S.awards or {}     -- adjudicaciones { id, inst, item, who, kind, t, by }
+  S.plus = S.plus or {}         -- [personaje] = +1 desde el ultimo reinicio
   S.prof = S.prof or {}
   S.rcp = S.rcp or {}
   S.bis = S.bis or {}

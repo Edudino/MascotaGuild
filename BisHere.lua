@@ -99,7 +99,8 @@ end
 local lastInst, lastT = nil, -10000
 -- force: aunque este apagado o ya se haya avisado (/mascota bis aqui)
 function ns.BisHereCheck(force)
-  if not force and not ns.BisHereOn() then return end
+  -- (sin forzar, respeta tambien el chat de "Objetos BiS" en Tu > Avisos)
+  if not force and (not ns.BisHereOn() or not ns.NotifOn("bis", "chat")) then return end
   if not ns.ready or not ns.S then return end
   local inInst, itype = false, nil
   if IsInInstance then inInst, itype = IsInInstance() end

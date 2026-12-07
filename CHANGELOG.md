@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.75.2
+- Notifications: the big "update the addon" warning now respects "Big on-screen alerts", and the dungeon BiS reminder respects the BiS chat setting.
+- Avisos: el aviso grande de "actualiza el addon" respeta "Avisos grandes en pantalla", y el recordatorio de BiS al entrar en mazmorra respeta el chat de Objetos BiS.
+
 ## 1.75.1
 - People who left the guild no longer count anywhere: roster, characters, BiS and preparation pickers, the BiS tooltip, rankings, chips, Wowdle and caretaker of the day.
 - Quien se ha ido de la guild ya no cuenta para nada: roster, personajes, selectores de BiS y preparación, tooltip de BiS, rankings, fichas, Wowdle y cuidador del día.

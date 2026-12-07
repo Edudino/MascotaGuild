@@ -311,7 +311,7 @@ local function groupChan()
   if safe(IsInRaid) then return "RAID" end
   if safe(IsInGroup) then return "PARTY" end
 end
-ns.LOOT_ROLL_SECS = 30
+ns.LOOT_ROLL_SECS = 60
 
 function ns.LootStartRoll(inst, id, link, slot)
   local token = math.random(100000, 999999)
@@ -333,7 +333,7 @@ function ns.OnLootMsg(sender, f)
   if f[2] == "r" then
     local id, secs, token, inst = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6])
     if id and id > 0 and token and ns.RollPopupShow and ns.IsGuildGroup() then
-      ns.RollPopupShow({ id = id, secs = math.max(5, math.min(120, secs or 30)), token = token, inst = inst, from = sender })
+      ns.RollPopupShow({ id = id, secs = math.max(5, math.min(120, secs or 60)), token = token, inst = inst, from = sender })
     end
   elseif f[2] == "e" then
     local token = tonumber(f[3])

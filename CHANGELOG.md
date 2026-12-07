@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.1
+- Loot: the roll window now lasts 60 seconds.
+- Botín: la ventanita para tirar dura ahora 60 segundos.
+
 ## 1.77.0
 - Loot: modern roll window for everyone (Main spec / Off spec / Pass buttons, quality colours, tooltip, timer, your reserve) when the master looter starts a roll; automatic distribution of green items to a chosen player for officers; all loot features only work in guild groups.
 - Botín: ventanita moderna para tirar para todos (botones Principal / Secundaria / Pasar, color de calidad, tooltip, barra de tiempo y tu reserva) cuando el maestro despojador empieza una tirada; reparto automático de los verdes a quien elija el oficial; todo el reparto solo funciona en grupos de la guild.

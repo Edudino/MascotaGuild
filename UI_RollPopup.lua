@@ -103,7 +103,7 @@ local function build()
   P.bar = P:CreateTexture(nil, "ARTWORK"); P.bar:SetTexture(WHITE)
   P.bar:SetPoint("TOPLEFT", P.barBg, "TOPLEFT", 0, 0); P.bar:SetHeight(4)
   -- botones
-  local function roll(hi, label)
+  local function roll(hi, label) -- (la barra dura lo que diga quien reparte: ns.LOOT_ROLL_SECS)
     return function()
       if not cur then return end
       ns.DoRoll(hi)
@@ -168,7 +168,7 @@ end
 
 function ns.RollPopupShow(info)
   if not ns.RollPopupOn() then return end
-  info.ends = GetTime() + (info.secs or 30)
+  info.ends = GetTime() + (info.secs or 60)
   cur = info
   ns.RollPopupPaint()
   if ns.Sfx then pcall(ns.Sfx, "click") end

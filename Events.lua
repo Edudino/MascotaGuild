@@ -1554,6 +1554,26 @@ function ns.MyRosterEntry()
   return S and S.roster and S.roster[ns.Me()]
 end
 
+-- oficial: apunta, cambia o quita (role nil) del roster a otro personaje. La clase y el nivel salen de la lista de la
+-- guild (o de lo que ya tuviera apuntado); main nil = lo que ya tuviera (o main si no estaba).
+function ns.OfficerSetRoster(guid, role, main)
+  if not ns.AmOfficer() then return false, L("solo los oficiales") end
+  local S = ns.S
+  if not S or type(guid) ~= "string" then return false, L("todavía cargando") end
+  if not role then
+    ns.AddOwn("RX;" .. ns.Num(GetServerTime()) .. ";" .. guid .. ";-" .. ns.RankTag())
+    return true
+  end
+  if not ns.ROLES[role] then return false, L("rol no válido (tanque, sanador o dps)") end
+  local cur, inf = S.roster[guid], ns.rosterInfo and ns.rosterInfo[guid]
+  local cls = (cur and cur.class ~= "?" and cur.class) or (inf and inf.class) or "?"
+  local lvl = math.max((inf and tonumber(inf.level)) or 0, (cur and cur.lvl) or 0)
+  if not ns.ClassCanRole(cls, role) then return false, L("esa clase no puede hacer ese rol") end
+  if main == nil then main = (cur == nil) or cur.main end
+  ns.AddOwn("RX;" .. ns.Num(GetServerTime()) .. ";" .. guid .. ";" .. role .. ";" .. (main and "1" or "0") .. ";" .. cls .. ";" .. lvl .. ns.RankTag())
+  return true
+end
+
 -- rol: tank/heal/dps; main: true/false (nil = lo que ya tuviera; si es el primero de la cuenta, main)
 function ns.SetRoster(role, main)
   if not ns.ROLES[role or ""] then return false, L("rol no válido (tanque, sanador o dps)") end

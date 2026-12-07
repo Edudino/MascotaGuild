@@ -35,10 +35,11 @@ Un registro es `tipo;hora;...` y su identificador es `autor#seq` (autor = GUID d
 de ese autor). La simulación (`Sim.lua`) los aplica en orden y **tiene que ser determinista**: todos calculan la misma
 mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que entiende `Sim.Parse`:
 
-`A B BA BJ BK BL BS BV C CA CL CO CR D E EQ EV F G GB GD GM H HC I J K L M N O PF RC RL RN RO TE TJ U V W WD WG X Y Z ZQ`
+`A B BA BJ BK BL BS BV C CA CL CO CR D E EQ EV F G GB GD GM H HC I J K L M N O PF RC RL RN RO RX TE TJ U V W WD WG X Y Z ZQ`
 
 - Los de juego (`G CR L H J A D BS TE GM BJ`) llevan al final una semilla `~numero` (`ns.AddOwn`).
-- Las acciones de oficial (`X Z U GB Y`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
+- `RX;t;guid;rol;main;clase;nivel;rN` (1.75+): un oficial apunta, cambia o quita (rol `-`) del roster a otro personaje.
+- Las acciones de oficial (`X Z U GB Y RX`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
 - `RN` (La Huida) va troceado: `RN;t;semilla;trozo;total;movimientos`.
 - Un registro que una versión no entiende **no se descarta**: se guarda en `g.unk`, se reenvía a quien lo pida y se
   vuelve a leer al actualizar (`ns.RetryUnknown`).
@@ -55,4 +56,4 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
 6. Quien atiende `K`, `N` y `Q` tiene un tope total (`Comm.ServeOK`: cubo de 40 puntos que se rellena a 1 por segundo;
    `K` y `Q` cuestan 10, `N` 1), además de la pausa por jugador. Lo que no se atiende se vuelve a pedir.
 
-Versión del protocolo actual: `ns.PROTO = 51` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).
+Versión del protocolo actual: `ns.PROTO = 53` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).

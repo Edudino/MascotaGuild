@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.75.0
+- Roster: officers can now edit other people's entries (Guild > Roster > Officers > Edit): remove someone who left the guild, change their role or main/alt, and add members who are not signed up.
+- Roster: los oficiales pueden editar a los demás (Guild > Roster > Oficiales > Editar): quitar a quien se fue de la guild, cambiar su rol o main/alter, y apuntar a los miembros que faltan.
+
 ## 1.74.2
 - Fixed the "player not found" chat spam: the addon no longer keeps whispering people who went offline, and hides that notice when it was caused by the addon.
 - Arreglado el spam de "no se ha encontrado al jugador": el addon ya no sigue susurrando a quien se ha desconectado y oculta ese aviso cuando lo ha provocado él.

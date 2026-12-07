@@ -1083,3 +1083,38 @@ local _ = (function()
   check(C.OnNotFound(string.format(tpl, "Otro Mas")) == false, "el aviso de un susurro tuyo normal sigue saliendo")
   check(C.OnNotFound("Mensaje del sistema cualquiera") == false, "otros mensajes no se tocan")
 end)()
+
+-- 132: un oficial edita el roster de otros (RX): quitar a quien se fue, cambiar rol o main, apuntar
+local _ = (function()
+  print("132. roster editado por un oficial")
+  for _, cl in ipairs({ beto, caro, eva }) do if not cl.online then H.Login(cl) end end
+  H.Settle(20)
+  caro.class = "PRIEST"
+  caro.ns.SetRoster("heal")
+  H.Settle(10)
+  check(S(eva).roster[caro.guid] ~= nil, "Caro esta apuntada")
+  local okE = eva.ns.OfficerSetRoster(caro.guid, nil)
+  check(not okE, "un miembro normal no puede tocar el roster de otro")
+  check(beto.ns.AmOfficer(), "Beto es oficial")
+  check(beto.ns.OfficerSetRoster(caro.guid, "dps", false), "el oficial le cambia el rol y la pone de alter")
+  H.Settle(10)
+  local e = S(eva).roster[caro.guid]
+  check(e and e.role == "dps" and not e.main and e.class == "PRIEST", "llega a todos (" .. tostring(e and e.role) .. ")")
+  check(not beto.ns.OfficerSetRoster(caro.guid, "tank"), "un sacerdote no puede ser tanque tampoco asi")
+  check(beto.ns.OfficerSetRoster(caro.guid, nil), "y la quita del roster")
+  H.Settle(10)
+  check(S(eva).roster[caro.guid] == nil and S(caro).roster[caro.guid] == nil, "quitada para todos")
+  -- el registro de alguien que no es oficial no cuenta aunque lo mande a mano
+  local st = eva.ns.Sim.NewState(1000)
+  st = eva.ns.Sim.Run(st, { eva.ns.Sim.Parse("Player-Z#1", "RX;1001;Player-1-ABC;tank;1;WARRIOR;60;r5") }, 1002) or st
+  check(st.roster["Player-1-ABC"] == nil, "un RX sin rango de oficial no cuenta")
+  local st2 = eva.ns.Sim.NewState(1000)
+  st2 = eva.ns.Sim.Run(st2, { eva.ns.Sim.Parse("Player-Z#1", "RX;1001;Player-1-ABC;tank;1;WARRIOR;60;r1") }, 1002) or st2
+  check(st2.roster["Player-1-ABC"] and st2.roster["Player-1-ABC"].role == "tank", "con rango de oficial apunta a quien falte")
+  beto.ns.UI.OpenTab("roster")
+  beto.ns.UI.state = beto.ns.UI.state or {}
+  check(pcall(function() beto.ns.UIK.state.rosterEdit = true; beto.ns.UI.RefreshWindow() end), "la vista de editar del oficial se pinta")
+  beto.ns.UIK.state.rosterEdit = nil
+  caro.ns.SetRoster("heal"); H.Settle(10)
+  check(allEqual(H.Hashes({ beto, caro, eva })), "y todos siguen coincidiendo")
+end)()

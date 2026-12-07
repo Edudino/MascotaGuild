@@ -11,7 +11,7 @@ local Sim = {}
 ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
-local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true }
+local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true, RX = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -227,6 +227,21 @@ function Sim.Parse(id, payload)
       r.class = f[5]
       if type(r.class) ~= "string" or not string.find(r.class, "^%u+$") or #r.class > 20 then r.class = "?" end
       r.lvl = floor(tonumber(f[6]) or 0)
+      if r.lvl < 0 or r.lvl > 200 then r.lvl = 0 end
+    end
+  elseif k == "RX" then
+    -- roster puesto por un oficial para otro personaje: RX;t;guid;rol;main;clase;nivel;rN (rol "-" = quitarlo)
+    r.target = f[3]
+    if type(r.target) ~= "string" or not string.find(r.target, "^Player%-[%w%-]+$") or #r.target > 40 then return nil end
+    r.role = f[4]
+    if r.role == "-" then
+      r.remove = true
+    else
+      if not SD.ROLES[r.role or ""] then return nil end
+      r.main = (f[5] == "1")
+      r.class = f[6]
+      if type(r.class) ~= "string" or not string.find(r.class, "^%u+$") or #r.class > 20 then r.class = "?" end
+      r.lvl = floor(tonumber(f[7]) or 0)
       if r.lvl < 0 or r.lvl > 200 then r.lvl = 0 end
     end
   elseif k == "GB" then
@@ -3000,17 +3015,20 @@ function Sim.Apply(S, r)
     sp["s" .. r.slot] = (r.item > 0) and r.item or nil
   elseif k == "EQ" then
     S.gear[r.char] = { s = r.gear, t = T }
-  elseif k == "RO" then
+  elseif k == "RO" or (k == "RX" and byOfficer(r)) then
+    -- RX: lo hace un oficial para otro personaje (quitar a quien se fue de la guild, cambiarle el rol, apuntarlo)
+    local ch = (k == "RX") and r.target or r.char
+    local owner = (k == "RX") and pkey(S, ch) or r.a
     if r.remove then
-      S.roster[r.char] = nil
+      S.roster[ch] = nil
     elseif not ns.ClassCanRole(r.class, r.role) then
       -- un mago no puede ser tanque: se ignora
     else
-      S.roster[r.char] = { role = r.role, main = r.main, class = r.class, lvl = r.lvl, t = T }
+      S.roster[ch] = { role = r.role, main = r.main, class = r.class, lvl = r.lvl, t = T }
       if r.main then
         -- un solo main por jugador: los demas personajes de su cuenta pasan a alter
         for _, c in ipairs(sortedKeys(S.roster)) do
-          if c ~= r.char and pkey(S, c) == r.a then S.roster[c].main = false end
+          if c ~= ch and pkey(S, c) == owner then S.roster[c].main = false end
         end
       end
     end

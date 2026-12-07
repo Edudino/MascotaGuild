@@ -25,6 +25,68 @@ local function tabRoster(S, out, inp)
     else
       add(out, c("muted", rn))
     end
+    -- editar el roster de los demas: quitar a quien se fue, cambiar rol o main/alter, apuntar a quien falta
+    add(out, L("Editar el roster de los demás ") .. c("muted", L("(quitar a quien se fue, cambiar rol, apuntar)")),
+      US.rosterEdit and L("Cerrar") or L("Editar"), function() US.rosterEdit = not US.rosterEdit; UI.RefreshWindow() end,
+      US.rosterEdit and "primary" or "ghost")
+    if US.rosterEdit then
+      local function act(guid, role, main)
+        return function()
+          local ok, e = ns.OfficerSetRoster(guid, role, main)
+          if not ok and e then ns.Print(e) end
+        end
+      end
+      local haveGuild = ns.rosterInfo and next(ns.rosterInfo) ~= nil
+      local keys = {}
+      for k in pairs(roster) do keys[#keys + 1] = k end -- orden indiferente: se ordena abajo
+      local gone = function(k) return haveGuild and not ns.rosterInfo[k] end
+      table.sort(keys, function(x, y)
+        if gone(x) ~= gone(y) then return gone(x) end
+        return charName(S, x) < charName(S, y)
+      end)
+      if #keys > 0 then
+        add(out, c("white", L("Apuntados")) .. c("muted", L("  (clic en el rol para cambiarlo)")))
+        for _, k in ipairs(keys) do
+          local e = roster[k]
+          local roles = {}
+          for _, r in ipairs(ns.ROLE_ORDER) do if ns.ClassCanRole(e.class, r) then roles[#roles + 1] = r end end
+          local nextRole = e.role
+          for i, r in ipairs(roles) do if r == e.role then nextRole = roles[(i % #roles) + 1] end end
+          out[#out + 1] = {
+            text = "   " .. classColor(e.class, charName(S, k)) .. c("muted", " " .. (e.lvl or 0)) ..
+              (gone(k) and c("red", L("  ya no está en la guild")) or ""),
+            btn = L("Quitar"), fn = act(k, nil), kind = gone(k) and "danger" or "ghost",
+            btn2 = e.main and "Main" or L("Alter"), fn2 = act(k, e.role, not e.main), kind2 = "ghost",
+            btn3 = ns.ROLES[e.role] and ns.ROLES[e.role].name or "?", fn3 = act(k, nextRole, e.main), kind3 = "primary",
+          }
+        end
+      end
+      if haveGuild then
+        local miss = {}
+        for guid, inf in pairs(ns.rosterInfo) do -- orden indiferente: se ordena abajo
+          if not roster[guid] and (tonumber(inf.level) or 0) >= 55 and guid ~= me then miss[#miss + 1] = { g = guid, inf = inf } end
+        end
+        table.sort(miss, function(x, y)
+          if x.inf.level ~= y.inf.level then return (x.inf.level or 0) > (y.inf.level or 0) end
+          return (x.inf.name or "") < (y.inf.name or "")
+        end)
+        if #miss > 0 then
+          add(out, c("white", L("Sin apuntar")) .. c("muted", L("  (nivel 55 o más; se apuntan como main)")))
+          for _, m in ipairs(miss) do
+            local def = { text = "   " .. classColor(m.inf.class, m.inf.name or "?") .. c("muted", " " .. (m.inf.level or 0)) }
+            local roles = {}
+            for _, r in ipairs(ns.ROLE_ORDER) do if ns.ClassCanRole(m.inf.class, r) then roles[#roles + 1] = r end end
+            local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
+            for i = 1, math.min(3, #roles) do
+              local r = roles[#roles + 1 - i]
+              local sl = slots[i]
+              def[sl[1]], def[sl[2]], def[sl[3]] = ns.ROLES[r].name, act(m.g, r, true), "ghost"
+            end
+            out[#out + 1] = def
+          end
+        end
+      end
+    end
     gap(out)
   end
   header(out, L("Este personaje"))

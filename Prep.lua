@@ -52,7 +52,7 @@ ns.PREP = {
     R("el1", "Elixir de daño de hechizos", "elixir", { 13454 }),
     R("el2", "Elixir de intelecto", "elixir", { 250337 }),
     R("food", "Comida", "food", FOOD_INT),
-    R("oil", "Aceite de mago", "oil", { 20749 }),
+    R("oil", "Aceite de mago", "oil", { 20750 }),
     R("pot1", "Poción de maná", "potion", { 13444 }, true),
     R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
   },
@@ -62,14 +62,14 @@ ns.PREP = {
     R("el2", "Elixir de maná", "elixir", { 250341 }),
     R("el3", "Elixir de intelecto", "elixir", { 250337 }),
     R("food", "Comida", "food", FOOD_HEAL),
-    R("oil", "Aceite de maná", "oil", { 20748 }),
+    R("oil", "Aceite de maná", "oil", { 20747 }),
     R("pot1", "Poción de maná", "potion", { 13444 }, true),
     R("pot2", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
   },
   tank = {
     R("flask", "Frasco", "flask", { 13510 }),
     R("el1", "Elixir de salud y armadura", "elixir", { 250329 }),
-    R("el2", "Elixir de regeneración de salud", "elixir", { 20004 }),
+    R("el2", "Elixir de regeneración de salud", "elixir", { 3826 }),
     R("el3", "Elixir de fuerza", "elixir", { 13453 }),
     R("food", "Comida", "food", FOOD_TANK),
     R("pot1", "Poción de curación", "potion", { 13446 }, true),
@@ -83,11 +83,11 @@ ns.PREP_NAMES = {
   [250351] = "Elixir de Grizzly", [13452] = "Elixir de la mangosta", [250350] = "Elixir de ferocidad", [250328] = "Elixir de astucia",
   [246948] = "Aguafuego destilada", [13454] = "Elixir arcano superior", [250337] = "Elixir del búho",
   [250333] = "Elixir de sanador superior", [250341] = "Elixir de sangre de mago superior", [250329] = "Elixir de la falange",
-  [20004] = "Elixir de sangre de trol mayor", [13453] = "Elixir de fuerza bruta", [9264] = "Elixir de poder de las sombras",
+  [3826] = "Elixir de sangre de trol", [13453] = "Elixir de fuerza bruta", [9264] = "Elixir de poder de las sombras",
   [17708] = "Elixir de poder de escarcha", [250343] = "Elixir de poder de la naturaleza", [13446] = "Poción de sanación mayor",
   [13444] = "Poción de maná mayor", [250937] = "Poción de espectáculo de hechizos mayor", [250943] = "Poción de frenesí mayor",
   [250949] = "Poción de sanador mayor", [13455] = "Poción de escudo de piedra superior", [18262] = "Piedra de afilar elemental",
-  [20749] = "Aceite de mago brillante", [20748] = "Aceite de maná brillante",
+  [20747] = "Aceite de maná inferior",
   [250071] = "Filete de ciervo humeante", [250070] = "Bruscitti de oso", [250072] = "Filete de golpe veloz",
   [250069] = "Flanco al pimienta", [13935] = "Salmón asado", [13933] = "Estofado de langosta", [250067] = "Hachee de murciélago",
   [250066] = "Pamplona volador", [249870] = "Té de sabio", [249869] = "Té soleado", [250068] = "Estofado de tortuga sabroso",
@@ -130,7 +130,7 @@ end
 -- elixir de escuela. Cada fila: cualquiera de sus ids vale.
 do
   local CRIT = { 250338, 250351, 250337, 250348, 13452 } -- +2% crit: el mas barato (no se suman entre si)
-  local WIZ = { 20750, 20749 }                            -- Wizard Oil (la de la guia) o Brilliant Wizard Oil
+  local WIZ = { 20750 }                                   -- Wizard Oil (la Brillante pide reputacion Zandalar = Zul'Gurub, que no esta en Forever)
   -- (las guias de Wowhead listan a veces tambien los rangos bajos para subir de nivel, p. ej. Minor/Lesser Wizard Oil
   -- o Minor/Lesser Arcane Elixir: aqui solo van los de banda, el mejor primero, que es el que se muestra)
   local SPELL_FOOD = { 13933, 13935 }
@@ -162,7 +162,7 @@ do
       R("crit", "Elixir de +2% crítico", "elixir", { 250338 }, true),
       R("mana", "Elixir de maná", "elixir", { 250341 }, true),
       R("food", "Comida", "food", { 250072, 12217 }),
-      surv and R("oil", "Piedra de afilar", "oil", { 18262, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20748 }, true),
+      surv and R("oil", "Piedra de afilar", "oil", { 18262, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
       R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
       R("pot2", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
       R("ammo", "Munición", "potion", { 274387, 274388 }),
@@ -204,9 +204,9 @@ do
     PRIEST = {
       [2] = {
         R("flask", "Frasco", "flask", { 13511 }),
-        R("mana", "Elixir de maná", "elixir", { 20007 }),
+        R("mana", "Elixir de maná", "elixir", { 250341 }),
         R("food", "Comida", "food", { 18254 }),
-        R("oil", "Aceite de maná", "oil", { 20748 }),
+        R("oil", "Aceite de maná", "oil", { 20747 }),
         R("pot1", "Poción de maná", "potion", { 13444 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
         R("pot2", "Poción de salud", "potion", { 13446 }, true),
@@ -270,7 +270,7 @@ do
         R("hp", "Elixir de salud", "elixir", { 250329 }, true),
         R("other", "Juju o Tierras Devastadas", "other", { 8410, 8412, 8423, 12460, 12820 }, true),
         R("food", "Comida", "food", { 13933, 13935, 20452 }), -- (el chile, el ron y el grog de la guia no dan "bien alimentado")
-        R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20749, 12404, 18262, 12643 }),
+        R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20750, 12404, 18262, 12643 }),
         R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
         R("pot2", "Poción de maná", "potion", { 13444 }, true),
       },
@@ -308,7 +308,7 @@ do
         R("gae", "Elixir de daño de hechizos", "elixir", { 13454, 9155 }),
         R("school", "Elixir de naturaleza", "elixir", { 250343 }),
         R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338, 250348 }),
-        R("mana", "Elixir de maná", "elixir", { 250341, 20007 }, true),
+        R("mana", "Elixir de maná", "elixir", { 250341 }, true),
         R("int", "Elixir de intelecto", "elixir", { 9179 }, true),
         R("food", "Comida", "food", { 13935, 13933, 250066, 13931 }),
         R("oil", "Aceite de mago", "oil", WIZ),

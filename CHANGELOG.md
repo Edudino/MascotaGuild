@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.8
+- Preparation: removed consumables that need Zandalar Tribe reputation (Zul'Gurub is not in Forever): Brilliant Wizard/Mana Oil, Mageblood, Major Troll's Blood. Replaced with Wizard Oil, Lesser Mana Oil, Greater Mageblood and Troll's Blood Elixir.
+- Preparacion: quitados los consumibles que piden reputacion con la Tribu Zandalar (Zul'Gurub no esta en Forever): aceites brillantes, Sangre de mago y Sangre de trol mayor. En su lugar: Aceite de zahori, Aceite de mana inferior, Sangre de mago superior y Elixir de sangre de trol.
+
 ## 1.77.7
 - Preparation: consumable lists cleaned up (no leveling ranks like Minor Wizard Oil; best item shown first). Enchants checked, no changes.
 - Preparacion: listas de consumibles revisadas (sin rangos de subir nivel como Aceite de zahori menor; se muestra primero el mejor). Encantamientos revisados, sin cambios.

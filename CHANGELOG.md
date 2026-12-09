@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.7
+- Preparation: consumable lists cleaned up (no leveling ranks like Minor Wizard Oil; best item shown first). Enchants checked, no changes.
+- Preparacion: listas de consumibles revisadas (sin rangos de subir nivel como Aceite de zahori menor; se muestra primero el mejor). Encantamientos revisados, sin cambios.
+
 ## 1.77.6
 - Names: the roll panel's class colours and your own choices use full names; when the chat only gives a first name it is matched to the right person if there is only one with that name.
 - Nombres: los colores de clase del panel de tiradas y tus propias elecciones usan el nombre completo; si el chat trae solo el nombre de pila, se reconoce a la persona cuando solo hay una con ese nombre.

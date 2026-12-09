@@ -130,7 +130,9 @@ end
 -- elixir de escuela. Cada fila: cualquiera de sus ids vale.
 do
   local CRIT = { 250338, 250351, 250337, 250348, 13452 } -- +2% crit: el mas barato (no se suman entre si)
-  local WIZ = { 20750, 20749 }                            -- Wizard Oil o Brilliant Wizard Oil
+  local WIZ = { 20750, 20749 }                            -- Wizard Oil (la de la guia) o Brilliant Wizard Oil
+  -- (las guias de Wowhead listan a veces tambien los rangos bajos para subir de nivel, p. ej. Minor/Lesser Wizard Oil
+  -- o Minor/Lesser Arcane Elixir: aqui solo van los de banda, el mejor primero, que es el que se muestra)
   local SPELL_FOOD = { 13933, 13935 }
   local function mage(school, scroll)
     local t = {
@@ -175,7 +177,7 @@ do
       R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820, 246948 }, true),
       R("bl", "Tierras Devastadas", "other", { 8412, 8410 }, true),
       R("hp", "Elixir de salud", "elixir", { 250335, 250329 }, true),
-      R("food", "Comida", "food", { 13932, 13934, 250069, 250072 }),
+      R("food", "Comida", "food", { 250072, 250069, 13934, 13932 }),
       R("oil", "Venenos", "oil", { 8928, 8985 }),
       R("pot1", "Poción de combate", "potion", { 250943, 250953, 250951 }, true),
     }
@@ -267,7 +269,7 @@ do
         R("fire", "Elixir de poder de fuego superior", "elixir", { 21546 }, true),
         R("hp", "Elixir de salud", "elixir", { 250329 }, true),
         R("other", "Juju o Tierras Devastadas", "other", { 8410, 8412, 8423, 12460, 12820 }, true),
-        R("food", "Comida", "food", { 13933, 12217, 21151, 18269 }),
+        R("food", "Comida", "food", { 13933, 13935, 20452 }), -- (el chile, el ron y el grog de la guia no dan "bien alimentado")
         R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20749, 12404, 18262, 12643 }),
         R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
         R("pot2", "Poción de maná", "potion", { 13444 }, true),
@@ -303,13 +305,13 @@ do
     DRUID = {
       [1] = {
         R("flask", "Frasco", "flask", { 13512, 274273, 274274, 274276 }),
-        R("gae", "Elixir de daño de hechizos", "elixir", { 13454, 247754, 250342, 9155 }),
+        R("gae", "Elixir de daño de hechizos", "elixir", { 13454, 9155 }),
         R("school", "Elixir de naturaleza", "elixir", { 250343 }),
         R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338, 250348 }),
-        R("mana", "Elixir de maná", "elixir", { 250339, 250340, 20007, 250341 }, true),
-        R("int", "Elixir de intelecto", "elixir", { 250353, 9179, 250354 }, true),
-        R("food", "Comida", "food", { 21072, 274971, 13931, 13935, 250066 }),
-        R("oil", "Aceite de mago", "oil", { 20744, 20746, 20750 }),
+        R("mana", "Elixir de maná", "elixir", { 250341, 20007 }, true),
+        R("int", "Elixir de intelecto", "elixir", { 9179 }, true),
+        R("food", "Comida", "food", { 13935, 13933, 250066, 13931 }),
+        R("oil", "Aceite de mago", "oil", WIZ),
         R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
         R("pot2", "Poción de maná o runa", "potion", { 13444, 20520, 12662 }, true),
       },

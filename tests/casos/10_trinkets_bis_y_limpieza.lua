@@ -1268,7 +1268,7 @@ end)()
 local _ = (function()
   print("136. mismo nombre de pila")
   local n, env = eva.ns, eva.env
-  local saved = { env.UnitName, env.UnitExists, env.IsInRaid }
+  local saved = { env.UnitName, env.UnitExists, env.IsInRaid, env.UnitClass }
   local units = { player = { "Eva", "Luz" }, party1 = { "Juan", "Lopez" }, party2 = { "Juan", "Perez" } }
   env.UnitName = function(u) local x = units[u]; if x then return x[1], x[2] end end
   env.UnitExists = function(u) return units[u] ~= nil end
@@ -1279,7 +1279,11 @@ local _ = (function()
   check(has["Juan Lopez"] and has["Juan Perez"], "salen las dos personas (" .. table.concat(g, ", ") .. ")")
   check(n.RollsCanonName("Juan-Perez") == "Juan Perez" and n.RollsCanonName("Juan-Lopez-Forever") == "Juan Lopez", "y el chat va a cada una")
   check(n.UnitFullName("party1") == "Juan Lopez", "nombre completo de una unidad")
-  env.UnitName, env.UnitExists, env.IsInRaid = saved[1], saved[2], saved[3]
+  check(n.RollsCanonName("Eva") == "Eva Luz", "solo con el nombre de pila y una sola Eva, es ella")
+  check(n.RollsCanonName("Juan") ~= "Juan Lopez" and n.RollsCanonName("Juan") ~= "Juan Perez", "con dos Juan no se adivina")
+  env.UnitClass = function(u) return "Mago", u == "party2" and "MAGE" or "PRIEST" end
+  check(n.RollsClassOf("Juan Perez") == "MAGE", "el color de clase va con el nombre completo")
+  env.UnitName, env.UnitExists, env.IsInRaid, env.UnitClass = saved[1], saved[2], saved[3], saved[4]
 end)()
 
 -- 137: el reparto del botin con dos personas del mismo nombre de pila

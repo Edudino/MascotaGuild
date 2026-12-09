@@ -121,7 +121,7 @@ function ns.ParseLootRollMsg(msg)
     local m = match(d.p, msg)
     if m and (not d.other or m.name) and (d.kind ~= "roll" or m.num) then
       local r = { kind = d.kind, choice = d.choice, item = m.item, num = m.num, hid = m.hid }
-      if d.other then r.name = cleanName(m.name) else r.name = cleanName(UnitName and UnitName("player") or "?") end
+      if d.other then r.name = cleanName(m.name) else r.name = cleanName(ns.UnitFullName("player") or "?") end
       return r
     end
   end
@@ -170,6 +170,15 @@ local function groupName(raw)
     local a = norm(nm)
     if #a >= 3 and string.sub(r, 1, #a) == a and string.find(raw, "-", 1, true) then return nm end
   end
+  -- si el chat trae solo el nombre de pila, vale si en el grupo hay uno solo con ese nombre (con dos, no se adivina)
+  local found
+  for _, nm in ipairs(full) do
+    if norm((string.match(nm, "^([^%s%-]+)")) or "") == r then
+      if found then return nil end
+      found = nm
+    end
+  end
+  if found then return found end
   return nil
 end
 local function short(name)
@@ -305,14 +314,14 @@ end
 
 -- clase (MAGE, PRIEST...) de alguien del grupo por su nombre, para pintarlo con su color
 function ns.RollsClassOf(name)
-  if not (UnitName and UnitClass) or type(name) ~= "string" then return nil end
+  if not UnitClass or type(name) ~= "string" then return nil end
   local want = norm(name)
   local units = { "player" }
   for i = 1, 4 do units[#units + 1] = "party" .. i end
   if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
   for _, u in ipairs(units) do
-    local nm = UnitName(u)
-    if type(nm) == "string" and notSecret(nm) and norm(nm) == want then
+    local nm = ns.UnitFullName(u) -- (nombre completo, como los del panel)
+    if nm and norm(nm) == want then
       local _, cls = UnitClass(u)
       if type(cls) == "string" and notSecret(cls) then return cls end
     end

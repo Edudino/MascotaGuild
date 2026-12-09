@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.6
+- Names: the roll panel's class colours and your own choices use full names; when the chat only gives a first name it is matched to the right person if there is only one with that name.
+- Nombres: los colores de clase del panel de tiradas y tus propias elecciones usan el nombre completo; si el chat trae solo el nombre de pila, se reconoce a la persona cuando solo hay una con ese nombre.
+
 ## 1.77.5
 - Loot system: people with the same first name are no longer mixed up (rolls, giving with master loot, automatic greens), and your name is published in full ("Name Surname").
 - Sistema de botín: ya no se confunde a dos personas con el mismo nombre de pila (tiradas, dar con el maestro despojador y verdes automáticos), y tu nombre se publica completo ("Nombre Apellido").

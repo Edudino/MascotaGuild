@@ -1281,3 +1281,22 @@ local _ = (function()
   check(n.UnitFullName("party1") == "Juan Lopez", "nombre completo de una unidad")
   env.UnitName, env.UnitExists, env.IsInRaid = saved[1], saved[2], saved[3]
 end)()
+
+-- 137: el reparto del botin con dos personas del mismo nombre de pila
+local _ = (function()
+  print("137. reparto con el mismo nombre de pila")
+  local n = eva.ns
+  local members = {
+    { name = "Juan Lopez", guid = "Player-1-AAA", key = "juanlopez" },
+    { name = "Juan Perez", guid = "Player-1-BBB", key = "juanperez" },
+    { name = "Ana Ruiz", guid = "Player-1-CCC", key = "anaruiz" },
+  }
+  local m = n.LootMatchMember("Juan-Perez", members)
+  check(m and m.guid == "Player-1-BBB", "con el nombre completo va a la persona correcta")
+  m = n.LootMatchMember("Juan Lopez-Forever", members)
+  check(m and m.guid == "Player-1-AAA", "tambien con el reino detras")
+  local m2, amb = n.LootMatchMember("Juan", members)
+  check(m2 == nil and amb, "solo con el nombre de pila y dos Juan, no adivina")
+  m = n.LootMatchMember("Ana", members)
+  check(m and m.guid == "Player-1-CCC", "con el nombre de pila y una sola Ana, si")
+end)()

@@ -278,12 +278,29 @@ function ns.IsGuildGroup()
   return total > 0 and same * 2 >= total
 end
 
-local function memberByName(name)
+-- Quien del grupo es un nombre que da el juego (tirada del chat, candidato del maestro despojador). Puede venir
+-- completo ("Juan Lopez", "Juan-Lopez", con o sin reino) o solo con el nombre de pila ("Juan"): en ese caso solo
+-- vale si en el grupo hay un unico Juan (si hay dos, no se sabe cual es y no se adivina).
+local function firstKey(full) return normName((string.match(full or "", "^([^%s%-]+)")) or "") end
+local function matchMember(name, members)
   local k = normName(name)
-  for _, m in ipairs(groupMembers()) do
-    if m.key ~= "" and (m.key == k or string.sub(k, 1, #m.key) == m.key) then return m end
+  if k == "" then return nil end
+  for _, m in ipairs(members) do if m.key == k then return m end end
+  for _, m in ipairs(members) do
+    if m.key ~= "" and string.sub(k, 1, #m.key) == m.key then return m end -- (con el reino detras)
   end
+  local found
+  for _, m in ipairs(members) do
+    if firstKey(m.name) == k then
+      if found then return nil, true end -- dos con el mismo nombre de pila: no se adivina
+      found = m
+    end
+  end
+  return found
 end
+ns.LootMatchMember = matchMember
+
+local function memberByName(name) return matchMember(name, groupMembers()) end
 
 -- "Fulano saca 57 (1-100)": patron sacado de la plantilla del juego (RANDOM_ROLL_RESULT)
 local rollPat
@@ -374,8 +391,9 @@ function ns.LootOnSystem(msg)
   local who, roll, lo, hi = string.match(msg, rollPattern())
   roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
   if not who or not roll or lo ~= 1 or (hi ~= 100 and hi ~= 99) then return false end
-  local m = memberByName(who)
+  local m, ambiguous = memberByName(who)
   local guid = m and m.guid or ("?" .. who)
+  if ambiguous then who = who .. " (?)" end
   if r.rolls[guid] then r.rolls[guid].again = true; return true end -- solo cuenta la primera
   r.rolls[guid] = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
   r.order[#r.order + 1] = guid
@@ -416,12 +434,13 @@ function ns.LootGive(guid, kind)
   if not ok then return ok, e end
   local given = false
   if r.slot and ns.AmMasterLooter() then
-    local who
-    for _, m in ipairs(groupMembers()) do if m.guid == guid then who = m end end
+    -- el candidato del juego se reconoce con el mismo criterio (nombre completo, o de pila si es el unico)
+    local members = groupMembers()
     for i = 1, 40 do
       local cand = safe(GetMasterLootCandidate, r.slot, i)
-      local ck = normName(cand)
-      if cand and who and (ck == who.key or string.sub(ck, 1, #who.key) == who.key) then
+      if not cand then break end
+      local m = matchMember(cand, members)
+      if m and m.guid == guid then
         given = pcall(GiveMasterLoot, r.slot, i) and true or false
         break
       end
@@ -449,8 +468,9 @@ function ns.LootGreensTo() return (ns.db and ns.db.ui and ns.db.ui.lootGreensTo)
 
 function ns.LootGiveGreens()
   if not ns.LootGreensOn() or not ns.AmOfficer() or not ns.AmMasterLooter() or not ns.IsGuildGroup() then return 0 end
-  local key = normName(ns.LootGreensTo())
-  if key == "" then return 0 end
+  local members = groupMembers()
+  local target = matchMember(ns.LootGreensTo(), members)
+  if not target then return 0 end
   local given = 0
   local n = safe(GetNumLootItems) or 0
   for slot = n, 1, -1 do
@@ -460,8 +480,8 @@ function ns.LootGiveGreens()
       for i = 1, 40 do
         local cand = safe(GetMasterLootCandidate, slot, i)
         if not cand then break end
-        local ck = normName(cand)
-        if ck == key or string.sub(ck, 1, #key) == key then
+        local m = matchMember(cand, members)
+        if m and m.guid == target.guid then
           if pcall(GiveMasterLoot, slot, i) then given = given + 1 end
           break
         end

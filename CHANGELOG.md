@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.5
+- Loot system: people with the same first name are no longer mixed up (rolls, giving with master loot, automatic greens), and your name is published in full ("Name Surname").
+- Sistema de botín: ya no se confunde a dos personas con el mismo nombre de pila (tiradas, dar con el maestro despojador y verdes automáticos), y tu nombre se publica completo ("Nombre Apellido").
+
 ## 1.77.4
 - Loot rolls and loot distribution: two people with the same first name in the group now show up separately (full name instead of just the first name).
 - Tiradas y reparto: dos personas del grupo con el mismo nombre de pila salen por separado (con el nombre completo en vez de solo el de pila).

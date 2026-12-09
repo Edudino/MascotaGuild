@@ -468,7 +468,8 @@ end
 
 -- nombre del personaje sin reino ("Nombre Apellido")
 function ns.MyName()
-  local name = UnitName("player")
+  -- nombre completo ("Nombre Apellido"): con solo el de pila, dos "Juan" de la guild salian iguales en todo el addon
+  local name = (ns.UnitFullName and ns.UnitFullName("player")) or UnitName("player")
   if type(name) ~= "string" or name == "" then return nil end
   return name
 end

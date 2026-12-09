@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.4
+- Loot rolls and loot distribution: two people with the same first name in the group now show up separately (full name instead of just the first name).
+- Tiradas y reparto: dos personas del grupo con el mismo nombre de pila salen por separado (con el nombre completo en vez de solo el de pila).
+
 ## 1.77.3
 - BiS lists updated to OneForAll - Forever 6.11.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.11.0 (Guild > BiS y el aviso de BiS al caer).

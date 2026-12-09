@@ -499,6 +499,19 @@ function ns.TellName(name)
   return (string.gsub(n, " ", "-"))
 end
 
+-- Nombre completo de una unidad del grupo. En Forever UnitName puede dar solo el nombre de pila y el apellido aparte
+-- (como si fuera el reino): con eso dos "Juan" del grupo se juntaban en uno. Si lo segundo no es tu reino, se une.
+function ns.UnitFullName(u)
+  if not UnitName then return nil end
+  local ok, nm, realm = pcall(UnitName, u)
+  if not ok or type(nm) ~= "string" or nm == "" or (issecretvalue and issecretvalue(nm)) then return nil end
+  if type(realm) == "string" and realm ~= "" and not (issecretvalue and issecretvalue(realm)) then
+    local r = string.lower((string.gsub(realm, "[%s%-]", "")))
+    if r ~= myRealm() and not string.find(nm, " ", 1, true) then nm = nm .. " " .. realm end
+  end
+  return (string.gsub(nm, "%s+", " "))
+end
+
 -- clave para comparar nombres escritos de formas distintas (con espacio, con guion, con o sin reino)
 function ns.NameKey(name)
   local n = ns.StripRealm(name)

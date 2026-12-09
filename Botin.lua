@@ -249,7 +249,7 @@ local function groupMembers()
   else units = { "player", "party1", "party2", "party3", "party4" } end
   for _, u in ipairs(units) do
     if safe(UnitExists, u) then
-      local name = safe(UnitName, u)
+      local name = ns.UnitFullName(u) -- (nombre completo: dos "Juan" no se confunden)
       local guid = safe(UnitGUID, u)
       if type(name) == "string" and notSecret(name) and type(guid) == "string" and notSecret(guid) then
         out[#out + 1] = { name = name, guid = guid, unit = u, key = normName(name) }

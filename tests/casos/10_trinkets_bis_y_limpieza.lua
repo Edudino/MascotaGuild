@@ -1263,3 +1263,21 @@ local _ = (function()
   check(n.TellName("Cline Gloomhaunt-Forever") == "Cline-Gloomhaunt", "para susurrar o invitar, con guion")
   check(n.NameKey("Cline-Gloomhaunt-ClassicBetaPvP2") == n.NameKey("Cline Gloomhaunt"), "y se reconocen como el mismo")
 end)()
+
+-- 136: dos personas con el mismo nombre de pila en el grupo (UnitName da el apellido aparte)
+local _ = (function()
+  print("136. mismo nombre de pila")
+  local n, env = eva.ns, eva.env
+  local saved = { env.UnitName, env.UnitExists, env.IsInRaid }
+  local units = { player = { "Eva", "Luz" }, party1 = { "Juan", "Lopez" }, party2 = { "Juan", "Perez" } }
+  env.UnitName = function(u) local x = units[u]; if x then return x[1], x[2] end end
+  env.UnitExists = function(u) return units[u] ~= nil end
+  env.IsInRaid = function() return false end
+  local g = n.RollsGroup()
+  local has = {}
+  for _, x in ipairs(g) do has[x] = true end
+  check(has["Juan Lopez"] and has["Juan Perez"], "salen las dos personas (" .. table.concat(g, ", ") .. ")")
+  check(n.RollsCanonName("Juan-Perez") == "Juan Perez" and n.RollsCanonName("Juan-Lopez-Forever") == "Juan Lopez", "y el chat va a cada una")
+  check(n.UnitFullName("party1") == "Juan Lopez", "nombre completo de una unidad")
+  env.UnitName, env.UnitExists, env.IsInRaid = saved[1], saved[2], saved[3]
+end)()

@@ -56,7 +56,7 @@ local function cleanName(s)
   s = string.gsub(s, "|c%x%x%x%x%x%x%x%x", ""); s = string.gsub(s, "|r", "")
   s = string.gsub(s, "|H.-|h%[?(.-)%]?|h", "%1")
   s = string.gsub(s, "^%s+", ""); s = string.gsub(s, "%s+$", "")
-  return (string.gsub(s, "%-[^%-]*$", ""))
+  return ns.StripRealm(s) or s -- ("Nombre-Apellido" ya no se queda en "Nombre")
 end
 
 -- datos del mensaje: { item = enlace, name = nombre, num = numero } o nil
@@ -158,20 +158,24 @@ local function groupName(raw)
   local units = { "player" }
   for i = 1, 4 do units[#units + 1] = "party" .. i end
   if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
+  -- primero la coincidencia exacta con el nombre completo (dos "Juan" del grupo no se confunden); luego, si el
+  -- chat trae el reino detras, que el nombre completo sea el principio
+  local full = {}
   for _, u in ipairs(units) do
-    local nm, realm = UnitName(u)
-    if type(nm) == "string" and notSecret(nm) and nm ~= "" then
-      local a = norm(nm)
-      local b = a .. norm(type(realm) == "string" and notSecret(realm) and realm or "")
-      if r == a or r == b or (#a >= 3 and string.sub(r, 1, #a) == a and string.find(raw, "-", 1, true)) then return nm end
-    end
+    local nm = ns.UnitFullName(u)
+    if nm then full[#full + 1] = nm end
+  end
+  for _, nm in ipairs(full) do if norm(nm) == r then return nm end end
+  for _, nm in ipairs(full) do
+    local a = norm(nm)
+    if #a >= 3 and string.sub(r, 1, #a) == a and string.find(raw, "-", 1, true) then return nm end
   end
   return nil
 end
 local function short(name)
   local raw = rawName(name)
   local l = lower(raw)
-  if l == lower(_G.YOU) or l == "you" or l == "tú" or l == "tu" then raw = UnitName and UnitName("player") or raw end
+  if l == lower(_G.YOU) or l == "you" or l == "tú" or l == "tu" then raw = ns.UnitFullName("player") or raw end
   local g = groupName(raw)
   if g then return (string.gsub(g, "%s+", " ")) end
   return (string.gsub(cleanName(raw), "%s+", " "))
@@ -320,8 +324,8 @@ end
 function ns.RollsGroup()
   local out = {}
   local function add(u)
-    local nm = UnitName and UnitName(u)
-    if type(nm) == "string" and nm ~= "" and notSecret(nm) then out[#out + 1] = (string.gsub(nm, "%s+", " ")) end
+    local nm = ns.UnitFullName(u) -- nombre completo: dos personas con el mismo nombre de pila salen las dos
+    if nm then out[#out + 1] = nm end
   end
   if IsInRaid and IsInRaid() then
     for i = 1, 40 do if UnitExists and UnitExists("raid" .. i) then add("raid" .. i) end end

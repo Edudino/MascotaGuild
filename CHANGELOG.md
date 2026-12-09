@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.3
+- Simulator export: realm is no longer empty in Forever (tries the game's realm, then the one from your GUID, otherwise <region>-Forever, e.g. EU-Forever).
+- Exportar al simulador: el reino ya no sale vacio en Forever (prueba el del juego, luego el de tu GUID y si no, <region>-Forever, p. ej. EU-Forever).
+
 ## 1.78.2
 - Simulator export (/mascota sim): the name now includes the surname and realm is the server name (Forever gives the surname as if it were the realm).
 - Exportar al simulador (/mascota sim): el nombre lleva el apellido y el reino es el del servidor (Forever daba el apellido como si fuera el reino).

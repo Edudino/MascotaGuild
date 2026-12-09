@@ -546,6 +546,18 @@ local _ = (function()
   txt = n.SimExport()
   check(string.find(txt, '"name":"Ministro Transporte"', 1, true) ~= nil, "el nombre lleva el apellido")
   check(string.find(txt, '"realm":"EU-Forever"', 1, true) ~= nil, "y el reino es el del servidor, no el apellido")
+  -- Forever puede dar el reino vacio: se busca en otro sitio y si no, "<region>-Forever"; nunca vacio ni el apellido
+  local oGPI, oGCR = env.GetPlayerInfoByGUID, env.GetCurrentRegionName
+  env.GetRealmName = function() return "" end
+  env.GetNormalizedRealmName = function() return "Transporte" end
+  env.GetPlayerInfoByGUID = function() return "Mage", "MAGE", "Gnome", "Gnome", 3, "Ministro", "" end
+  env.GetCurrentRegionName = function() return "EU" end
+  txt = n.SimExport()
+  check(string.find(txt, '"realm":"EU-Forever"', 1, true) ~= nil, "sin reino del juego sale EU-Forever")
+  env.GetPlayerInfoByGUID = function() return "Mage", "MAGE", "Gnome", "Gnome", 3, "Ministro", "Reino Raro" end
+  txt = n.SimExport()
+  check(string.find(txt, '"realm":"Reino Raro"', 1, true) ~= nil, "o el reino que da el GUID")
+  env.GetPlayerInfoByGUID, env.GetCurrentRegionName = oGPI, oGCR
   env.UnitName, env.UnitFullName, env.GetRealmName, env.GetNormalizedRealmName = oUN, oUFN, oGRN, oGNRN
   check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Tu > Simulador se pinta")
   for _, k in ipairs(keys) do env[k] = saved[k] end

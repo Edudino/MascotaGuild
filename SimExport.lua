@@ -196,6 +196,24 @@ function ns.SimBagItems()
   return items, pending
 end
 
+-- Reino para el simulador. En Forever GetRealmName() puede venir vacio: se prueba el nombre normalizado y el que da
+-- el GUID; si nada lo da, "<region>-Forever" (p. ej. "EU-Forever"). Nunca el apellido (que el juego pone como reino).
+function ns.SimRealm()
+  local _, surname = UnitName("player")
+  local function ok(r) return type(r) == "string" and r ~= "" and r ~= surname and notSecret(r) end
+  local r = safe(GetRealmName)
+  if ok(r) then return r end
+  r = safe(GetNormalizedRealmName)
+  if ok(r) then return r end
+  if GetPlayerInfoByGUID and UnitGUID then
+    local okc, _, _, _, _, _, _, gr = pcall(GetPlayerInfoByGUID, UnitGUID("player"))
+    if okc and ok(gr) then return gr end
+  end
+  local region = safe(GetCurrentRegionName)
+  if type(region) == "string" and region ~= "" and notSecret(region) then return region .. "-Forever" end
+  return "Forever"
+end
+
 -- el texto para el simulador (y cuantos objetos de las bolsas lleva / faltan por cargar)
 function ns.SimExport()
   local classFile = select(2, UnitClass("player")) or ""
@@ -211,14 +229,14 @@ function ns.SimExport()
   -- En Forever UnitFullName("player") da el apellido como si fuera el reino ("Ministro", "Transporte"):
   -- el nombre va completo ("Nombre Apellido") y el reino se pide aparte
   local name = ns.MyName and ns.MyName()
-  local realm = GetRealmName and GetRealmName()
+  local realm = ns.SimRealm()
   local data = {
     version = "guildhelper-" .. tostring(ns.VERSION or "?"),
     flavor = "forever",
     unit = "player",
     id = UnitGUID("player"),
     name = name or UnitName("player"),
-    realm = realm or (GetRealmName and GetRealmName()) or "",
+    realm = realm,
     race = race(),
     class = cls,
     level = UnitLevel("player"),

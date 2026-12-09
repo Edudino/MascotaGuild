@@ -537,6 +537,16 @@ local _ = (function()
   env.UnitExists, env.UnitCreatureFamily = oUE, oUCF
   env.UnitClass = function() return "Mago", "MAGE" end
   check(pcall(env.SlashCmdList["MASCOTAGUILD"], "sim"), "/mascota sim abre la ventana para copiar")
+  -- en Forever UnitFullName/UnitName dan el apellido como si fuera el reino
+  local oUN, oUFN, oGRN, oGNRN = env.UnitName, env.UnitFullName, env.GetRealmName, env.GetNormalizedRealmName
+  env.UnitName = function(u) if u == "player" then return "Ministro", "Transporte" end return oUN(u) end
+  env.UnitFullName = function(u) if u == "player" then return "Ministro", "Transporte" end return oUFN(u) end
+  env.GetRealmName = function() return "EU-Forever" end
+  env.GetNormalizedRealmName = function() return "EU-Forever" end
+  txt = n.SimExport()
+  check(string.find(txt, '"name":"Ministro Transporte"', 1, true) ~= nil, "el nombre lleva el apellido")
+  check(string.find(txt, '"realm":"EU-Forever"', 1, true) ~= nil, "y el reino es el del servidor, no el apellido")
+  env.UnitName, env.UnitFullName, env.GetRealmName, env.GetNormalizedRealmName = oUN, oUFN, oGRN, oGNRN
   check(pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end), "Tu > Simulador se pinta")
   for _, k in ipairs(keys) do env[k] = saved[k] end
 end)()
@@ -1304,3 +1314,4 @@ local _ = (function()
   m = n.LootMatchMember("Ana", members)
   check(m and m.guid == "Player-1-CCC", "con el nombre de pila y una sola Ana, si")
 end)()
+

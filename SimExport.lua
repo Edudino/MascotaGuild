@@ -208,8 +208,10 @@ function ns.SimExport()
     gear[i] = ns.SimItemSpec(safe(GetInventoryItemLink, "player", slotId)) or { __obj = true }
   end
   local bags, pending = ns.SimBagItems()
-  local name, realm
-  if UnitFullName then name, realm = UnitFullName("player") end
+  -- En Forever UnitFullName("player") da el apellido como si fuera el reino ("Ministro", "Transporte"):
+  -- el nombre va completo ("Nombre Apellido") y el reino se pide aparte
+  local name = ns.MyName and ns.MyName()
+  local realm = GetRealmName and GetRealmName()
   local data = {
     version = "guildhelper-" .. tostring(ns.VERSION or "?"),
     flavor = "forever",

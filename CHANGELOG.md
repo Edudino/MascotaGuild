@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.2
+- Simulator export (/mascota sim): the name now includes the surname and realm is the server name (Forever gives the surname as if it were the realm).
+- Exportar al simulador (/mascota sim): el nombre lleva el apellido y el reino es el del servidor (Forever daba el apellido como si fuera el reino).
+
 ## 1.78.1
 - BiS lists updated to OneForAll - Forever 6.12.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.12.0 (Guild > BiS y el aviso de BiS al caer).

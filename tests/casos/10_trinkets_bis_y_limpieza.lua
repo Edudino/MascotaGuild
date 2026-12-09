@@ -1327,3 +1327,26 @@ local _ = (function()
   check(m and m.guid == "Player-1-CCC", "con el nombre de pila y una sola Ana, si")
 end)()
 
+
+-- 138: un registro anterior a la copia compactada no se usa, pero se guarda para reenviarlo: si no, a quien le faltara
+-- se quedaba en "Sincronizando" para siempre (nadie podia darselo)
+local _ = (function()
+  print("138. registros anteriores a la copia compactada: se pueden reenviar")
+  local n = eva.ns
+  local g = n.G()
+  local savedSnap = g.snap
+  g.snap = g.snap or { day = 0, count = 0, hash = 0, seqAt = {} }
+  local day = n.env and n.env.GetServerTime and n.env.GetServerTime() or eva.env.GetServerTime()
+  local oldDay = g.snap.day
+  g.snap.day = day
+  local id = "Player-9-OLDREC#1"
+  local payload = "I;" .. n.Num(day - 3600) .. ";Viejo Registro;acc1"
+  check(n.StoreRecord(id, payload, true) == false, "no se usa (es anterior a la copia)")
+  check(n.RawPayload(g, id) == payload, "pero se puede reenviar a quien lo pida")
+  check((g.contig["Player-9-OLDREC"] or 0) >= 1, "y no deja hueco")
+  g.old[id] = nil; g.oldN = (g.oldN or 1) - 1; if not next(g.old) then g.old, g.oldN = nil, nil end
+  if g.skip then g.skip[id] = nil end
+  g.contig["Player-9-OLDREC"], g.maxSeq["Player-9-OLDREC"] = nil, nil
+  g.snap.day = oldDay
+  if not savedSnap then g.snap = nil end
+end)()

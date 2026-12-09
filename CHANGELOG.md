@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.5
+- Sync: records older than the compacted copy are now kept so they can be forwarded (someone missing them no longer stays on 'Syncing' forever), and a gap that makes no progress for 15 minutes stops showing 'Syncing' (it keeps being requested). /mascota debug shows how many are kept.
+- Sincronizacion: los registros anteriores a la copia compactada se guardan para poder reenviarlos (a quien le faltaban ya no se queda en 'Sincronizando' para siempre), y un hueco que no avanza en 15 minutos deja de marcar 'Sincronizando' (se sigue pidiendo). /mascota debug muestra cuantos se guardan.
+
 ## 1.78.4
 - BiS lists updated to OneForAll - Forever 6.13.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.13.0 (Guild > BiS y el aviso de BiS al caer).

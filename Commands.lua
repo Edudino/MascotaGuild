@@ -505,7 +505,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print("  memoria del addon: " .. (memKB and string.format("%.1f MB", memKB / 1024) or "?") ..
       " · ultimo recalculo: " .. tostring(ns.lastRecomputeMs or "?") .. " ms (" .. tostring(ns.lastRecomputeN or 0) .. " registros aplicados)")
     local ncp, how = ns.CheckpointInfo()
-    ns.Print("  ultimo recalculo: " .. tostring(how) .. " · puntos de control: " .. ncp .. " · registros sin entender: " .. tostring((ns.G() or {}).unkN or 0) ..
+    ns.Print("  ultimo recalculo: " .. tostring(how) .. " · puntos de control: " .. ncp .. " · registros sin entender: " .. tostring((ns.G() or {}).unkN or 0) .. " · guardados para reenviar: " .. tostring((ns.G() or {}).oldN or 0) ..
       " · version minima: " .. tostring(ns.MinVerActive() or "-") .. (ns.ReadOnly() and " (solo lectura)" or ""))
     local miss, total = ns.Comm.SyncMissing()
     ns.Print("sync: faltan " .. miss .. " de " .. total .. " · resumen recibido: " .. tostring(ns.Comm.gotSummary and true or false) ..

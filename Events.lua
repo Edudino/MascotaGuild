@@ -122,8 +122,19 @@ end
 function ns.RawPayload(g, id)
   local p = g.recs[id]
   if p then return p end
-  local u = g.unk and g.unk[id]
+  local u = (g.unk and g.unk[id]) or (g.old and g.old[id])
   return u and u.p or nil
+end
+
+-- registros anteriores a la copia compactada que se guardan solo para reenviarlos: a los 4 dias se olvidan
+function ns.PruneOld()
+  local g = ns.G()
+  if not g or not g.old then return end
+  local now_ = GetServerTime()
+  for id, u in pairs(g.old) do -- orden indiferente
+    if now_ - (u.t or 0) > 4 * 86400 then g.old[id] = nil; g.oldN = (g.oldN or 1) - 1 end
+  end
+  if not next(g.old) then g.old, g.oldN = nil, nil end
 end
 
 -- registros guardados sin entender: con una version nueva puede que ya se entiendan; los de hace mas de 4 dias se
@@ -146,6 +157,7 @@ function ns.RetryUnknown()
     end
   end
   if not next(g.unk) then g.unk, g.unkN = nil, nil end
+  ns.PruneOld()
   return n
 end
 
@@ -219,6 +231,13 @@ function ns.StoreRecord(id, payload, remote)
   if r.t < snapDay then
     g.skip = g.skip or {}
     g.skip[id] = true
+    -- se guarda tal cual (sin usarlo): quien no lo tenga lo necesita para cerrar el hueco. Si no se pudiera
+    -- reenviar, a quien le faltara se quedaria en "Sincronizando" para siempre (nadie mas que el lo tendria)
+    g.old = g.old or {}
+    if not g.old[id] and (g.oldN or 0) < 3000 then
+      g.old[id] = { p = payload, t = GetServerTime() }
+      g.oldN = (g.oldN or 0) + 1
+    end
     ns.UpdateContig(g, r.a)
     return false
   end

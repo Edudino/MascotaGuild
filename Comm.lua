@@ -784,6 +784,9 @@ function Comm.Syncing(strict)
     for _, c in pairs(g.contig) do sum = sum + c end
     if sum ~= lastContigSum or not lastProgress then lastContigSum, lastProgress = sum, t end
     if miss < C.CATCHUP_MIN and t - lastProgress >= 480 then return false, miss, total end
+    -- uno grande que lleva 15 min sin avanzar nada (nadie conectado puede darlo: p. ej. registros anteriores a la
+    -- copia compactada que nadie guardo): tampoco. Se sigue pidiendo y se acepta cuando llegue
+    if t - lastProgress >= 900 then return false, miss, total end
   else
     lastProgress = nil
   end
@@ -922,11 +925,13 @@ local function onCatchupRequest(sender, f, viaGuild)
   local minT = max(theirDay, g.snap and g.snap.day or 0)
   local list = ns.SortedRecords(g, minT)
   -- los que tengo guardados sin entender tambien (al final): al otro le hacen falta para cuadrar
-  if g.unk then
+  if g.unk or g.old then
     local extra = {}
-    for id in pairs(g.unk) do
-      local a, s = string.match(id, "^(.+)#(%d+)$")
-      if a then extra[#extra + 1] = { id = id, a = a, s = tonumber(s) } end
+    for _, store in ipairs({ g.unk or {}, g.old or {} }) do
+      for id in pairs(store) do -- (se ordena justo despues)
+        local a, s = string.match(id, "^(.+)#(%d+)$")
+        if a then extra[#extra + 1] = { id = id, a = a, s = tonumber(s) } end
+      end
     end
     table.sort(extra, function(x, y) return x.id < y.id end)
     if #extra > 0 then

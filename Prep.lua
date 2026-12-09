@@ -19,7 +19,7 @@ local FOOD_STR = { 20452, 250071, 250070 } -- (Smoked Desert Dumplings: la que r
 local FOOD_AGI = { 250072, 250069 }
 local FOOD_INT = { 13935, 13933, 250067, 250066 }
 local FOOD_HEAL = { 249870, 249869, 250067, 250066 }
-local FOOD_TANK = { 250068, 17222 }
+local FOOD_TANK = { 250068, 250081, 17222 }
 
 ns.PREP = {
   str = {
@@ -69,7 +69,7 @@ ns.PREP = {
   tank = {
     R("flask", "Frasco", "flask", { 13510 }),
     R("el1", "Elixir de salud y armadura", "elixir", { 250329 }),
-    R("el2", "Elixir de regeneración de salud", "elixir", { 3826 }),
+    R("el2", "Elixir de regeneración de salud", "elixir", { 3826 }, true),
     R("el3", "Elixir de fuerza", "elixir", { 13453 }),
     R("food", "Comida", "food", FOOD_TANK),
     R("pot1", "Poción de curación", "potion", { 13446 }, true),
@@ -91,7 +91,7 @@ ns.PREP_NAMES = {
   [250071] = "Filete de ciervo humeante", [250070] = "Bruscitti de oso", [250072] = "Filete de golpe veloz",
   [250069] = "Flanco al pimienta", [13935] = "Salmón asado", [13933] = "Estofado de langosta", [250067] = "Hachee de murciélago",
   [250066] = "Pamplona volador", [249870] = "Té de sabio", [249869] = "Té soleado", [250068] = "Estofado de tortuga sabroso",
-  [17222] = "Salchicha de araña", [20452] = "Smoked Desert Dumplings",
+  [17222] = "Salchicha de araña", [250081] = "Linguine de almejas", [20452] = "Smoked Desert Dumplings",
   [250338] = "Elixir de los sabios", [250348] = "Elixir de la ballena", [20750] = "Aceite de zahorí", [277502] = "Scroll of Imbue Precision",
   [277500] = "Scroll of Imbue Greater Flame", [277493] = "Scroll of Cat Familiar", [6373] = "Elixir de poder de fuego",
   [8423] = "Compuesto de corteza cerebral", [274274] = "Flask of Natural Aggression", [12217] = "Chile de aliento de dragón",
@@ -111,7 +111,7 @@ function ns.PrepRole(cls, spec, rosterRole)
   spec = tonumber(spec) or 1
   if cls == "WARRIOR" then return (spec == 3) and "tank" or "str" end
   if cls == "PALADIN" then
-    if spec == 1 then return "heal" elseif spec == 2 or spec == 4 then return "tank" else return "str" end
+    if spec == 1 then return "heal" elseif spec == 2 then return "tank" else return "str" end -- (Shockadin = 4: cuerpo a cuerpo con daño sagrado)
   end
   if cls == "HUNTER" then return "hunter" end
   if cls == "ROGUE" then return "agi" end
@@ -159,7 +159,7 @@ do
       surv and R("str", "Elixir de fuerza", "elixir", { 9206 }, true) or false,
       R("ap", "Poder de ataque (Juju)", "other", { 12460 }, true),
       R("bl", "Tierras Devastadas (agilidad)", "other", { 8412 }, true),
-      R("crit", "Elixir de +2% crítico", "elixir", { 250338 }, true),
+      R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338 }, true),
       R("mana", "Elixir de maná", "elixir", { 250341 }, true),
       R("food", "Comida", "food", { 250072, 12217 }),
       surv and R("oil", "Piedra de afilar", "oil", { 18262, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
@@ -204,8 +204,10 @@ do
     PRIEST = {
       [2] = {
         R("flask", "Frasco", "flask", { 13511 }),
+        R("heal", "Elixir de sanación", "elixir", { 250333 }),
         R("mana", "Elixir de maná", "elixir", { 250341 }),
-        R("food", "Comida", "food", { 18254 }),
+        R("owl", "Elixir del búho", "elixir", { 250337 }, true),
+        R("food", "Comida", "food", { 249870, 249869, 18254 }),
         R("oil", "Aceite de maná", "oil", { 20747 }),
         R("pot1", "Poción de maná", "potion", { 13444 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
@@ -223,7 +225,7 @@ do
         R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
       },
     },
-    HUNTER = { hunter(), hunter(), hunter(true) },
+    HUNTER = { hunter(), hunter(), hunter(true), hunter(true) },
     ROGUE = { rogue(), rogue(), rogue() },
     WARRIOR = {
       [2] = {
@@ -234,7 +236,7 @@ do
         R("hp", "Elixir de salud y armadura", "elixir", { 250329 }, true),
         R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
         R("food", "Comida", "food", STR_FOOD),
-        R("oil", "Piedra de afilar", "oil", { 12404 }),
+        R("oil", "Piedra de afilar", "oil", { 18262, 12404 }),
         R("pot1", "Poción de ira", "potion", { 13442 }, true),
       },
       [3] = {
@@ -266,7 +268,7 @@ do
         R("flask", "Frasco", "flask", { 13512 }),
         R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
         R("str", "Elixir de fuerza o crítico", "elixir", { 250351 }),
-        R("fire", "Elixir de poder de fuego superior", "elixir", { 21546 }, true),
+        R("holy", "Elixir de poder sagrado", "elixir", { 21546 }, true),
         R("hp", "Elixir de salud", "elixir", { 250329 }, true),
         R("other", "Juju o Tierras Devastadas", "other", { 8410, 8412, 8423, 12460, 12820 }, true),
         R("food", "Comida", "food", { 13933, 13935, 20452 }), -- (el chile, el ron y el grog de la guia no dan "bien alimentado")
@@ -316,6 +318,7 @@ do
         R("pot2", "Poción de maná o runa", "potion", { 13444, 20520, 12662 }, true),
       },
       [2] = {
+        R("flask", "Frasco", "flask", { 13510, 274274, 274275, 274276 }),
         R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
         R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
         R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820 }, true),
@@ -326,6 +329,7 @@ do
       },
     },
   }
+  ns.PREP_SPEC.PALADIN[4] = ns.PREP_SPEC.PALADIN[3] -- Shockadin: cuerpo a cuerpo con daño sagrado, lo mismo que Reprensión
 end
 
 -- filas de preparacion para esa clase y spec: la lista propia de la spec si la hay; si no (o si se pide otro rol),

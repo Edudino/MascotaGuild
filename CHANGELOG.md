@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.0
+- Preparation reviewed for every class and spec: holy priest gets Greater Cleric's Elixir, Owl and Sage's Tea; ret/shockadin row is Elixir of Holy Power; shockadin and melee survival hunters get their own list; feral druids get a flask; fury warriors Elemental Sharpening Stone; hunters Owl before Sages; tank food adds Clam Linguine.
+- Preparacion revisada en todas las clases y specs: sacerdote sagrado con Elixir de clerigo superior, buho y Te de sabio; reprension/shockadin con Elixir de poder sagrado; shockadin y cazador supervivencia cuerpo a cuerpo con su propia lista; druida feral con frasco; guerrero furia con piedra de afilar elemental; cazador buho antes que sabios; tanques con Linguine de almejas.
+
 ## 1.77.9
 - Preparation: mages now get Elixir of the Owl (+25 Intellect +2% crit) instead of Elixir of Sages (Spirit).
 - Preparacion: al mago le sale el Elixir del buho (+25 intelecto +2% critico) en vez del de los sabios (espiritu).

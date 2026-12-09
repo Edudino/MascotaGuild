@@ -1540,7 +1540,7 @@ E["Lista recomendada de su clase y spec. Lo que lleva cada uno no se comparte."]
 E["Volver a la mía"] = "Back to mine"
 E["o "] = "or "
 E[" más"] = " more"
-E["Elixir de +2% crítico (el más barato)"] = "+2% crit elixir (the cheapest)"
+E["Elixir del búho (+2% crítico)"] = "Elixir of the Owl (+2% crit)"
 E["Pergamino"] = "Scroll"
 E["Aceite de mago (o tu piedra de hechizo o de fuego)"] = "Wizard oil (or your spellstone or firestone)"
 E["Compuesto de corteza cerebral"] = "Cerebral Cortex Compound"

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.77.9
+- Preparation: mages now get Elixir of the Owl (+25 Intellect +2% crit) instead of Elixir of Sages (Spirit).
+- Preparacion: al mago le sale el Elixir del buho (+25 intelecto +2% critico) en vez del de los sabios (espiritu).
+
 ## 1.77.8
 - Preparation: removed consumables that need Zandalar Tribe reputation (Zul'Gurub is not in Forever): Brilliant Wizard/Mana Oil, Mageblood, Major Troll's Blood. Replaced with Wizard Oil, Lesser Mana Oil, Greater Mageblood and Troll's Blood Elixir.
 - Preparacion: quitados los consumibles que piden reputacion con la Tribu Zandalar (Zul'Gurub no esta en Forever): aceites brillantes, Sangre de mago y Sangre de trol mayor. En su lugar: Aceite de zahori, Aceite de mana inferior, Sangre de mago superior y Elixir de sangre de trol.

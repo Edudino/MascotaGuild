@@ -129,7 +129,7 @@ end
 -- 06/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
 -- elixir de escuela. Cada fila: cualquiera de sus ids vale.
 do
-  local CRIT = { 250338, 250351, 250337, 250348, 13452 } -- +2% crit: el mas barato (no se suman entre si)
+  local CRIT = { 250337, 250338, 250348, 250351, 13452 } -- +2% crit (no se suman entre si); primero el del buho: +25 int, lo unico que le sirve al mago
   local WIZ = { 20750 }                                   -- Wizard Oil (la Brillante pide reputacion Zandalar = Zul'Gurub, que no esta en Forever)
   -- (las guias de Wowhead listan a veces tambien los rangos bajos para subir de nivel, p. ej. Minor/Lesser Wizard Oil
   -- o Minor/Lesser Arcane Elixir: aqui solo van los de banda, el mejor primero, que es el que se muestra)
@@ -137,7 +137,7 @@ do
   local function mage(school, scroll)
     local t = {
       R("flask", "Frasco", "flask", { 13512 }),
-      R("crit", "Elixir de +2% crítico (el más barato)", "elixir", CRIT),
+      R("crit", "Elixir del búho (+2% crítico)", "elixir", CRIT),
       R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
       R("mana", "Elixir de maná", "elixir", { 250341 }, true),
       R("food", "Comida", "food", SPELL_FOOD),

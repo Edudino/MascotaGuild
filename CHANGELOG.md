@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.1
+- BiS lists updated to OneForAll - Forever 6.12.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.12.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.78.0
 - Preparation reviewed for every class and spec: holy priest gets Greater Cleric's Elixir, Owl and Sage's Tea; ret/shockadin row is Elixir of Holy Power; shockadin and melee survival hunters get their own list; feral druids get a flask; fury warriors Elemental Sharpening Stone; hunters Owl before Sages; tank food adds Clam Linguine.
 - Preparacion revisada en todas las clases y specs: sacerdote sagrado con Elixir de clerigo superior, buho y Te de sabio; reprension/shockadin con Elixir de poder sagrado; shockadin y cazador supervivencia cuerpo a cuerpo con su propia lista; druida feral con frasco; guerrero furia con piedra de afilar elemental; cazador buho antes que sabios; tanques con Linguine de almejas.

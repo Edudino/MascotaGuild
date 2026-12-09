@@ -3,7 +3,7 @@
 --   Los anillos (11/12) y los abalorios (13/14) comparten lista (se usa la del 11 y la del 13).
 -- ns.BIS_SRC[id] = origen: D|mazmorra|jefe, Q|mision, P|oficio, J|JcJ|grupo, S|conjunto, W = drop de mundo (BoE).
 --   Los objetos sin entrada no tienen origen conocido.
--- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.11.0 (smoergi, GPL-3.0). Los nombres de
+-- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.12.0 (smoergi, GPL-3.0). Los nombres de
 -- mazmorras, jefes y misiones van en ingles tal como vienen en esos datos.
 local ADDON, ns = ...
 ns.BIS_ALT = ns.BIS_ALT or {}
@@ -77,8 +77,8 @@ ns.BIS_SRC = {
   [11726]="D|Blackrock Depths|Gorosh the Dervish", [11735]="D|Blackrock Depths|Hurley Blackbreath", [11748]="D|Blackrock Depths|Pyromancer Loregrain", [11782]="D|Blackrock Depths|Warder Stilgiss",
   [11815]="D|Blackrock Depths|Emperor Dagran Thaurissan", [11819]="D|Blackrock Depths|Golem Lord Argelmach", [11821]="D|Blackrock Depths|General Angerforge", [11822]="D|Blackrock Depths|Golem Lord Argelmach",
   [11823]="D|Blackrock Depths|Golem Lord Argelmach", [11832]="D|Blackrock Depths|Ambassador Flamelash", [11841]="D|Blackrock Depths|Fineous Darkvire", [11874]="Q|Ancient Spirit",
-  [11904]="Q|It's Dangerous to Go Alone", [11921]="D|Blackrock Depths|Doom'rel", [11923]="D|Blackrock Depths|Doom'rel", [11924]="D|Blackrock Depths|Emperor Dagran Thaurissan",
-  [11925]="D|Blackrock Depths|Doom'rel", [11926]="D|Blackrock Depths|Doom'rel", [11928]="D|Blackrock Depths|Emperor Dagran Thaurissan", [11931]="D|Blackrock Depths|Emperor Dagran Thaurissan",
+  [11904]="Q|It's Dangerous to Go Alone", [11921]="D|Blackrock Depths|The Seven", [11923]="D|Blackrock Depths|The Seven", [11924]="D|Blackrock Depths|Emperor Dagran Thaurissan",
+  [11925]="D|Blackrock Depths|The Seven", [11926]="D|Blackrock Depths|The Seven", [11928]="D|Blackrock Depths|Emperor Dagran Thaurissan", [11931]="D|Blackrock Depths|Emperor Dagran Thaurissan",
   [11933]="D|Blackrock Depths|Emperor Dagran Thaurissan", [11962]="Q|The Love Potion", [12059]="Q|Operation: Death to Angerforge", [12103]="D|Stratholme: Living|Balnazzar",
   [12110]="Q|The Rise of the Machines", [12112]="Q|Disharmony of Fire", [12462]="D|The Temple of Atal'Hakkar|Avatar of Hakkar", [12470]="D|Zul'Farrak|Zerillis",
   [12543]="Q|The Princess's Surprise", [12544]="Q|The Princess Saved?", [12545]="Q|The Princess Saved?", [12548]="Q|The Princess's Surprise",
@@ -189,7 +189,7 @@ ns.BIS_SRC = {
   [22268]="D|Upper Blackrock Spire|General Drakkisath", [22269]="D|Upper Blackrock Spire|General Drakkisath", [22274]="Q|A Better Ingredient", [22314]="D|Dire Maul: East|Isalien",
   [22315]="D|Dire Maul: East|Isalien", [22318]="D|Blackrock Depths|Theldren", [22319]="D|Lower Blackrock Spire|Mor Grayhoof", [22321]="D|Lower Blackrock Spire|Overlord Wyrmthalak",
   [22325]="D|Lower Blackrock Spire|Mor Grayhoof", [22326]="D|Scholomance|Kormok", [22327]="D|Stratholme: Living|Jarien and Sothos", [22329]="D|Stratholme: Living|Jarien and Sothos",
-  [22331]="D|Scholomance|Kormok", [22332]="D|Scholomance|Kormok", [22334]="D|Stratholme: Living|Balnazzar", [22336]="D|Upper Blackrock Spire|Lord Valthalak",
+  [22331]="D|Scholomance|Kormok", [22332]="D|Scholomance|Kormok", [22334]="D|Stratholme: Living|Jarien and Sothos", [22336]="D|Upper Blackrock Spire|Lord Valthalak",
   [22337]="D|Upper Blackrock Spire|Lord Valthalak", [22339]="D|Upper Blackrock Spire|Lord Valthalak", [22340]="D|Upper Blackrock Spire|Lord Valthalak", [22342]="D|Upper Blackrock Spire|Lord Valthalak",
   [22345]="D|Dire Maul: East|Isalien", [22383]="P|Herrería", [22384]="P|Herrería", [22394]="D|Scholomance|Jandice Barov",
   [22395]="D|Blackrock Depths|Magmus", [22397]="D|Blackrock Depths|Lord Roccor", [22398]="D|Lower Blackrock Spire|Mor Grayhoof", [22400]="D|Blackrock Depths|Magmus",
@@ -280,16 +280,16 @@ ns.BIS_SRC = {
   [273426]="J|Rank 12-13 (epic)", [274599]="D|The Drowned City|Zul'Alai", [274612]="D|The Drowned City|Primeval Elemental", [274613]="D|The Drowned City|Var'Taka",
   [274655]="D|Zul'Farrak|Ruuzlu", [275000]="D|Krol'dok Stronghold|Twilight Commander Zarmok", [275606]="P|Costura", [275607]="P|Costura",
   [275612]="P|Peletería", [275618]="P|Peletería", [276071]="D|Scholomance|Marduk Blackpool", [276072]="D|Scholomance|Vectus",
-  [276073]="D|Scholomance|Vectus", [276404]="D|Stratholme: Living|Crimson Hammersmith", [276736]="D|Alcaz Prison|Tidemistress Ca'zass", [276737]="D|Alcaz Prison|Tidemistress Ca'zass",
-  [276740]="D|Alcaz Prison|Katerina the Cleaner", [276744]="D|Alcaz Prison|Blazeroar", [276746]="D|Alcaz Prison|Blazeroar", [276877]="D|Blackrock Depths|Plugger Spazzring",
-  [276884]="D|Blackrock Depths|Warder Stilgiss", [279892]="Q|The Twin Bears", [279905]="Q|Panic at the Digsite", [279906]="Q|Crystalline Elements",
-  [279910]="Q|Mapping the Way Forward", [280010]="D|Shaper's Terrace|Titanosaur", [280011]="D|Shaper's Terrace|Titanosaur", [280012]="D|Shaper's Terrace|Ravasaur Hunters",
-  [280015]="D|Shaper's Terrace|Venomridge", [280016]="D|Shaper's Terrace|Venomridge", [280018]="D|Shaper's Terrace|Thunderhoof", [280019]="D|Shaper's Terrace|Thunderhoof",
-  [280020]="D|Shaper's Terrace|Thunderhoof", [280021]="D|Shaper's Terrace|Direhorn Matriarch", [280024]="D|Shaper's Terrace|Nanaya", [280025]="D|Shaper's Terrace|Nanaya",
-  [280027]="D|Shaper's Terrace|King Op", [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt", [280032]="D|Shaper's Terrace|Bolt",
-  [280045]="D|Shaper's Terrace|Direhorn Matriarch", [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner", [280059]="D|Blackmaw Hold|Bonesnout the Unbroken",
-  [280060]="D|Blackmaw Hold|Bonesnout the Unbroken", [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw", [280065]="D|Blackmaw Hold|Blackmaw Behemoth",
-  [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice", [280078]="D|Blackmaw Hold|Gortek the Apprentice",
-  [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [284100]="S|Forever", [287019]="S|Alcaz Prison",
-  [287020]="S|Alcaz Prison",
+  [276073]="D|Scholomance|Vectus", [276404]="D|Stratholme: Living|Crimson Hammersmith", [276419]="D|Stratholme: Living|Crimson Hammersmith", [276736]="D|Alcaz Prison|Tidemistress Ca'zass",
+  [276737]="D|Alcaz Prison|Tidemistress Ca'zass", [276740]="D|Alcaz Prison|Katerina the Cleaner", [276744]="D|Alcaz Prison|Blazeroar", [276746]="D|Alcaz Prison|Blazeroar",
+  [276877]="D|Blackrock Depths|Plugger Spazzring", [276884]="D|Blackrock Depths|Warder Stilgiss", [279892]="Q|The Twin Bears", [279905]="Q|Panic at the Digsite",
+  [279906]="Q|Crystalline Elements", [279910]="Q|Mapping the Way Forward", [280010]="D|Shaper's Terrace|Titanosaur", [280011]="D|Shaper's Terrace|Titanosaur",
+  [280012]="D|Shaper's Terrace|Izha'Rel and Tor'Rel", [280015]="D|Shaper's Terrace|Venomridge", [280016]="D|Shaper's Terrace|Venomridge", [280018]="D|Shaper's Terrace|Thunderhoof",
+  [280019]="D|Shaper's Terrace|Thunderhoof", [280020]="D|Shaper's Terrace|Thunderhoof", [280021]="D|Shaper's Terrace|Direhorn Matriarch", [280024]="D|Shaper's Terrace|Nanaya",
+  [280025]="D|Shaper's Terrace|Nanaya", [280027]="D|Shaper's Terrace|Snowtalon", [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt",
+  [280032]="D|Shaper's Terrace|Bolt", [280045]="D|Shaper's Terrace|Direhorn Matriarch", [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner",
+  [280059]="D|Blackmaw Hold|Bonesnout the Unbroken", [280060]="D|Blackmaw Hold|Bonesnout the Unbroken", [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw",
+  [280065]="D|Blackmaw Hold|Blackmaw Behemoth", [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice",
+  [280078]="D|Blackmaw Hold|Gortek the Apprentice", [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [284100]="S|Forever",
+  [287019]="S|Alcaz Prison", [287020]="S|Alcaz Prison",
 }

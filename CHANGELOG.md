@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.78.4
+- BiS lists updated to OneForAll - Forever 6.13.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.13.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.78.3
 - Simulator export: realm is no longer empty in Forever (tries the game's realm, then the one from your GUID, otherwise <region>-Forever, e.g. EU-Forever).
 - Exportar al simulador: el reino ya no sale vacio en Forever (prueba el del juego, luego el de tu GUID y si no, <region>-Forever, p. ej. EU-Forever).

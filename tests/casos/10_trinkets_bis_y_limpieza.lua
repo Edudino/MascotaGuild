@@ -1369,6 +1369,15 @@ local _ = (function()
   local ok = n.AddReserve(16597, 278208)
   check(ok and n.MyReserves(16597)[1] == 278208, "se puede reservar sin haber entrado")
   n.db.raidAlias[9999], n.db.raidAlias[8888] = nil, nil
+  -- la pestana enseña la banda elegida: reservas, botin por jefe y reservas de la guild
+  local out, inp = {}, {}
+  n.UIK.state.lootInst = nil
+  n.UITabs.tabBotin(n.S, out, inp)
+  local txt = {}
+  for _, r in ipairs(out) do txt[#txt + 1] = tostring(r.text) end
+  txt = table.concat(txt, "\n")
+  check(n.UIK.state.lootInst ~= nil and #inp >= 1 and txt:find("Chillhowl", 1, true) and txt:upper():find("TUS RESERVAS", 1, true),
+    "la pestana Botin enseña la banda elegida con su botin por jefe")
   -- quien ve botin apunta la instancia real con un objeto: los demas la asocian sin haber visto nada
   n.AddOwn("LS;" .. n.Num(eva.env.GetServerTime()) .. ";6000;Cumbre Hyjal;278208")
   H.Settle(10)

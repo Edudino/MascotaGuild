@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.1
+- Guild > Loot: choosing a raid now works (your reserves, the loot by boss and the guild's reserves show up again). The same bug also stopped the officers' Edit button in Guild > Roster.
+- Guild > Botin: ya se puede elegir banda (vuelven a salir tus reservas, el botin por jefe y las reservas de la guild). El mismo fallo impedia el boton Editar de los oficiales en Guild > Roster.
+
 ## 1.79.0
 - Loot (Guild > Loot): Barrow Deeps, Hyjal Summit and Onyxia's Lair now come with their known loot (175 items, by boss, from wowtbc.gg and Wowhead), so you can reserve before entering. Anything new that drops is still learned automatically.
 - Botin (Guild > Botin): Barrow Deeps, Cumbre Hyjal y Guarida de Onyxia ya vienen con su botin conocido (175 objetos, por jefe, de wowtbc.gg y Wowhead), asi que se puede reservar sin haber entrado. Lo nuevo que caiga se sigue aprendiendo solo.

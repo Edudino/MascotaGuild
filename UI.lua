@@ -5878,6 +5878,7 @@ do -- lo que cambia mientras se usa la ventana: se lee y se escribe a traves de 
     wTyped = function(v) wTyped = v end }
   ns.UIK.state = setmetatable({}, {
     __index = function(_, k) local f = get[k]; return f and f() end,
-    __newindex = function(_, k, v) local f = set[k]; if f then f(v) end end,
+    -- lo que no es de UI.lua (p. ej. la banda elegida en Botin) se guarda aqui mismo: antes se perdia
+    __newindex = function(t, k, v) local f = set[k]; if f then f(v) else rawset(t, k, v) end end,
   })
 end

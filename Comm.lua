@@ -92,16 +92,18 @@ end
 -- urgente (tirada de botin): se intenta mandar ya mismo, sin esperar a la cola de la sincronizacion (que en banda
 -- puede llevar decenas de mensajes por delante: la tirada llegaba cuando ya habia acabado); si no se puede, va la
 -- primera de la cola
-function Comm.SendNow(text, channel, target)
+function Comm.SendNow(text, channel, target, prefix)
   if #text > 255 then return false end
   if canSend() then
-    local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, channel, target)
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix or ns.PREFIX, text, channel, target)
     Comm.lastUrgent = { t = now(), ok = ok, res = res, channel = channel } -- para /mascota botin
     if ok and (res == nil or res == true or res == 0) then return true end
   else
     Comm.lastUrgent = { t = now(), blocked = true, channel = channel }
   end
-  table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now() })
+  if not prefix then
+    table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now() })
+  end
   return false
 end
 
@@ -1394,11 +1396,18 @@ function Comm.Init()
   Comm.startT = now()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
     C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX)
+    if ns.PREFIX_LOOT then C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX_LOOT) end
   end
   local f = CreateFrame("Frame")
   f:RegisterEvent("CHAT_MSG_ADDON")
   f:SetScript("OnEvent", function(_, _, prefix, text, channel, sender)
-    if isSecret(prefix) or prefix ~= ns.PREFIX then return end
+    if isSecret(prefix) then return end
+    if prefix == ns.PREFIX_LOOT then
+      -- canal propio de las tiradas de botin: solo mensajes L
+      if not isSecret(text) and type(text) == "string" and string.sub(text, 1, 2) == "L;" then Comm.OnMessage(text, channel, sender) end
+      return
+    end
+    if prefix ~= ns.PREFIX then return end
     Comm.OnMessage(text, channel, sender)
   end)
   C_Timer.NewTicker(0.25, Comm.Pump)

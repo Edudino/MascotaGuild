@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.7
+- Loot: the roll card now goes through its own channel, so it reaches the raid instantly even while the guild is syncing (before, it could arrive much later). If it still arrives late, it shows only the time left.
+- Botin: la tarjeta para tirar va por su propio canal, asi que llega a la banda al instante aunque la guild este sincronizando (antes podia llegar mucho mas tarde). Si aun asi llega tarde, sale con el tiempo que queda.
+
 ## 1.79.6
 - /mascota botin now also shows whether the last roll was sent (and the game's answer) and, for raiders, whether it arrived.
 - /mascota botin ahora tambien dice si la ultima tirada se mando (y lo que contesto el juego) y, a quien tira, si le llego.

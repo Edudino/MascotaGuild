@@ -467,27 +467,44 @@ function ns.LootStartRoll(inst, id, link, slot)
   ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime(), token = token }
   -- a toda la banda con el addon le sale la ventanita con botones para tirar (UI_RollPopup.lua)
   local chan = ns.IsGuildGroup() and groupChan()
-  if chan and ns.Comm then ns.Comm.SendNow("L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0), chan) end
+  if chan and ns.Comm then
+    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. GetServerTime()
+    -- por su propio prefijo, al momento (el limite de envio del juego va por prefijo: la sincronizacion no lo gasta);
+    -- y por el de siempre para las versiones de antes de la 1.79.7 (les llega cuando pueda; las nuevas no lo repiten)
+    ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
+    ns.Comm.SendNow(msg, chan)
+  end
   ns.LootRefresh()
   return ns.LootRoll
 end
 
 local function endRollMsg(r)
   local chan = groupChan()
-  if r and r.token and chan and ns.Comm then ns.Comm.SendNow("L;e;" .. r.token, chan) end
+  if r and r.token and chan and ns.Comm then
+    ns.Comm.SendNow("L;e;" .. r.token, chan, nil, ns.PREFIX_LOOT)
+    ns.Comm.SendNow("L;e;" .. r.token, chan)
+  end
 end
 
--- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda  /  L;e;token (se acabo)
+-- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora  /  L;e;token (se acabo)
+local rollSeen
 function ns.OnLootMsg(sender, f)
   ns.lastLootMsg = { t = GetTime(), sender = sender, kind = f[2], guild = ns.IsGuildGroup() } -- para /mascota botin
+  rollSeen = rollSeen or {}
   if f[2] == "r" then
-    local id, secs, token, inst = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6])
-    if id and id > 0 and token and ns.RollPopupShow and ns.IsGuildGroup() then
-      ns.RollPopupShow({ id = id, secs = math.max(5, math.min(120, secs or 60)), token = token, inst = inst, from = sender })
+    local id, secs, token, inst, t0 = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6]), tonumber(f[7])
+    if not (id and id > 0 and token) or rollSeen[token] then return end -- llega por los dos prefijos: una vez
+    rollSeen[token] = "r"
+    secs = math.max(5, math.min(120, secs or 60))
+    if t0 then secs = secs - math.max(0, GetServerTime() - t0) end -- si llega tarde, con el tiempo que le queda
+    if secs >= 5 and ns.RollPopupShow and ns.IsGuildGroup() then
+      ns.RollPopupShow({ id = id, secs = secs, token = token, inst = inst, from = sender })
     end
   elseif f[2] == "e" then
     local token = tonumber(f[3])
-    if token and ns.RollPopupEnd then ns.RollPopupEnd(token) end
+    if not token then return end
+    rollSeen[token] = "e" -- si la de empezar llega despues (por el prefijo de siempre), ya no se abre
+    if ns.RollPopupEnd then ns.RollPopupEnd(token) end
   end
 end
 

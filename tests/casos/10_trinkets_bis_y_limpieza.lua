@@ -1453,3 +1453,27 @@ local _ = (function()
   n.db.raidAlias[2950] = nil
   env.IsInInstance, env.GetInstanceInfo = oII, oGII
 end)()
+
+-- 142: la tarjeta para tirar va por su propio prefijo (el limite de envio del juego va por prefijo y la sincronizacion
+-- lo gastaba): llega por los dos, sale una vez, y si llega tarde sale con el tiempo que le queda o no sale
+local _ = (function()
+  print("142. tiradas de botin por su propio prefijo")
+  local n, env = beto.ns, beto.env
+  local shown = {}
+  local oShow, oGG = n.RollPopupShow, n.IsGuildGroup
+  n.RollPopupShow = function(info) shown[#shown + 1] = info end
+  n.IsGuildGroup = function() return true end
+  local now_ = env.GetServerTime()
+  local msg = "L;r;278208;60;424242;16597;" .. now_
+  H.Fire(beto, "CHAT_MSG_ADDON", n.PREFIX_LOOT, msg, "RAID", "Ana-Forever")
+  H.Fire(beto, "CHAT_MSG_ADDON", n.PREFIX, msg, "RAID", "Ana-Forever")
+  check(#shown == 1 and shown[1].token == 424242, "llega por su prefijo y por el de siempre, pero sale una vez")
+  n.Comm.OnMessage("L;r;278208;60;515151;16597;" .. (now_ - 58), "RAID", "Ana-Forever")
+  check(#shown == 1, "si llega cuando ya casi se ha acabado, no sale")
+  n.Comm.OnMessage("L;r;278208;60;616161;16597;" .. (now_ - 20), "RAID", "Ana-Forever")
+  check(#shown == 2 and shown[2].secs <= 40, "si llega algo tarde, con el tiempo que le queda")
+  n.Comm.OnMessage("L;e;717171", "RAID", "Ana-Forever")
+  n.Comm.OnMessage("L;r;278208;60;717171;16597;" .. now_, "RAID", "Ana-Forever")
+  check(#shown == 2, "si ya se acabo, no se abre")
+  n.RollPopupShow, n.IsGuildGroup = oShow, oGG
+end)()

@@ -1449,7 +1449,7 @@ local _ = (function()
   local inst = n.LootCurrentRaid({ 278555 })
   check(inst == 16871, "dentro de Barrow Deeps se reconoce la banda (" .. tostring(inst) .. ")")
   local diag = n.LootDiag()
-  check(#diag == 4 and diag[3]:find("id=2950", 1, true) ~= nil, "/mascota botin explica lo que mira el addon")
+  check(#diag == 6 and diag[3]:find("id=2950", 1, true) ~= nil, "/mascota botin explica lo que mira el addon")
   n.db.raidAlias[2950] = nil
   env.IsInInstance, env.GetInstanceInfo = oII, oGII
 end)()

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.6
+- /mascota botin now also shows whether the last roll was sent (and the game's answer) and, for raiders, whether it arrived.
+- /mascota botin ahora tambien dice si la ultima tirada se mando (y lo que contesto el juego) y, a quien tira, si le llego.
+
 ## 1.79.5
 - Loot: the master looter's distribution window now shows up in raids (the addon never detected it was inside a raid). New /mascota botin command explains what the addon checks.
 - Botin: ya sale la ventanita de reparto al maestro despojador en banda (el addon nunca detectaba que estabas dentro de una banda). Nuevo comando /mascota botin que explica lo que mira el addon.

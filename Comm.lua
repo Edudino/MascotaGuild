@@ -96,7 +96,10 @@ function Comm.SendNow(text, channel, target)
   if #text > 255 then return false end
   if canSend() then
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, channel, target)
+    Comm.lastUrgent = { t = now(), ok = ok, res = res, channel = channel } -- para /mascota botin
     if ok and (res == nil or res == true or res == 0) then return true end
+  else
+    Comm.lastUrgent = { t = now(), blocked = true, channel = channel }
   end
   table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now() })
   return false

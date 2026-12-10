@@ -347,6 +347,13 @@ function ns.LootDiag()
   local items = ns.LootWindowItems()
   out[#out + 1] = "botin abierto=" .. s(ns.lootWindowOpen) .. " objetos en el cuerpo (azul o mejor)=" .. #items ..
     " en el cuerpo (todos)=" .. s(safe(GetNumLootItems))
+  local u = ns.Comm and ns.Comm.lastUrgent
+  out[#out + 1] = "ultima tirada mandada: " .. (u and (u.blocked and "bloqueada (combate o bloqueo del juego)" or
+    ("canal=" .. s(u.channel) .. " resultado=" .. s(u.res) .. " ok=" .. s(u.ok))) or "ninguna")
+  local m = ns.lastLootMsg
+  out[#out + 1] = "ultima tirada recibida: " .. (m and (s(m.sender) .. " tipo=" .. s(m.kind) .. " hace " ..
+    math.floor(GetTime() - m.t) .. " s, grupo de la guild=" .. s(m.guild)) or "ninguna") ..
+    " · ventanita para tirar activada=" .. s(ns.RollPopupOn and ns.RollPopupOn())
   return out
 end
 
@@ -472,6 +479,7 @@ end
 
 -- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda  /  L;e;token (se acabo)
 function ns.OnLootMsg(sender, f)
+  ns.lastLootMsg = { t = GetTime(), sender = sender, kind = f[2], guild = ns.IsGuildGroup() } -- para /mascota botin
   if f[2] == "r" then
     local id, secs, token, inst = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6])
     if id and id > 0 and token and ns.RollPopupShow and ns.IsGuildGroup() then

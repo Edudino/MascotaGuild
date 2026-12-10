@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.5
+- Loot: the master looter's distribution window now shows up in raids (the addon never detected it was inside a raid). New /mascota botin command explains what the addon checks.
+- Botin: ya sale la ventanita de reparto al maestro despojador en banda (el addon nunca detectaba que estabas dentro de una banda). Nuevo comando /mascota botin que explica lo que mira el addon.
+
 ## 1.79.4
 - Loot: the roll card now reaches the raid right away. Before, it waited behind the guild sync messages and could arrive after the roll had ended.
 - Botin: la tarjeta para tirar llega a la banda al momento. Antes esperaba detras de los mensajes de sincronizacion de la guild y podia llegar cuando la tirada ya habia acabado.

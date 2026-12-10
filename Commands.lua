@@ -288,6 +288,9 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "botin" or cmd == "loot" then
+    -- por que sale o no la ventanita de reparto (diagnostico)
+    for _, line in ipairs(ns.LootDiag()) do ns.Print(line) end
   elseif cmd == "sim" or cmd == "simulador" then
     ns.SimExportShow()
   elseif cmd == "importar" or cmd == "import" then

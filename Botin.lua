@@ -14,10 +14,12 @@
 local ADDON, ns = ...
 local L = ns.L
 
+-- devuelve TODO lo que da la funcion: GetInstanceInfo da el id de la instancia en el 8o valor (con solo 6 se perdia y
+-- el addon creia que nunca estabas en una banda: no salia la ventanita de reparto)
+local function packOk(ok, ...) if ok then return ... end end
 local function safe(fn, ...)
   if type(fn) ~= "function" then return nil end
-  local ok, a, b, c, d, e, f = pcall(fn, ...)
-  if ok then return a, b, c, d, e, f end
+  return packOk(pcall(fn, ...))
 end
 local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
 
@@ -329,6 +331,25 @@ end
 ---------------------------------------------------------------------------
 -- Maestro despojador y tiradas
 ---------------------------------------------------------------------------
+-- /mascota botin: lo que mira el addon para sacar la ventanita de reparto (texto tecnico, sin traducir)
+function ns.LootDiag()
+  local out = {}
+  local getm = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
+  local m, p, r = safe(getm)
+  local inInst, itype = safe(IsInInstance)
+  local name, _, _, _, _, _, _, instID = safe(GetInstanceInfo)
+  local function s(v) if v == nil then return "nil" end if not notSecret(v) then return "(secreto)" end return tostring(v) end
+  out[#out + 1] = "metodo=" .. s(m) .. " partyML=" .. s(p) .. " raidML=" .. s(r) .. " umbral=" .. s(safe(GetLootThreshold))
+  out[#out + 1] = "maestro despojador=" .. s(ns.AmMasterLooter()) .. " oficial=" .. s(ns.AmOfficer()) .. " rango=" .. s(ns.MyRank()) ..
+    " grupo de la guild=" .. s(ns.IsGuildGroup())
+  out[#out + 1] = "instancia=" .. s(inInst) .. " tipo=" .. s(itype) .. " id=" .. s(instID) .. " nombre=" .. s(name) ..
+    " banda=" .. s((ns.LootCurrentRaid()))
+  local items = ns.LootWindowItems()
+  out[#out + 1] = "botin abierto=" .. s(ns.lootWindowOpen) .. " objetos en el cuerpo (azul o mejor)=" .. #items ..
+    " en el cuerpo (todos)=" .. s(safe(GetNumLootItems))
+  return out
+end
+
 function ns.AmMasterLooter()
   local getm = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
   local method, pIdx, rIdx = safe(getm)

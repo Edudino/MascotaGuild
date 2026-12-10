@@ -1437,3 +1437,19 @@ local _ = (function()
   g.contig[A], g.maxSeq[A], h.contig[A], h.maxSeq[A] = nil, nil, nil, nil
   g.snap, h.snap = savedSnap, hSnap
 end)()
+
+-- 141: dentro de una banda de verdad el addon sabe en que banda esta (GetInstanceInfo da el id en el 8o valor: antes
+-- se perdia y no salia la ventanita de reparto)
+local _ = (function()
+  print("141. en una banda: se reconoce la banda (id de instancia en el 8o valor)")
+  local n, env = eva.ns, eva.env
+  local oII, oGII = env.IsInInstance, env.GetInstanceInfo
+  env.IsInInstance = function() return true, "raid" end
+  env.GetInstanceInfo = function() return "Cavernas del Tumulo", "raid", 14, "10 jugadores", 10, 0, false, 2950 end
+  local inst = n.LootCurrentRaid({ 278555 })
+  check(inst == 16871, "dentro de Barrow Deeps se reconoce la banda (" .. tostring(inst) .. ")")
+  local diag = n.LootDiag()
+  check(#diag == 4 and diag[3]:find("id=2950", 1, true) ~= nil, "/mascota botin explica lo que mira el addon")
+  n.db.raidAlias[2950] = nil
+  env.IsInInstance, env.GetInstanceInfo = oII, oGII
+end)()

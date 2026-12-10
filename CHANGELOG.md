@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.0
+- Loot (Guild > Loot): Barrow Deeps, Hyjal Summit and Onyxia's Lair now come with their known loot (175 items, by boss, from wowtbc.gg and Wowhead), so you can reserve before entering. Anything new that drops is still learned automatically.
+- Botin (Guild > Botin): Barrow Deeps, Cumbre Hyjal y Guarida de Onyxia ya vienen con su botin conocido (175 objetos, por jefe, de wowtbc.gg y Wowhead), asi que se puede reservar sin haber entrado. Lo nuevo que caiga se sigue aprendiendo solo.
+
 ## 1.78.5
 - Sync: records older than the compacted copy are now kept so they can be forwarded (someone missing them no longer stays on 'Syncing' forever), and a gap that makes no progress for 15 minutes stops showing 'Syncing' (it keeps being requested). /mascota debug shows how many are kept.
 - Sincronizacion: los registros anteriores a la copia compactada se guardan para poder reenviarlos (a quien le faltaban ya no se queda en 'Sincronizando' para siempre), y un hueco que no avanza en 15 minutos deja de marcar 'Sincronizando' (se sigue pidiendo). /mascota debug muestra cuantos se guardan.

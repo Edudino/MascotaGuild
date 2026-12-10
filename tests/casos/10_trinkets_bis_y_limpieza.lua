@@ -1350,3 +1350,30 @@ local _ = (function()
   g.snap.day = oldDay
   if not savedSnap then g.snap = nil end
 end)()
+
+-- 139: bandas conocidas de antemano (BotinData.lua): salen sin haber entrado, con su botin por jefe, y la instancia
+-- real del juego se asocia sola por el botin que se ve
+local _ = (function()
+  print("139. botin de las bandas de Forever conocido de antemano")
+  local n = eva.ns
+  local names = {}
+  for _, r in ipairs(n.LootRaids()) do names[r.inst] = r.name end
+  check(names[16871] and names[16597] and names[249], "salen Barrow Deeps, Hyjal y Onyxia sin haber entrado")
+  local items = n.LootItems(16871)
+  check(#items >= 33 and n.LootBossOf(items[1]) == "Chillhowl", "Barrow Deeps con su botin, por jefes en orden")
+  check(n.LootBossOf(280213) == "The Wild King", "se sabe que jefe suelta cada objeto")
+  check(n.LootCanon(9999, "Cumbre algo", { 278208 }) == 16597, "la instancia real se asocia por el botin que se ve")
+  check(n.LootCanon(9999) == 16597, "y se recuerda")
+  check(n.LootCanon(8888, "Barrow Deeps") == 16871, "o por el nombre (en ingles)")
+  check(n.LootCanon(7777, "Otra banda", { 12345 }) == 7777, "una banda que no esta en la lista sigue con su numero")
+  local ok = n.AddReserve(16597, 278208)
+  check(ok and n.MyReserves(16597)[1] == 278208, "se puede reservar sin haber entrado")
+  n.db.raidAlias[9999], n.db.raidAlias[8888] = nil, nil
+  -- quien ve botin apunta la instancia real con un objeto: los demas la asocian sin haber visto nada
+  n.AddOwn("LS;" .. n.Num(eva.env.GetServerTime()) .. ";6000;Cumbre Hyjal;278208")
+  H.Settle(10)
+  check(beto.ns.LootCanon(6000, "Cumbre Hyjal") == 16597, "los demas asocian la instancia real a la banda")
+  local seen = 0
+  for _, r in ipairs(beto.ns.LootRaids()) do if r.inst == 6000 or r.inst == 16597 then seen = seen + 1 end end
+  check(seen == 1, "y no sale repetida en la lista")
+end)()

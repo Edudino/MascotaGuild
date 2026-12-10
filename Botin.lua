@@ -28,46 +28,135 @@ local MIN_QUALITY = 3 -- desde azul (raro) se apunta el botin de la banda y se p
 ---------------------------------------------------------------------------
 function ns.LootWeek(t) return ns.Sim.LootWeek(t or GetServerTime()) end
 
--- banda en la que estas (instancia de banda): id de instancia y nombre
-function ns.LootCurrentRaid()
+-- Bandas conocidas de antemano (BotinData.lua): cada una tiene un id propio y fijo. La instancia real del juego se
+-- asocia a ese id por el nombre (en ingles) o en cuanto se ve un objeto de su lista; la asociacion se guarda en
+-- ns.db.raidAlias. Asi todos (en cualquier idioma) apuntan las reservas y el botin con el mismo numero.
+local SEED_BY_ID = {}
+for _, r in ipairs(ns.RAID_SEED or {}) do SEED_BY_ID[r.id] = r end
+local function aliasDB()
+  if not ns.db then return {} end
+  ns.db.raidAlias = ns.db.raidAlias or {}
+  return ns.db.raidAlias
+end
+local function lowerName(n) return string.lower(tostring(n or "")) end
+
+-- id con el que se apunta una instancia real (o la misma si no es una banda conocida)
+function ns.LootCanon(inst, name, ids)
+  inst = tonumber(inst)
+  if not inst then return nil end
+  if SEED_BY_ID[inst] then return inst end
+  local al = aliasDB()
+  if al[inst] then return al[inst] end
+  local found
+  if name and notSecret(name) then
+    for _, r in ipairs(ns.RAID_SEED or {}) do if lowerName(r.name) == lowerName(name) then found = r.id end end
+  end
+  for _, id in ipairs(ids or {}) do
+    local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[tonumber(id)]
+    if si then found = si[1] break end
+  end
+  if not found then
+    local rl = ns.S and ns.S.raidLoot and ns.S.raidLoot[tostring(inst)]
+    if rl then
+      local keys = {}
+      for k in pairs(rl.items) do keys[#keys + 1] = tonumber(k) end -- orden indiferente: se ordena
+      table.sort(keys)
+      for _, id in ipairs(keys) do
+        local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
+        if si then found = si[1] break end
+      end
+    end
+  end
+  if found then al[inst] = found; return found end
+  return inst
+end
+
+-- banda en la que estas (instancia de banda): id con el que se apunta y nombre
+local function realRaid()
   local inInst, itype = safe(IsInInstance)
   if not inInst or itype ~= "raid" then return nil end
   local name, _, _, _, _, _, _, instID = safe(GetInstanceInfo)
   if not instID or not notSecret(instID) then return nil end
   return tonumber(instID), (notSecret(name) and name) or ("#" .. tostring(instID))
 end
+function ns.LootCurrentRaid(ids)
+  local inst, name = realRaid()
+  if not inst then return nil end
+  return ns.LootCanon(inst, name, ids), name
+end
 
--- bandas conocidas (las que alguien de la guild ya ha visto), ordenadas por nombre
+-- instancias aprendidas (S.raidLoot) que son en realidad una banda conocida
+local function canonOfLearned(k)
+  local inst = tonumber(k)
+  if not inst then return nil end
+  if SEED_BY_ID[inst] then return inst end
+  local c = ns.LootCanon(inst)
+  return c
+end
+
+-- bandas conocidas: las de antemano y las que alguien de la guild ya ha visto, ordenadas por nombre
 function ns.LootRaids()
   local S = ns.S
-  local list = {}
-  for k, rl in pairs(S and S.raidLoot or {}) do list[#list + 1] = { inst = tonumber(k), name = rl.name or k } end -- orden indiferente
+  local list, seen = {}, {}
+  for _, r in ipairs(ns.RAID_SEED or {}) do
+    list[#list + 1] = { inst = r.id, name = ns.LootRaidName(r.id) }; seen[r.id] = true
+  end
+  for k, rl in pairs(S and S.raidLoot or {}) do -- orden indiferente: se ordena
+    local c = canonOfLearned(k)
+    if c and not seen[c] then seen[c] = true; list[#list + 1] = { inst = c, name = rl.name or tostring(k) } end
+  end
   local cur, cname = ns.LootCurrentRaid()
-  if cur and not (S and S.raidLoot[tostring(cur)]) then list[#list + 1] = { inst = cur, name = cname } end
+  if cur and not seen[cur] then list[#list + 1] = { inst = cur, name = cname } end
   table.sort(list, function(a, b) return a.name < b.name end)
   return list
 end
 
 function ns.LootRaidName(inst)
+  local seed = SEED_BY_ID[inst]
+  local cur, cname = ns.LootCurrentRaid()
+  if cur == inst and cname and not string.find(cname, "^#") then return cname end -- en el idioma del juego
+  if seed then return L(seed.name) end
   local S = ns.S
   local rl = S and S.raidLoot[tostring(inst)]
   if rl and rl.name and rl.name ~= "" then return rl.name end
-  local cur, cname = ns.LootCurrentRaid()
   if cur == inst then return cname end
   return "#" .. tostring(inst)
 end
 
--- objetos conocidos de una banda, ordenados por nombre
+-- jefe que suelta un objeto (solo los de las bandas conocidas de antemano)
+function ns.LootBossOf(id)
+  local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[tonumber(id)]
+  return si and si[2] or nil
+end
+
+-- objetos conocidos de una banda: los de antemano en el orden de los jefes, luego los aprendidos por nombre
 function ns.LootItems(inst)
   local S = ns.S
-  local rl = S and S.raidLoot[tostring(inst)]
-  local list = {}
-  for k in pairs(rl and rl.items or {}) do list[#list + 1] = tonumber(k) end -- orden indiferente: se ordena
-  table.sort(list, function(a, b)
+  local list, have = {}, {}
+  local seed = SEED_BY_ID[inst]
+  if seed then
+    for _, b in ipairs(seed.bosses) do
+      for _, id in ipairs(b[2]) do if not have[id] then have[id] = true; list[#list + 1] = id end end
+    end
+  end
+  local extra = {}
+  local keys = {}
+  for k in pairs(S and S.raidLoot or {}) do keys[#keys + 1] = k end -- orden indiferente: se ordena
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    if canonOfLearned(k) == inst then
+      for id in pairs(S.raidLoot[k].items) do -- orden indiferente: se ordena
+        id = tonumber(id)
+        if id and not have[id] then have[id] = true; extra[#extra + 1] = id end
+      end
+    end
+  end
+  table.sort(extra, function(a, b)
     local na, nb = ns.ItemName(a) or "", ns.ItemName(b) or ""
     if na ~= nb then return na < nb end
     return a < b
   end)
+  for _, id in ipairs(extra) do list[#list + 1] = id end
   return list
 end
 
@@ -192,13 +281,28 @@ end
 ---------------------------------------------------------------------------
 local published = {}
 local function learn(ids)
-  local inst, name = ns.LootCurrentRaid()
+  local inst, name = ns.LootCurrentRaid(ids)
   if not inst or not ns.ready or not ns.S then return end
+  -- banda conocida de antemano: se apunta una vez la instancia real con uno de sus objetos, para que los demas
+  -- (en cualquier idioma) la asocien al entrar sin esperar a ver botin
+  local real = realRaid()
+  if real and real ~= inst and not ns.S.raidLoot[tostring(real)] and not published["alias:" .. real] then
+    for _, id in ipairs(ids) do
+      local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
+      if si and si[1] == inst then
+        published["alias:" .. real] = true
+        ns.AddOwn("LS;" .. ns.Num(GetServerTime()) .. ";" .. real .. ";" .. ns.Esc(name or "") .. ";" .. id)
+        break
+      end
+    end
+  end
   local rl = ns.S.raidLoot[tostring(inst)]
   local new = {}
   for _, id in ipairs(ids) do
     local k = inst .. ":" .. id
-    if not published[k] and not (rl and rl.items[tostring(id)]) then published[k] = true; new[#new + 1] = id end
+    local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
+    local known = si and si[1] == inst -- ya esta en la lista de antemano: no hace falta mandarlo
+    if not known and not published[k] and not (rl and rl.items[tostring(id)]) then published[k] = true; new[#new + 1] = id end
   end
   if #new == 0 then return end
   ns.AddOwn("LS;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.Esc(name or "") .. ";" .. table.concat(new, ","))

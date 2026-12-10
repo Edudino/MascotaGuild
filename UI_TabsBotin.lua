@@ -117,7 +117,13 @@ local function tabBotin(S, out, inp)
     if #items > 0 then
       gap(out)
       header(out, L("Botín de la banda") .. c("muted", "  (" .. #items .. ")"))
+      local lastBoss
       for _, id in ipairs(items) do
+        local boss = ns.LootBossOf(id) or "?"
+        if boss ~= lastBoss then
+          lastBoss = boss
+          add(out, c("accent", "  " .. (boss == "?" and L("Otros (visto en la banda)") or boss == "Trash" and L("Bichos de la banda") or boss)))
+        end
         local res = ns.ReservedBy(id, inst)
         local bis = ns.BisSpecsOf and ns.BisSpecsOf(id)
         out[#out + 1] = {

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.4
+- Loot: the roll card now reaches the raid right away. Before, it waited behind the guild sync messages and could arrive after the roll had ended.
+- Botin: la tarjeta para tirar llega a la banda al momento. Antes esperaba detras de los mensajes de sincronizacion de la guild y podia llegar cuando la tirada ya habia acabado.
+
 ## 1.79.3
 - Sync: fixes being stuck on 'Syncing' when someone's old records had been deleted everywhere (they were older than the guild's compacted copy). Whoever still counts them now tells the others to stop waiting for them, and compacting no longer deletes records the copy doesn't include.
 - Sincronizacion: arregla quedarse en 'Sincronizando' cuando los registros viejos de alguien se habian borrado en todas partes (eran anteriores a la copia compactada de la guild). Quien los cuenta avisa a los demas para que dejen de esperarlos, y al compactar ya no se borran los registros que la copia no incluye.

@@ -89,6 +89,19 @@ function Comm.Send(text, channel, target, low, rid)
   if rid then queuedIds[rid] = true end
 end
 
+-- urgente (tirada de botin): se intenta mandar ya mismo, sin esperar a la cola de la sincronizacion (que en banda
+-- puede llevar decenas de mensajes por delante: la tirada llegaba cuando ya habia acabado); si no se puede, va la
+-- primera de la cola
+function Comm.SendNow(text, channel, target)
+  if #text > 255 then return false end
+  if canSend() then
+    local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, text, channel, target)
+    if ok and (res == nil or res == true or res == 0) then return true end
+  end
+  table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now() })
+  return false
+end
+
 -- devuelve "ok", "retry" (bloqueo/limite: reintentar sin descartar) o "fail"
 local function sendOne(m)
   local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, m.text, m.channel, m.target)

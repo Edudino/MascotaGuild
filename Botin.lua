@@ -439,14 +439,14 @@ function ns.LootStartRoll(inst, id, link, slot)
   ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime(), token = token }
   -- a toda la banda con el addon le sale la ventanita con botones para tirar (UI_RollPopup.lua)
   local chan = ns.IsGuildGroup() and groupChan()
-  if chan and ns.Comm then ns.Comm.Send("L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0), chan) end
+  if chan and ns.Comm then ns.Comm.SendNow("L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0), chan) end
   ns.LootRefresh()
   return ns.LootRoll
 end
 
 local function endRollMsg(r)
   local chan = groupChan()
-  if r and r.token and chan and ns.Comm then ns.Comm.Send("L;e;" .. r.token, chan) end
+  if r and r.token and chan and ns.Comm then ns.Comm.SendNow("L;e;" .. r.token, chan) end
 end
 
 -- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda  /  L;e;token (se acabo)

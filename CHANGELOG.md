@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.2
+- Simulator export: every item in gear and bagItems now carries random_suffix (e.g. 'of Power') when it has one; Forever sends it as a bonus ID (Mighty Spaulders of Power = 12733, as in the Blizzard armory).
+- Exportar al simulador: cada objeto de gear y bagItems lleva random_suffix (p. ej. 'de poder') si lo tiene; Forever lo manda como bonus ID (Bufas poderosas de poder = 12733, como en la armeria de Blizzard).
+
 ## 1.79.1
 - Guild > Loot: choosing a raid now works (your reserves, the loot by boss and the guild's reserves show up again). The same bug also stopped the officers' Edit button in Guild > Roster.
 - Guild > Botin: ya se puede elegir banda (vuelven a salir tus reservas, el botin por jefe y las reservas de la guild). El mismo fallo impedia el boton Editar de los oficiales en Guild > Roster.

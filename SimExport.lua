@@ -85,8 +85,19 @@ function ns.SimItemSpec(link)
   local it = { id = id }
   local ench = tonumber(f[3])
   if ench and ench ~= 0 then it.enchant = ench end
+  -- sufijo aleatorio ("de poder", "del mono"...): randomPropertiesID (campo 8 del enlace, puede venir en negativo) o,
+  -- como en Forever, un bonus ID de la lista del final (item:id:ench:g1:g2:g3:g4:suf:uniq:nivel:spec:mods:ctx:nBonus:b1...).
+  -- En Wowhead los bonus de sufijo de las Bufas poderosas (10153) son 12718-12760 ("de poder" = 12733)
   local suf = tonumber(f[8])
-  if suf and suf ~= 0 then it.random_suffix = suf end
+  if suf and suf ~= 0 then
+    it.random_suffix = math.abs(suf)
+  else
+    local nb = tonumber(f[14])
+    if nb and nb > 0 then
+      local b = tonumber(f[15])
+      if b and b ~= 0 then it.random_suffix = math.abs(b) end
+    end
+  end
   return it
 end
 

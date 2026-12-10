@@ -1393,3 +1393,47 @@ local _ = (function()
   for _, r in ipairs(beto.ns.LootRaids()) do if r.inst == 6000 or r.inst == 16597 then seen = seen + 1 end end
   check(seen == 1, "y no sale repetida en la lista")
 end)()
+
+-- 140: registros anteriores a la copia compactada que ya no tiene nadie (el autor los borro al recibir la copia):
+-- quien los cuenta avisa con "X" y quien tiene la misma copia deja de esperarlos; y al compactar ya no se borran los
+-- que la copia no incluye
+local _ = (function()
+  print("140. registros viejos perdidos: dejan de esperarse")
+  local n, g = eva.ns, eva.ns.G()
+  local A = "Player-9-ELEEZ"
+  local savedSnap = g.snap
+  g.snap = { day = 1000, count = 0, hash = 0, seqAt = {}, state = savedSnap and savedSnap.state }
+  -- quien ayuda: los cuenta (saltados) pero no tiene el texto
+  local h = beto.ns.G()
+  local hSnap = h.snap
+  h.snap = { day = 1000, count = 0, hash = 0, seqAt = {}, state = hSnap and hSnap.state }
+  h.skip = h.skip or {}
+  for i = 1, 30 do h.skip[A .. "#" .. i] = true end
+  h.maxSeq[A] = 30
+  beto.ns.UpdateContig(h, A)
+  local sentMsgs = {}
+  local oSend = beto.ns.Comm.Send
+  beto.ns.Comm.Send = function(text) sentMsgs[#sentMsgs + 1] = text end
+  beto.ns.Comm.SendSkips(h, {}, 1000, "GUILD", nil)
+  beto.ns.Comm.Send = oSend
+  local msg
+  for _, t in ipairs(sentMsgs) do if t:find(A, 1, true) then msg = t end end
+  check(msg == "X;1000;" .. A .. ";1-30", "quien los cuenta sin tenerlos avisa (" .. tostring(msg) .. ")")
+  n.Comm.OnMessage(msg, "GUILD", "Beto")
+  check((g.contig[A] or 0) == 30, "y quien tiene la misma copia deja de esperarlos")
+  -- con otra copia no se hace caso
+  n.Comm.OnMessage("X;999;Player-9-OTRO;1-5", "GUILD", "Beto")
+  check((g.contig["Player-9-OTRO"] or 0) == 0, "con otra copia compactada no se hace caso")
+  -- al compactar, lo que la copia no incluye se guarda para reenviarlo
+  g.recs[A .. "#31"] = "I;" .. n.Num(500) .. ";Elee Forever;acc9"
+  g.snap.seqAt[A] = 30
+  local done = false
+  n.PruneBefore(g, 1000, function() done = true end)
+  H.Settle(2)
+  check(done and g.recs[A .. "#31"] == nil and n.RawPayload(g, A .. "#31") ~= nil, "al compactar no se pierde lo que la copia no incluye")
+  -- limpiar
+  for i = 1, 31 do g.skip[A .. "#" .. i] = nil; h.skip[A .. "#" .. i] = nil end
+  if g.old then g.old[A .. "#31"] = nil; g.oldN = (g.oldN or 1) - 1; if not next(g.old) then g.old, g.oldN = nil, nil end end
+  g.contig[A], g.maxSeq[A], h.contig[A], h.maxSeq[A] = nil, nil, nil, nil
+  g.snap, h.snap = savedSnap, hSnap
+end)()

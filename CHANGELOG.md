@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.79.3
+- Sync: fixes being stuck on 'Syncing' when someone's old records had been deleted everywhere (they were older than the guild's compacted copy). Whoever still counts them now tells the others to stop waiting for them, and compacting no longer deletes records the copy doesn't include.
+- Sincronizacion: arregla quedarse en 'Sincronizando' cuando los registros viejos de alguien se habian borrado en todas partes (eran anteriores a la copia compactada de la guild). Quien los cuenta avisa a los demas para que dejen de esperarlos, y al compactar ya no se borran los registros que la copia no incluye.
+
 ## 1.79.2
 - Simulator export: every item in gear and bagItems now carries random_suffix (e.g. 'of Power') when it has one; Forever sends it as a bonus ID (Mighty Spaulders of Power = 12733, as in the Blizzard armory).
 - Exportar al simulador: cada objeto de gear y bagItems lleva random_suffix (p. ej. 'de poder') si lo tiene; Forever lo manda como bonus ID (Bufas poderosas de poder = 12733, como en la armeria de Blizzard).

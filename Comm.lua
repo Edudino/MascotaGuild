@@ -950,6 +950,7 @@ local function onCatchupRequest(sender, f, viaGuild)
     end
     Comm.curSrc = "K-guild"
     Comm.SendPacked(ids, "GUILD", nil, true)
+    Comm.SendSkips(g, has, theirDay, "GUILD", nil)
     Comm.curSrc = nil
     return
   end
@@ -961,6 +962,7 @@ local function onCatchupRequest(sender, f, viaGuild)
   for _, r in ipairs(list) do
     if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
   end
+  Comm.SendSkips(g, has, theirDay, "WHISPER", sender)
   if f[5] == "z" and ns.CanZip() then
     Comm.SendRecordBundles(ids, sender, "K-zip")
     return
@@ -968,6 +970,72 @@ local function onCatchupRequest(sender, f, viaGuild)
   Comm.curSrc = "K-susurro"
   Comm.SendPacked(ids, "WHISPER", sender, true)
   Comm.curSrc = nil
+end
+
+-- "X;dia;autor;a-b,c,...": registros que cuento como recibidos pero de los que ya no tengo el texto. Solo pasa con
+-- los anteriores a la copia compactada (los posteriores se guardan siempre), asi que quien tenga la misma copia
+-- (mismo dia) no los usaria aunque le llegaran: los apunta como saltados y deja de esperarlos. Sin esto, si se
+-- habian borrado en todas partes, a quien le faltaban se quedaba en "Sincronizando" para siempre.
+function Comm.SendSkips(g, has, theirDay, channel, target)
+  if not (g.snap and g.snap.day and g.snap.day == theirDay) then return 0 end
+  local sent = 0
+  local authors = {}
+  for a in pairs(g.contig) do authors[#authors + 1] = a end
+  table.sort(authors)
+  for _, a in ipairs(authors) do
+    local from, to = (has[a] or 0) + 1, g.contig[a] or 0
+    if to - from > 5000 then to = from + 5000 end
+    local ranges, rs = {}, nil
+    for sq = from, to do
+      local id = a .. "#" .. sq
+      local gone = not ns.RawPayload(g, id)
+      if gone then
+        if rs and rs[2] == sq - 1 then rs[2] = sq else rs = { sq, sq }; ranges[#ranges + 1] = rs end
+      end
+    end
+    if #ranges > 0 then
+      local head = "X;" .. g.snap.day .. ";" .. a .. ";"
+      local cur = {}
+      local function flush()
+        if #cur > 0 then Comm.Send(head .. table.concat(cur, ","), channel, target, true); sent = sent + 1 end
+        cur = {}
+      end
+      for _, r in ipairs(ranges) do
+        local txt = (r[1] == r[2]) and tostring(r[1]) or (r[1] .. "-" .. r[2])
+        if #head + #table.concat(cur, ",") + #txt + 1 > 240 then flush() end
+        cur[#cur + 1] = txt
+      end
+      flush()
+    end
+  end
+  return sent
+end
+
+local function onSkips(sender, f)
+  local g = ns.G()
+  local day, a, list = tonumber(f[2]), f[3], f[4]
+  if not (g and day and a and list and a ~= "") then return end
+  if not (g.snap and g.snap.day == day) then return end
+  if a == ns.Me() then return end -- lo mio lo se yo
+  local n, top = 0, 0
+  g.skip = g.skip or {}
+  for part in string.gmatch(list, "[^,]+") do
+    local x, y = string.match(part, "^(%d+)%-(%d+)$")
+    x = tonumber(x or part); y = tonumber(y or x)
+    if x and y and y >= x and y - x <= 5000 then
+      for sq = x, y do
+        local id = a .. "#" .. sq
+        if not g.recs[id] and not g.skip[id] then g.skip[id] = true; n = n + 1 end
+        if sq > top then top = sq end
+        if n > 6000 then break end
+      end
+    end
+  end
+  if n > 0 then
+    if (g.maxSeq[a] or 0) < top then g.maxSeq[a] = top end
+    ns.UpdateContig(g, a)
+    ns.Debug("Saltados " .. n .. " registros viejos de " .. a .. " (ya no los tiene nadie)")
+  end
 end
 
 -- manda registros agrupados por autor: B;autor;seq=payload,seq=payload...
@@ -1296,6 +1364,8 @@ function Comm.OnMessage(text, channel, sender)
     if channel == "WHISPER" then onGapRequest(sender, ns.Split(text, ";")) end
   elseif kind == "B" then
     onBulk(sender, text, channel)
+  elseif kind == "X" then
+    if channel == "GUILD" or channel == "WHISPER" then onSkips(sender, ns.Split(text, ";", 4)) end
   elseif kind == "L" then
     -- tirada de botin del maestro despojador (Botin.lua): ventanita con botones para tirar
     if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnLootMsg then

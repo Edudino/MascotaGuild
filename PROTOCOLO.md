@@ -15,6 +15,7 @@ que no conocen y los campos de más al final; todo lo nuevo tiene que seguir fun
 |---|---|---|---|---|
 | `R` | GUILD / susurro | `R;autor;seq;registro` | Un registro (ver abajo). Lo manda su autor al hacerlo o alguien que lo reenvía. | siempre |
 | `B` | GUILD / susurro | `B;autor;seq=registro,seq=registro...` | Varios registros del mismo autor juntos. Los registros con comas van sueltos como `R`. | siempre |
+| `X` | GUILD / susurro | `X;dia;autor;a-b,c,...` | Al atender `K`: registros que cuento como recibidos pero cuyo texto ya no tengo (anteriores a la copia compactada `dia`). Quien tenga la misma copia los apunta como saltados y deja de esperarlos. | 1.79.3 |
 | `S` | GUILD | `S;proto;ver;dia;n;hash;guid;nombre;lo;hi;huella;autor=seq,...` | Resumen completo: quién soy, mi copia compactada (día, nº, hash), hasta dónde tengo de cada autor (en trozos `lo..hi` de 2-3 autores por mensaje) y la huella de mi mascota (`hora:registros:hash`). | siempre |
 | `D` | GUILD | `D;proto;ver;guid;nombre;dia;n;hash;huella-registros;huella-mascota` | Resumen corto de 1 mensaje. Si la huella de registros coincide con la mía, no hace falta nada más; si no, cada uno manda su `S`. Solo se usa cuando todos los conectados tienen la 1.55.0 o más nueva. | 1.55.0 |
 | `Q` | susurro (o GUILD si los susurros fallan) | `Q;dia[;guid][;z]` | Pide mi copia compactada (snapshot) de ese día. Con `z` (4.º campo) la quiere comprimida. | siempre (`z` 1.55.0) |

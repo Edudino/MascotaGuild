@@ -108,6 +108,18 @@ function ns.PruneBefore(g, day, after)
         if not t or t < day then
           g.recs[id] = nil
           ns.parseCache[id] = nil
+          -- si la copia compactada no lo incluye (llego despues de hacerla), no se usa pero se guarda para reenviarlo:
+          -- si se borraba, quien no lo tuviera se quedaba sin el para siempre (y el autor seguia diciendo que existe)
+          local a, sq = string.match(id, "^(.+)#(%d+)$")
+          if t and a and tonumber(sq) > ((g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0) then
+            g.skip = g.skip or {}
+            g.skip[id] = true
+            g.old = g.old or {}
+            if not g.old[id] and (g.oldN or 0) < 3000 then
+              g.old[id] = { p = payload, t = GetServerTime() }
+              g.oldN = (g.oldN or 0) + 1
+            end
+          end
         end
       end
       tick()

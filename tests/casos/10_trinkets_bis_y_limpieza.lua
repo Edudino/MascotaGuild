@@ -1477,3 +1477,21 @@ local _ = (function()
   check(#shown == 2, "si ya se acabo, no se abre")
   n.RollPopupShow, n.IsGuildGroup = oShow, oGG
 end)()
+
+-- 143: la ventana de tiradas es publica: quien no reparte ve las /roll ordenadas con reservas y +1, sin boton Dar
+local _ = (function()
+  print("143. ventana de tiradas publica")
+  local n = beto.ns
+  local oGG, oShow = n.IsGuildGroup, n.RollPopupShow
+  n.IsGuildGroup = function() return true end
+  n.RollPopupShow = function() end
+  n.LootRoll = nil
+  n.Comm.OnMessage("L;r;278208;60;818181;16597;" .. beto.env.GetServerTime(), "RAID", "Ana-Forever")
+  check(n.LootRoll and n.LootRoll.watch and n.LootRoll.token == 818181, "a quien no reparte se le abre la ventana de tiradas")
+  local ok, why = n.LootGive("x", "ms")
+  check(not ok, "pero no puede dar el objeto")
+  n.Comm.OnMessage("L;e;818181", "RAID", "Ana-Forever")
+  check(n.LootRoll == nil or n.LootRoll.ended, "al acabar se marca cerrada")
+  n.LootRoll = nil
+  n.IsGuildGroup, n.RollPopupShow = oGG, oShow
+end)()

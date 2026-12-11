@@ -126,7 +126,9 @@ function ns.LootPanelShown() return P ~= nil and P:IsShown() end
 function ns.LootPanelPaint()
   local roll = ns.LootRoll
   local corpse = ns.lootWindowOpen and ns.LootWindowItems() or {}
-  local can = ns.AmOfficer() and ns.IsGuildGroup() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter()))
+  local watch = roll ~= nil and roll.watch
+  local can = (watch and ns.IsGuildGroup()) or
+    (ns.AmOfficer() and ns.IsGuildGroup() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter())))
   if not can then if P then P:Hide() end return end
   build()
   local key = roll and ("r" .. roll.id .. ":" .. tostring(roll.t)) or "c"
@@ -144,7 +146,7 @@ function ns.LootPanelPaint()
     return r
   end
   if roll then
-    P.title:SetText(L("Reparto"))
+    P.title:SetText(watch and (roll.ended and L("Tirada cerrada") or L("Tiradas")) or L("Reparto"))
     local name, link, icon, cr, cg, cb = itemInfo(roll.id, roll.link)
     P.card:Show()
     P.card.itemId, P.card.link = roll.id, link
@@ -157,9 +159,13 @@ function ns.LootPanelPaint()
     for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
     P.card.sr:SetText(#names > 0 and ("SR: " .. table.concat(names, ", ")) or L("Sin reservas: principal /roll, secundaria /roll 99"))
     y = -72
-    P.announce:ClearAllPoints(); P.announce:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.announce:Show()
-    P.cancel:ClearAllPoints(); P.cancel:SetPoint("LEFT", P.announce, "RIGHT", 6, 0); P.cancel:Show()
-    y = y - 24
+    if watch then
+      P.announce:Hide(); P.cancel:Hide()
+    else
+      P.announce:ClearAllPoints(); P.announce:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.announce:Show()
+      P.cancel:ClearAllPoints(); P.cancel:SetPoint("LEFT", P.announce, "RIGHT", 6, 0); P.cancel:Show()
+      y = y - 24
+    end
     local list = ns.LootSortedRolls()
     if #list == 0 then
       local r = nextRow()
@@ -174,8 +180,8 @@ function ns.LootPanelPaint()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
       local col = (i == 1) and "|cff40ff40" or "|cffffffff"
       r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. e.roll .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
-        "  +" .. e.plus .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
-      r.btn:SetText(L("Dar")); r.btn:Show()
+        "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
+      if watch then r.btn:Hide() else r.btn:SetText(L("Dar")); r.btn:Show() end
       r.btn.fn = function()
         local ok, a = ns.LootGive(e.guid, e.kind)
         if not ok then ns.Print(a)

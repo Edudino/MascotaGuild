@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.80.0
+- Loot: the rolls window is now public. Everyone in the raid sees the rolls sorted by the loot rules (double reserve, reserve, main spec, off spec), with each player's +1 count; only the master looter has the Give button.
+- Botin: la ventana de tiradas ahora es publica. Toda la banda ve las tiradas ordenadas por las reglas (reserva doble, reserva, principal, secundaria), con el contador de +1 de cada uno; solo el maestro despojador tiene el boton Dar.
+
 ## 1.79.7
 - Loot: the roll card now goes through its own channel, so it reaches the raid instantly even while the guild is syncing (before, it could arrive much later). If it still arrives late, it shows only the time left.
 - Botin: la tarjeta para tirar va por su propio canal, asi que llega a la banda al instante aunque la guild este sincronizando (antes podia llegar mucho mas tarde). Si aun asi llega tarde, sale con el tiempo que queda.

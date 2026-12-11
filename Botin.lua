@@ -497,14 +497,36 @@ function ns.OnLootMsg(sender, f)
     rollSeen[token] = "r"
     secs = math.max(5, math.min(120, secs or 60))
     if t0 then secs = secs - math.max(0, GetServerTime() - t0) end -- si llega tarde, con el tiempo que le queda
-    if secs >= 5 and ns.RollPopupShow and ns.IsGuildGroup() then
-      ns.RollPopupShow({ id = id, secs = secs, token = token, inst = inst, from = sender })
+    if secs >= 5 and ns.IsGuildGroup() then
+      if ns.RollPopupShow then ns.RollPopupShow({ id = id, secs = secs, token = token, inst = inst, from = sender }) end
+      -- la ventana de tiradas es publica: cada uno apunta las /roll de la banda (salen en el chat de todos) y la ve
+      -- ordenada con reservas y +1 (que estan en el estado compartido), sin los botones de quien reparte
+      if not (ns.LootRoll and not ns.LootRoll.watch) then
+        ns.LootRoll = { watch = true, inst = inst, id = id, link = ns.ItemText and ns.ItemText(id), rolls = {}, order = {},
+          t = GetTime(), token = token, from = sender }
+        local tk = token
+        if C_Timer and C_Timer.After then
+          C_Timer.After(secs + 30, function()
+            if ns.LootRoll and ns.LootRoll.watch and ns.LootRoll.token == tk then ns.LootRoll = nil; ns.LootRefresh() end
+          end)
+        end
+        ns.LootRefresh()
+      end
     end
   elseif f[2] == "e" then
     local token = tonumber(f[3])
     if not token then return end
     rollSeen[token] = "e" -- si la de empezar llega despues (por el prefijo de siempre), ya no se abre
     if ns.RollPopupEnd then ns.RollPopupEnd(token) end
+    -- la ventana publica se queda unos segundos con el resultado y se cierra
+    local r = ns.LootRoll
+    if r and r.watch and r.token == token then
+      r.ended = true
+      ns.LootRefresh()
+      if C_Timer and C_Timer.After then
+        C_Timer.After(15, function() if ns.LootRoll == r then ns.LootRoll = nil; ns.LootRefresh() end end)
+      else ns.LootRoll = nil; ns.LootRefresh() end
+    end
   end
 end
 
@@ -577,7 +599,7 @@ end
 -- dar el objeto: con maestro despojador y la ventana de botin abierta se le asigna; siempre se apunta la adjudicacion
 function ns.LootGive(guid, kind)
   local r = ns.LootRoll
-  if not r then return false, L("no hay ninguna tirada") end
+  if not r or r.watch then return false, L("no hay ninguna tirada") end
   if string.sub(guid, 1, 1) == "?" then return false, L("ese jugador no está en tu banda") end
   local award = (kind == "sr2") and "sr" or kind
   local ok, e = ns.AwardLoot(r.inst, r.id, guid, award)

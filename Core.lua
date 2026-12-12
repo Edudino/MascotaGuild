@@ -548,7 +548,7 @@ end
 
 ns.roster, ns.rosterByName = {}, {}
 function ns.UpdateRoster()
-  if not IsInGuild() then ns.roster, ns.rosterByName = {}, {}; return end
+  if not IsInGuild() then ns.roster, ns.rosterByName, ns.rosterOnline, ns.rosterInfo = {}, {}, {}, {}; return end
   local byGuid, byName, online, info2 = {}, {}, {}, {}
   local n = GetNumGuildMembers() or 0
   for i = 1, n do

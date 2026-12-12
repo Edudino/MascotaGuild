@@ -21,13 +21,18 @@ local floor, min, max = math.floor, math.min, math.max
 local Comm = {}
 ns.Comm = Comm
 ns.seen = {}
+ns.guildEpoch = 0
+local function afterReady()
+  local epoch = ns.guildEpoch
+  C_Timer.After(6, function() if epoch == ns.guildEpoch then ns.SetReady() end end)
+end
 
 local highQ, lowQ, whisperQ = {}, {}, {}
 local tokens, lastRefill = 8, 0
 local wTokens = 10            -- los susurros fuera de instancias tienen su propio limite (mas holgado)
 local queuedIds = {}          -- registros que ya estan en la cola (no duplicarlos)
 local pushes, pushCount = {}, 0
-local summaryDue, lastSummary = nil, -1000
+local summaryDue, lastSummary, helloDue = nil, -1000, nil
 local snapBuf = {}
 local sendingSnap = {}
 local warnedVersion = false
@@ -85,7 +90,12 @@ function Comm.Send(text, channel, target, low, rid)
   local k1 = string.sub(text, 1, 1)
   local src = Comm.curSrc or (k1 == "S" and "resumen") or (k1 == "R" and "propio") or "otro"
   Comm.srcStat[src] = (Comm.srcStat[src] or 0) + 1
-  q[#q + 1] = { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src, ids = Comm.curIds, qt = now() }
+  local pos = #q + 1
+  -- Las acciones propias adelantan los resumenes sin reordenar otros registros.
+  if q == highQ and k1 == "R" then
+    while pos > 1 and string.sub(q[pos - 1].text, 1, 1) == "S" do pos = pos - 1 end
+  end
+  table.insert(q, pos, { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src, ids = Comm.curIds, qt = now(), guild = ns.GuildKey() })
   if rid then queuedIds[rid] = true end
 end
 
@@ -102,13 +112,14 @@ function Comm.SendNow(text, channel, target, prefix)
     Comm.lastUrgent = { t = now(), blocked = true, channel = channel }
   end
   if not prefix then
-    table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now() })
+    table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now(), guild = ns.GuildKey() })
   end
   return false
 end
 
 -- devuelve "ok", "retry" (bloqueo/limite: reintentar sin descartar) o "fail"
 local function sendOne(m)
+  if m.guild ~= ns.GuildKey() then return "fail" end
   local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, m.text, m.channel, m.target)
   if not ok then return "fail" end
   Comm.lastRes = res
@@ -185,6 +196,10 @@ function Comm.Pump()
   Comm.ProcessPushes(t)
   Comm.DripTick(t)
   if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
+  if helloDue and t >= helloDue then
+    helloDue = nil
+    if not summaryDue then Comm.SendDigest() end
+  end
   if catchup and (not lastCatchupTick or t - lastCatchupTick >= 5) then lastCatchupTick = t; Comm.CatchupTick() end
   local sent = 0
   while tokens >= 1 and sent < 4 do
@@ -422,7 +437,7 @@ function Comm.MyPrint()
     return G .. ":" .. #upto + (g.snap and g.snap.count or 0) .. ":" .. (ns.HashEnd(st) % 1000000)
   end, function(ok, value)
     if printJob == j then printJob = nil end
-    if j.cancelled then return end
+    if j.cancelled or ns.G() ~= g then return end
     printCache = { key = key, value = ok and value or (G .. ":0:0") }
   end, Comm.PrintBudget or PRINT_BUDGET)
   if printCache.key == key then return printCache.value end
@@ -481,6 +496,7 @@ function Comm.SendSummary()
   local g = ns.G()
   if not g then return end
   dropQueuedSummaries()
+  helloDue = nil
   lastSummary = now()
   lastFull = lastSummary
   local snap = g.snap
@@ -572,13 +588,52 @@ function Comm.CompareSnap(day, count, hash, my)
   return (hash < mhash) and 1 or -1
 end
 
+-- 1.80.0 usa los mismos registros individuales, pero sus copias compactadas
+-- no son intercambiables. Pedir solo huecos acotados, sin adoptar su estado.
+local legacyAsked = {}
+local function legacyGap(sender, author, first, last)
+  local t = now()
+  if first > last or t - (legacyAsked[author] or -1000) < 30 then return end
+  legacyAsked[author] = t
+  Comm.Send("N;" .. author .. ";" .. first .. ";" .. min(last, first + 59), "WHISPER", sender)
+end
+
+local function legacySummary(sender, f)
+  local g = ns.G()
+  if not g then return end
+  local lo, hi, theirs = f[9] or "", f[10] or "", {}
+  local since = max(tonumber(f[4]) or 0, g.snap and g.snap.day or 0)
+  for author, seq in string.gmatch(f[12] or "", "([^,=]+)=(%d+)") do
+    local last = tonumber(seq)
+    theirs[author] = last
+    g.maxSeq[author] = max(last, g.maxSeq[author] or 0)
+    legacyGap(sender, author, (g.contig[author] or 0) + 1, last)
+  end
+  for author, last in pairs(g.contig) do
+    if inRange(author, lo, hi) then
+      local first = max(theirs[author] or 0, g.snap and g.snap.seqAt and g.snap.seqAt[author] or 0) + 1
+      if first <= last then Comm.SchedulePushRange(g, author, first, min(first + 59, last), since) end
+    end
+  end
+end
+
+-- Una entrada simultanea de muchos clientes solo necesita una respuesta por jugador.
+-- Si no coinciden los datos se sigue usando el resumen completo.
+local function greet(proto, ver)
+  if proto == ns.PROTO and ver == ns.VERSION then
+    if not helloDue then helloDue = max(lastSummary + 8, now() + 1 + math.random() * 3) end
+  else
+    Comm.ScheduleSummary(1 + math.random() * 3, 8)
+  end
+end
+
 local function onSummary(sender, f)
   local guid, name = f[7], ns.Unesc(f[8] or "")
   if guid == nil or guid == "" or guid == ns.Me() then return end
   -- alguien a quien no veia (acaba de entrar, o entro yo): le contesto con mi resumen para que me vea ya
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
-  if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3, 8) end
+  if not wasSeen then greet(tonumber(f[2]), f[3]) end
   Comm.peerName[guid] = sender -- tambien los de otra version (para avisarles por susurro, MinVer.lua)
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
@@ -595,6 +650,7 @@ local function onSummary(sender, f)
       ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. L(" usa otra versión del addon (") .. tostring(f[3]) .. L("). Tú tienes la ") .. ns.VERSION .. L(". Actualizad todos a la misma."))
     end
     Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), old = true }
+    if proto == 54 and f[3] == "1.80.0" then return legacySummary(sender, f) end
     if proto ~= ns.PROTO then return end
   end
   local g = ns.G()
@@ -627,7 +683,7 @@ local function onSummary(sender, f)
   -- primer resumen recibido: dejar unos segundos para que lleguen mis registros y empezar
   if not ns.ready and not Comm.readyScheduled then
     Comm.readyScheduled = true
-    C_Timer.After(6, ns.SetReady)
+    afterReady()
   end
   local needMine = false
   for a, n in pairs(theirs) do
@@ -670,7 +726,18 @@ end
 
 function onDigest(sender, f)
   local proto, ver, guid, name = tonumber(f[2]), f[3], f[4], ns.Unesc(f[5] or "")
-  if not guid or guid == "" or guid == ns.Me() or proto ~= ns.PROTO then return end
+  if not guid or guid == "" or guid == ns.Me() then return end
+  if proto == 54 and ver == "1.80.0" then
+    local db = ns.G()
+    if db and tonumber(f[9]) ~= Comm.ContigDigest() then
+      for _, author in ipairs({ guid, ns.Me() }) do
+        local first = (db.contig[author] or 0) + 1
+        legacyGap(sender, author, first, first + 59)
+      end
+    end
+    return
+  end
+  if proto ~= ns.PROTO then return end
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
   Comm.peerName[guid] = sender
@@ -684,7 +751,7 @@ function onDigest(sender, f)
     local myAt, myRecs, myPet = string.match(Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
     if myAt and tonumber(pG) == tonumber(myAt) and tonumber(pN) == tonumber(myRecs) and pH ~= myPet then Comm.StartRepair(2400) end
   end
-  if not wasSeen then Comm.ScheduleSummary(1 + math.random() * 3, 8) end
+  if not wasSeen then greet(tonumber(f[2]), f[3]) end
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day, guid); return end
   local mine = Comm.ContigDigest()
@@ -692,7 +759,7 @@ function onDigest(sender, f)
     -- tenemos lo mismo: ya se que tienen los demas
     mismatchKey[guid] = nil
     Comm.gotSummary = true
-    if not ns.ready and not Comm.readyScheduled then Comm.readyScheduled = true; C_Timer.After(6, ns.SetReady) end
+    if not ns.ready and not Comm.readyScheduled then Comm.readyScheduled = true; afterReady() end
     return
   end
   -- no coincidimos: mi resumen completo (una vez por cada pareja de huellas distinta), y con el los demas me mandan
@@ -1220,7 +1287,7 @@ function onQuery(sender, f, viaGuild)
   ns.RunSliced(function(tick)
     return snapPayload(snap)
   end, function(ok, str)
-    if not ok or type(str) ~= "string" or g.snap ~= snap then return end
+    if not ok or ns.G() ~= g or type(str) ~= "string" or g.snap ~= snap then return end
     if not viaGuild and f[4] == "z" and ns.CanZip() then
       Comm.SendSnapBundle(str, day, snap.hash, sender)
       return
@@ -1284,8 +1351,9 @@ local function onSnapPart(sender, f)
     snapBuf[key] = nil
     local str = table.concat(b.parts)
     -- el hash de una copia grande tambien se reparte en fotogramas
+    local epoch = ns.guildEpoch
     ns.RunSliced(function(tick) return ns.HashSliced(str) end, function(ok, hv)
-      if ok and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
+      if epoch == ns.guildEpoch and ok and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
     end)
   end
 end
@@ -1424,6 +1492,23 @@ function Comm.ResetSync()
   Comm.gotSummary = false
   Comm.startT = now()
   Comm.resetT = now()
+end
+
+function Comm.ChangeGuild()
+  helloDue = nil
+  legacyAsked = {}
+  ns.guildEpoch = ns.guildEpoch + 1
+  highQ, lowQ, whisperQ, queuedIds = {}, {}, {}, {}
+  ns.seen, Comm.peers, Comm.peerName, Comm.peerSeq = {}, {}, {}, {}
+  heard, heardN, repairSent, dripIds, dripPos, lastDrip = {}, 0, {}, nil, 1, 0
+  sendingSnap, pushedN, mismatchKey, serving, helpers, gapAsked, gapServed = {}, {}, {}, {}, {}, {}, {}
+  summaryDue, lastSummary, lastFull, lastCatchupTick = nil, -1000, -1000, nil
+  digestCache, digestAt, printCache, printJob = nil, -1000, {}, nil
+  lastContigSum, lastProgress = 0, nil
+  recentW, goneAt = {}, {}
+  Comm.readyScheduled = false
+  Comm.ResetSync()
+  ns.ResetBundles()
 end
 
 function Comm.Idle()

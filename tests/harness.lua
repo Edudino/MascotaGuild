@@ -190,10 +190,10 @@ function H.Login(cl)
   for _, f in ipairs(FILES) do
     local chunk
     if setfenv then -- Lua 5.1 (la de WoW)
-      chunk = assert(loadfile(ROOT .. "/" .. f))
+      chunk = assert(loadfile((cl.root or ROOT) .. "/" .. f))
       setfenv(chunk, env)
     else            -- Lua 5.2+
-      chunk = assert(loadfile(ROOT .. "/" .. f, "t", env))
+      chunk = assert(loadfile((cl.root or ROOT) .. "/" .. f, "t", env))
     end
     chunk("MascotaGuild", ns)
   end

@@ -18,6 +18,7 @@ local LEVEL = { level = 5 }
 
 local bundleN = 0
 local bufs = {}
+function ns.ResetBundles() bufs = {} end
 
 function ns.CanZip() return ns.LibDeflate ~= nil end
 
@@ -47,7 +48,7 @@ function Comm.SendRecordBundles(ids, target, src)
   ns.RunSliced(function(tick)
     local items, size = {}, 0
     local function flush()
-      if #items == 0 then return end
+      if #items == 0 or ns.G() ~= g then return end
       local piece = zip(table.concat(items))
       bundleN = bundleN + 1
       Comm.curSrc = src
@@ -71,6 +72,7 @@ end
 
 -- copia compactada (ya serializada) por susurro, comprimida
 function Comm.SendSnapBundle(str, day, hash, target)
+  local epoch = ns.guildEpoch
   ns.RunSliced(function(tick)
     local parts = {}
     for i = 1, #str, PIECE do
@@ -79,6 +81,7 @@ function Comm.SendSnapBundle(str, day, hash, target)
       tick(true)
     end
     bundleN = bundleN + 1
+    if epoch ~= ns.guildEpoch then return end
     Comm.curSrc = "Q-zip"
     sendChunks("s" .. bundleN .. "." .. ns.Num(day) .. "." .. ns.Num(hash), table.concat(parts), target)
     Comm.curSrc = nil
@@ -121,6 +124,7 @@ local function onComplete(sender, id, data)
     local hash = select(2, string.match(id, "^s%d+%.(%d+)%.(%d+)$"))
     hash = tonumber(hash)
     if not hash then return end
+    local epoch = ns.guildEpoch
     ns.RunSliced(function(tick)
       local out = {}
       for _, z in ipairs(pieces) do
@@ -132,7 +136,7 @@ local function onComplete(sender, id, data)
       local str = table.concat(out)
       return str, ns.HashSliced(str)
     end, function(ok, str, hv)
-      if ok and str and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
+      if epoch == ns.guildEpoch and ok and str and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
     end)
   end
 end

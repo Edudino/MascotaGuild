@@ -217,7 +217,7 @@ end
 function ns.SetReserves(inst, i1, i2)
   if not inst then return false, L("elige una banda") end
   if ns.ReservesLocked(inst) then return false, L("las reservas de esta banda ya están bloqueadas esta semana") end
-  ns.AddOwn("SR;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (i1 or 0) .. ";" .. (i2 or 0))
+  if not ns.AddOwn("SR;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (i1 or 0) .. ";" .. (i2 or 0)) then return false, L("No se pudo guardar la reserva.") end
   local list = {}
   if (i1 or 0) > 0 then list[#list + 1] = i1 end
   if (i2 or 0) > 0 then list[#list + 1] = i2 end
@@ -244,6 +244,7 @@ function ns.RemoveReserve(inst, idx)
 end
 
 local function officerOnly()
+  if not ns.ready or ns.ReadOnly() then return false, L("Espera a sincronizar o actualiza el addon.") end
   if not ns.AmOfficer() then return false, L("solo los oficiales") end
   return true
 end
@@ -251,7 +252,7 @@ end
 function ns.LockReserves(inst, on)
   local ok, e = officerOnly()
   if not ok then return ok, e end
-  ns.AddOwn("SK;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (on and "1" or "0") .. ns.RankTag())
+  if not ns.AddOwn("SK;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (on and "1" or "0") .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
@@ -260,21 +261,21 @@ function ns.AwardLoot(inst, id, guid, kind)
   local ok, e = officerOnly()
   if not ok then return ok, e end
   if not guid then return false, L("no se sabe quién es el ganador") end
-  ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. ns.RankTag())
+  if not ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
 function ns.UndoAward(ref)
   local ok, e = officerOnly()
   if not ok then return ok, e end
-  ns.AddOwn("LX;" .. ns.Num(GetServerTime()) .. ";" .. ref .. ns.RankTag())
+  if not ns.AddOwn("LX;" .. ns.Num(GetServerTime()) .. ";" .. ref .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
 function ns.ResetPlusOnes()
   local ok, e = officerOnly()
   if not ok then return ok, e end
-  ns.AddOwn("PZ;" .. ns.Num(GetServerTime()) .. ns.RankTag())
+  if not ns.AddOwn("PZ;" .. ns.Num(GetServerTime()) .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
@@ -488,13 +489,22 @@ end
 
 -- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora  /  L;e;token (se acabo)
 local rollSeen
+function ns.ResetLootGuild()
+  pendingSR, rollSeen = {}, nil
+  if ns.RollPopupEnd then ns.RollPopupEnd(nil) end
+  ns.LootRoll, ns.lootWindowOpen = nil, nil
+  ns.LootRefresh()
+end
 function ns.OnLootMsg(sender, f)
   ns.lastLootMsg = { t = GetTime(), sender = sender, kind = f[2], guild = ns.IsGuildGroup() } -- para /mascota botin
   rollSeen = rollSeen or {}
+  local now = GetTime()
+  for k, at in pairs(rollSeen) do if now - at > 300 then rollSeen[k] = nil end end
+  local function key(token) return sender .. ":" .. tostring(token) end
   if f[2] == "r" then
     local id, secs, token, inst, t0 = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6]), tonumber(f[7])
-    if not (id and id > 0 and token) or rollSeen[token] then return end -- llega por los dos prefijos: una vez
-    rollSeen[token] = "r"
+    if not (id and id > 0 and token) or rollSeen[key(token)] then return end -- llega por los dos prefijos: una vez
+    rollSeen[key(token)] = now
     secs = math.max(5, math.min(120, secs or 60))
     if t0 then secs = secs - math.max(0, GetServerTime() - t0) end -- si llega tarde, con el tiempo que le queda
     if secs >= 5 and ns.IsGuildGroup() then
@@ -516,11 +526,13 @@ function ns.OnLootMsg(sender, f)
   elseif f[2] == "e" then
     local token = tonumber(f[3])
     if not token then return end
-    rollSeen[token] = "e" -- si la de empezar llega despues (por el prefijo de siempre), ya no se abre
+    rollSeen[key(token)] = now
+    if ns.LootRoll and ns.LootRoll.watch and ns.LootRoll.from ~= sender then return end -- si la de empezar llega despues (por el prefijo de siempre), ya no se abre
     if ns.RollPopupEnd then ns.RollPopupEnd(token) end
     -- la ventana publica se queda unos segundos con el resultado y se cierra
     local r = ns.LootRoll
-    if r and r.watch and r.token == token then
+    if r and r.watch and r.token == token and not r.ended then
+      r.final = ns.LootSortedRolls()
       r.ended = true
       ns.LootRefresh()
       if C_Timer and C_Timer.After then
@@ -539,7 +551,7 @@ end
 
 function ns.LootAnnounce()
   local r = ns.LootRoll
-  if not r then return false end
+  if not r or r.watch or r.delivery or not ns.AmOfficer() then return false end
   local res = ns.ReservedBy(r.id, r.inst)
   local txt
   if #res > 0 then
@@ -552,14 +564,27 @@ function ns.LootAnnounce()
   local chan = (safe(IsInRaid) and ((safe(UnitIsGroupLeader, "player") or safe(UnitIsGroupAssistant, "player")) and "RAID_WARNING" or "RAID")) or
     (safe(IsInGroup) and "PARTY") or nil
   if not chan then ns.Print(txt); return true end
-  if string.len(txt) > 255 then txt = string.sub(txt, 1, 255) end
+  if #txt > 255 then
+    local prefix = r.link .. " SR: "
+    if #prefix > 170 then prefix = "#" .. r.id .. " SR: " end
+    local line = prefix
+    for _, entry in ipairs(res) do
+      local name = ns.Short(entry.ch) .. (entry.n > 1 and " (x2)" or "")
+      if #line + #name + 10 > 255 then
+        if not pcall(SendChatMessage, line .. " - /roll", chan) then return false end
+        line = prefix
+      end
+      line = line .. (line == prefix and "" or ", ") .. name
+    end
+    txt = line .. " - /roll"
+  end
   return pcall(SendChatMessage, txt, chan) and true or false
 end
 
 -- tirada del chat del sistema
 function ns.LootOnSystem(msg)
   local r = ns.LootRoll
-  if not r or type(msg) ~= "string" or not notSecret(msg) then return false end
+  if not r or r.ended or r.delivery or type(msg) ~= "string" or not notSecret(msg) then return false end
   local who, roll, lo, hi = string.match(msg, rollPattern())
   roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
   if not who or not roll or lo ~= 1 or (hi ~= 100 and hi ~= 99) then return false end
@@ -577,6 +602,7 @@ end
 function ns.LootSortedRolls()
   local r = ns.LootRoll
   if not r then return {} end
+  if r.final then return r.final end
   local res = {}
   for _, e in ipairs(ns.ReservedBy(r.id, r.inst)) do res[e.ch] = e.n end
   local rank = { sr2 = 1, sr = 2, ms = 3, os = 4 }
@@ -596,28 +622,49 @@ function ns.LootSortedRolls()
   return out
 end
 
--- dar el objeto: con maestro despojador y la ventana de botin abierta se le asigna; siempre se apunta la adjudicacion
-function ns.LootGive(guid, kind)
+-- El juego puede aceptar la llamada sin entregar el objeto. Confirmar por separado.
+function ns.LootConfirm(roll)
+  if not roll or roll ~= ns.LootRoll or not roll.delivery or roll.delivery.busy then return false, L("no hay ninguna tirada") end
+  return ns.LootGive(roll.delivery.guid, roll.delivery.kind, roll.delivery)
+end
+function ns.LootGive(guid, kind, confirmation)
   local r = ns.LootRoll
   if not r or r.watch then return false, L("no hay ninguna tirada") end
   if string.sub(guid, 1, 1) == "?" then return false, L("ese jugador no está en tu banda") end
   local award = (kind == "sr2") and "sr" or kind
-  local ok, e = ns.AwardLoot(r.inst, r.id, guid, award)
-  if not ok then return ok, e end
-  local given = false
-  if r.slot and ns.AmMasterLooter() then
-    -- el candidato del juego se reconoce con el mismo criterio (nombre completo, o de pila si es el unico)
+  local ok, e = officerOnly()
+  if not ok then return false, e end
+  if r.delivery then
+    if r.delivery ~= confirmation or r.delivery.guid ~= guid or r.delivery.kind ~= kind or r.delivery.busy then
+      return false, L("Confirma la entrega antes de apuntarla.")
+    end
+  elseif r.slot or r.invalidSlot then
+    if r.invalidSlot or not ns.lootWindowOpen or not ns.AmMasterLooter() or not ns.IsGuildGroup() or
+        itemIdOf(safe(GetLootSlotLink, r.slot)) ~= r.id then
+      return false, L("Ha cambiado el botín. Cancela y abre otra tirada.")
+    end
     local members = groupMembers()
     for i = 1, 40 do
       local cand = safe(GetMasterLootCandidate, r.slot, i)
-      if not cand then break end
-      local m = matchMember(cand, members)
-      if m and m.guid == guid then
-        given = pcall(GiveMasterLoot, r.slot, i) and true or false
-        break
+      local member = cand and matchMember(cand, members)
+      if member and member.guid == guid then
+        r.delivery = { guid = guid, kind = kind, busy = true }
+        r.final = ns.LootSortedRolls()
+        local called, result = pcall(GiveMasterLoot, r.slot, i)
+        if not called or result == false then
+          r.delivery, r.final = nil, nil
+          return false, L("Entrega fallida. No se ha apuntado.")
+        end
+        r.delivery.busy = nil
+        ns.Print(L("Confirma la entrega antes de apuntarla."))
+        ns.LootRefresh()
+        return true, "pending"
       end
     end
+    return false, L("No se encontró al candidato.")
   end
+  ok, e = ns.AwardLoot(r.inst, r.id, guid, award)
+  if not ok then return false, e end
   local m
   for _, x in ipairs(groupMembers()) do if x.guid == guid then m = x end end
   local name = (m and m.name) or ns.Short(guid)
@@ -626,10 +673,13 @@ function ns.LootGive(guid, kind)
   endRollMsg(r)
   ns.LootRoll = nil
   ns.LootRefresh()
-  return true, given
+  return true, r.delivery ~= nil
 end
 
-function ns.LootCancelRoll() endRollMsg(ns.LootRoll); ns.LootRoll = nil; ns.LootRefresh() end
+function ns.LootCancelRoll()
+  if not ns.LootRoll or ns.LootRoll.watch then return end
+  endRollMsg(ns.LootRoll); ns.LootRoll = nil; ns.LootRefresh()
+end
 
 ---------------------------------------------------------------------------
 -- Reparto automatico de los verdes (oficial y maestro despojador): se dan solos a quien se elija
@@ -691,6 +741,8 @@ ev:SetScript("OnEvent", function(_, event, a1)
   if event == "CHAT_MSG_SYSTEM" then
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then
+    if ns.LootRoll and ns.LootRoll.slot then ns.LootRoll.invalidSlot = true end
+    ns.lootWindowOpen = nil
     if not ns.LootCurrentRaid() then return end
     pcall(ns.LootGiveGreens)
     local items = ns.LootWindowItems()
@@ -703,6 +755,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
       ns.LootRefresh()
     end
   elseif event == "LOOT_CLOSED" then
+    if ns.LootRoll and ns.LootRoll.slot then ns.LootRoll.invalidSlot = true end
     ns.lootWindowOpen = nil
     ns.LootRefresh()
   elseif event == "START_LOOT_ROLL" then

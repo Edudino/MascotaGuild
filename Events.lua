@@ -191,7 +191,15 @@ function ns.StoreRecord(id, payload, remote)
   if old then
     -- arreglo: antes las listas con comas (profesiones, equipo) llegaban cortadas en los paquetes.
     -- Si llega la version completa de un registro que tenemos cortado, se cambia por la buena.
-    if remote and #payload > #old and string.sub(payload, 1, #old) == old and string.find(payload, ",", 1, true) then
+    local kind = string.match(old, "^(%a+);")
+    local function extends(a, b)
+      return (kind == "PF" or kind == "EQ") and string.sub(a, 1, #b + 1) == b .. ","
+    end
+    if remote and extends(old, payload) then
+      if ns.Comm.RepairSend then ns.Comm.RepairSend(id, old) end
+      return false
+    end
+    if remote and extends(payload, old) then
       local r2 = ns.Sim.Parse(id, payload)
       if r2 then g.recs[id] = payload; ns.parseCache[id] = r2; dropSortCache(); dirty = true; return true end
     end
@@ -438,6 +446,12 @@ end
 -- resumenes de los demas: asi, si se perdieron los datos (reinstalar, otro PC),
 -- no se reutilizan numeros de registro que la guild ya tiene.
 local ownQueue = {}
+local function defer(g, me, payload)
+  g.pendOwn = g.pendOwn or {}
+  if #g.pendOwn >= 1000 then ns.Print(L("Cola llena. No se ha guardado la acción.")); return false end
+  g.pendOwn[#g.pendOwn + 1] = { owner = me, payload = payload }
+  return true
+end
 -- Borra los datos de la guild guardados en este PC (menos mis propios registros) y los vuelve a pedir
 -- a los demas. Para quien arrastra datos de una version antigua y no termina de cuadrar.
 function ns.Resync()
@@ -470,7 +484,9 @@ function ns.SetReady()
   pcall(ns.FixLateIdentity)
   local q = ownQueue
   ownQueue = {}
-  for _, payload in ipairs(q) do ns.AddOwn(payload) end
+  for _, payload in ipairs(q) do
+    if not ns.AddOwn(payload) and ns.G() and not ns.ReadOnly() then defer(ns.G(), ns.Me(), payload) end
+  end
   ns.MarkDirty()
   C_Timer.After(15, function() pcall(ns.ReadOnlyWarn, true); pcall(ns.FlushPendingOwn) end)
 end
@@ -482,19 +498,14 @@ function ns.AddOwn(payload)
   if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
     payload = payload .. ";~" .. math.random(1, 2147483646)
   end
-  if not ns.ready then
-    if #ownQueue < 200 then ownQueue[#ownQueue + 1] = payload end
-    return true
-  end
-  local g = ns.G()
-  local me = ns.Me()
+  local g, me = ns.G(), ns.Me()
   if not g or not me then return false end
-  -- version mas vieja que la minima de la guild: se guarda en este PC y se manda al actualizar (MinVer.lua)
-  if ns.ReadOnly and ns.ReadOnly() then
-    g.pendOwn = g.pendOwn or {}
-    if #g.pendOwn < 1000 then g.pendOwn[#g.pendOwn + 1] = payload end
+  if not ns.ready then
+    if #ownQueue >= 200 then ns.Print(L("Cola llena. No se ha guardado la acción.")); return false end
+    ownQueue[#ownQueue + 1] = payload
     return true
   end
+  if ns.ReadOnly and ns.ReadOnly() then return defer(g, me, payload) end
   ns.EnsureIdentity(ns.RecTime(payload))
   local s = (g.maxSeq[me] or 0) + 1
   local id = me .. "#" .. s
@@ -670,11 +681,11 @@ function ns.Flush()
   local mx = UnitLevel("player") or 0
   local payload = "C;" .. ns.Num(t) .. ";" .. pending.q .. ";" .. pending.l .. ";" .. mx .. ";" ..
     pending.fi .. ";" .. pending.z .. ";" .. pending.b .. ";" .. pending.g .. ";" .. pending.p
-  for _, k in ipairs(ns.KEYS) do pending[k] = 0 end
-  ns.AddOwn(payload)
+  if ns.AddOwn(payload) then for _, k in ipairs(ns.KEYS) do pending[k] = 0 end end
 end
 
 function ns.AddPending(key, n)
+  if not ns.GuildKey() then return end
   pending[key] = (pending[key] or 0) + (n or 1)
 end
 
@@ -914,7 +925,7 @@ function ns.RaiderInviteList()
   for guid, inf in pairs(ns.rosterInfo or {}) do
     if guid ~= me and inf.online and inf.rank and inf.rank <= idx and inf.full then
       local inGroup = pcall1(UnitInParty, inf.name) or pcall1(UnitInRaid, inf.name)
-      if not inGroup then list[#list + 1] = { full = inf.full, name = inf.name, rank = inf.rank } end
+      if not inGroup then list[#list + 1] = { full = inf.full, name = inf.name, rank = inf.rank, guid = guid } end
     end
   end
   table.sort(list, function(x, y) if x.rank ~= y.rank then return x.rank < y.rank end return x.name < y.name end)
@@ -929,15 +940,18 @@ function ns.InviteRaiders()
   if #list == 0 then return false, L("No hay nadie más conectado con rango ") .. rname .. L(" o superior (o ya están en tu grupo).") end
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
   local convert = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid
-  local i = 0
+  local i, origin = 0, ns.GuildKey()
   local function step()
+    if ns.GuildKey() ~= origin or not ns.AmOfficer() then return end
     i = i + 1
     local p = list[i]
     if not p then return end
     if #list >= 5 and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) and (GetNumGroupMembers and (GetNumGroupMembers() or 0) >= 2) then
       pcall1(convert)
     end
-    pcall1(invite, ns.TellName(p.full or p.name)) -- (en Forever, "Nombre-Apellido")
+    local live = ns.rosterInfo and ns.rosterInfo[p.guid]
+    local idx = ns.RaiderRank()
+    if live and live.online and idx and live.rank <= idx then pcall1(invite, ns.TellName(live.full)) end -- (en Forever, "Nombre-Apellido")
     if list[i + 1] then C_Timer.After(0.5, step) end
   end
   step()
@@ -2249,9 +2263,38 @@ local function groupTick()
   end
 end
 
+local sessionKey
+local function changeGuild()
+  local key = ns.GuildKey()
+  if sessionKey == key then return end
+  local old = sessionKey and ns.db.guilds[sessionKey]
+  if old then
+    for _, payload in ipairs(ownQueue) do defer(old, ns.Me(), payload) end
+    if hasPending() then
+      defer(old, ns.Me(), table.concat({"C", ns.Num(GetServerTime()), pending.q, pending.l, UnitLevel("player") or 0,
+        pending.fi, pending.z, pending.b, pending.g, pending.p}, ";"))
+    end
+  end
+  sessionKey, ownQueue = key, {}
+  for _, k in ipairs(ns.KEYS) do pending[k] = 0 end
+  gemGame, gemPending, gemLastMove, gemPendingPts = nil, {}, 0, 0
+  ns.S, ns.ready, ns.names, ns.parseCache = nil, false, {}, {}
+  ns.ResetIncremental(); ns.DropSortCache()
+  ns.Comm.ChangeGuild()
+  ns.UpdateRoster()
+  ns.ResetLootGuild()
+  if key then
+    local epoch = ns.guildEpoch
+    ns.Comm.SendSummary()
+    C_Timer.After(20, function() if epoch == ns.guildEpoch then ns.SetReady() end end)
+  end
+  ns.MarkDirty()
+end
+
 local function startup()
   if ns.started then return end
   if not ns.Me() then return end
+  sessionKey = ns.GuildKey()
   ns.started = true
   loginTime = GetTime()
   ns.Comm.Init()
@@ -2299,7 +2342,8 @@ local function startup()
     if now >= due then ns.Recompute() end
   end)
   C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
-  C_Timer.After(20, ns.SetReady) -- si nadie contesta, a los 20 s se empieza igual
+  local epoch = ns.guildEpoch
+  C_Timer.After(20, function() if epoch == ns.guildEpoch then ns.SetReady() end end) -- si nadie contesta, a los 20 s se empieza igual
   C_Timer.After(120, ns.RosterAutoUpdate)
   C_Timer.After(45, ns.SendProfGear)
   C_Timer.NewTicker(C.SUMMARY_EVERY, function()
@@ -2350,6 +2394,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if not ns.db then ns.InitDB() end
     startup()
     if ns.started then
+      changeGuild()
       ns.MarkDirty()
       if ns.TodoLoginReminder and not ns.todoRemindedLogin then
         ns.todoRemindedLogin = true
@@ -2359,10 +2404,13 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif not ns.started then
     return
   elseif event == "PLAYER_GUILD_UPDATE" then
+    changeGuild()
     ns.EnsureIdentity()
     ns.MarkDirty()
   elseif event == "GUILD_ROSTER_UPDATE" then
+    changeGuild()
     ns.UpdateRoster()
+    ns.ReviewMinVer()
     -- la partida (Sim) no depende de la lista de la guild: no hace falta rehacerla (era el pico de CPU
     -- de ~150 ms cada pocos segundos, porque este evento salta sin parar). Solo se repinta, con tope.
     local tn = GetTime()

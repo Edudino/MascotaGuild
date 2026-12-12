@@ -61,3 +61,29 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
    `K` y `Q` cuestan 10, `N` 1), además de la pausa por jugador. Lo que no se atiende se vuelve a pedir.
 
 Versión del protocolo actual: `ns.PROTO = 54` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).
+
+## Protocolo 55 (candidato 1.80.1)
+
+El reinicio PZ reconoce el rango histórico en el tercer campo. Las adjudicaciones
+conservan el identificador del último reinicio para deshacer en el mismo segundo.
+Los registros PF y EQ completos tienen prioridad sobre un prefijo truncado en una coma.
+Los cambios se aplican al reconstruir registros, sin reescribir copias ya compactadas.
+
+Las colas locales se separan por hermandad y personaje. Las entradas antiguas que
+carecen de autor se conservan en g.unassigned. El líder puede ratificar una mínima
+ya aceptada si el oficial original pierde el rango. Se conserva la fecha original.
+
+Con maestro despojador, Dar intenta la entrega. Confirmar registra la adjudicación
+y el +1 si corresponde. Comprobar la entrega en el juego antes de confirmar.
+Cancelar descarta la adjudicación pendiente y no revierte un objeto ya entregado.
+
+Durante la transición de 1.80.0 (54) a 1.80.1 (55) se recuperan registros recientes
+por rangos acotados de hasta 60 elementos. El puente usa los registros individuales
+y no negocia la adopción de copias compactadas de otro protocolo. Para recuperar
+historial ya compactado hace falta que un miembro con datos completos se actualice.
+Las reglas nuevas de +1 se aplican al reconstruir con la versión nueva.
+
+El saludo entre clientes iguales usa la huella corta. La discrepancia sigue
+activando el intercambio de resúmenes completos. Se conservan en la simulación
+las reservas y bloqueos de la semana actual y la anterior. La limpieza se ejecuta
+al cambiar el día y no afecta a las adjudicaciones.

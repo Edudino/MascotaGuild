@@ -21,7 +21,7 @@ local function tabBotin(S, out, inp)
 
   -- reparto en curso (quien reparte)
   local roll = ns.LootRoll
-  if roll and officer then
+  if roll and officer and not roll.watch then
     header(out, L("Tirada en curso"))
     out[#out + 1] = { text = "   " .. roll.link, item = roll.id,
       btn = L("Cancelar"), fn = function() ns.LootCancelRoll(); UI.RefreshWindow() end, kind = "ghost",
@@ -35,17 +35,18 @@ local function tabBotin(S, out, inp)
     local rolls = ns.LootSortedRolls()
     if #rolls == 0 then add(out, c("muted", L("Esperando tiradas (/roll principal, /roll 99 secundaria)..."))) end
     for i, r in ipairs(rolls) do
+      local delivery = roll.delivery
       local give = function()
-        local ok, a = ns.LootGive(r.guid, r.kind)
-        if not ok then ns.Print(a) elseif a == false and ns.lootWindowOpen then
-          ns.Print(L("Apuntado, pero no se ha podido dar con el maestro despojador: dáselo a mano."))
-        end
+        if ns.LootRoll ~= roll then return end
+        local ok, a
+        if delivery then ok, a = ns.LootConfirm(roll) else ok, a = ns.LootGive(r.guid, r.kind) end
+        if not ok then ns.Print(a) end
         UI.RefreshWindow()
       end
       out[#out + 1] = {
         text = "   " .. (i == 1 and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
           c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
-        btn = L("Dar"), fn = give, kind = (i == 1) and "primary" or "ghost",
+        btn = (not delivery and L("Dar")) or (delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (i == 1) and "primary" or "ghost",
       }
     end
     gap(out)

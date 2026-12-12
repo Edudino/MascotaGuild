@@ -175,7 +175,7 @@ function ns.RollPopupShow(info)
 end
 
 function ns.RollPopupEnd(token)
-  if cur and cur.token == token then
+  if cur and (token == nil or cur.token == token) then
     cur = nil
     if P then P:Hide() end
   end

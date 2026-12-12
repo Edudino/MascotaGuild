@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.80.1
+- Shorter login sync, recent record recovery with 1.80.0, and expiry of old reservations. Update together to share full snapshots.
+- Menos tráfico al entrar, recuperación de registros recientes con la 1.80.0 y limpieza de reservas caducadas. Actualizad juntos para compartir copias completas.
+- Guild changes clear active rolls and isolate queued records by guild and character. Rank changes stop pending invitations. The guild leader can carry forward the existing minimum version.
+- Master loot now requires confirmation after delivery. Closed rolls stay frozen. Fixed +1 resets, undo and truncated profession and gear records. Local actions take priority over full sync summaries. Protocol 55.
+- Al cambiar de hermandad se cierran las tiradas y se separan los registros por hermandad y personaje. Perder el rango interrumpe las invitaciones. El líder puede mantener la versión mínima vigente.
+- Tras usar Dar, comprueba la entrega y pulsa Confirmar para registrar el objeto. Las tiradas cerradas conservan el resultado. Se corrigen los reinicios de +1, Deshacer y los registros truncados de profesiones y equipo. Las acciones locales tienen prioridad sobre los resúmenes completos. Protocolo 55.
+
 ## 1.80.0
 - Loot: the rolls window is now public. Everyone in the raid sees the rolls sorted by the loot rules (double reserve, reserve, main spec, off spec), with each player's +1 count; only the master looter has the Give button.
 - Botin: la ventana de tiradas ahora es publica. Toda la banda ve las tiradas ordenadas por las reglas (reserva doble, reserva, principal, secundaria), con el contador de +1 de cada uno; solo el maestro despojador tiene el boton Dar.

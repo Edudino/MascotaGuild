@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local W, ROW, MAXROWS = 320, 20, 10
+local W, ROW, MAXROWS = 360, 20, 10
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local P, rows, closedKey
 
@@ -63,7 +63,7 @@ local function row(i)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
   r.txt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   r.txt:SetJustifyH("LEFT")
-  r.btn = button(r, "", 52, function(self) if self.fn then self.fn() end end)
+  r.btn = button(r, "", 88, function(self) if self.fn then self.fn() end end)
   r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
   r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
   if r.EnableMouse then r:EnableMouse(true) end
@@ -181,11 +181,14 @@ function ns.LootPanelPaint()
       local col = (i == 1) and "|cff40ff40" or "|cffffffff"
       r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. e.roll .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
-      if watch then r.btn:Hide() else r.btn:SetText(L("Dar")); r.btn:Show() end
+      local delivery = roll.delivery
+      if watch or (delivery and delivery.guid ~= e.guid) then r.btn:Hide()
+      else r.btn:SetText(delivery and L("Confirmar") or L("Dar")); r.btn:Show() end
       r.btn.fn = function()
-        local ok, a = ns.LootGive(e.guid, e.kind)
-        if not ok then ns.Print(a)
-        elseif a == false then ns.Print(L("Apuntado, pero no se ha podido dar con el maestro despojador: dáselo a mano.")) end
+        if ns.LootRoll ~= roll then return end
+        local ok, a
+        if delivery then ok, a = ns.LootConfirm(roll) else ok, a = ns.LootGive(e.guid, e.kind) end
+        if not ok then ns.Print(a) end
         ns.LootPanelPaint()
       end
     end

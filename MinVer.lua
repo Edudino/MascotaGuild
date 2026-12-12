@@ -54,6 +54,17 @@ local function store(ver, t, by)
   return true
 end
 
+-- Solo la jefa ratifica una decision ya aceptada. Conservar su fecha evita
+-- que una copia antigua sustituya a una decision mas reciente.
+function ns.ReviewMinVer()
+  local mv, me = ns.MinVer(), ns.Me()
+  if not mv or not mv.by or mv.by == me or ns.MyRank() ~= 0 then return end
+  if not ns.rosterInfo or not ns.rosterInfo[me] or ns.IsOfficer(mv.by) then return end
+  if mv.ver and ns.VersionNewer(mv.ver, ns.VERSION) then return end
+  mv.by = me
+  ns.SendMinVer()
+end
+
 -- mensaje V de otro
 function ns.OnMinVer(sender, f)
   local ver, t, by = f[2], tonumber(f[3]), f[4]
@@ -110,10 +121,24 @@ end
 function ns.FlushPendingOwn()
   local g = ns.G()
   if not g or not g.pendOwn or #g.pendOwn == 0 or ns.ReadOnly() or not ns.ready then return end
-  local q = g.pendOwn
-  g.pendOwn = nil
-  for _, payload in ipairs(q) do ns.AddOwn(payload) end
-  ns.Print(L("Mandadas ") .. #q .. L(" aportaciones guardadas mientras tu versión era antigua."))
+  local keep, sent, me = {}, 0, ns.Me()
+  local blocked = false
+  for _, item in ipairs(g.pendOwn) do
+    if type(item) ~= "table" or not item.owner then
+      -- La cola antigua no permite reconstruir el GUID. Conservarla sin atribuirla al alter.
+      g.unassigned = g.unassigned or {}
+      g.unassigned[#g.unassigned + 1] = item
+    elseif item.owner ~= me or blocked then
+      keep[#keep + 1] = item
+    elseif ns.AddOwn(item.payload) then sent = sent + 1
+    else keep[#keep + 1] = item; blocked = true end
+  end
+  g.pendOwn = #keep > 0 and keep or nil
+  if g.unassigned and not ns.warnedUnassigned then
+    ns.warnedUnassigned = true
+    ns.Print(L("Acciones antiguas sin personaje identificado. Se han guardado sin reenviar."))
+  end
+  if sent > 0 then ns.Print(L("Mandadas ") .. sent .. L(" aportaciones guardadas mientras tu versión era antigua.")) end
 end
 
 ---------------------------------------------------------------------------

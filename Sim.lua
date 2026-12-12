@@ -37,7 +37,7 @@ function Sim.Parse(id, payload)
   r.seed = id .. (nz and ("~" .. nz) or "")
   -- acciones de oficial: llevan al final el rango que tenia quien la hizo ("r1"). Asi valen igual
   -- para todos, aunque luego le cambien el rango o la lista de la guild no este cargada.
-  if OFFICER_KINDS[k] and #f > 3 then
+  if OFFICER_KINDS[k] and (#f > 3 or (k == "PZ" and #f == 3)) then
     local rk = string.match(f[#f], "^r(%d+)$")
     if rk then r.rank = tonumber(rk); f[#f] = nil end
   end
@@ -2274,6 +2274,14 @@ local function checkTimers(S, T)
   local d = Sim.DayIndex(T)
   if d ~= S.day then
     local dayT = Sim.DayStart(d)
+    -- Mantener la semana actual y la anterior. Las adjudicaciones y los +1 son independientes.
+    local oldest = Sim.LootWeek(dayT) - 1
+    for _, tbl in ipairs({ S.sr, S.srLock }) do
+      for _, key in ipairs(sortedKeys(tbl)) do
+        local week = tonumber(string.match(key, ":(%d+)$"))
+        if week and week < oldest then tbl[key] = nil end
+      end
+    end
     -- cuidador del dia (logro) y pagina del diario del dia que acaba
     local best, who = 0, nil
     for _, a in ipairs(sortedKeys(S.today)) do
@@ -3065,6 +3073,7 @@ function Sim.Apply(S, r)
   elseif k == "LA" then
     if byOfficer(r) then
       local a = { id = r.id, inst = r.inst, item = r.item, who = r.target, kind = r.kind, t = T, by = r.char }
+      a.period = S.plusPeriod
       S.awards[#S.awards + 1] = a
       if r.kind == "ms" then S.plus[r.target] = (S.plus[r.target] or 0) + 1 end
       while #S.awards > 600 do table.remove(S.awards, 1) end
@@ -3074,7 +3083,7 @@ function Sim.Apply(S, r)
       for i = #S.awards, 1, -1 do
         local a = S.awards[i]
         if a.id == r.ref then
-          if a.kind == "ms" and a.t >= (S.plusReset or 0) and (S.plus[a.who] or 0) > 0 then
+          if a.kind == "ms" and a.period == S.plusPeriod and a.t >= (S.plusReset or 0) and (S.plus[a.who] or 0) > 0 then
             S.plus[a.who] = S.plus[a.who] - 1
             if S.plus[a.who] == 0 then S.plus[a.who] = nil end
           end
@@ -3084,7 +3093,7 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "PZ" then
-    if byOfficer(r) then S.plus, S.plusReset = {}, T end
+    if byOfficer(r) then S.plus, S.plusReset, S.plusPeriod = {}, T, r.id end
   elseif k == "RO" or (k == "RX" and byOfficer(r)) then
     -- RX: lo hace un oficial para otro personaje (quitar a quien se fue de la guild, cambiarle el rol, apuntarlo)
     local ch = (k == "RX") and r.target or r.char

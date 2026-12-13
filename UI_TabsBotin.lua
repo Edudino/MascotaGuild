@@ -62,7 +62,7 @@ local function tabBotin(S, out, inp)
       for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
       out[#out + 1] = { text = "   " .. ns.ItemText(it.id) .. (#names > 0 and c("muted", "   SR: " .. table.concat(names, ", ")) or ""),
         item = it.id,
-        btn = L("Tirar"), fn = function() ns.LootStartRoll(inst, it.id, it.link, it.slot); ns.LootAnnounce(); UI.RefreshWindow() end,
+        btn = L("Tirar"), fn = function() ns.LootStartItem(inst, it) end,
         kind = "primary" }
     end
     gap(out)

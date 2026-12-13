@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.80.3
+- Checked pre-raid gear against OneForAll 6.15.0. Picks and alternatives are unchanged. Updated 87 enchant recommendations across 30 specs, consumable alternatives and natural flask zone guidance. Personal lists are preserved.
+- BiS pre-raid contrastado con OneForAll 6.15.0, sin cambios de equipo ni alternativas. Actualizadas 87 recomendaciones de encantamiento para 30 especializaciones, opciones de consumibles y aviso de zona de los frascos naturales. Se conservan las listas personales.
+- Added 124 raid items for reservations across Barrow Deeps, Hyjal Summit and Onyxia. Unconfirmed Hyjal boss assignments are listed separately.
+- Añadidos 124 objetos para reservas entre Barrow Deeps, Hyjal Summit y Onyxia. Hyjal separa los objetos cuyo jefe no se ha confirmado.
+
 ## 1.80.2
 - Loot rolls retry opening and closing. Awards are sent immediately and retried with the same ID. When a pending delivery is visible to a new master looter, review the recipient and history before confirming. This records the award without giving the item again.
 - Las tiradas reintentan la apertura y el cierre. Los repartos se envian al momento y se reintentan con el mismo identificador. Si cambia el maestro y ve una entrega pendiente, debe verificar el destinatario y el historial antes de confirmar. Solo se registra el reparto, sin volver a dar el objeto.

@@ -23,7 +23,7 @@ local FOOD_TANK = { 250068, 250081, 17222 }
 
 ns.PREP = {
   str = {
-    R("flask", "Frasco", "flask", { 13510 }),
+    R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
     R("el1", "Elixir de fuerza o crítico", "elixir", { 250351, 13452 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_STR),
@@ -32,7 +32,7 @@ ns.PREP = {
     R("pot2", "Poción de curación", "potion", { 13446 }, true),
   },
   agi = {
-    R("flask", "Frasco", "flask", { 13510 }),
+    R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
     R("el1", "Elixir de agilidad o crítico", "elixir", { 13452, 250350 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_AGI),
@@ -41,7 +41,7 @@ ns.PREP = {
     R("pot2", "Poción de curación", "potion", { 13446 }, true),
   },
   hunter = {
-    R("flask", "Frasco", "flask", { 13510 }),
+    R("flask", "Frasco", "flask", { 13510, 274274, 274273 }),
     R("el1", "Elixir de agilidad", "elixir", { 13452, 250328 }),
     R("food", "Comida", "food", FOOD_AGI),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
@@ -60,14 +60,15 @@ ns.PREP = {
     R("flask", "Frasco", "flask", { 13511 }),
     R("el1", "Elixir de sanación", "elixir", { 250333 }),
     R("el2", "Elixir de maná", "elixir", { 250341 }),
-    R("el3", "Elixir de intelecto", "elixir", { 250337 }),
+    R("el3", "Elixir de intelecto o espíritu", "elixir", { 250337, 250338 }),
     R("food", "Comida", "food", FOOD_HEAL),
     R("oil", "Aceite de maná", "oil", { 20747 }),
     R("pot1", "Poción de maná", "potion", { 13444 }, true),
     R("pot2", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
+    R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
   },
   tank = {
-    R("flask", "Frasco", "flask", { 13510 }),
+    R("flask", "Frasco", "flask", { 13510, 274275 }),
     R("el1", "Elixir de salud y armadura", "elixir", { 250329 }),
     R("el2", "Elixir de regeneración de salud", "elixir", { 3826 }, true),
     R("el3", "Elixir de fuerza", "elixir", { 13453 }),
@@ -95,6 +96,8 @@ ns.PREP_NAMES = {
   [250338] = "Elixir de los sabios", [250348] = "Elixir de la ballena", [20750] = "Aceite de zahorí", [277502] = "Scroll of Imbue Precision",
   [277500] = "Scroll of Imbue Greater Flame", [277493] = "Scroll of Cat Familiar", [6373] = "Elixir de poder de fuego",
   [8423] = "Compuesto de corteza cerebral", [274274] = "Flask of Natural Aggression", [12217] = "Chile de aliento de dragón",
+  [274273] = "Flask of Natural Accuracy", [274275] = "Flask of Natural Precision", [274276] = "Flask of Natural Swiftness",
+  [18253] = "Poción de rejuvenecimiento sublime",
   [9187] = "Elixir de agilidad superior", [3824] = "Aceite de sombras",
 }
 
@@ -126,7 +129,7 @@ function ns.PrepRole(cls, spec, rosterRole)
 end
 
 -- Listas propias de una spec (guias de Wowhead para WoW Forever, apartado de consumibles de banda, revisadas el
--- 06/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
+-- 06/12/2026, ampliadas con Method y OneForAll 6.15.0 el 13/12/2026). Solo las specs cuya guia ya trae consumibles de banda; el resto usa la del rol (RankedBoost) con el
 -- elixir de escuela. Cada fila: cualquiera de sus ids vale.
 do
   local CRIT = { 250337, 250338, 250348, 250351, 13452 } -- +2% crit (no se suman entre si); primero el del buho: +25 int, lo unico que le sirve al mago
@@ -154,8 +157,8 @@ do
     local t = {}
     local function add(r) if r then t[#t + 1] = r end end
     for _, r in ipairs({
-      R("flask", "Frasco", "flask", surv and { 274274, 274275 } or { 274274, 13510 }),
-      R("agi", "Elixir de agilidad", "elixir", { 13452 }),
+      R("flask", "Frasco", "flask", surv and { 274274, 274275, 274273, 13510 } or { 274274, 274273, 13510 }),
+      R("agi", "Elixir de agilidad", "elixir", { 13452, 250328 }),
       surv and R("str", "Elixir de fuerza", "elixir", { 9206 }, true) or false,
       R("ap", "Poder de ataque (Juju)", "other", { 12460 }, true),
       R("bl", "Tierras Devastadas (agilidad)", "other", { 8412 }, true),
@@ -206,8 +209,10 @@ do
         R("flask", "Frasco", "flask", { 13511 }),
         R("heal", "Elixir de sanación", "elixir", { 250333 }),
         R("mana", "Elixir de maná", "elixir", { 250341 }),
-        R("owl", "Elixir del búho", "elixir", { 250337 }, true),
+        R("owl", "Elixir de intelecto o espíritu", "elixir", { 250337, 250338 }, true),
         R("food", "Comida", "food", { 249870, 249869, 18254 }),
+        R("mender", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
+        R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
         R("oil", "Aceite de maná", "oil", { 20747 }),
         R("pot1", "Poción de maná", "potion", { 13444 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
@@ -229,7 +234,7 @@ do
     ROGUE = { rogue(), rogue(), rogue() },
     WARRIOR = {
       [2] = {
-        R("flask", "Frasco", "flask", { 13510 }),
+        R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
         R("str", "Fuerza (Juju)", "other", { 12451 }),
         R("agi", "Elixir de agilidad o crítico", "elixir", { 13452 }),
         R("ap", "Poder de ataque (Juju)", "other", { 12460 }),
@@ -292,7 +297,7 @@ do
       [2] = {
         R("flask", "Frasco", "flask", { 13512 }),
         R("el1", "Elixir de fuerza o crítico", "elixir", { 250351 }),
-        R("el2", "Elixir de agilidad", "elixir", { 9187 }),
+        R("el2", "Elixir de agilidad", "elixir", { 250328, 9187 }),
         R("gae", "Elixir de daño de hechizos", "elixir", { 13454 }),
         R("hp", "Elixir de salud", "elixir", { 250329 }, true),
         R("mana", "Elixir de maná", "elixir", { 250341 }, true),

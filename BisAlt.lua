@@ -3,7 +3,7 @@
 --   Los anillos (11/12) y los abalorios (13/14) comparten lista (se usa la del 11 y la del 13).
 -- ns.BIS_SRC[id] = origen: D|mazmorra|jefe, Q|mision, P|oficio, J|JcJ|grupo, S|conjunto, W = drop de mundo (BoE).
 --   Los objetos sin entrada no tienen origen conocido.
--- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.13.0 (smoergi, GPL-3.0). Los nombres de
+-- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.15.0 (smoergi, GPL-3.0). Los nombres de
 -- mazmorras, jefes y misiones van en ingles tal como vienen en esos datos.
 local ADDON, ns = ...
 ns.BIS_ALT = ns.BIS_ALT or {}

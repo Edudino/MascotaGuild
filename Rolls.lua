@@ -151,21 +151,36 @@ local function rawName(s)
   return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
 end
 -- el nombre tal como lo da el juego para alguien del grupo (asi el chat y la lista del grupo usan el mismo)
+-- Una lectura por rafaga de eventos, invalidada si cambia la banda.
+local roster
+local function snapshot()
+  if roster then return roster end
+  local units = { "player" }
+  for i = 1, 4 do units[#units + 1] = "party" .. i end
+  if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
+  local data = { full = {}, exact = {}, classes = {} }
+  for _, u in ipairs(units) do
+    local nm = ns.UnitFullName(u)
+    if nm then
+      local key = norm(nm)
+      data.full[#data.full + 1] = nm
+      data.exact[key] = nm
+      if UnitClass then
+        local ok, _, cls = pcall(UnitClass, u)
+        if ok and type(cls) == "string" and notSecret(cls) then data.classes[key] = cls end
+      end
+    end
+  end
+  return data
+end
+
 local function groupName(raw)
   if not UnitName then return nil end
   local r = norm(raw)
   if r == "" then return nil end
-  local units = { "player" }
-  for i = 1, 4 do units[#units + 1] = "party" .. i end
-  if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
-  -- primero la coincidencia exacta con el nombre completo (dos "Juan" del grupo no se confunden); luego, si el
-  -- chat trae el reino detras, que el nombre completo sea el principio
-  local full = {}
-  for _, u in ipairs(units) do
-    local nm = ns.UnitFullName(u)
-    if nm then full[#full + 1] = nm end
-  end
-  for _, nm in ipairs(full) do if norm(nm) == r then return nm end end
+  local data = snapshot()
+  if data.exact[r] then return data.exact[r] end
+  local full = data.full
   for _, nm in ipairs(full) do
     local a = norm(nm)
     if #a >= 3 and string.sub(r, 1, #a) == a and string.find(raw, "-", 1, true) then return nm end
@@ -221,8 +236,14 @@ end
 
 function ns.RollsActive() return rolls end
 
+local batching, queued, dirty, history
 local function refresh()
-  if ns.UI and ns.UI.RollsPaint then pcall(ns.UI.RollsPaint, rolls) end
+  if batching then dirty = true; return end
+  if ns.UI and ns.UI.RollsPaint then
+    roster = snapshot()
+    pcall(ns.UI.RollsPaint, rolls)
+    roster = nil
+  end
 end
 
 local function prune()
@@ -284,9 +305,10 @@ function ns.RollsCancel(rollID)
   refresh()
 end
 
-function ns.RollsOnLoot(msg)
+function ns.RollsOnLoot(msg, parsed)
   if not ns.RollsOn() or #rolls == 0 then return end
-  local m = ns.ParseLootRollMsg(msg)
+  local m = parsed
+  if m == nil then m = ns.ParseLootRollMsg(msg) end
   if not m then
     if type(msg) == "string" and notSecret(msg) then
       unread[#unread + 1] = msg
@@ -315,18 +337,7 @@ end
 -- clase (MAGE, PRIEST...) de alguien del grupo por su nombre, para pintarlo con su color
 function ns.RollsClassOf(name)
   if not UnitClass or type(name) ~= "string" then return nil end
-  local want = norm(name)
-  local units = { "player" }
-  for i = 1, 4 do units[#units + 1] = "party" .. i end
-  if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
-  for _, u in ipairs(units) do
-    local nm = ns.UnitFullName(u) -- (nombre completo, como los del panel)
-    if nm and norm(nm) == want then
-      local _, cls = UnitClass(u)
-      if type(cls) == "string" and notSecret(cls) then return cls end
-    end
-  end
-  return nil
+  return snapshot().classes[norm(name)]
 end
 
 -- quien hay en el grupo o la banda (para mostrar a quien le falta elegir); en banda salen en columnas de 5
@@ -448,8 +459,16 @@ function ns.RollsFromHistory()
     end
   end
 end
-local function fromHistory()
-  if pcall(ns.RollsFromHistory) then refresh() end
+-- Los resultados se guardan al recibirlos. Solo se difiere el trabajo comun.
+local function flush()
+  queued = nil
+  if history and #rolls > 0 and ns.RollsOn() then
+    roster = snapshot()
+    if pcall(ns.RollsFromHistory) then dirty = true end
+  end
+  history = nil
+  if dirty then dirty = nil; refresh() end
+  roster = nil
 end
 
 local f = CreateFrame("Frame")
@@ -461,24 +480,33 @@ f:RegisterEvent("START_LOOT_ROLL")
 pcall(f.RegisterEvent, f, "CANCEL_LOOT_ROLL")
 f:RegisterEvent("CHAT_MSG_LOOT")
 f:SetScript("OnEvent", function(_, ev, a1, a2)
-  -- aviso de BiS tambien desde los mensajes de tirada del chat (aunque las tiradas de botin esten apagadas): asi
-  -- salta en cuanto alguien elige, aunque el juego no diera el objeto al empezar la tirada
-  if ev == "CHAT_MSG_LOOT" and ns.BisDrop and ns.ready then
+  if ev == "GROUP_ROSTER_UPDATE" then roster = nil; return end
+  local parsed
+  if ev == "CHAT_MSG_LOOT" then
     local ok, m = pcall(ns.ParseLootRollMsg, a1)
-    if ok and m and m.kind == "choice" and m.item then pcall(ns.BisDrop, m.item) end
+    parsed = ok and m or false
+    if parsed and m.kind == "choice" and m.item and ns.BisDrop and ns.ready then pcall(ns.BisDrop, m.item) end
   end
   if not ns.RollsOn() then return end
+  batching = true
   if ev == "START_LOOT_ROLL" then
     if notSecret(a1) then pcall(ns.RollsStart, a1, a2) end
   elseif ev == "CANCEL_LOOT_ROLL" then
     if notSecret(a1) then pcall(ns.RollsCancel, a1) end
   elseif ev == "CHAT_MSG_LOOT" then
-    pcall(ns.RollsOnLoot, a1)
-    if #rolls > 0 and C_Timer then C_Timer.After(0.3, fromHistory) end
-  elseif string.find(ev, "^LOOT_HISTORY") then
-    fromHistory()
+    if parsed and #rolls > 0 then roster = snapshot() end
+    pcall(ns.RollsOnLoot, a1, parsed)
+    if #rolls > 0 then history = true end
+  elseif #rolls > 0 then
+    history = true
+  end
+  batching = nil
+  if not queued and (dirty or history) then
+    queued = true
+    if C_Timer and C_Timer.After then C_Timer.After(0.1, flush) else flush() end
   end
 end)
+f:RegisterEvent("GROUP_ROSTER_UPDATE")
 
 function ns.RollsSetPanel() end
 

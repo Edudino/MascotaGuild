@@ -137,13 +137,13 @@ function ns.LootPanelShown() return P ~= nil and P:IsShown() end
 
 function ns.LootPanelPaint()
   local roll = ns.LootRoll
-  local corpse = ns.lootWindowOpen and ns.LootWindowItems() or {}
+  local corpse = not roll and ns.lootWindowOpen and ns.LootWindowItems() or {}
   local watch = roll ~= nil and roll.watch
   local can = (watch and ns.IsGuildGroup()) or
     (ns.AmOfficer() and ns.IsGuildGroup() and (roll ~= nil or (#corpse > 0 and ns.AmMasterLooter())))
   if not can then if P then P:Hide() end return end
   build()
-  local key = roll and ("r" .. roll.id .. ":" .. tostring(roll.t)) or "c"
+  local key = roll or ns.lootWindowOpen
   if closedKey and closedKey == key then P:Hide() return end
   closedKey = nil
   P.key = key
@@ -194,8 +194,15 @@ function ns.LootPanelPaint()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r, "RIGHT", 0, 0)
       r.txt:SetText("|cff9d9d9d" .. L("Esperando tiradas...") .. "|r")
     end
-    for i, e in ipairs(list) do
-      if i > MAXROWS then break end
+    local pinned
+    if roll.delivery then
+      for i = MAXROWS + 1, #list do
+        if list[i].guid == roll.delivery.guid then pinned = i; break end
+      end
+    end
+    for pos = 1, math.min(MAXROWS, #list) do
+      local i = pos == MAXROWS and pinned or pos
+      local e = list[i]
       local r = nextRow()
       r.itemId = nil; r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
@@ -232,7 +239,7 @@ function ns.LootPanelPaint()
       local hex = string.format("|cff%02x%02x%02x", math.floor(cr * 255), math.floor(cg * 255), math.floor(cb * 255))
       r.txt:SetText(hex .. name .. "|r" .. (#res > 0 and ("  |cff9d9d9d" .. #res .. " SR|r") or ""))
       r.btn:SetText(L("Tirar")); r.btn:Show()
-      r.btn.fn = function() ns.LootStartRoll(inst, it.id, it.link, it.slot); ns.LootAnnounce(); ns.LootPanelPaint() end
+      r.btn.fn = function() ns.LootStartItem(inst, it) end
     end
   end
   for i = n + 1, #rows do rows[i]:Hide() end

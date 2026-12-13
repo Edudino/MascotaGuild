@@ -313,20 +313,36 @@ end
 
 local function itemIdOf(link) return type(link) == "string" and notSecret(link) and tonumber(string.match(link, "item:(%d+)")) end
 
--- objetos de la ventana de botin abierta: { slot, id, link, q }
+-- Identidad propia por apertura, incluso con dos copias del mismo objeto.
+local window
+local function slotQuality(slot, link)
+  local _, _, _, fourth, q = safe(GetLootSlotInfo, slot)
+  if not notSecret(q) then return nil end
+  if type(q) == "boolean" then q = fourth end -- API sin currencyID
+  if not notSecret(q) then return nil end
+  if not tonumber(q) then
+    local _, _, cached = safe((C_Item and C_Item.GetItemInfo) or GetItemInfo, link)
+    if notSecret(cached) then q = cached end
+  end
+  return tonumber(q)
+end
+
 function ns.LootWindowItems()
   local out = {}
   local n = safe(GetNumLootItems) or 0
+  local incomplete = n == 0
   for slot = 1, n do
     local link = safe(GetLootSlotLink, slot)
     local id = itemIdOf(link)
     if id then
-      local _, _, _, _, q = safe(GetLootSlotInfo, slot)
-      q = tonumber(q) or 0
-      if q >= MIN_QUALITY then out[#out + 1] = { slot = slot, id = id, link = link, q = q } end
-    end
+      local q = slotQuality(slot, link)
+      if not q then incomplete = true
+      elseif q >= MIN_QUALITY then
+        out[#out + 1] = { slot = slot, id = id, link = link, q = q, window = window }
+      end
+    elseif safe(LootSlotHasItem, slot) ~= false then incomplete = true end
   end
-  return out
+  return out, incomplete
 end
 
 ---------------------------------------------------------------------------
@@ -346,7 +362,7 @@ function ns.LootDiag()
   out[#out + 1] = "instancia=" .. s(inInst) .. " tipo=" .. s(itype) .. " id=" .. s(instID) .. " nombre=" .. s(name) ..
     " banda=" .. s((ns.LootCurrentRaid()))
   local items = ns.LootWindowItems()
-  out[#out + 1] = "botin abierto=" .. s(ns.lootWindowOpen) .. " objetos en el cuerpo (azul o mejor)=" .. #items ..
+  out[#out + 1] = "botin abierto=" .. s(ns.lootWindowOpen ~= nil) .. " objetos en el cuerpo (azul o mejor)=" .. #items ..
     " en el cuerpo (todos)=" .. s(safe(GetNumLootItems))
   local u = ns.Comm and ns.Comm.lastUrgent
   out[#out + 1] = "ultima tirada mandada: " .. (u and (u.blocked and "bloqueada (combate o bloqueo del juego)" or
@@ -362,7 +378,7 @@ function ns.AmMasterLooter()
   local getm = (C_PartyInfo and C_PartyInfo.GetLootMethod) or GetLootMethod
   local method, pIdx, rIdx = safe(getm)
   if not (method == "master" or method == 2) then return false end
-  if rIdx then return safe(UnitIsUnit, "raid" .. rIdx, "player") == true end
+  if rIdx and rIdx ~= 0 then return not not safe(UnitIsUnit, "raid" .. rIdx, "player") end
   return pIdx == 0
 end
 
@@ -507,6 +523,7 @@ end
 -- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora  /  L;e;token (se acabo)
 local rollSeen
 function ns.ResetLootGuild()
+  window = nil
   pendingSR, rollSeen = {}, nil
   if ns.RollPopupEnd then ns.RollPopupEnd(nil) end
   ns.LootRoll, ns.lootWindowOpen = nil, nil
@@ -617,19 +634,37 @@ function ns.LootAnnounce()
 end
 
 -- tirada del chat del sistema
+-- Una instantanea solo para identificar las tiradas del chat. Para dar el
+-- objeto o comprobar permisos siempre se consulta la banda en vivo.
+local burst
+local function rollBurst(r)
+  if burst and burst.roll == r then return burst end
+  local b = { roll = r, members = groupMembers() }
+  if C_Timer and C_Timer.After then
+    burst = b
+    C_Timer.After(0.1, function()
+      if burst ~= b then return end
+      burst = nil
+      if ns.LootRoll == r and not r.ended and not r.delivery then ns.LootRefresh() end
+    end)
+  end
+  return b
+end
+
 function ns.LootOnSystem(msg)
   local r = ns.LootRoll
   if not r or r.ended or r.delivery or r.pending or type(msg) ~= "string" or not notSecret(msg) then return false end
   local who, roll, lo, hi = string.match(msg, rollPattern())
   roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
   if not who or not roll or lo ~= 1 or (hi ~= 100 and hi ~= 99) then return false end
-  local m, ambiguous = memberByName(who)
+  local b = rollBurst(r)
+  local m, ambiguous = matchMember(who, b.members)
   local guid = m and m.guid or ("?" .. who)
   if ambiguous then who = who .. " (?)" end
   if r.rolls[guid] then r.rolls[guid].again = true; return true end -- solo cuenta la primera
   r.rolls[guid] = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
   r.order[#r.order + 1] = guid
-  ns.LootRefresh()
+  if not burst then ns.LootRefresh() end
   return true
 end
 
@@ -793,36 +828,104 @@ end
 ---------------------------------------------------------------------------
 -- Eventos
 ---------------------------------------------------------------------------
+function ns.LootStartItem(inst, it)
+  if not window or window ~= it.window or not ns.lootWindowOpen or ns.LootRoll or
+      not ns.AmMasterLooter() or not ns.AmOfficer() or not ns.IsGuildGroup() or
+      inst ~= ns.LootCurrentRaid() or itemIdOf(safe(GetLootSlotLink, it.slot)) ~= it.id or
+      (slotQuality(it.slot, it.link) or 0) < MIN_QUALITY then
+    ns.LootRefresh()
+    return false
+  end
+  ns.LootStartRoll(inst, it.id, it.link, it.slot)
+  ns.LootAnnounce()
+  return true
+end
+
+local function retireSlot()
+  local r = ns.LootRoll
+  if not r or not r.slot then return end
+  r.invalidSlot = true
+  -- Una entrega ya enviada sigue esperando la confirmacion del oficial.
+  if not r.delivery then endRollMsg(r); ns.LootRoll = nil end
+end
+
+local function scan(w, force)
+  if w ~= window then return end
+  local items, incomplete = ns.LootWindowItems()
+  local ids, keys = {}, {}
+  for _, it in ipairs(items) do
+    ids[#ids + 1] = it.id
+    keys[#keys + 1] = it.slot .. ":" .. it.id
+  end
+  local signature = table.concat(keys, ",")
+  local changed = signature ~= w.signature
+  w.signature = signature
+  if changed and #ids > 0 then pcall(learn, ids) end
+  local was = ns.lootWindowOpen
+  ns.lootWindowOpen = #ids > 0 and ns.AmMasterLooter() and ns.AmOfficer() and ns.IsGuildGroup() and w or nil
+  if force or was ~= ns.lootWindowOpen or (changed and ns.lootWindowOpen) then ns.LootRefresh() end
+  w.incomplete = incomplete
+end
+
+local function rescan(w)
+  if w.queued or not C_Timer or not C_Timer.After then return end
+  w.queued = true
+  C_Timer.After(0.08, function()
+    w.queued = nil
+    if w == window then scan(w, ns.LootRoll ~= nil) end
+  end)
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("LOOT_CLOSED")
-pcall(ev.RegisterEvent, ev, "PARTY_LOOT_METHOD_CHANGED")
+for _, event in ipairs({ "PARTY_LOOT_METHOD_CHANGED", "LOOT_SLOT_CLEARED", "LOOT_SLOT_CHANGED", "LOOT_READY" }) do
+  pcall(ev.RegisterEvent, ev, event)
+end
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:SetScript("OnEvent", function(_, event, a1)
   if event == "PARTY_LOOT_METHOD_CHANGED" or event == "GROUP_ROSTER_UPDATE" then
-    if ns.LootRoll then ns.LootRefresh() end
+    burst = nil
+    if window then rescan(window)
+    elseif ns.LootRoll then ns.LootRefresh() end
   elseif event == "CHAT_MSG_SYSTEM" then
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then
-    if ns.LootRoll and ns.LootRoll.slot then ns.LootRoll.invalidSlot = true end
-    ns.lootWindowOpen = nil
-    if not ns.LootCurrentRaid() then return end
+    local previous = ns.lootWindowOpen or ns.LootRoll
+    retireSlot()
+    window, ns.lootWindowOpen = nil, nil
+    if not ns.LootCurrentRaid() then
+      if previous then ns.LootRefresh() end
+      return
+    end
+    local w = {}
+    window = w
     pcall(ns.LootGiveGreens)
-    local items = ns.LootWindowItems()
-    local ids = {}
-    for _, it in ipairs(items) do ids[#ids + 1] = it.id end
-    pcall(learn, ids)
-    -- al que reparte (oficial y maestro despojador) le sale la ventanita de reparto
-    if #items > 0 and ns.AmMasterLooter() and ns.AmOfficer() and ns.IsGuildGroup() then
-      ns.lootWindowOpen = true
-      ns.LootRefresh()
+    scan(w, previous ~= nil)
+    -- El numero de huecos tambien puede llegar tarde. Nunca repetir entregas.
+    if C_Timer and C_Timer.After then
+      for _, delay in ipairs({ 0.15, 0.6, 1.5, 3, 5 }) do
+        C_Timer.After(delay, function()
+          if window == w and (delay <= 0.6 or w.incomplete or (not ns.lootWindowOpen and ns.AmMasterLooter())) then scan(w) end
+        end)
+      end
+    end
+  elseif event == "LOOT_SLOT_CLEARED" or event == "LOOT_SLOT_CHANGED" or event == "LOOT_READY" then
+    if window then
+      local r = ns.LootRoll
+      if event == "LOOT_SLOT_CLEARED" and r and r.slot and notSecret(a1) and r.slot == a1 then
+        retireSlot()
+        ns.LootRefresh()
+      end
+      rescan(window)
     end
   elseif event == "LOOT_CLOSED" then
-    if ns.LootRoll and ns.LootRoll.slot then ns.LootRoll.invalidSlot = true end
-    ns.lootWindowOpen = nil
-    ns.LootRefresh()
+    local previous = ns.lootWindowOpen or ns.LootRoll
+    window, ns.lootWindowOpen = nil, nil
+    retireSlot()
+    if previous then ns.LootRefresh() end
   elseif event == "START_LOOT_ROLL" then
     if not notSecret(a1) then return end
     local link = safe(GetLootRollItemLink, a1)

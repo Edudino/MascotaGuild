@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.80.4
+- Agrupadas las lecturas del historial y las actualizaciones de tiradas en bandas grandes. El panel del maestro revisa objetos que tardan en cargar, cambios de método y huecos vacíos. Las entregas pendientes conservan su confirmación al cerrar el cuerpo.
+- Batched loot history reads and roll panel updates for large raids. The master looter panel checks late items, method changes and cleared slots. Pending deliveries still require confirmation after closing loot.
+
 ## 1.80.3
 - Checked pre-raid gear against OneForAll 6.15.0. Picks and alternatives are unchanged. Updated 87 enchant recommendations across 30 specs, consumable alternatives and natural flask zone guidance. Personal lists are preserved.
 - BiS pre-raid contrastado con OneForAll 6.15.0, sin cambios de equipo ni alternativas. Actualizadas 87 recomendaciones de encantamiento para 30 especializaciones, opciones de consumibles y aviso de zona de los frascos naturales. Se conservan las listas personales.

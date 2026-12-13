@@ -400,6 +400,17 @@ function UI.TabPrep(S, out, inp)
   -- lista personalizada (importada del simulador o editada a mano) de esa spec, si la hay
   local useCustom = true
   local rows, isCustom = ns.PrepRowsFor(cls, spec, role, useCustom)
+  for _, row in ipairs(rows) do
+    if row.kind == "flask" then
+      for _, id in ipairs(row.ids) do
+        if id == 274273 or id == 274274 or id == 274275 or id == 274276 then
+          add(out, c("muted", L("Los frascos naturales solo dan su bonus extra en Monte Hyjal, Hyjal Summit y Barrow Deeps.")))
+          break
+        end
+      end
+      break
+    end
+  end
   local sel = UI.prepSel
   local function editable()
     return ns.PrepCustomEnsure(cls, spec, role)

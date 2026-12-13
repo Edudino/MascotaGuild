@@ -123,7 +123,8 @@ local function tabBotin(S, out, inp)
         local boss = ns.LootBossOf(id) or "?"
         if boss ~= lastBoss then
           lastBoss = boss
-          add(out, c("accent", "  " .. (boss == "?" and L("Otros (visto en la banda)") or boss == "Trash" and L("Bichos de la banda") or boss)))
+          add(out, c("accent", "  " .. (boss == "?" and L("Otros (visto en la banda)") or boss == "Trash" and L("Bichos de la banda")
+            or boss == "Unknown" and L("Jefe sin confirmar") or boss == "Chillhowl" and "Deepscar Matriarch (Chillhowl)" or boss)))
         end
         local res = ns.ReservedBy(id, inst)
         local bis = ns.BisSpecsOf and ns.BisSpecsOf(id)

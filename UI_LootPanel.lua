@@ -114,6 +114,18 @@ local function build()
   P.card:SetScript("OnDragStop", function() P:StopMovingOrSizing(); savePos() end)
   P.announce = button(P, L("Anunciar"), 80, function() ns.LootAnnounce() end)
   P.cancel = button(P, L("Cancelar"), 80, function() ns.LootCancelRoll(); ns.LootPanelPaint() end)
+  P.recover = button(P, L("Confirmar"), 120, function()
+    local r = P.recover.roll
+    if not ns.CanRecoverLoot(r) then ns.LootPanelPaint(); return end
+    if not r.armed or GetTime() > r.armed then
+      r.armed = GetTime() + 10
+      ns.Print(L("Comprueba la entrega y el historial antes de confirmar."))
+      ns.LootPanelPaint()
+      C_Timer.After(10, function() if ns.LootRoll == r then r.armed = nil; ns.LootPanelPaint() end end)
+    else
+      ns.RecoverLoot(r)
+    end
+  end)
   P.more = P:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   rows = {}
   restorePos()
@@ -136,6 +148,8 @@ function ns.LootPanelPaint()
   closedKey = nil
   P.key = key
   local y = -24
+  P.recover:Hide()
+  P.recover.roll = nil
   local n = 0
   local function nextRow()
     n = n + 1
@@ -161,6 +175,13 @@ function ns.LootPanelPaint()
     y = -72
     if watch then
       P.announce:Hide(); P.cancel:Hide()
+      if ns.CanRecoverLoot(roll) then
+        P.card.sr:SetText(L("Verificar entrega a ") .. roll.pending.name .. " (" .. roll.pending.kind .. ")")
+        P.recover.roll = roll
+        P.recover:SetText(roll.armed and L("Confirmar") or L("Revisar entrega"))
+        P.recover:ClearAllPoints(); P.recover:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.recover:Show()
+        y = y - 24
+      end
     else
       P.announce:ClearAllPoints(); P.announce:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.announce:Show()
       P.cancel:ClearAllPoints(); P.cancel:SetPoint("LEFT", P.announce, "RIGHT", 6, 0); P.cancel:Show()

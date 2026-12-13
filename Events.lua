@@ -510,7 +510,11 @@ function ns.AddOwn(payload)
   local s = (g.maxSeq[me] or 0) + 1
   local id = me .. "#" .. s
   if ns.StoreRecord(id, payload, false) then
-    ns.Comm.BroadcastRecord(id, payload)
+    if kind == "LA" then
+      ns.Comm.SendAward(id, payload)
+    else
+      ns.Comm.BroadcastRecord(id, payload)
+    end
     -- las jugadas salen en el acto: el resultado no se ve antes de que el mensaje haya salido
     if kind and PUMP_KINDS[kind] then ns.Comm.Pump() end
     return true

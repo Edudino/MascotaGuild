@@ -87,3 +87,11 @@ El saludo entre clientes iguales usa la huella corta. La discrepancia sigue
 activando el intercambio de resúmenes completos. Se conservan en la simulación
 las reservas y bloqueos de la semana actual y la anterior. La limpieza se ejecuta
 al cambiar el día y no afecta a las adjudicaciones.
+
+## 1.80.2 (56)
+
+- L;r y L;e se repiten al segundo y a los 2,5 s por el prefijo de botin. La apertura conserva el instante original.
+- L;p;token;guidGanador;tipo;clave describe una entrega pendiente en la tirada observada. Es informativo. El nuevo maestro debe ser oficial, verificar la entrega y pulsar dos veces. Sin aviso recibido, consultar el historial antes de intervenir.
+- LA admite una clave opcional GUID:inicio:token antes del rango. Las ultimas 600 claves se conservan incluso al deshacer. Los clientes anteriores no deduplican confirmaciones de dos maestros distintos. Actualizar a ambos antes de usar el relevo.
+- Los registros LA se envian de inmediato y se vuelven a poner en cola a los tres segundos con el mismo id. Sin copia en otro cliente ni guardado local, un cierre abrupto puede perder el reparto.
+- La estadistica de suerte incluye el redondeo de parejas. Los pagos no cambian. Las copias completas requieren protocolo 56. Se mantiene la recuperacion limitada de registros recientes con 1.80.0 y 1.80.1.

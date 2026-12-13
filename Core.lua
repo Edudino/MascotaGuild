@@ -652,13 +652,41 @@ function ns.MigrateDB(db, cdb)
 end
 
 function ns.InitDB()
-  MascotaGuildDB = MascotaGuildDB or {}
+  -- Las migraciones no se repiten al cargar una base del esquema actual.
+  -- Conservar los valores danados por separado antes de reparar su estructura.
+  local function root(v)
+    if type(v) == "table" then return v end
+    return { damagedRoot = v }
+  end
+  MascotaGuildDB, MascotaGuildCharDB = root(MascotaGuildDB), root(MascotaGuildCharDB)
   local db = MascotaGuildDB
-  MascotaGuildCharDB = MascotaGuildCharDB or {}
+  local function repair(parent, key)
+    local value = parent[key]
+    if type(value) == "table" then return value end
+    if value ~= nil then
+      if type(db.damagedFields) ~= "table" then db.damagedFields = {} end
+      table.insert(db.damagedFields, { key = key, value = value })
+    end
+    parent[key] = {}
+    return parent[key]
+  end
+  local guilds = repair(db, "guilds")
+  local ui = repair(db, "ui")
+  repair(MascotaGuildCharDB, "zones")
+  for key in pairs(guilds) do
+    local g = repair(guilds, key)
+    repair(g, "recs")
+    repair(g, "maxSeq")
+    repair(g, "contig")
+  end
+  for _, key in ipairs({ "winScale", "petScale" }) do
+    local v = ui[key]
+    if v ~= nil and not (type(v) == "number" and v >= 0.6 and v <= 1.6) then ui[key] = nil end
+  end
+  local sz = ui.winSize
+  if type(sz) ~= "table" or type(sz[1]) ~= "number" or type(sz[2]) ~= "number"
+      or not (sz[1] > 0 and sz[2] > 0) then ui.winSize = nil end
   ns.MigrateDB(db, MascotaGuildCharDB)
-  db.guilds = db.guilds or {}
-  db.ui = db.ui or {}
-  MascotaGuildCharDB.zones = MascotaGuildCharDB.zones or {}
   ns.db, ns.cdb = db, MascotaGuildCharDB
   -- idioma: el elegido en Ajustes o, si no, el del cliente (español si el juego esta en español)
   ns.SetLangFromDB()

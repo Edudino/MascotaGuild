@@ -242,6 +242,22 @@ end
 ---------------------------------------------------------------------------
 -- Envio de registros a otros
 ---------------------------------------------------------------------------
+-- Intento inmediato y una segunda copia con el MISMO id. SendNow ya
+-- encola el primer intento bloqueado. Nunca crear otro registro al reintentar.
+function Comm.SendAward(id, payload)
+  local author, seq = string.match(id, "^(.+)#(%d+)$")
+  local msg = "R;" .. author .. ";" .. seq .. ";" .. payload
+  local epoch = ns.guildEpoch
+  if not Comm.SendNow(msg, "GUILD") then
+    ns.Print(ns.L("Reparto en cola. Espera a sincronizar antes de salir."))
+  end
+  C_Timer.After(3, function()
+    if epoch ~= ns.guildEpoch or ns.Me() ~= author then return end
+    local g = ns.G()
+    if g and g.recs[id] == payload then Comm.BroadcastRecord(id, payload, true) end
+  end)
+end
+
 function Comm.BroadcastRecord(id, payload, low)
   local a, s = string.match(id, "^(.+)#(%d+)$")
   if a then Comm.Send("R;" .. a .. ";" .. s .. ";" .. payload, "GUILD", nil, low, low and id or nil) end
@@ -588,7 +604,7 @@ function Comm.CompareSnap(day, count, hash, my)
   return (hash < mhash) and 1 or -1
 end
 
--- 1.80.0 usa los mismos registros individuales, pero sus copias compactadas
+-- La serie 1.80 anterior usa los mismos registros individuales, pero sus copias compactadas
 -- no son intercambiables. Pedir solo huecos acotados, sin adoptar su estado.
 local legacyAsked = {}
 local function legacyGap(sender, author, first, last)
@@ -650,7 +666,7 @@ local function onSummary(sender, f)
       ns.Print((name ~= "" and name or ns.StripRealm(sender) or "?") .. L(" usa otra versión del addon (") .. tostring(f[3]) .. L("). Tú tienes la ") .. ns.VERSION .. L(". Actualizad todos a la misma."))
     end
     Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), old = true }
-    if proto == 54 and f[3] == "1.80.0" then return legacySummary(sender, f) end
+    if (proto == 54 and f[3] == "1.80.0") or (proto == 55 and f[3] == "1.80.1") then return legacySummary(sender, f) end
     if proto ~= ns.PROTO then return end
   end
   local g = ns.G()
@@ -727,7 +743,7 @@ end
 function onDigest(sender, f)
   local proto, ver, guid, name = tonumber(f[2]), f[3], f[4], ns.Unesc(f[5] or "")
   if not guid or guid == "" or guid == ns.Me() then return end
-  if proto == 54 and ver == "1.80.0" then
+  if (proto == 54 and ver == "1.80.0") or (proto == 55 and ver == "1.80.1") then
     local db = ns.G()
     if db and tonumber(f[9]) ~= Comm.ContigDigest() then
       for _, author in ipairs({ guid, ns.Me() }) do

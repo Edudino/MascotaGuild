@@ -174,8 +174,8 @@ function ns.RollPopupShow(info)
   if ns.Sfx then pcall(ns.Sfx, "click") end
 end
 
-function ns.RollPopupEnd(token)
-  if cur and (token == nil or cur.token == token) then
+function ns.RollPopupEnd(token, sender)
+  if cur and (not sender or cur.from == sender) and (token == nil or cur.token == token) then
     cur = nil
     if P then P:Hide() end
   end

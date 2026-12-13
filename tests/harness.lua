@@ -238,9 +238,11 @@ local function deliver()
       if cl.online then
         local to = false
         if m.chan == "GUILD" then to = true
+        elseif world.routeRaid and m.chan == "RAID" then to = cl.raid and cl ~= m.from
         elseif m.chan == "WHISPER" then to = (m.target == cl.full) and not cl.noWhisper end
         -- perdidas: cl.dropIn = mensajes de la guild que no le llegan; world.lossRate = parte que se pierde al azar
         if to and m.chan == "GUILD" and cl.dropIn and cl.dropIn > 0 then cl.dropIn = cl.dropIn - 1; to = false end
+        if to and world.raidFilter and m.chan == "RAID" then to = world.raidFilter(cl, m) end
         if to and world.lossRate and world.lossRate > 0 then
           world.lrng = ((world.lrng or 12345) * 1103515245 + 12345) % 2147483648
           if world.lrng / 2147483648 < world.lossRate then to = false end

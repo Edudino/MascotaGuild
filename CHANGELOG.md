@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.80.2
+- Loot rolls retry opening and closing. Awards are sent immediately and retried with the same ID. When a pending delivery is visible to a new master looter, review the recipient and history before confirming. This records the award without giving the item again.
+- Las tiradas reintentan la apertura y el cierre. Los repartos se envian al momento y se reintentan con el mismo identificador. Si cambia el maestro y ve una entrega pendiente, debe verificar el destinatario y el historial antes de confirmar. Solo se registra el reparto, sin volver a dar el objeto.
+- Fixed odd slot bet statistics, simultaneous minimum version changes, overlapping roll timers and damaged saved fields. Main window zoom fits the screen. Update together for full snapshots (protocol 56).
+- Estadisticas corregidas para apuestas impares, desempate de versiones minimas simultaneas, temporizadores aislados y recuperacion de campos guardados. Zoom adaptativo en la ventana principal. Actualizad juntos para compartir copias completas (protocolo 56).
+
 ## 1.80.1
 - Shorter login sync, recent record recovery with 1.80.0, and expiry of old reservations. Update together to share full snapshots.
 - Menos tráfico al entrar, recuperación de registros recientes con la 1.80.0 y limpieza de reservas caducadas. Actualizad juntos para compartir copias completas.

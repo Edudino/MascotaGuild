@@ -264,6 +264,7 @@ function Sim.Parse(id, payload)
     r.inst, r.week, r.on = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or -1), (f[5] == "1")
     if r.inst <= 0 or r.week < 0 then return nil end
   elseif k == "LA" then
+    r.delivery = f[7] and string.match(f[7], "^Player%-[%w%-]+:%d+:%d+$")
     r.inst, r.item, r.target, r.kind = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0), f[5], f[6]
     if r.item <= 0 or r.item > 9999999 or type(r.target) ~= "string" or not string.find(r.target, "^Player%-[%w%-]+$")
       or not (r.kind == "ms" or r.kind == "os" or r.kind == "sr" or r.kind == "de") then return nil end
@@ -1140,8 +1141,11 @@ end
 
 -- media y varianza del pago (en veces lo apostado) de una tirada de dados o tragaperras, contando todos los resultados posibles
 local gameStatCache = {}
-function Sim.GameStats(game, choice, t)
+function Sim.GameStats(game, choice, t, bet)
   local key = game .. ":" .. tostring(choice) .. ":" .. ((t or 0) >= ns.SLOT_V2_T and "2" or "1")
+  -- Solo las parejas con apuesta impar pierden media ficha al redondear.
+  local odd = game == "tragaperras" and (t or 0) >= ns.SLOT_V2_T and bet and bet > 0 and bet % 2 == 1
+  if odd then key = key .. ":" .. bet end
   local c0 = gameStatCache[key]
   if c0 then return c0[1], c0[2] end
   local sum, sum2, n = 0, 0, 0
@@ -1155,6 +1159,7 @@ function Sim.GameStats(game, choice, t)
   else
     local trip = ((t or 0) >= ns.SLOT_V2_T) and ns.SLOT_TRIPLE or ns.SLOT_TRIPLE_OLD
     local pair = ((t or 0) >= ns.SLOT_V2_T) and ns.SLOT_PAIR or 1
+    if odd then pair = floor(pair * bet) / bet end
     for a1 = 1, 6 do for a2 = 1, 6 do for a3 = 1, 6 do
       if a1 == a2 and a2 == a3 then add(trip[a1])
       elseif a1 == a2 or a2 == a3 or a1 == a3 then add(pair)
@@ -1177,7 +1182,7 @@ end
 -- dados y tragaperras: lo cobrado de verdad frente a lo que se espera de la tirada (sin bote, bonus ni eventos)
 function Sim.LuckDice(S, a, bet, ret0, game, choice, t)
   if not a or bet < 1 then return end
-  local mu, var = Sim.GameStats(game, choice, t)
+  local mu, var = Sim.GameStats(game, choice, t, bet)
   local x = Sim.LuckEntry(S, a)
   x.dn = (x.dn or 0) + 1
   x.dr = (x.dr or 0) + ret0
@@ -3072,6 +3077,17 @@ function Sim.Apply(S, r)
     if byOfficer(r) then S.srLock[r.inst .. ":" .. r.week] = r.on and T or nil end
   elseif k == "LA" then
     if byOfficer(r) then
+      -- El maestro saliente y el entrante pueden confirmar la misma entrega.
+      if r.delivery then
+        -- Mantener tambien la marca tras Deshacer, para que una confirmacion
+        -- tardia no vuelva a cobrar una entrega anulada.
+        S.deliveryKeys = S.deliveryKeys or {}
+        for _, key in ipairs(S.deliveryKeys) do
+          if key == r.delivery then return end
+        end
+        table.insert(S.deliveryKeys, r.delivery)
+        if #S.deliveryKeys > 600 then table.remove(S.deliveryKeys, 1) end
+      end
       local a = { id = r.id, inst = r.inst, item = r.item, who = r.target, kind = r.kind, t = T, by = r.char }
       a.period = S.plusPeriod
       S.awards[#S.awards + 1] = a

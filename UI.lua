@@ -1025,16 +1025,32 @@ local function makeInput(i)
   inputs[i] = w
 end
 
+-- UIParent ya expresa las medidas en unidades de interfaz del juego.
+function UI.FitScale(w, h, requested, sw, sh)
+  if not (w and h and sw and sh and w > 0 and h > 0 and sw > 24 and sh > 24) then return requested end
+  return min(requested, (sw - 24) / w, (sh - 24) / h)
+end
+
+function UI.FitWindow()
+  if not win then return end
+  local s = UI.FitScale(win:GetWidth(), win:GetHeight(), ns.db.ui.winScale or 1, UIParent:GetWidth(), UIParent:GetHeight())
+  if win:GetScale() ~= s then win:SetScale(s) end
+  return s
+end
+
 function UI.CreateWindow()
   if win then return end
   win = CreateFrame("Frame", "MascotaGuildWindow", UIParent, "BackdropTemplate")
   local sz = ns.db.ui.winSize
-  win:SetSize(sz and sz[1] or 820, sz and sz[2] or 560)
+  win:SetSize(sz and max(MIN_W, min(MAX_W, sz[1])) or 820, sz and max(MIN_H, min(MAX_H, sz[2])) or 560)
   flat(win, T.bg, T.border)
   win:SetFrameStrata("DIALOG")
   draggable(win, "win")
   restorePos(win, "win", "CENTER", 0, 0)
-  win:SetScale(ns.db.ui.winScale or 1)
+  UI.FitWindow()
+  win:RegisterEvent("UI_SCALE_CHANGED")
+  win:RegisterEvent("DISPLAY_SIZE_CHANGED")
+  win:SetScript("OnEvent", function() C_Timer.After(0, function() UI.FitWindow() end) end)
   win:SetResizable(true)
   if win.SetResizeBounds then win:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
   elseif win.SetMinResize then win:SetMinResize(MIN_W, MIN_H); win:SetMaxResize(MAX_W, MAX_H) end
@@ -1203,6 +1219,7 @@ function UI.CreateWindow()
   grip:SetScript("OnMouseUp", function()
     win:StopMovingOrSizing()
     ns.db.ui.winSize = { floor((win:GetWidth() or 780) + 0.5), floor((win:GetHeight() or 520) + 0.5) }
+    UI.FitWindow()
     savePos(win, "win")
     UI.RefreshWindow()
   end)
@@ -1211,6 +1228,7 @@ function UI.CreateWindow()
 
   win:Hide()
   win:SetScript("OnShow", function()
+    UI.FitWindow()
     if ns.RaidLocked() then win:Hide(); ns.Print(L("Un oficial ha cerrado el addon durante la banda. Se abre al salir de la banda.")); return end
     UI.UpdateSideScroll()
     UI.RefreshWindow()
@@ -1265,7 +1283,7 @@ local function clampScale(s) return max(0.6, min(1.6, floor(s * 10 + 0.5) / 10))
 function UI.SetWinScale(s)
   s = clampScale(s)
   ns.db.ui.winScale = s
-  if win then win:SetScale(s) end
+  if win then s = UI.FitWindow() end
   ns.Print(L("Tamaño de la ventana: ") .. floor(s * 100) .. "%")
 end
 
@@ -1282,7 +1300,7 @@ function UI.ResetLayout()
   ns.db.ui.petCompact = nil
   UI.ApplyPetLayout()
   if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
-  if win then win:SetScale(1); win:SetSize(780, 520); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end
+  if win then win:SetSize(780, 520); UI.FitWindow(); restorePos(win, "win", "CENTER", 0, 0); UI.UpdateWidths() end
   ns.Print(L("Tamaño y posición restablecidos."))
 end
 
@@ -2532,7 +2550,7 @@ local function buildSlot(card)
   local pay = font(card, "GameFontHighlightSmall", T.muted)
   pay:SetPoint("BOTTOM", spin, "TOP", 0, 6)
   pay:SetJustifyH("CENTER")
-  pay:SetText(L("3 iguales: x8 a x20   ·   2 iguales: x1,5   ·   3 Oros (apuesta 50+): BOTE"))
+  pay:SetText(L("3 iguales x8-20 (calaveras 0) | 2 x1,5 a la baja | 3 Oros con 50+: BOTE"))
   stage.slotPay = pay
 end
 

@@ -257,11 +257,11 @@ function ns.LockReserves(inst, on)
 end
 
 -- kind: "sr" (con su reserva), "ms" (principal, suma +1), "os" (secundaria), "de" (desencantar / banco)
-function ns.AwardLoot(inst, id, guid, kind)
+function ns.AwardLoot(inst, id, guid, kind, delivery)
   local ok, e = officerOnly()
   if not ok then return ok, e end
   if not guid then return false, L("no se sabe quién es el ganador") end
-  if not ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  if not ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. (delivery and ";" .. delivery or "") .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
@@ -463,17 +463,33 @@ local function groupChan()
 end
 ns.LOOT_ROLL_SECS = 60
 
+-- El reintento conserva fecha y token. Nunca se encola para otra banda.
+local function repeatLoot(msg, chan, roll, closing)
+  local epoch = ns.guildEpoch
+  local function retry()
+    if epoch ~= ns.guildEpoch or groupChan() ~= chan or not ns.IsGuildGroup() then return end
+    if not closing and (ns.LootRoll ~= roll or roll.ended or not ns.AmOfficer()) then return end
+    if not closing and string.sub(msg, 1, 4) == "L;r;" and (roll.delivery or (roll.slot and not ns.AmMasterLooter())) then return end
+    ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
+  end
+  C_Timer.After(1, retry)
+  C_Timer.After(2.5, retry)
+end
+
 function ns.LootStartRoll(inst, id, link, slot)
   local token = math.random(100000, 999999)
   ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime(), token = token }
   -- a toda la banda con el addon le sale la ventanita con botones para tirar (UI_RollPopup.lua)
   local chan = ns.IsGuildGroup() and groupChan()
   if chan and ns.Comm then
-    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. GetServerTime()
+    local started = GetServerTime()
+    ns.LootRoll.transferKey = ns.Me() .. ":" .. started .. ":" .. token
+    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. started
     -- por su propio prefijo, al momento (el limite de envio del juego va por prefijo: la sincronizacion no lo gasta);
     -- y por el de siempre para las versiones de antes de la 1.79.7 (les llega cuando pueda; las nuevas no lo repiten)
     ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
     ns.Comm.SendNow(msg, chan)
+    repeatLoot(msg, chan, ns.LootRoll)
   end
   ns.LootRefresh()
   return ns.LootRoll
@@ -484,6 +500,7 @@ local function endRollMsg(r)
   if r and r.token and chan and ns.Comm then
     ns.Comm.SendNow("L;e;" .. r.token, chan, nil, ns.PREFIX_LOOT)
     ns.Comm.SendNow("L;e;" .. r.token, chan)
+    repeatLoot("L;e;" .. r.token, chan, r, true)
   end
 end
 
@@ -513,14 +530,32 @@ function ns.OnLootMsg(sender, f)
       -- ordenada con reservas y +1 (que estan en el estado compartido), sin los botones de quien reparte
       if not (ns.LootRoll and not ns.LootRoll.watch) then
         ns.LootRoll = { watch = true, inst = inst, id = id, link = ns.ItemText and ns.ItemText(id), rolls = {}, order = {},
-          t = GetTime(), token = token, from = sender }
-        local tk = token
+          t = GetTime(), token = token, from = sender, started = t0 }
+        local watched = ns.LootRoll
         if C_Timer and C_Timer.After then
           C_Timer.After(secs + 30, function()
-            if ns.LootRoll and ns.LootRoll.watch and ns.LootRoll.token == tk then ns.LootRoll = nil; ns.LootRefresh() end
+            if ns.LootRoll == watched then ns.LootRoll = nil; ns.LootRefresh() end
           end)
         end
         ns.LootRefresh()
+      end
+    end
+  elseif f[2] == "p" then
+    -- Aviso de entrega pendiente. Solo da contexto al relevo, no anota nada.
+    local r = ns.LootRoll
+    if not r or not r.watch or r.ended or r.from ~= sender or r.token ~= tonumber(f[3])
+        or not r.started or r.pending or not ns.IsGuildGroup() then return end
+    local src = memberByName(ns.StripRealm(sender))
+    if not src or ns.NameKey(src.name) ~= ns.NameKey(sender) or not ns.IsOfficer(src.guid) or not ({ ms=true, os=true, sr=true, de=true })[f[5]] then return end
+    local key = src.guid .. ":" .. r.started .. ":" .. r.token
+    if f[6] ~= key then return end
+    for _, m in ipairs(groupMembers()) do
+      if m.guid == f[4] then
+        r.pending = { guid=m.guid, name=m.name, kind=f[5], key=key }
+        r.final = ns.LootSortedRolls()
+        if ns.RollPopupEnd then ns.RollPopupEnd(r.token, sender) end
+        ns.LootRefresh()
+        break
       end
     end
   elseif f[2] == "e" then
@@ -528,7 +563,7 @@ function ns.OnLootMsg(sender, f)
     if not token then return end
     rollSeen[key(token)] = now
     if ns.LootRoll and ns.LootRoll.watch and ns.LootRoll.from ~= sender then return end -- si la de empezar llega despues (por el prefijo de siempre), ya no se abre
-    if ns.RollPopupEnd then ns.RollPopupEnd(token) end
+    if ns.RollPopupEnd then ns.RollPopupEnd(token, sender) end
     -- la ventana publica se queda unos segundos con el resultado y se cierra
     local r = ns.LootRoll
     if r and r.watch and r.token == token and not r.ended then
@@ -584,7 +619,7 @@ end
 -- tirada del chat del sistema
 function ns.LootOnSystem(msg)
   local r = ns.LootRoll
-  if not r or r.ended or r.delivery or type(msg) ~= "string" or not notSecret(msg) then return false end
+  if not r or r.ended or r.delivery or r.pending or type(msg) ~= "string" or not notSecret(msg) then return false end
   local who, roll, lo, hi = string.match(msg, rollPattern())
   roll, lo, hi = tonumber(roll), tonumber(lo), tonumber(hi)
   if not who or not roll or lo ~= 1 or (hi ~= 100 and hi ~= 99) then return false end
@@ -623,6 +658,26 @@ function ns.LootSortedRolls()
 end
 
 -- El juego puede aceptar la llamada sin entregar el objeto. Confirmar por separado.
+function ns.CanRecoverLoot(r)
+  if not r or r ~= ns.LootRoll or not r.watch or r.ended or not r.pending
+      or not ns.AmOfficer() or not ns.AmMasterLooter() or not ns.IsGuildGroup() then return false end
+  for _, key in ipairs(ns.S and ns.S.deliveryKeys or {}) do
+    if key == r.pending.key then return false end
+  end
+  return true
+end
+
+-- El relevo solo registra una entrega verificada manualmente. Nunca usa GiveMasterLoot.
+function ns.RecoverLoot(r)
+  if not ns.CanRecoverLoot(r) then return false end
+  local p = r.pending
+  local ok, err = ns.AwardLoot(r.inst, r.id, p.guid, p.kind, p.key)
+  if not ok then ns.Print(err); return false end
+  r.ended = true
+  ns.LootRefresh()
+  return true
+end
+
 function ns.LootConfirm(roll)
   if not roll or roll ~= ns.LootRoll or not roll.delivery or roll.delivery.busy then return false, L("no hay ninguna tirada") end
   return ns.LootGive(roll.delivery.guid, roll.delivery.kind, roll.delivery)
@@ -656,6 +711,12 @@ function ns.LootGive(guid, kind, confirmation)
           return false, L("Entrega fallida. No se ha apuntado.")
         end
         r.delivery.busy = nil
+        local chan = groupChan()
+        if chan and r.transferKey then
+          local msg = "L;p;" .. r.token .. ";" .. guid .. ";" .. award .. ";" .. r.transferKey
+          ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
+          repeatLoot(msg, chan, r)
+        end
         ns.Print(L("Confirma la entrega antes de apuntarla."))
         ns.LootRefresh()
         return true, "pending"
@@ -663,7 +724,7 @@ function ns.LootGive(guid, kind, confirmation)
     end
     return false, L("No se encontró al candidato.")
   end
-  ok, e = ns.AwardLoot(r.inst, r.id, guid, award)
+  ok, e = ns.AwardLoot(r.inst, r.id, guid, award, r.delivery and r.transferKey)
   if not ok then return false, e end
   local m
   for _, x in ipairs(groupMembers()) do if x.guid == guid then m = x end end
@@ -735,10 +796,14 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("LOOT_CLOSED")
+pcall(ev.RegisterEvent, ev, "PARTY_LOOT_METHOD_CHANGED")
+ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
 ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:SetScript("OnEvent", function(_, event, a1)
-  if event == "CHAT_MSG_SYSTEM" then
+  if event == "PARTY_LOOT_METHOD_CHANGED" or event == "GROUP_ROSTER_UPDATE" then
+    if ns.LootRoll then ns.LootRefresh() end
+  elseif event == "CHAT_MSG_SYSTEM" then
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then
     if ns.LootRoll and ns.LootRoll.slot then ns.LootRoll.invalidSlot = true end

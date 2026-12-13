@@ -48,7 +48,16 @@ local function store(ver, t, by)
   local g = ns.G()
   if not g then return false end
   local mv = g.minVer
-  if mv and (mv.t or 0) >= t then return false end
+  -- Dos oficiales pueden decidir en el mismo segundo. Usar el mismo
+  -- desempate en todos los clientes, independientemente del orden de llegada.
+  if mv then
+    local prev = mv.t or 0
+    if prev > t then return false end
+    if prev == t then
+      local old = mv.ver or "0"
+      if not ns.VersionNewer(ver, old) then return false end
+    end
+  end
   g.minVer = { ver = (ver ~= "0") and ver or nil, t = t, by = by }
   if ns.UI and ns.UI.Refresh then ns.UI.Refresh() end
   return true

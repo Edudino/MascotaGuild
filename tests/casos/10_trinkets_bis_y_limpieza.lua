@@ -1464,14 +1464,17 @@ local _ = (function()
   n.RollPopupShow = function(info) shown[#shown + 1] = info end
   n.IsGuildGroup = function() return true end
   local now_ = env.GetServerTime()
-  local msg = "L;r;278208;60;424242;16597;" .. now_
+  -- El mensaje con 20 s de retraso debe ser mas reciente que el activo.
+  local msg = "L;r;278208;60;424242;16597;" .. (now_ - 35)
   H.Fire(beto, "CHAT_MSG_ADDON", n.PREFIX_LOOT, msg, "RAID", "Ana-Forever")
   H.Fire(beto, "CHAT_MSG_ADDON", n.PREFIX, msg, "RAID", "Ana-Forever")
   check(#shown == 1 and shown[1].token == 424242, "llega por su prefijo y por el de siempre, pero sale una vez")
-  n.Comm.OnMessage("L;r;278208;60;515151;16597;" .. (now_ - 58), "RAID", "Ana-Forever")
+  n.Comm.OnMessage("L;r;278208;60;414141;16597;" .. (now_ - 40), "RAID", "Ana-Forever")
+  check(#shown == 1 and n.LootRoll.token == 424242, "un reintento anterior no sustituye la tirada activa")
+  n.Comm.OnMessage("L;r;278208;60;515151;16597;" .. (now_ - 58), "RAID", "Beto-Forever")
   check(#shown == 1, "si llega cuando ya casi se ha acabado, no sale")
   n.Comm.OnMessage("L;r;278208;60;616161;16597;" .. (now_ - 20), "RAID", "Ana-Forever")
-  check(#shown == 2 and shown[2].secs <= 40, "si llega algo tarde, con el tiempo que le queda")
+  check(#shown == 2 and shown[2].secs == 40 and n.LootRoll.token == 616161, "si llega algo tarde, con el tiempo que le queda")
   n.Comm.OnMessage("L;e;717171", "RAID", "Ana-Forever")
   n.Comm.OnMessage("L;r;278208;60;717171;16597;" .. now_, "RAID", "Ana-Forever")
   check(#shown == 2, "si ya se acabo, no se abre")

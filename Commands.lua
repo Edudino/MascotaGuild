@@ -4,7 +4,7 @@ local L = ns.L
 
 -- Medidor ligero (2 lecturas de reloj por llamada): apunta las llamadas lentas para /mascota perf
 local perfLog = {}
-local clock = debugprofilestop or function() return os.clock() * 1000 end
+local clock = debugprofilestop or function() return (GetTimePreciseSec or GetTime)() * 1000 end
 local function perfWrap(tbl, key, name)
   local f = tbl and tbl[key]
   if type(f) ~= "function" then return end
@@ -25,7 +25,89 @@ perfWrap(ns.Comm, "MaybeCreateSnapshot", "copia compactada")
 perfWrap(ns.Comm, "SendSummary", "SendSummary")
 perfWrap(ns.UI, "Refresh", "UI.Refresh")
 
+-- Captura local y acotada. Los tiempos incluyen las llamadas anidadas.
+local session
+local function sample(d)
+  local a, b, c, w = ns.Comm.QueueSizes()
+  d.queue = math.max(d.queue, a + b + c + w)
+  local api = C_AddOns or {}
+  local update = api.UpdateAddOnMemoryUsage or UpdateAddOnMemoryUsage
+  local get = api.GetAddOnMemoryUsage or GetAddOnMemoryUsage
+  if get and not (InCombatLockdown and InCombatLockdown()) then
+    if update then pcall(update) end
+    local ok, kb = pcall(get, ADDON)
+    if ok and type(kb) == "number" and not (issecretvalue and issecretvalue(kb)) then
+      d.memory = math.max(d.memory or 0, kb)
+    end
+  end
+end
+
+local function instrument(d, tbl, key)
+  local original = tbl[key]
+  if type(original) ~= "function" then return end
+  local s = { calls = 0, total = 0, peak = 0, errors = 0 }
+  d.stats[key] = s
+  local function finish(t, ok, ...)
+    local elapsed = math.max(0, clock() - t)
+    s.calls, s.total, s.peak = s.calls + 1, s.total + elapsed, math.max(s.peak, elapsed)
+    if not ok then
+      s.errors = s.errors + 1
+      error((...), 0)
+    end
+    return ...
+  end
+  local function timed(...)
+    if d ~= ns.RaidPerf then return original(...) end
+    return finish(clock(), pcall(original, ...))
+  end
+  tbl[key] = timed
+  d.restore[#d.restore + 1] = function() if tbl[key] == timed then tbl[key] = original end end
+end
+
+local function stopPerf()
+  local d = ns.RaidPerf
+  if not d then return end
+  ns.RaidPerf = nil
+  for _, undo in ipairs(d.restore) do undo() end
+  d.restore, d.stop = nil, GetTime()
+  sample(d)
+end
+
+local function startPerf()
+  stopPerf()
+  local d = { start = GetTime(), stats = {}, restore = {}, tx = 0, rx = 0, failed = 0, queue = 0, loot = {} }
+  session, ns.RaidPerf = d, d
+  for _, key in ipairs({ "Recompute", "LootPanelPaint", "LootOnSystem", "LootWindowItems", "OnLootMsg",
+      "RollsFromHistory", "RollsOnLoot", "BisDrop", "LootGive" }) do instrument(d, ns, key) end
+  for _, key in ipairs({ "Refresh", "RefreshWindow", "RollsPaint", "ShowRecipes" }) do instrument(d, ns.UI, key) end
+  for _, key in ipairs({ "OnMessage", "MyPrint", "SendSummary", "MaybeCreateSnapshot" }) do instrument(d, ns.Comm, key) end
+  local function tick()
+    if ns.RaidPerf ~= d then return end
+    if GetTime() - d.start >= 1800 then stopPerf(); return end
+    sample(d)
+    C_Timer.After(15, tick)
+  end
+  tick()
+end
+
+local function reportPerf()
+  local d = session
+  if not d then return end
+  ns.Print(string.format("Raid %s %.0fs | TX %d RX %d | %s %d | %s %d | %s %s",
+    d.stop and "OFF" or "ON", (d.stop or GetTime()) - d.start, d.tx, d.rx, L("Fallos de envío"), d.failed,
+    L("Cola máx."), d.queue, L("Memoria máx."), d.memory and string.format("%.0f KB", d.memory) or "N/D"))
+  local keys = {}
+  for k, s in pairs(d.stats) do if s.calls > 0 then keys[#keys + 1] = k end end
+  table.sort(keys, function(a,b) return d.stats[a].peak > d.stats[b].peak end)
+  for _, k in ipairs(keys) do
+    local s = d.stats[k]
+    ns.Print(string.format("%s x%d · %.2f ms total · %.2f ms max · %d err", k, s.calls, s.total, s.peak, s.errors))
+  end
+  for _, line in ipairs(d.loot) do ns.Print(line) end
+end
+
 local HELP = {
+  "/mascota perf on | off | reset · diagnóstico local de banda (30 min)",
   "|cffffcc00/mascota|r - abre o cierra la ventana",
   "|cffffcc00/mascota nombre <Nombre>|r - propone un nombre (o lo guarda para la próxima)",
   "|cffffcc00/mascota votar <Nombre>|r - vota un nombre (3 votos por persona)",
@@ -57,6 +139,7 @@ local HELP = {
 }
 
 local HELP_EN = {
+  "/mascota perf on | off | reset · local raid diagnostics (30 min)",
   "|cffffcc00/mascota|r - opens or closes the window",
   "|cffffcc00/mascota name <Name>|r - proposes a name (or saves it for the next one)",
   "|cffffcc00/mascota vote <Name>|r - votes for a name (3 votes per person)",
@@ -132,6 +215,11 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   if cmd == "" then
     ns.UI.Toggle()
   elseif cmd == "perf" then
+    rest = string.lower(rest)
+    if rest == "on" then startPerf(); ns.Print("Raid ON · 30 min · /mascota perf off"); return end
+    if rest == "reset" then stopPerf(); session, perfLog = nil, {}; ns.Print("Raid OFF · reset"); return end
+    if rest == "off" then stopPerf() end
+    if session then reportPerf(); return end
     -- medidor: lista las ultimas operaciones del addon que tardaron mas de 30 ms
     if #perfLog == 0 then ns.Print("perf: nada lento todavia (> 30 ms)") end
     for _, e in ipairs(perfLog) do ns.Print(string.format("perf: %s %.0f ms (hace %d s)%s", e.name, e.ms, GetTime() - e.at, e.extra and (" - " .. e.extra) or "")) end

@@ -87,6 +87,17 @@ local function build()
   P:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos() end)
   P.title = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 8, -6)
+  P.clock = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  P.clock:SetPoint("TOPRIGHT", P, "TOPRIGHT", -28, -6)
+  P:SetScript("OnUpdate", function(self)
+    local r = ns.LootRoll
+    if not r or r ~= self.key or not r.deadline or r.pending or r.delivery or r.ended then return end
+    local left = math.max(0, math.ceil(r.deadline - GetTime()))
+    if left == self.lastSecond then return end
+    self.lastSecond = left
+    self.clock:SetText((r.tie and ("/roll " .. r.tie.hi .. "  ") or "") .. left .. "s")
+    if left == 0 then self.announce:Hide() end
+  end)
   P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() closedKey = P.key; P:Hide() end)
@@ -114,6 +125,8 @@ local function build()
   P.card:SetScript("OnDragStop", function() P:StopMovingOrSizing(); savePos() end)
   P.announce = button(P, L("Anunciar"), 80, function() ns.LootAnnounce() end)
   P.cancel = button(P, L("Cancelar"), 80, function() ns.LootCancelRoll(); ns.LootPanelPaint() end)
+  P.tie = button(P, L("Desempate"), 108, function() ns.LootTieRound(P.key) end)
+  P.tie:SetPoint("LEFT", P.cancel, "RIGHT", 6, 0)
   P.recover = button(P, L("Confirmar"), 120, function()
     local r = P.recover.roll
     if not ns.CanRecoverLoot(r) then ns.LootPanelPaint(); return end
@@ -147,6 +160,9 @@ function ns.LootPanelPaint()
   if closedKey and closedKey == key then P:Hide() return end
   closedKey = nil
   P.key = key
+  P.tie:Hide()
+  P.lastSecond = nil
+  P.clock:SetText("")
   local y = -24
   P.recover:Hide()
   P.recover.roll = nil
@@ -188,6 +204,12 @@ function ns.LootPanelPaint()
       y = y - 24
     end
     local list = ns.LootSortedRolls()
+    local blocked = not roll.delivery and (ns.LootTieWaiting(roll) or #ns.LootTied(list) > 1)
+    if not watch then
+      if roll.delivery or roll.tie or (roll.deadline and GetTime() >= roll.deadline) then P.announce:Hide() end
+      if blocked and not ns.LootTieWaiting(roll) then P.tie:Show() end
+      if roll.delivery then P.title:SetText(L("Pendiente de confirmar")) end
+    end
     if #list == 0 then
       local r = nextRow()
       r.itemId = nil; r.icon:Hide(); r.btn:Hide()
@@ -206,11 +228,16 @@ function ns.LootPanelPaint()
       local r = nextRow()
       r.itemId = nil; r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
-      local col = (i == 1) and "|cff40ff40" or "|cffffffff"
-      r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. e.roll .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
+      local col = (i == 1 and not blocked) and "|cff40ff40" or "|cffffffff"
+      local result = e.roll
+      if roll.tie and e.scores then
+        local latest = e.scores[roll.tie.round]
+        if latest or roll.tie.waiting[e.guid] then result = result .. ">" .. (latest or "-") end
+      end
+      r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. result .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
       local delivery = roll.delivery
-      if watch or (delivery and delivery.guid ~= e.guid) then r.btn:Hide()
+      if watch or blocked or (roll.tie and not delivery and i ~= 1) or (delivery and delivery.guid ~= e.guid) then r.btn:Hide()
       else r.btn:SetText(delivery and L("Confirmar") or L("Dar")); r.btn:Show() end
       r.btn.fn = function()
         if ns.LootRoll ~= roll then return end
@@ -225,8 +252,17 @@ function ns.LootPanelPaint()
       P.more:SetText("+" .. (#list - MAXROWS)); P.more:Show()
       y = y - 16
     else P.more:Hide() end
+    for i, it in ipairs(ns.LootQueue()) do
+      local r = nextRow()
+      r.itemId, r.link = it.id, it.link
+      r.icon:Hide()
+      r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
+      r.txt:SetText(L("Cola") .. " " .. i .. " · " .. it.link)
+      r.btn:SetText(L("Priorizar")); r.btn:Show()
+      r.btn.fn = function() ns.LootPrioritize(roll, it) end
+    end
   else
-    P.title:SetText(L("Botín del cuerpo"))
+    P.title:SetText(L("Botín del cuerpo") .. " (" .. #corpse .. ")")
     P.card:Hide(); P.announce:Hide(); P.cancel:Hide(); P.more:Hide()
     local inst = ns.LootCurrentRaid()
     for _, it in ipairs(corpse) do

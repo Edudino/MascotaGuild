@@ -595,13 +595,16 @@ function ns.OnLootMsg(sender, f)
   if f[2] == "r" then
     local id, secs, token, inst, t0 = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6]), tonumber(f[7])
     if not (id and id > 0 and token) or rollSeen[key(token)] then return end -- llega por los dos prefijos: una vez
+    if t0 then t0 = math.min(t0, GetServerTime()) end
     local active = ns.LootRoll
     if active and active.watch and active.from == sender and t0 and active.started and t0 < active.started then return end
     if not record() then trace(L("Fuera de grupo de guild")); return end
     rollSeen[key(token)] = now
     secs = math.max(5, math.min(120, secs or 60))
     if t0 then secs = secs - math.max(0, GetServerTime() - t0) end -- si llega tarde, con el tiempo que le queda
-    if secs >= 5 then
+    if secs < 5 then trace(L("Tirada caducada"), id); return end
+    do
+      if ns.RollPopupOn and not ns.RollPopupOn() then trace(L("Aviso desactivado"), id) end
       if ns.RollPopupShow then ns.RollPopupShow({ id = id, secs = secs, token = token, inst = inst, from = sender }) end
       -- la ventana de tiradas es publica: cada uno apunta las /roll de la banda (salen en el chat de todos) y la ve
       -- ordenada con reservas y +1 (que estan en el estado compartido), sin los botones de quien reparte

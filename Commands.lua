@@ -4,7 +4,7 @@ local L = ns.L
 
 -- Medidor ligero (2 lecturas de reloj por llamada): apunta las llamadas lentas para /mascota perf
 local perfLog = {}
-local clock = debugprofilestop or function() return GetTime() * 1000 end
+local clock = debugprofilestop or function() return (GetTimePreciseSec or GetTime)() * 1000 end
 local function perfWrap(tbl, key, name)
   local f = tbl and tbl[key]
   if type(f) ~= "function" then return end
@@ -79,7 +79,7 @@ local function startPerf()
   session, ns.RaidPerf = d, d
   for _, key in ipairs({ "Recompute", "LootPanelPaint", "LootOnSystem", "LootWindowItems", "OnLootMsg",
       "RollsFromHistory", "RollsOnLoot", "BisDrop", "LootGive" }) do instrument(d, ns, key) end
-  for _, key in ipairs({ "RefreshWindow", "RollsPaint" }) do instrument(d, ns.UI, key) end
+  for _, key in ipairs({ "Refresh", "RefreshWindow", "RollsPaint", "ShowRecipes" }) do instrument(d, ns.UI, key) end
   for _, key in ipairs({ "OnMessage", "MyPrint", "SendSummary", "MaybeCreateSnapshot" }) do instrument(d, ns.Comm, key) end
   local function tick()
     if ns.RaidPerf ~= d then return end

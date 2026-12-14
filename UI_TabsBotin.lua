@@ -33,6 +33,11 @@ local function tabBotin(S, out, inp)
       add(out, c("muted", L("Reservado por: ")) .. table.concat(names, ", "))
     end
     local rolls = ns.LootSortedRolls()
+    local blocked = not roll.delivery and (ns.LootTieWaiting(roll) or #ns.LootTied(rolls) > 1)
+    if blocked then
+      add(out, L("Resuelve el empate antes de entregar."), not ns.LootTieWaiting(roll) and L("Desempate") or nil,
+        function() ns.LootTieRound(roll) end, "primary")
+    end
     if #rolls == 0 then add(out, c("muted", L("Esperando tiradas (/roll principal, /roll 99 secundaria)..."))) end
     for i, r in ipairs(rolls) do
       local delivery = roll.delivery
@@ -46,7 +51,7 @@ local function tabBotin(S, out, inp)
       out[#out + 1] = {
         text = "   " .. (i == 1 and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
           c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
-        btn = (not delivery and L("Dar")) or (delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (i == 1) and "primary" or "ghost",
+        btn = (not blocked and not delivery and (not roll.tie or i == 1) and L("Dar")) or (delivery and delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (i == 1) and "primary" or "ghost",
       }
     end
     gap(out)

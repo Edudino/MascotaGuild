@@ -102,10 +102,18 @@ end
 -- urgente (tirada de botin): se intenta mandar ya mismo, sin esperar a la cola de la sincronizacion (que en banda
 -- puede llevar decenas de mensajes por delante: la tirada llegaba cuando ya habia acabado); si no se puede, va la
 -- primera de la cola
+local function trackSend(ok, res)
+  local d = ns.RaidPerf
+  if not d then return end
+  if ok and (res == nil or res == true or res == 0) then d.tx = d.tx + 1
+  else d.failed = d.failed + 1 end
+end
+
 function Comm.SendNow(text, channel, target, prefix)
   if #text > 255 then return false end
   if canSend() then
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix or ns.PREFIX, text, channel, target)
+    trackSend(ok, res)
     Comm.lastUrgent = { t = now(), ok = ok, res = res, channel = channel } -- para /mascota botin
     if ok and (res == nil or res == true or res == 0) then return true end
   else
@@ -121,6 +129,7 @@ end
 local function sendOne(m)
   if m.guild ~= ns.GuildKey() then return "fail" end
   local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, m.text, m.channel, m.target)
+  trackSend(ok, res)
   if not ok then return "fail" end
   Comm.lastRes = res
   if res == nil or res == true or res == 0 then return "ok" end
@@ -1444,6 +1453,7 @@ function Comm.OnMessage(text, channel, sender)
   if isSecret(text) or isSecret(sender) or isSecret(channel) then return end
   -- sender se usa tal cual solo para contestar por susurro; la identidad va dentro del mensaje
   if type(sender) ~= "string" or sender == "" then return end
+  if ns.RaidPerf then ns.RaidPerf.rx = ns.RaidPerf.rx + 1 end
   local kind = string.sub(text, 1, 1)
   if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then

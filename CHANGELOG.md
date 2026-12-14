@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.80.6
+- Reparto con cola por cadáver, prioridad manual, 60 s de tirada y desempates de 30 s solo entre los primeros empatados. Sigue el /roll indicado en el chat. La entrega requiere confirmación. Cancelarla una vez enviada requiere dos pulsaciones.
+- Diagnóstico local opcional de 30 minutos. /mascota perf on inicia, /mascota perf muestra tiempos, memoria disponible para medir fuera de combate y tráfico, off detiene y reset borra. Mejoras en los repintados y reintentos de banda.
+- Master loot now has a per-corpse queue, manual prioritization, 60s rolls and 30s tie-breaks for tied leaders. Follow the announced /roll. Confirm deliveries or click Cancel twice to discard a pending delivery.
+- Optional 30-minute local diagnostics. /mascota perf on starts, /mascota perf reports timings, traffic and memory when available outside combat. Use off to stop or reset to clear. Fewer redundant redraws and raid retries.
+
 ## 1.80.5
 - Profesiones conserva la búsqueda visible. Usa la X, una búsqueda vacía o Mostrar todo para ver las recetas compartidas, agrupadas por profesión y con sus artesanos. Por jugador vuelve al listado de personajes.
 - Professions keeps the search visible. Use X, an empty search or Show all to browse shared recipes by profession with their crafters. By player returns to the character list.

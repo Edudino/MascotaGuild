@@ -359,10 +359,53 @@ local _ = (function()
     if w.def and w.def.label and w.def.label:find("Buscar profesión", 1, true) then searchInp = w end
   end
   if searchInp then
-    searchInp.def.fn("mitril"); eva.ns.UI.RefreshWindow()
+    local ui, box = eva.ns.UI, searchInp.box
+    local function click(button) button:GetScript("OnClick")(button) end
+    local function action(label)
+      for _, row in ipairs(ui._rows) do
+        if row._shown then
+          for _, b in ipairs({ row.btn, row.btn2 }) do
+            if b:IsShown() and b.label:GetText() == label then click(b); return true end
+          end
+        end
+      end
+      return false
+    end
+    box:SetText("  MiTril  ")
+    click(searchInp.btn)
+    ui.RefreshWindow()
+    check(box:GetText() == "MiTril", "conserva el filtro visible")
     local txt = shown(eva)
     check(txt:find("Rompecabezas de mitril", 1, true) and txt:find("Caro", 1, true), "buscar una receta dice quien la sabe")
-    searchInp.def.fn("")
+    local function all()
+      return box:GetText() == "" and shown(eva):find("383 recetas", 1, true) and not ui.recipeView
+    end
+    box:SetText("")
+    click(searchInp.btn)
+    check(all(), "Buscar vacio recupera todas las recetas")
+    check(action("Siguiente") and shown(eva):find("2 / 13", 1, true) and action("Anterior"), "se navega mas alla de las primeras 30")
+    box:SetText("mitril"); box:GetScript("OnEnterPressed")(box)
+    ui.OpenTab("personajes")
+    check(not searchInp.clear:IsShown() and box:GetText() ~= "mitril", "sin filtro en otras pestanas")
+    ui.OpenTab("profesiones")
+    check(box:GetText() == "mitril" and searchInp.clear:IsShown(), "restaura la consulta al volver")
+    click(searchInp.clear)
+    check(all(), "la X limpia la busqueda")
+    box:SetText("sin resultados"); click(searchInp.btn)
+    box:SetText("   "); box:GetScript("OnEnterPressed")(box)
+    check(all(), "Intro con espacios tambien limpia")
+    ui.recipeView = { c = caro.guid, code = 2 }
+    ui.RefreshWindow()
+    check(action("Mostrar todo") and all(), "sale de la ficha individual")
+    local saved = S(eva).rcp[ana.guid]
+    S(eva).rcp[ana.guid] = { [2] = { s = eva.ns.EncodeRecipes({9964}) } }
+    box:SetText("mitril"); click(searchInp.btn)
+    local line = shown(eva):match("Rompecabezas de mitril[^\n]*") or ""
+    check(line:find("Ana",1,true) and line:find("Caro",1,true), "una receta con los dos artesanos")
+    S(eva).rcp[ana.guid] = saved
+    ui.RefreshWindow()
+    check(not (shown(eva):match("Rompecabezas de mitril[^\n]*") or ""):find("Ana",1,true), "se actualiza el indice")
+    check(action("Por jugador") and box:GetText() == "", "regresa a profesiones por jugador")
   end
   -- la huella de la guild se calcula en trozos (para que WoW no corte el script) y da lo mismo que de golpe
   ana.ns.Comm.PrintBudget = -1

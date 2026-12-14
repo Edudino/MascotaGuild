@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.80.5
+- Profesiones conserva la búsqueda visible. Usa la X, una búsqueda vacía o Mostrar todo para ver las recetas compartidas, agrupadas por profesión y con sus artesanos. Por jugador vuelve al listado de personajes.
+- Professions keeps the search visible. Use X, an empty search or Show all to browse shared recipes by profession with their crafters. By player returns to the character list.
+
 ## 1.80.4
 - Agrupadas las lecturas del historial y las actualizaciones de tiradas en bandas grandes. El panel del maestro revisa objetos que tardan en cargar, cambios de método y huecos vacíos. Las entregas pendientes conservan su confirmación al cerrar el cuerpo.
 - Batched loot history reads and roll panel updates for large raids. The master looter panel checks late items, method changes and cleared slots. Pending deliveries still require confirmation after closing loot.

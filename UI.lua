@@ -981,11 +981,16 @@ local function makeInput(i)
   box:SetAutoFocus(false)
   box:SetMaxLetters(80)
   local btn = button(holder, 120, 24, "", "primary")
-  btn:SetPoint("LEFT", box, "RIGHT", 10, 0)
+  btn:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -16)
+  local w = { holder = holder, box = box, btn = btn, label = label }
+  local clear = button(holder, 24, 24, "X", "ghost")
+  clear:SetPoint("RIGHT", btn, "LEFT", -5, 0)
+  clear:Hide()
   local function submit()
     local txt = box:GetText() or ""
-    if box.fn and txt ~= "" then box.fn(txt) end
-    box:SetText("")
+    local search = w.guildSearch
+    if box.fn and (search or txt ~= "") then box.fn(txt) end
+    if not search then box:SetText("") end
     box:ClearFocus()
   end
   btn.fn = submit
@@ -1003,7 +1008,10 @@ local function makeInput(i)
   dd.arrow:SetPoint("RIGHT", dd, "RIGHT", -10, 0)
   dd.arrow:SetText("v")
   dd:Hide()
-  local w = { holder = holder, box = box, btn = btn, label = label, dd = dd }
+  w.dd, w.clear = dd, clear
+  clear.fn = function()
+    if w.guildSearch then box:SetText(""); submit() end
+  end
   dd.fn = function()
     if popup and popup:IsShown() then closePopup(); return end
     local def = w.def
@@ -3621,9 +3629,12 @@ do
       end
     end
     for _, id in ipairs(ids) do if not (imap[id] and imap[id] > 0) and known[id] then imap[id] = known[id] end end
+    local profession = ns.RECIPE_PROFS[rv.code]
+    local whole = not profFilter or string.find(string.lower(profession), profFilter, 1, true)
+      or string.find(string.lower(L(profession)), profFilter, 1, true)
     for _, id in ipairs(ids) do
       local nm = ns.RecipeName(id, imap[id])
-      if not profFilter or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, item = imap[id], name = nm } end
+      if whole or string.find(string.lower(nm), profFilter, 1, true) then list[#list + 1] = { id = id, item = imap[id], name = nm } end
     end
     table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
     rpanel.list = {}
@@ -5005,6 +5016,16 @@ function UI.RefreshWindow()
   end
   for i = 1, 3 do
     local w, def = inputs[i], inp[i]
+    local search = def and def.guildSearch
+    if search or w.guildSearch then
+      w.box.onChange = nil
+      if not search or search ~= w.guildSearch then
+        w.box:SetText(search and search.text or "")
+      end
+      w.guildSearch = search
+      w.box:SetWidth(CONTENT_W - (search and 158 or 130))
+      if search then w.clear:Show() else w.clear:Hide() end
+    end
     if def then
       w.label:SetText(def.label); w.btn:SetLabel(def.btn); w.box.fn = def.fn; w.box.onChange = def.onChange
       w.box.mgBis = def.bis or nil

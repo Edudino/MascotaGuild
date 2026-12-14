@@ -616,15 +616,107 @@ local function tabPersonajes(S, out)
 end
 
 -- Profesiones: las de cada uno, leidas del juego
+local query, catalog, page = { text = "" }, false, 1
+local function showPage(p)
+  page = p
+  US.win.scroll:SetVerticalScroll(0)
+  UI.RefreshWindow()
+end
+
+local function searchGuild(text, players)
+  local term = (text or ""):match("^%s*(.-)%s*$")
+  query = { text = term }
+  US.profFilter = term ~= "" and string.lower(term) or nil
+  UI.recipeView = nil
+  catalog = not players
+  showPage(1)
+  return true
+end
+
+-- Reutilizar el indice al cambiar de pagina. Comprobar tambien cambios en
+-- el mismo estado, como recetas recibidas o personajes que salen de la guild.
+local index
+local function guildRecipes(S)
+  local sources, changed, count = {}, not index, 0
+  for ch, byCode in pairs(S.rcp or {}) do
+    local name = charName(S, ch)
+    for code, e in pairs(byCode) do
+      if ns.RECIPE_PROFS[code] then
+        local key = ch .. ":" .. code
+        local old = index and index.sources[key]
+        if not old or old.s ~= e.s or old.name ~= name then changed = true end
+        sources[key] = { s = e.s, code = code, name = name }
+        count = count + 1
+      end
+    end
+  end
+  if not changed and count == index.count then return index.groups end
+  local groups, parsed = {}, {}
+  for _, src in pairs(sources) do
+    local group = groups[src.code] or {}
+    groups[src.code] = group
+    local pe = parsed[src.s] or (UI.rcpParsed and UI.rcpParsed[src.s]) or { ns.ParseRecipes(src.s) }
+    parsed[src.s] = pe
+    for _, id in ipairs(pe[1]) do
+      local h = group[id] or { id = id, code = src.code, who = {} }
+      group[id] = h
+      local item = pe[2][id]
+      if item and item > 0 and (not h.item or item < h.item) then h.item = item end
+      h.who[#h.who + 1] = src.name
+    end
+  end
+  for _, group in pairs(groups) do
+    for _, h in pairs(group) do table.sort(h.who) end
+  end
+  UI.rcpParsed = parsed
+  index = { sources = sources, count = count, groups = groups }
+  return groups
+end
+
+local function showCatalog(S, out)
+  local filter, hits = US.profFilter, {}
+  for code, group in pairs(guildRecipes(S)) do
+    local prof = ns.RECIPE_PROFS[code]
+    local whole = not filter or string.find(string.lower(prof), filter, 1, true)
+      or string.find(string.lower(L(prof)), filter, 1, true)
+    for _, h in pairs(group) do
+      h.name = ns.RecipeName(h.id, h.item)
+      if whole or string.find(string.lower(h.name), filter, 1, true) then hits[#hits + 1] = h end
+    end
+  end
+  table.sort(hits, function(a, b)
+    if a.code ~= b.code then return a.code < b.code end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.id < b.id
+  end)
+  local pages = math.max(1, math.ceil(#hits / 30))
+  page = math.min(page, pages)
+  local function pager()
+    add(out, #hits .. L(" recetas") .. "   ·   " .. page .. " / " .. pages,
+      page < pages and L("Siguiente") or nil, function() showPage(page + 1) end, "primary",
+      page > 1 and L("Anterior") or nil, function() showPage(math.max(1, page - 1)) end, "ghost")
+  end
+  gap(out)
+  header(out, filter and (L("Recetas: «") .. query.text .. "»") or L("Recetas de la guild"))
+  pager()
+  local previous
+  for i = (page - 1) * 30 + 1, math.min(page * 30, #hits) do
+    local h = hits[i]
+    if previous ~= h.code then header(out, L(ns.RECIPE_PROFS[h.code])); previous = h.code end
+    para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(h.who, c("muted", ",  ")))
+  end
+  if pages > 1 then pager() end
+  return #hits
+end
+
 local function tabProfesiones(S, out, inp)
   local me = ns.Me()
   if inp then
-    inp[#inp + 1] = { label = L("Buscar profesión o receta (p. ej. herrería; vacío = todas)"), btn = L("Buscar"), fn = function(txt)
-      US.profFilter = (txt and txt ~= "") and string.lower(txt) or nil
-      UI.RefreshWindow()
-      return true
-    end }
+    inp[#inp + 1] = { label = L("Buscar profesión o receta (p. ej. herrería; vacío = todas)"), btn = L("Buscar"),
+      guildSearch = query, fn = searchGuild }
   end
+  add(out, L("Recetas de la guild"), L("Mostrar todo"), function() searchGuild("") end, "primary",
+    (catalog or UI.recipeView) and L("Por jugador") or nil, function() searchGuild("", true) end, "ghost")
   intro(out, L("Se leen solas del juego. Busca quién tiene una profesión o sabe una receta, y pulsa Recetas para ver las de cada uno."))
   intro(out, L("Las recetas se comparten al abrir la ventana de tu profesión en el juego."))
 
@@ -648,47 +740,7 @@ local function tabProfesiones(S, out, inp)
     add(out, c("muted", L("Se comparten solas al rato de entrar (y cuando suben).")))
   end
 
-  -- quien sabe una receta (cuando lo escrito coincide con alguna)
-  local hitOrder, hits = {}, {}
-  if US.profFilter then
-    -- la busqueda recorre las recetas de todos: se guardan las listas ya leidas y los nombres en minusculas
-    -- para que cada letra que se escribe no repita todo el trabajo
-    UI.rcpParsed, UI.rcpLower = UI.rcpParsed or {}, UI.rcpLower or {}
-    local nParsed = 0
-    for _ in pairs(UI.rcpParsed) do nParsed = nParsed + 1 end
-    if nParsed > 400 then UI.rcpParsed = {} end
-    for ch, byCode in pairs(S.rcp or {}) do
-      for _, e in pairs(byCode) do
-        local pe = UI.rcpParsed[e.s]
-        if not pe then
-          local a, b = ns.ParseRecipes(e.s)
-          pe = { a, b }
-          UI.rcpParsed[e.s] = pe
-        end
-        local ids2, imap2 = pe[1], pe[2]
-        for _, id in ipairs(ids2) do
-          local nm = ns.RecipeName(id, imap2[id])
-          local lw = UI.rcpLower[nm]
-          if not lw then lw = string.lower(nm); UI.rcpLower[nm] = lw end
-          if string.find(lw, US.profFilter, 1, true) then
-            local h = hits[id]
-            if not h then h = { name = nm, who = {} }; hits[id] = h; hitOrder[#hitOrder + 1] = id end
-            h.who[#h.who + 1] = charName(S, ch)
-          end
-        end
-      end
-    end
-    table.sort(hitOrder, function(x, y) if hits[x].name ~= hits[y].name then return hits[x].name < hits[y].name end return x < y end)
-    if #hitOrder > 0 then
-      gap(out); header(out, L("Recetas: «") .. US.profFilter .. "»")
-      for i = 1, math.min(30, #hitOrder) do
-        local h = hits[hitOrder[i]]
-        table.sort(h.who)
-        para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(h.who, c("muted", ",  ")))
-      end
-      if #hitOrder > 30 then add(out, c("muted", L("Hay más: escribe algo más concreto."))) end
-    end
-  end
+  local total = catalog and not rv and showCatalog(S, out) or 0
 
   -- profesiones de la guild
   local byProf, profNames = {}, {}
@@ -703,7 +755,7 @@ local function tabProfesiones(S, out, inp)
   end
   table.sort(profNames)
   gap(out); header(out, US.profFilter and (L("Profesiones: «") .. US.profFilter .. "»") or L("Profesiones de la guild"))
-  if #profNames == 0 and #hitOrder == 0 then
+  if #profNames == 0 and total == 0 and not rv then
     add(out, c("muted", US.profFilter and L("Nadie tiene esa profesión ni receta (de quienes tienen el addon).") or L("Todavía no ha compartido nadie sus profesiones.")))
   end
   for _, pn in ipairs(profNames) do

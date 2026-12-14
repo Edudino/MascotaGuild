@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.80.7
+- BiS lists updated to OneForAll - Forever 6.16.1 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.16.1 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.80.6
 - Reparto con cola por cadáver, prioridad manual, 60 s de tirada y desempates de 30 s solo entre los primeros empatados. Sigue el /roll indicado en el chat. La entrega requiere confirmación. Cancelarla una vez enviada requiere dos pulsaciones.
 - Diagnóstico local opcional de 30 minutos. /mascota perf on inicia, /mascota perf muestra tiempos, memoria disponible para medir fuera de combate y tráfico, off detiene y reset borra. Mejoras en los repintados y reintentos de banda.

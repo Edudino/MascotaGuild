@@ -1,5 +1,5 @@
 -- Guild Helper - encantamientos recomendados por clase y spec para Guild > Preparacion.
--- GENERADO por tools/prep/encantamientos.py con las listas de BiS de WoW Forever de wowtbc.gg (lista pre-raid de
+-- GENERADO por tools/prep/encantamientos.py con las listas de BiS de WoW Forever de wowtbc.gg (pre-raid y banda de
 -- cada spec): no se edita a mano. Los nombres van en ingles como los da la fuente (el juego pone el de tu idioma);
 -- s = hechizo del encantamiento (nombre, icono y tooltip).
 local _, ns = ...
@@ -55,10 +55,63 @@ ns.PREP_ENCH = {
   },
 }
 
+-- banda (fase 1)
+ns.PREP_ENCH_T1 = {
+  WARRIOR = {
+    { head = "Lesser Arcanum of Voracity (Strength)", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Superior Strength", legs = "Lesser Arcanum of Voracity (Strength)", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader" }, -- arms-warrior
+    { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Superior Strength", legs = "Arcanum of Rapidity", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }, -- fury-warrior
+    { head = "Lesser Arcanum of Constitution", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Wild Leather Armor Kit", wrist = "Enchant Bracer - Superior Stamina", hands = "Wild Leather Armor Kit", legs = "Wild Leather Armor Kit", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Shield - Excellent Stamina" }, -- protection-warrior
+  },
+  PALADIN = {
+    { head = "Lesser Arcanum of Voracity (Intellect)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Superior Intellect", wrist = "Enchant Bracer - Superior Intellect", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Intellect)", feet = "Mystic Rugged Armor Kit", weapon = "Enchant Weapon - Revelation", offhand = "Enchant Shield - Critical Strike" }, -- holy-paladin
+    { head = "Lesser Arcanum of Constitution", neck = "Enchant Necklace - Spell Power", back = "Enchant Cloak - Agility", chest = "Wild Leather Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Holy Power", legs = "Wild Leather Armor Kit", feet = "Wild Leather Armor Kit", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Shield - Excellent Stamina" }, -- protection-paladin
+    { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Superior Strength", legs = "Arcanum of Rapidity", feet = "Enchant Boots - Greater Agility", weapon = "Enchant Weapon - Crusader" }, -- retribution-paladin
+    { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Spell Power", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Superior Strength", legs = "Arcanum of Rapidity", feet = "Mystic Rugged Armor Kit", weapon = "Enchant 2H Weapon - Spellblasting" }, -- shockadin-paladin
+  },
+  HUNTER = {
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Agility", ranged = "SAF-T Ultra Precision Scope" }, -- beast-mastery-hunter
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Agility", ranged = "SAF-T Ultra Precision Scope" }, -- marksmanship-hunter
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Agility", ranged = "SAF-T Ultra Precision Scope" }, -- survival-hunter
+    { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Arcanum of Rapidity", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Agility", ranged = "SAF-T Ultra Precision Scope" }, -- survival-melee-hunter
+  },
+  ROGUE = {
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }, -- assassination-rogue
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }, -- combat-rogue
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader", offhand = "Enchant Weapon - Crusader" }, -- subtlety-rogue
+  },
+  PRIEST = {
+    { head = "Lesser Arcanum of Voracity (Spirit)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Healing Power", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Spirit)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Mighty Healing Power" }, -- discipline-priest
+    { head = "Lesser Arcanum of Voracity (Spirit)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Healing Power", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Spirit)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Mighty Healing Power" }, -- holy-priest
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Shadow Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Spell Power", offhand = "Enchant Off-Hand - Superior Intellect" }, -- shadow-priest
+  },
+  SHAMAN = {
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Natural Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Revelation", offhand = "Enchant Off-Hand - Superior Intellect" }, -- elemental-shaman
+    { head = "Arcanum of Rapidity", neck = "Enchant Necklace - Strength", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Strength", hands = "Enchant Gloves - Superior Strength", legs = "Arcanum of Rapidity", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Spellblasting" }, -- enhancement-shaman
+    { head = "Lesser Arcanum of Voracity (Intellect)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Superior Intellect", wrist = "Enchant Bracer - Healing Power", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Intellect)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Mighty Healing Power" }, -- restoration-shaman
+  },
+  MAGE = {
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Enchant Chest - Superior Intellect", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Arcane Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Revelation", offhand = "Enchant Off-Hand - Superior Intellect" }, -- arcane-mage
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Fire Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Spellblasting" }, -- fire-mage
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Frost Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Spellblasting" }, -- frost-mage
+  },
+  WARLOCK = {
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Shadow Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Spell Power", offhand = "Enchant Off-Hand - Superior Intellect" }, -- affliction-warlock
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Fire Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Spell Power", offhand = "Enchant Off-Hand - Superior Intellect" }, -- demonology-warlock
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Fire Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Spell Power", offhand = "Enchant Off-Hand - Superior Intellect" }, -- destruction-warlock
+  },
+  DRUID = {
+    { head = "Arcanum of Focus", neck = "Enchant Necklace - Spell Power", chest = "Mystic Rugged Armor Kit", wrist = "Enchant Bracer - Greater Spellpower", hands = "Enchant Gloves - Arcane Power", legs = "Arcanum of Focus", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Revelation", offhand = "Enchant Off-Hand - Superior Intellect" }, -- balance-druid
+    { head = "Lesser Arcanum of Voracity (Agility)", neck = "Enchant Necklace - Agility", back = "Enchant Cloak - Agility", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Agility", hands = "Enchant Gloves - Superior Agility", legs = "Lesser Arcanum of Voracity (Agility)", feet = "Enchant Boots - Speed", weapon = "Enchant 2H Weapon - Superior Impact" }, -- feral-dps-druid
+    { head = "Lesser Arcanum of Voracity (Spirit)", neck = "Enchant Necklace - Healing Power", chest = "Enchant Chest - Greater Stats", wrist = "Enchant Bracer - Superior Spirit", hands = "Mystic Rugged Armor Kit", legs = "Lesser Arcanum of Voracity (Spirit)", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Insight" }, -- restoration-druid
+    { head = "Lesser Arcanum of Voracity (Stamina)", neck = "Enchant Necklace - Deflection", back = "Enchant Cloak - Superior Defense", chest = "Wild Leather Armor Kit", wrist = "Enchant Bracer - Superior Deflection", hands = "Wild Leather Armor Kit", legs = "Wild Leather Armor Kit", feet = "Enchant Boots - Speed", weapon = "Enchant Weapon - Crusader" }, -- feral-tank-druid
+  },
+}
+
 ns.PREP_ENCH_IDS = {
   ["Arcanum of Focus"] = { s = 22844 },
   ["Arcanum of Rapidity"] = { s = 22840 },
   ["Enchant 2H Weapon - Agility"] = { s = 27837 },
+  ["Enchant 2H Weapon - Mighty Healing Power"] = { s = 1248636 },
   ["Enchant 2H Weapon - Spellblasting"] = { s = 1219580 },
   ["Enchant 2H Weapon - Superior Impact"] = { s = 20030 },
   ["Enchant Boots - Greater Agility"] = { s = 20023 },
@@ -97,6 +150,7 @@ ns.PREP_ENCH_IDS = {
   ["Enchant Weapon - Crusader"] = { s = 20034 },
   ["Enchant Weapon - Insight"] = { s = 1248757 },
   ["Enchant Weapon - Revelation"] = { s = 1248805 },
+  ["Enchant Weapon - Spell Power"] = { s = 22749 },
   ["Lesser Arcanum of Constitution"] = { s = 15389 },
   ["Lesser Arcanum of Voracity (Agility)"] = { s = 15402 },
   ["Lesser Arcanum of Voracity (Intellect)"] = { s = 15404 },

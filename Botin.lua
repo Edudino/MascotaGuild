@@ -320,7 +320,7 @@ local function trace(reason, ids)
   if not d then return end
   local log = d.loot
   if #log >= 10 then table.remove(log, 1) end
-  log[#log + 1] = string.format("+%ds %s %s", GetTime() - d.start, reason, ids or "")
+  log[#log + 1] = string.format("+%ds %s %s", math.floor(GetTime() - d.start), reason, ids or "")
 end
 local function slotQuality(slot, link)
   local _, _, _, fourth, q = safe(GetLootSlotInfo, slot)

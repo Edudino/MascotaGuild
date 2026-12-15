@@ -137,12 +137,34 @@ function ns.MySpec()
   return 1
 end
 
+-- Lista de BiS en uso: "t1" (banda, BisT1.lua; de serie si existe) o "pre" (pre-raid, BiS.lua). Ajuste local
+-- (ns.db.ui.bisPhase), se cambia en Guild > BiS. Las elecciones propias de cada hueco (BL) valen para las dos.
+function ns.BisPhase()
+  local p = ns.db and ns.db.ui and ns.db.ui.bisPhase
+  if p == "pre" or not (ns.BIS_T1 and next(ns.BIS_T1)) then return "pre" end
+  return "t1"
+end
+function ns.SetBisPhase(p)
+  if not ns.db then return end
+  ns.db.ui = ns.db.ui or {}
+  ns.db.ui.bisPhase = (p == "pre") and "pre" or nil
+end
+-- tabla base y de alternativas de la lista en uso para una clase y spec
+function ns.BisBaseOf(cls, spec)
+  local t = (ns.BisPhase() == "t1") and ns.BIS_T1 or ns.BIS_BASE
+  return cls and t and t[cls] and t[cls][spec] or nil
+end
+function ns.BisAltOf(cls, spec)
+  local t = (ns.BisPhase() == "t1") and ns.BIS_T1_ALT or ns.BIS_ALT
+  return cls and t and t[cls] and t[cls][spec] or nil
+end
+
 -- objeto de BiS de un hueco: el elegido por el jugador y, si no, el de la lista base. Devuelve id y "mine"/"base"
 function ns.BisItem(S, char, cls, spec, slot)
   local mine = S and S.bis and S.bis[char] and S.bis[char][tostring(spec)]
   local id = mine and mine["s" .. slot]
   if id then return id, "mine" end
-  local base = cls and ns.BIS_BASE[cls] and ns.BIS_BASE[cls][spec]
+  local base = ns.BisBaseOf(cls, spec)
   if base and base[slot] then return base[slot], "base" end
   return nil
 end
@@ -234,6 +256,15 @@ end
 -- origen de un objeto de la lista de BiS (BisAlt.lua): devuelve tipo (D, Q, P, J, S, W) y texto, o nil si no se sabe
 function ns.BisSource(id)
   local v = ns.BIS_SRC and ns.BIS_SRC[id]
+  if not v then
+    -- objetos de banda (BotinData.lua): "D|banda|jefe"
+    local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
+    if si then
+      for _, r in ipairs(ns.RAID_SEED or {}) do
+        if r.id == si[1] then v = "D|" .. r.name .. "|" .. (si[2] == "Trash" and "Trash" or si[2]) end
+      end
+    end
+  end
   if not v then return nil end
   local k, a, b = string.match(v, "^(%a)|?([^|]*)|?(.*)$")
   if k == "D" then return k, (b ~= "" and (a .. ": " .. b) or a)
@@ -247,9 +278,10 @@ end
 local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6 }
 function ns.BisOptions(cls, spec, slot)
   local key = (slot == 12 and 11) or (slot == 14 and 13) or slot
-  local list = cls and ns.BIS_ALT[cls] and ns.BIS_ALT[cls][spec] and ns.BIS_ALT[cls][spec][key]
+  local alts = ns.BisAltOf(cls, spec)
+  local list = alts and alts[key]
   if not list then return {} end
-  local base = ns.BIS_BASE[cls] and ns.BIS_BASE[cls][spec] or {}
+  local base = ns.BisBaseOf(cls, spec) or {}
   local sib = (key == 11 and 12) or (key == 13 and 14) or nil
   local picks, alts = {}, {}
   for pos, id in ipairs(list) do
@@ -322,7 +354,8 @@ function ns.BisAltSpecsOf(id)
   id = tonumber(id)
   if not id or not ns.ready then return nil end
   local cls = ns.MyClassLevel()
-  local tbl = ns.BIS_ALT and ns.BIS_ALT[cls]
+  local tbl = (ns.BisPhase() == "t1" and ns.BIS_T1_ALT or ns.BIS_ALT)
+  tbl = tbl and tbl[cls]
   if not tbl then return nil end
   local names = ns.SPEC_NAMES[cls] or {}
   local isBis = {}
@@ -401,7 +434,7 @@ function ns.BisWho(id)
             if ns.BisItem(S, ch, cls, spec, slot) == id then isBis[#isBis + 1] = L(names[spec]); slotOf = slot; break end
           end
           if #isBis == 0 or isBis[#isBis] ~= L(names[spec]) then
-            local lists = ns.BIS_ALT and ns.BIS_ALT[cls] and ns.BIS_ALT[cls][spec]
+            local lists = ns.BisAltOf(cls, spec)
             local found
             for slot, l in pairs(lists or {}) do -- orden indiferente: solo se busca si esta
               for _, v in ipairs(l) do if v == id then found = slot; break end end

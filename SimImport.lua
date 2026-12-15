@@ -181,7 +181,7 @@ function ns.PrepCustomEnsure(cls, spec, role)
   end
   if not cur.ench then
     cur.ench = {}
-    local rec = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+    local rec = ns.PrepEnchBase(cls, spec)
     for k, en in pairs(rec or {}) do -- orden indiferente: una clave por hueco
       local d = ns.PREP_ENCH_IDS[en] or {}
       cur.ench[k] = { name = en, item = d.i, spell = d.s }
@@ -218,7 +218,7 @@ end
 function ns.PrepEnchFor(cls, spec)
   local cur = ns.PrepCustom(spec)
   if cur and cur.ench then return cur.ench, true end
-  return ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec], false
+  return ns.PrepEnchBase(cls, spec), false
 end
 
 -- id del encantamiento que lleva el objeto de ese hueco (0 = ninguno), o nil si no hay objeto

@@ -27,7 +27,14 @@ local ALIAS = { ["Deadmines"] = "The Deadmines", ["Stockade"] = "The Stockade", 
 
 local function dungeonOf(id)
   local v = ns.BIS_SRC and ns.BIS_SRC[id]
-  if not v then return nil end
+  if not v then
+    -- objetos de banda (BotinData.lua)
+    local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
+    if si then
+      for _, r in ipairs(ns.RAID_SEED or {}) do if r.id == si[1] then return r.name, (si[2] ~= "Trash" and si[2] or nil) end end
+    end
+    return nil
+  end
   local k, dn, boss = string.match(v, "^(%a)|([^|]*)|?(.*)$")
   if k ~= "D" or not dn or dn == "" then return nil end
   dn = ALIAS[dn] or dn

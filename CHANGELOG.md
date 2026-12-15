@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.81.0
+- Raid BiS: Guild > BiS now has two lists, BiS (raid phase 1: Hyjal, Barrow Deeps and Onyxia, from wowtbc.gg) and Pre-BiS (the previous one), with a button to switch; enchant recommendations follow the chosen list. Preparation now lists each consumable's alternatives instead of '(or 1 more)', and accepts the account-bound Elemental Sharpening Stone and Grilled Squid and the Restored Mana Potion. Fixed two small timing bugs found in review.
+- BiS de banda: Guild > BiS tiene dos listas, BiS (banda fase 1: Hyjal, Barrow Deeps y Onyxia, de wowtbc.gg) y Pre-BiS (la de antes), con un boton para cambiar; los encantamientos recomendados siguen la lista elegida. Preparacion ahora ensena las alternativas de cada consumible en vez de '(o 1 mas)', y acepta la Piedra de afilar elemental y el Calamar a la parrilla ligados a la cuenta y la Pocion de mana restaurada. Arreglados dos fallos menores de tiempos encontrados al revisar.
+
 ## 1.80.7
 - BiS lists updated to OneForAll - Forever 6.16.1 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.16.1 (Guild > BiS y el aviso de BiS al caer).

@@ -1498,3 +1498,20 @@ local _ = (function()
   n.LootRoll = nil
   n.IsGuildGroup, n.RollPopupShow = oGG, oShow
 end)()
+
+-- 154: dos listas de BiS: la de banda (BisT1.lua, "BiS", de serie) y la pre-raid (BiS.lua, "Pre-BiS")
+local _ = (function()
+  print("154. BiS de banda y Pre-BiS")
+  local n = eva.ns
+  local old = n.db.ui.bisPhase
+  n.db.ui.bisPhase = nil
+  check(n.BisPhase() == "t1", "de serie, la lista de banda")
+  check(n.BisItem(nil, nil, "MAGE", 2, 1) == 280455 and n.BisItem(nil, nil, "MAGE", 2, 9) == 279047, "mago fuego: BiS de banda")
+  local k, src = n.BisSource(279047)
+  check(k == "D" and src and src:find("Onyxia", 1, true), "el origen de un objeto de banda sale de su banda y jefe (" .. tostring(src) .. ")")
+  local opts = n.BisOptions("MAGE", 2, 1)
+  check(#opts >= 5 and opts[1].id == 280455 and opts[1].bis, "el selector usa las alternativas de banda")
+  n.SetBisPhase("pre")
+  check(n.BisPhase() == "pre" and n.BisItem(nil, nil, "MAGE", 2, 1) == n.BIS_BASE.MAGE[2][1], "y se puede volver a la Pre-BiS")
+  n.db.ui.bisPhase = old
+end)()

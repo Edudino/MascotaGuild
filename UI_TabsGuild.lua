@@ -373,17 +373,29 @@ function UI.TabPrep(S, out, inp)
     out[#out + 1] = def
     if names[4] then out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = pick(4), kind = (spec == 4) and "primary" or "ghost" } end
   end
+  -- alternativas de un consumible (lo mismo, otro objeto): una fila cada una con su icono y tooltip
+  local function prepAlts(r, shown)
+    for _, aid in ipairs(r.ids or {}) do
+      if aid ~= shown then
+        local aic = ns.ItemIcon(aid) or "Interface\\Icons\\INV_Misc_QuestionMark"
+        local aq = ns.ItemQuality(aid)
+        local acol = aq and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[aq] and ITEM_QUALITY_COLORS[aq].hex or nil
+        local an = ns.PrepName(aid)
+        out[#out + 1] = { text = "      " .. c("muted", L("o")) .. "  |T" .. aic .. ":14:14|t " .. (acol and (acol .. an .. "|r") or an), item = aid }
+      end
+    end
+  end
   if not mine then
     -- la de otro: solo la lista (sin mirar mochila ni equipo, que no se comparten)
     gap(out); header(out, L("Consumibles"))
     for _, r in ipairs(ns.PrepRows(cls, spec)) do
       local id = r.ids[1] or 0
       local ic = ns.ItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
-      local alts = (#r.ids > 1) and c("muted", "  (" .. L("o ") .. (#r.ids - 1) .. L(" más") .. ")") or ""
       out[#out + 1] = { text = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "") .. "   |T" .. ic .. ":16:16|t " ..
-        (ns.PrepName(id)) .. alts, item = id }
+        (ns.PrepName(id)), item = id }
+      prepAlts(r, id)
     end
-    local rec = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls][spec]
+    local rec = ns.PrepEnchBase(cls, spec)
     if rec then
       gap(out); header(out, L("Encantamientos"))
       for _, k in ipairs(ns.PREP_ENCH_ORDER) do
@@ -483,6 +495,7 @@ function UI.TabPrep(S, out, inp)
       row.fn3 = function() local cur = editable(); if cur then table.remove(cur.cons, i) end; UI.prepSel = nil; UI.RefreshWindow() end
     end
     out[#out + 1] = row
+    prepAlts(r, id)
   end
   add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
   gap(out)
@@ -851,6 +864,15 @@ do
         UI.ShowCopy(L("Tu BiS, consumibles y encantamientos de esta spec (Ctrl+C)"), ns.SimExportPlan(spec))
       end, "ghost")
     end
+    if ns.BIS_T1 and next(ns.BIS_T1) then
+      -- dos listas: la de banda (BiS) y la pre-raid (Pre-BiS); los huecos que elijas a mano valen para las dos
+      local ph = ns.BisPhase()
+      out[#out + 1] = { text = L("Lista:") .. "  " .. c("muted", ph == "t1" and L("BiS de banda (fase 1)") or L("Pre-BiS (sin banda)")),
+        btn = L("Pre-BiS"), fn = function() ns.SetBisPhase("pre"); UI.bisSlot = nil; UI.RefreshWindow() end,
+        kind = (ph == "pre") and "primary" or "ghost",
+        btn2 = L("BiS"), fn2 = function() ns.SetBisPhase("t1"); UI.bisSlot = nil; UI.RefreshWindow() end,
+        kind2 = (ph == "t1") and "primary" or "ghost" }
+    end
     local def = { text = L("Spec:") }
     local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
     for i = 1, 3 do
@@ -958,7 +980,7 @@ do
       UI.bisRetryMain = 0
     end
     if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
-    if next(ns.BIS_BASE) == nil and total == 0 then
+    if next(ns.BIS_BASE) == nil and not (ns.BIS_T1 and next(ns.BIS_T1)) and total == 0 then
       add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
     end
     for _, r in ipairs(rows) do out[#out + 1] = r end

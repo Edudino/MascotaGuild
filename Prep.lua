@@ -27,7 +27,7 @@ ns.PREP = {
     R("el1", "Elixir de fuerza o crítico", "elixir", { 250351, 13452 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_STR),
-    R("oil", "Piedra de afilar", "oil", { 18262 }),
+    R("oil", "Piedra de afilar", "oil", { 18262, 287980 }),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
     R("pot2", "Poción de curación", "potion", { 13446 }, true),
   },
@@ -36,7 +36,7 @@ ns.PREP = {
     R("el1", "Elixir de agilidad o crítico", "elixir", { 13452, 250350 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_AGI),
-    R("oil", "Piedra de afilar", "oil", { 18262 }),
+    R("oil", "Piedra de afilar", "oil", { 18262, 287980 }),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
     R("pot2", "Poción de curación", "potion", { 13446 }, true),
   },
@@ -53,7 +53,7 @@ ns.PREP = {
     R("el2", "Elixir de intelecto", "elixir", { 250337 }),
     R("food", "Comida", "food", FOOD_INT),
     R("oil", "Aceite de mago", "oil", { 20750 }),
-    R("pot1", "Poción de maná", "potion", { 13444 }, true),
+    R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
     R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
   },
   heal = {
@@ -63,7 +63,7 @@ ns.PREP = {
     R("el3", "Elixir de intelecto o espíritu", "elixir", { 250337, 250338 }),
     R("food", "Comida", "food", FOOD_HEAL),
     R("oil", "Aceite de maná", "oil", { 20747 }),
-    R("pot1", "Poción de maná", "potion", { 13444 }, true),
+    R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
     R("pot2", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
     R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
   },
@@ -86,7 +86,7 @@ ns.PREP_NAMES = {
   [250333] = "Elixir de sanador superior", [250341] = "Elixir de sangre de mago superior", [250329] = "Elixir de la falange",
   [3826] = "Elixir de sangre de trol", [13453] = "Elixir de fuerza bruta", [9264] = "Elixir de poder de las sombras",
   [17708] = "Elixir de poder de escarcha", [250343] = "Elixir de poder de la naturaleza", [13446] = "Poción de sanación mayor",
-  [13444] = "Poción de maná mayor", [250937] = "Poción de espectáculo de hechizos mayor", [250943] = "Poción de frenesí mayor",
+  [13444] = "Poción de maná mayor", [282013] = "Poción de maná restaurada", [287980] = "Piedra de afilar elemental", [287974] = "Calamar a la parrilla", [250937] = "Poción de espectáculo de hechizos mayor", [250943] = "Poción de frenesí mayor",
   [250949] = "Poción de sanador mayor", [13455] = "Poción de escudo de piedra superior", [18262] = "Piedra de afilar elemental",
   [20747] = "Aceite de maná inferior",
   [250071] = "Filete de ciervo humeante", [250070] = "Bruscitti de oso", [250072] = "Filete de golpe veloz",
@@ -146,7 +146,7 @@ do
       R("food", "Comida", "food", SPELL_FOOD),
       R("oil", "Aceite de mago", "oil", WIZ),
       R("scroll", "Pergamino", "other", scroll, true),
-      R("pot1", "Poción de maná", "potion", { 13444 }, true),
+      R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
       R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
     }
     if school then table.insert(t, 5, R("school", "Elixir de tu escuela de magia", "elixir", { school }, true)) end
@@ -165,9 +165,9 @@ do
       R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338 }, true),
       R("mana", "Elixir de maná", "elixir", { 250341 }, true),
       R("food", "Comida", "food", { 250072, 12217 }),
-      surv and R("oil", "Piedra de afilar", "oil", { 18262, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
+      surv and R("oil", "Piedra de afilar", "oil", { 18262, 287980, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
       R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
+      R("pot2", "Poción de maná o runa", "potion", { 13444, 282013, 12662 }, true),
       R("ammo", "Munición", "potion", { 274387, 274388 }),
     }) do add(r) end
     return t
@@ -196,7 +196,7 @@ do
       R("stone", "Piedra de hechizo o de fuego (va junto al aceite)", "potion", stones),
       R("pot1", "Poción de daño de hechizos", "potion", { 250937 }),
       R("hs", "Piedra de salud", "potion", { 9421, 19012, 19013, 5510, 19010, 19011 }),
-      R("pot2", "Poción de maná o runa", "potion", { 13444, 12662, 20520 }, true),
+      R("pot2", "Poción de maná o runa", "potion", { 13444, 282013, 12662, 20520 }, true),
       R("cortex", "Compuesto de corteza cerebral", "other", { 8423 }, true),
     }
   end
@@ -214,7 +214,7 @@ do
         R("mender", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
         R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
         R("oil", "Aceite de maná", "oil", { 20747 }),
-        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
         R("pot2", "Poción de salud", "potion", { 13446 }, true),
       },
@@ -226,7 +226,7 @@ do
         R("mana", "Elixir de maná", "elixir", { 250341 }, true),
         R("food", "Comida", "food", SPELL_FOOD),
         R("oil", "Aceite de mago", "oil", WIZ),
-        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("pot2", "Poción de daño de hechizos", "potion", { 250937 }, true),
       },
     },
@@ -241,7 +241,7 @@ do
         R("hp", "Elixir de salud y armadura", "elixir", { 250329 }, true),
         R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
         R("food", "Comida", "food", STR_FOOD),
-        R("oil", "Piedra de afilar", "oil", { 18262, 12404 }),
+        R("oil", "Piedra de afilar", "oil", { 18262, 287980, 12404 }),
         R("pot1", "Poción de ira", "potion", { 13442 }, true),
       },
       [3] = {
@@ -266,7 +266,7 @@ do
         R("armor", "Elixir de armadura", "elixir", { 13445 }, true),
         R("food", "Comida (aguante o daño de hechizos)", "food", { 250081, 250068, 16766, 17222, 13933, 13935, 6887 }),
         R("oil", "Aceite o piedra para el arma", "oil", { 3829, 3824, 20750 }),
-        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("pot2", "Poción de salud", "potion", { 13446 }, true),
       },
       [3] = {
@@ -277,9 +277,9 @@ do
         R("hp", "Elixir de salud", "elixir", { 250329 }, true),
         R("other", "Juju o Tierras Devastadas", "other", { 8410, 8412, 8423, 12460, 12820 }, true),
         R("food", "Comida", "food", { 13933, 13935, 20452 }), -- (el chile, el ron y el grog de la guia no dan "bien alimentado")
-        R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20750, 12404, 18262, 12643 }),
+        R("oil", "Aceite o piedra para el arma", "oil", { 3824, 3829, 20750, 12404, 18262, 287980, 12643 }),
         R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
-        R("pot2", "Poción de maná", "potion", { 13444 }, true),
+        R("pot2", "Poción de maná", "potion", { 13444, 282013 }, true),
       },
     },
     SHAMAN = {
@@ -292,7 +292,7 @@ do
         R("food", "Comida", "food", SPELL_FOOD),
         R("oil", "Aceite de mago", "oil", WIZ),
         R("cortex", "Compuesto de corteza cerebral", "other", { 8423 }, true),
-        R("pot1", "Poción de maná o runa", "potion", { 13444, 12662 }, true),
+        R("pot1", "Poción de maná o runa", "potion", { 13444, 282013, 12662 }, true),
       },
       [2] = {
         R("flask", "Frasco", "flask", { 13512 }),
@@ -303,9 +303,9 @@ do
         R("mana", "Elixir de maná", "elixir", { 250341 }, true),
         R("ap", "Poder de ataque (Juju)", "other", { 12820, 246948, 12460 }, true),
         R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
-        R("food", "Comida", "food", { 13928, 250067, 12217 }),
+        R("food", "Comida", "food", { 13928, 287974, 250067, 12217 }),
         R("oil", "Aceite de sombras", "oil", { 3824 }),
-        R("pot1", "Poción de maná", "potion", { 13444 }, true),
+        R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("rune", "Runa", "potion", { 12662, 20520 }, true),
       },
     },
@@ -320,7 +320,7 @@ do
         R("food", "Comida", "food", { 13935, 13933, 250066, 13931 }),
         R("oil", "Aceite de mago", "oil", WIZ),
         R("pot1", "Poción de daño de hechizos", "potion", { 250937 }, true),
-        R("pot2", "Poción de maná o runa", "potion", { 13444, 20520, 12662 }, true),
+        R("pot2", "Poción de maná o runa", "potion", { 13444, 282013, 20520, 12662 }, true),
       },
       [2] = {
         R("flask", "Frasco", "flask", { 13510, 274274, 274275, 274276 }),
@@ -330,7 +330,7 @@ do
         R("hp", "Elixir de salud", "elixir", { 250329, 250335 }, true),
         R("food", "Comida", "food", { 250072, 250069, 250070, 250071, 20452 }),
         R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829 }, true),
-        R("pot1", "Poción de combate", "potion", { 13442, 13444, 250955, 9224, 250943, 13446 }, true),
+        R("pot1", "Poción de combate", "potion", { 13442, 13444, 282013, 250955, 9224, 250943, 13446 }, true),
       },
     },
   }
@@ -460,6 +460,13 @@ end
 ns.PREP_ENCH_SLOT = { head = 1, neck = 2, back = 15, chest = 5, wrist = 9, hands = 10, legs = 7, feet = 8, weapon = 16, offhand = 17, ranged = 18 }
 ns.PREP_ENCH_ORDER = { "head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged" }
 ns.PREP_ENCH = ns.PREP_ENCH or {}
+-- encantamientos de la lista elegida en Guild > BiS: banda (PREP_ENCH_T1) o pre-raid (PREP_ENCH)
+function ns.PrepEnchBase(cls, spec)
+  local t = (ns.BisPhase and ns.BisPhase() == "t1" and ns.PREP_ENCH_T1) or ns.PREP_ENCH
+  local r = t and t[cls or ""] and t[cls or ""][spec]
+  if not r and t ~= ns.PREP_ENCH then r = ns.PREP_ENCH[cls or ""] and ns.PREP_ENCH[cls or ""][spec] end
+  return r
+end
 ns.PREP_ENCH_IDS = ns.PREP_ENCH_IDS or {}
 
 -- nombre, icono y como ensenar el tooltip de una entrada de ns.PREP_ENCH. nil si no se conoce el id.

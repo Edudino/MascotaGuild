@@ -222,7 +222,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     if session then reportPerf(); return end
     -- medidor: lista las ultimas operaciones del addon que tardaron mas de 30 ms
     if #perfLog == 0 then ns.Print("perf: nada lento todavia (> 30 ms)") end
-    for _, e in ipairs(perfLog) do ns.Print(string.format("perf: %s %.0f ms (hace %d s)%s", e.name, e.ms, GetTime() - e.at, e.extra and (" - " .. e.extra) or "")) end
+    for _, e in ipairs(perfLog) do ns.Print(string.format("perf: %s %.0f ms (hace %d s)%s", e.name, e.ms, math.floor(GetTime() - e.at), e.extra and (" - " .. e.extra) or "")) end
   elseif cmd == "prepids" then
     -- ids de la tabla de preparacion de raid que el juego no reconoce (pueden ser erroneos o no estar cargados aun)
     local bad = ns.PrepUnknown()

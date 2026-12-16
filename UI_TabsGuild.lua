@@ -232,6 +232,12 @@ local function tabReclutar(S, out, inp)
       UI.RefreshWindow()
     end, "success")
   end
+  if cfg.inDungeon then
+    add(out, c("green", L("También en mazmorra")) .. c("muted", L("  ·  en banda y en combate no avisa nunca")),
+      L("Desactivar"), function() cfg.inDungeon = nil; UI.RefreshWindow() end, "ghost")
+  else
+    add(out, c("muted", L("En mazmorra no avisa")), L("Avisar también en mazmorra"), function() cfg.inDungeon = true; UI.RefreshWindow() end, "ghost")
+  end
   local ch = ns.RecruitChannel()
   add(out, L("Canal: ") .. (ch and c("white", ch.name) or c("red", L("no estás en ningún canal"))) .. c("muted", cfg.chan and "" or L("  (elegido solo; puedes cambiarlo arriba)")))
   gap(out); header(out, L("Anuncio"))

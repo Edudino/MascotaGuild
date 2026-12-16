@@ -1515,3 +1515,35 @@ local _ = (function()
   check(n.BisPhase() == "pre" and n.BisItem(nil, nil, "MAGE", 2, 1) == n.BIS_BASE.MAGE[2][1], "y se puede volver a la Pre-BiS")
   n.db.ui.bisPhase = old
 end)()
+
+print("== 155. Anuncio de reclutamiento en mazmorra ==")
+do
+  local ns0 = eva.ns
+  local cfg = ns0.RecruitCfg()
+  local pop0 = ns0.UI.RecruitPopup()
+  if pop0 then pop0:Hide() end
+  local on0, last0, inst0, dg0 = cfg.on, cfg.last, eva.inInstance, cfg.inDungeon
+  local IsI = eva.env.IsInInstance
+  cfg.on = true; cfg.last = 1; cfg.inDungeon = nil
+  eva.inInstance = true
+  eva.env.IsInInstance = function() return true, "party" end
+  ns0.UI.RecruitTick()
+  local pop = ns0.UI.RecruitPopup()
+  check(not (pop and pop:IsShown()), "en mazmorra, de serie, no avisa")
+  pcall(function() ns0.UI.OpenTab("reclutar"); ns0.UI.RefreshWindow() end)
+  local b
+  for _, r in ipairs(ns0.UI._rows) do if r._shown and r.btn._shown and r.btn.label._text == "Avisar también en mazmorra" then b = r.btn end end
+  check(b ~= nil, "hay botón para avisar también en mazmorra")
+  if b then b.fn() end
+  check(cfg.inDungeon == true, "se activa")
+  ns0.UI.RecruitTick()
+  pop = ns0.UI.RecruitPopup()
+  check(pop and pop:IsShown(), "con la opción, en mazmorra sí avisa")
+  if pop then pop:Hide() end
+  eva.env.IsInInstance = function() return true, "raid" end
+  ns0.UI.RecruitTick()
+  pop = ns0.UI.RecruitPopup()
+  check(not (pop and pop:IsShown()), "en banda sigue sin avisar")
+  eva.env.IsInInstance = IsI
+  cfg.on, cfg.last, eva.inInstance, cfg.inDungeon = on0, last0, inst0, dg0
+end

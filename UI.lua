@@ -3414,8 +3414,9 @@ function UI.RecruitTick()
   if not cfg.on or ns.RecruitDue() > 0 then return end
   if rpop and rpop:IsShown() then return end
   if InCombatLockdown() or UI.InRaid() then return end
-  local ok, inInst = pcall(IsInInstance)
-  if ok and inInst then return end
+  local ok, inInst, itype = pcall(IsInInstance)
+  -- en instancia no avisa, salvo en mazmorra (grupo de 5) si lo has activado
+  if ok and inInst and not (cfg.inDungeon and (itype == "party" or itype == nil)) then return end
   if not rpop then createRecruitPopup() end
   local ch = ns.RecruitChannel()
   rpop.msg:SetText(c("muted", L("Canal: ") .. (ch and ch.name or L("ninguno")) .. "\n") .. cfg.msg)

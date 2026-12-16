@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.83.1
+- Loot tab: added the last Barrow Deeps bosses (Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow, Umbrinoth) and Ancient Verdict (trash); Hyjal lists updated with items now assigned to their bosses (The Wild King, Nythus, Elder Minderel, Council of Thorns).
+- Botin: anadidos los ultimos jefes de Barrow Deeps (Del'lynar Songwood, Ravus y Darlissa, Sonya Darkhallow, Umbrinoth) y el Veredicto ancestral (basura); listas de Hyjal al dia con objetos ya asignados a su jefe (Rey Salvaje, Nythus, Anciano Minderel, Consejo de Espinas).
+
 ## 1.83.0
 - Boss trinkets from Warcraft Logs: when you target a Hyjal Summit, Barrow Deeps or Onyxia boss, the window now recommends the trinkets the top 100 players of your spec use more on that boss than elsewhere (e.g. Seal/Rune of the Dawn on Gharalis and Kathris), if you have them. Raid terrain by wing and boss: Southern Peaks snowy, Bandalar forest, Chillhowl snowy.
 - Trinkets por jefe sacados de Warcraft Logs: al poner de objetivo un jefe de Hyjal, Barrow Deeps u Onyxia, la ventanita recomienda los trinkets que el top 100 de tu spec usa mas en ese jefe que en los demas (p. ej. Sello/Runa del Alba en Gharalis y Kathris), si los tienes. Terreno de las bandas por ala y jefe: ala sur nevada, Bandalar bosque, Chillhowl nevado.

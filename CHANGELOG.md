@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.81.2
+- BiS lists updated to OneForAll - Forever 6.17.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.17.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.81.1
 - Recruit: new option in Guild > Recruit to get the recruitment reminder in dungeons too (never in raids or in combat).
 - Reclutar: nueva opcion en Guild > Reclutar para que el aviso del anuncio salga tambien en mazmorra (nunca en banda ni en combate).

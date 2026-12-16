@@ -258,6 +258,10 @@ local function tabFunciones(S, out)
     yesno(ns.BisWhoOn()), function() ns.db.ui.bisWho = (not ns.BisWhoOn()) or nil; UI.RefreshWindow() end, kind(ns.BisWhoOn()))
   add(out, L("Ventanita para tirar los dados cuando el que reparte empieza una tirada ") .. c("muted", L("(solo en grupos de la guild)")),
     yesno(ns.RollPopupOn()), function() ns.db.ui.rollPopup = (not ns.RollPopupOn()) and nil or false; UI.RefreshWindow() end, kind(ns.RollPopupOn()))
+  add(out, L("En mazmorras y bandas, texto con la zona y el terreno donde estás ") .. c("muted", L("(se mueve arrastrándolo)")),
+    yesno(ns.RaidZoneOn()), function() ns.db.ui.raidZone = (not ns.RaidZoneOn()) and nil or false; pcall(ns.RaidZoneUpdate); UI.RefreshWindow() end, kind(ns.RaidZoneOn()))
+  add(out, L("Trinkets recomendados al poner de objetivo a un jefe y por terreno ") .. c("muted", L("(los que guardes para cada jefe, contra no-muertos y demonios, y los que mejoran en el terreno)")),
+    yesno(ns.BossTrinketOn()), function() ns.db.ui.bossTrinket = (not ns.BossTrinketOn()) and nil or false; UI.RefreshWindow() end, kind(ns.BossTrinketOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
     yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
   if UI.TrinketShown() then

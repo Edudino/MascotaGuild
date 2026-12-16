@@ -1547,3 +1547,82 @@ do
   eva.env.IsInInstance = IsI
   cfg.on, cfg.last, eva.inInstance, cfg.inDungeon = on0, last0, inst0, dg0
 end
+
+print("== 156. Zona, terreno y trinkets por jefe ==")
+do
+  local ns0, env = eva.ns, eva.env
+  local keys = { "IsInInstance", "GetInstanceInfo", "GetRealZoneText", "GetSubZoneText", "UnitExists", "UnitIsPlayer", "UnitIsDead",
+    "UnitName", "UnitClassification", "UnitLevel", "UnitGUID", "UnitCreatureType", "C_TooltipInfo", "InCombatLockdown" }
+  local sv = {}
+  for _, k in ipairs(keys) do sv[k] = env[k] end
+  local fns = { TrinketEquipped = ns0.TrinketEquipped, TrinketBagList = ns0.TrinketBagList, TrinketEquip = ns0.TrinketEquip }
+  -- trinkets: puestos 100 y 101; en la mochila el Sello del Alba (13209) y uno de bosque (500)
+  local eq = { [13] = 100, [14] = 101 }
+  local bag = { { bag = 0, slot = 1, id = 13209, name = "Sello" }, { bag = 0, slot = 2, id = 500, name = "Runa" } }
+  local tips = { [1] = { "Equipado: +14 de poder de ataque. Triplicado en zonas de bosque y pradera." }, [2] = { "Sin nada especial" } }
+  ns0.TrinketEquipped = function(s) return eq[s] and { id = eq[s], slot = s } or nil end
+  ns0.TrinketBagList = function()
+    local out = {}
+    for _, e in ipairs(bag) do local hit = false; for _, v in pairs(eq) do if v == e.id then hit = true end end; if not hit then out[#out + 1] = e end end
+    return out
+  end
+  ns0.TrinketEquip = function(e, slot) eq[slot] = e.id; return true end
+  env.C_TooltipInfo = { GetBagItem = function(b, s) local t = { lines = { { leftText = "nombre" } } }
+    for _, l in ipairs((s == 2 and tips[1]) or tips[2]) do t.lines[#t.lines + 1] = { leftText = l } end; return t end }
+  env.InCombatLockdown = function() return false end
+  -- descripcion -> terrenos (el nombre "Heart of the Mountain" no cuenta)
+  local b = ns0.BiomesInText({ "Use: +29 Frost damage. Doubled in snowy areas." })
+  check(b and b.snow and not b.mountain, "lee el terreno de la descripción (nevado)")
+  check(ns0.BiomesInText({ "Heart of the Mountain" }) == nil, "sin hablar de zonas no marca terreno")
+  -- zona de banda con terreno
+  env.IsInInstance = function() return true, "raid" end
+  env.GetInstanceInfo = function() return "Onyxia's Lair", "raid", 0, "", 40, 0, false, 249 end
+  env.GetRealZoneText = function() return "Onyxia's Lair" end
+  env.GetSubZoneText = function() return "Guarida" end
+  local zt = ns0.RaidZoneText()
+  check(zt and zt:find("Guarida", 1, true) and zt:find("Caverna", 1, true), "en banda: zona, subzona y terreno (" .. tostring(zt) .. ")")
+  env.GetInstanceInfo = function() return "Hyjal Summit", "raid", 0, "", 20, 0, false, 9999 end
+  env.GetRealZoneText = function() return "Hyjal Summit" end
+  check(ns0.RaidZoneText():find("terreno desconocido", 1, true), "sin datos: terreno desconocido")
+  -- jefe no-muerto: recomienda el Sello del Alba
+  env.UnitExists = function(u) return u == "target" end
+  env.UnitIsPlayer = function() return false end
+  env.UnitIsDead = function() return false end
+  env.UnitName = function(u) if u == "target" then return "Kathris the Haunted" end return eva.name end
+  env.UnitClassification = function() return "elite" end
+  env.UnitLevel = function() return 62 end
+  env.UnitGUID = function(u) if u == "target" then return "Creature-0-1-2-3-123456-0000" end return eva.guid end
+  env.UnitCreatureType = function() return "No-muerto" end
+  local key, nm2 = ns0.BossOf("target")
+  check(key == "n123456" and nm2 == "Kathris the Haunted", "reconoce al jefe por la lista de la banda")
+  ns0.BossTrinketCheck()
+  local P = ns0.BossTrinketPopup()
+  check(P and P:IsShown() and P.rec and P.rec.ids[1] == 13209, "jefe no-muerto: recomienda el Sello del Alba de la mochila")
+  P.put.fn()
+  check(eq[13] == 13209 or eq[14] == 13209, "Ponerlos lo equipa")
+  -- guardar los que llevo y que la proxima vez los recomiende
+  ns0.BossTrinketSave(key, nm2)
+  local rec = ns0.BossTrinketRec(key, "No-muerto")
+  check(rec and rec.why == "guardado", "lo guardado manda")
+  check(not ns0.BossTrinketMissing(rec), "y si ya lo llevas no hay nada que poner")
+  ns0.BossTrinketForget(key)
+  -- terreno: en un bosque recomienda el trinket de bosque
+  env.IsInInstance = function() return true, "party" end
+  env.GetInstanceInfo = function() return "Dire Maul", "party", 0, "", 5, 0, false, 429 end
+  env.UnitCreatureType = function() return "Bestia" end
+  local here = ns0.BiomeTrinketsHere()
+  check(#here == 1 and here[1].id == 500, "en La Masacre (bosque) ve el trinket de bosque de la mochila")
+  local r2 = ns0.BossTrinketRec("nX", "Bestia")
+  check(r2 and r2.why == "terreno" and r2.ids[1] == 500, "y lo recomienda para el jefe")
+  local said = #(eva.chat or {})
+  ns0.BiomeNotice()
+  check(#(eva.chat or {}) > said, "aviso en el chat al entrar")
+  -- opcion apagada
+  eva.ns.db.ui.bossTrinket = false
+  P:Hide(); ns0.BossTrinketCheck()
+  check(not P:IsShown(), "apagado: no sale")
+  eva.ns.db.ui.bossTrinket = nil
+  for _, k in ipairs(keys) do env[k] = sv[k] end
+  for k, f in pairs(fns) do ns0[k] = f end
+  P:Hide()
+end

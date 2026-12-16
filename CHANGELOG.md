@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.82.0
+- Raid help: in dungeons and raids a small movable text shows your zone, subzone and terrain (Forever biomes: forest, snowy, haunted...). When you target a boss, a small window recommends trinkets: the ones you saved for that boss, anti-undead/demon trinkets, or trinkets in your bags boosted by the current terrain, with a button to equip them (queued if in combat). On zone change you get a chat notice if a bag trinket is boosted there. Both can be turned off in You > Features.
+- Ayudas de banda: en mazmorras y bandas un texto pequeno y movible muestra la zona, la subzona y el terreno (biomas de Forever: bosque, nevado, encantado...). Al poner de objetivo a un jefe, una ventanita recomienda trinkets: los que guardaste para ese jefe, los de contra no-muertos y demonios, o los de la mochila que mejoran en el terreno, con un boton para ponerlos (en combate quedan en cola). Al cambiar de zona avisa en el chat si un trinket de la mochila mejora ahi. Las dos cosas se apagan en Tu > Funcionalidades.
+
 ## 1.81.2
 - BiS lists updated to OneForAll - Forever 6.17.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.17.0 (Guild > BiS y el aviso de BiS al caer).

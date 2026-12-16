@@ -1758,3 +1758,6 @@ E["En mazmorras y bandas, texto con la zona y el terreno donde estás "] = "In d
 E["(se mueve arrastrándolo)"] = "(drag to move)"
 E["Trinkets recomendados al poner de objetivo a un jefe y por terreno "] = "Recommended trinkets when you target a boss and by terrain "
 E["(los que guardes para cada jefe, contra no-muertos y demonios, y los que mejoran en el terreno)"] = "(the ones you save per boss, against undead and demons, and the ones boosted by terrain)"
+E["En los registros, los mejores de tu spec llevan aquí (Warcraft Logs):"] = "In the logs, the top players of your spec use here (Warcraft Logs):"
+E["aquí"] = "here"
+E["en otros jefes"] = "on other bosses"

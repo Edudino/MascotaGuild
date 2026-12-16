@@ -4,6 +4,7 @@
 --  * Trinkets por jefe: al poner de objetivo un jefe sale una ventanita con los trinkets recomendados para el y un
 --    boton para ponerlos (en combate se dejan en la cola de Trinkets.lua). La recomendacion es, por orden:
 --    1) la que has guardado tu para ese jefe con esta spec (boton "Guardar los que llevo"; ns.cdb.bossTr),
+--    1b) los que mas se usan en ese jefe con tu spec en Warcraft Logs y tienes (ns.BOSS_TR_LOGS, BossTrinkets.lua),
 --    2) si el jefe es no-muerto o demonio y tienes en la mochila un trinket contra ellos (ns.BOSS_TR_TYPE),
 --    3) trinkets de la mochila que mejoran en el terreno donde estas (ns.BiomeTrinketsHere, leyendo su descripcion).
 --    No hay datos publicos de trinkets por jefe de Forever: por eso lo demas lo decide cada uno.
@@ -71,6 +72,15 @@ ns.BIOME_ZONE = {
   ["Cuenca de Arathi"] = "forest mountain city", ["Warsong Gulch"] = "forest city", ["Garganta Grito de Guerra"] = "forest city",
 }
 
+-- terreno dentro de las bandas nuevas, por ala (subzona) y por jefe. Guias de Warcraft Tavern y ConquestCapped
+-- (12/2026): Bandalar = bosque y pradera; ala sur (Southern Peaks) = nevada; Chillhowl = nevado y caverna. El ala
+-- de los no-muertos (Undergrove) seria la "encantada" que conto el disenador; no esta confirmado en los datos.
+ns.BIOME_SUBZONE = { ["The Rootspire"] = "forest", ["Rootspire"] = "forest", ["Southern Peaks"] = "snow",
+  ["The Southern Peaks"] = "snow", ["The Undergrove"] = "haunted", ["Undergrove"] = "haunted" }
+ns.BIOME_BOSS = { ["Bandalar"] = "forest", ["Anara Chillwind"] = "snow", ["Elder Minderel"] = "snow",
+  ["Tracker Stillwind"] = "snow", ["Old Gloomlurker"] = "haunted", ["Gharalis the Abyssal"] = "haunted",
+  ["Kathris the Haunted"] = "haunted", ["Chillhowl"] = "snow cavern", ["Onyxia"] = "cavern" }
+
 local function biomeSet(str)
   local out = {}
   for w in string.gmatch(str or "", "%a+") do out[w] = true end
@@ -81,6 +91,8 @@ end
 function ns.CurrentBiomes()
   local inInst = safe(IsInInstance)
   if inInst then
+    local sub = clean(safe(GetSubZoneText))
+    if type(sub) == "string" and ns.BIOME_SUBZONE[sub] then return biomeSet(ns.BIOME_SUBZONE[sub]) end
     local id = select(8, safe(GetInstanceInfo))
     id = tonumber(clean(id))
     if id and ns.BIOME_INST[id] then return biomeSet(ns.BIOME_INST[id]) end
@@ -138,6 +150,13 @@ local function tipLines(e)
   return out
 end
 
+-- terreno de un jefe (si se sabe)
+function ns.BossBiomes(name)
+  if type(name) ~= "string" then return nil end
+  local b = ns.BIOME_BOSS[name] or ns.BIOME_BOSS[string.match(name, "^([^,]+),") or ""]
+  return b and biomeSet(b) or nil
+end
+
 -- terrenos de un texto de descripcion (se usa tambien en las pruebas)
 function ns.BiomesInText(lines)
   local out
@@ -163,8 +182,8 @@ function ns.TrinketBiomes(e)
 end
 
 -- trinkets de la mochila que mejoran donde estas
-function ns.BiomeTrinketsHere()
-  local here = ns.CurrentBiomes()
+function ns.BiomeTrinketsHere(here)
+  here = here or ns.CurrentBiomes()
   local out = {}
   if not here or not ns.TrinketBagList then return out, here end
   for _, e in ipairs(ns.TrinketBagList()) do
@@ -289,10 +308,34 @@ end
 function ns.BossTrinketForget(key) if key then store()[specKey(key)] = nil end end
 function ns.BossTrinketSaved(key) return key and store()[specKey(key)] or nil end
 
--- recomendacion para un jefe: { ids = {..}, why = "guardado"|"tipo" } o nil
-function ns.BossTrinketRec(key, ctype)
+-- trinkets que mas se usan en este jefe con tu clase y spec (BossTrinkets.lua, de Warcraft Logs). El nombre
+-- de Warcraft Logs puede llevar titulo ("Bandalar, Summit Guardian"): vale tambien lo de antes de la coma.
+function ns.BossLogsList(name, cls, spec)
+  local t = ns.BOSS_TR_LOGS
+  if not t or type(name) ~= "string" then return nil end
+  local e = t[name]
+  if not e then
+    for k, v in pairs(t) do -- orden indiferente: un solo nombre encaja
+      if string.match(k, "^([^,]+),") == name then e = v end
+    end
+  end
+  return e and e[(cls or "?") .. tostring(spec or 1)] or nil
+end
+
+-- recomendacion para un jefe: { ids = {..}, why = "guardado"|"logs"|"tipo"|"terreno" } o nil
+function ns.BossTrinketRec(key, ctype, name)
   local s = ns.BossTrinketSaved(key)
   if s and (s.a or s.b) then return { ids = { s.a, s.b }, why = "guardado" } end
+  local cls = ns.MyClassLevel and ns.MyClassLevel() or "?"
+  local logs = ns.BossLogsList(name, cls, ns.MySpec and ns.MySpec() or 1)
+  if logs then
+    local a, b = equippedIds()
+    local ids, info = {}, {}
+    for _, e in ipairs(logs) do
+      if #ids < 2 and (e[1] == a or e[1] == b or inBags(e[1])) then ids[#ids + 1] = e[1]; info[#info + 1] = e end
+    end
+    if #ids > 0 then return { ids = ids, why = "logs", info = info } end
+  end
   local t = ctype and CTYPE[ctype]
   local list = t and ns.BOSS_TR_TYPE[t]
   if list then
@@ -303,11 +346,11 @@ function ns.BossTrinketRec(key, ctype)
     end
     if #ids > 0 then return { ids = ids, why = "tipo", ctype = t } end
   end
-  local here = ns.BiomeTrinketsHere()
+  local here, set = ns.BiomeTrinketsHere(ns.BossBiomes(name))
   if #here > 0 then
     local ids = {}
     for i = 1, math.min(2, #here) do ids[i] = here[i].id end
-    return { ids = ids, why = "terreno" }
+    return { ids = ids, why = "terreno", biomes = set }
   end
   return nil
 end
@@ -379,7 +422,7 @@ end
 local function build()
   if P or not CreateFrame or not UIParent then return end
   P = CreateFrame("Frame", "MascotaGuildBossTrinket", UIParent, "BackdropTemplate")
-  P:SetSize(330, 116)
+  P:SetSize(360, 124)
   if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
   if P.SetBackdrop then
     P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
@@ -398,7 +441,7 @@ local function build()
   P.head:SetPoint("TOPLEFT", P, "TOPLEFT", 10, -8)
   P.body = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   P.body:SetPoint("TOPLEFT", P.head, "BOTTOMLEFT", 0, -6)
-  P.body:SetWidth(310); P.body:SetJustifyH("LEFT")
+  P.body:SetWidth(340); P.body:SetJustifyH("LEFT")
   P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() P:Hide() end)
@@ -431,7 +474,7 @@ function ns.BossTrinketCheck()
   if not key then return end
   local now = GetTime()
   if seen[key] and now - seen[key] < 300 then return end
-  local rec = ns.BossTrinketRec(key, ctype)
+  local rec = ns.BossTrinketRec(key, ctype, name)
   local missing = ns.BossTrinketMissing(rec)
   -- ya llevas lo recomendado: no molesta
   if rec and not missing then seen[key] = now; return end
@@ -442,9 +485,19 @@ function ns.BossTrinketCheck()
   P.head:SetText(L("Jefe: ") .. name)
   if rec then
     local why = (rec.why == "guardado") and L("Los que guardaste para este jefe:")
-      or (rec.why == "terreno" and (L("Mejoran en este terreno (") .. ns.BiomeText(ns.CurrentBiomes()) .. "):"))
+      or (rec.why == "logs" and L("En los registros, los mejores de tu spec llevan aquí (Warcraft Logs):"))
+      or (rec.why == "terreno" and (L("Mejoran en este terreno (") .. ns.BiomeText(rec.biomes or ns.CurrentBiomes()) .. "):"))
       or (rec.ctype == "undead" and L("Es no-muerto y tienes un trinket contra ellos:") or L("Es un demonio y tienes un trinket contra ellos:"))
-    P.body:SetText(why .. "\n" .. nameList(rec.ids))
+    local list = nameList(rec.ids)
+    if rec.why == "logs" then
+      local lines = {}
+      for _, e in ipairs(rec.info) do
+        lines[#lines + 1] = "|T" .. iconOf(e[1]) .. ":16|t " .. (ns.ItemName and ns.ItemName(e[1]) or ("#" .. e[1])) ..
+          "  |cffaaaaaa" .. e[2] .. "% " .. L("aquí") .. ", " .. e[3] .. "% " .. L("en otros jefes") .. "|r"
+      end
+      list = table.concat(lines, "\n")
+    end
+    P.body:SetText(why .. "\n" .. list)
     P.put:Show()
   else
     P.body:SetText(L("No tienes trinkets guardados para este jefe. Ponte los que quieras usar aquí y pulsa «Guardar los que llevo»: la próxima vez te los recomendará."))

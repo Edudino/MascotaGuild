@@ -1617,6 +1617,24 @@ do
   local said = #(eva.chat or {})
   ns0.BiomeNotice()
   check(#(eva.chat or {}) > said, "aviso en el chat al entrar")
+  -- Warcraft Logs: un picaro sutileza contra Kathris lleva el Sello del Alba (13209) segun los registros
+  check(ns0.BossLogsList("Bandalar", "ROGUE", 3) ~= nil, "los datos de logs valen con el nombre corto del jefe")
+  local svUC, svSpec = env.UnitClass, ns0.MySpec
+  env.UnitClass = function() return "Pícaro", "ROGUE" end
+  ns0.MySpec = function() return 3 end
+  ns0.BossTrinketForget("n123456")
+  eq[13], eq[14] = 100, 101
+  local r3 = ns0.BossTrinketRec("n123456", "No-muerto", "Kathris the Haunted")
+  check(r3 and r3.why == "logs" and r3.ids[1] == 13209 and r3.info[1][2] >= 50, "Kathris: los logs recomiendan el Sello del Alba (" .. tostring(r3 and r3.why) .. ")")
+  env.UnitClass, ns0.MySpec = svUC, svSpec
+  -- terreno del jefe y del ala de la banda
+  local bb = ns0.BossBiomes("Anara Chillwind")
+  check(bb and bb.snow, "Anara Chillwind: ala nevada")
+  check(ns0.BossBiomes("Bandalar, Summit Guardian").forest, "Bandalar: bosque (también con el título)")
+  env.IsInInstance = function() return true, "raid" end
+  env.GetInstanceInfo = function() return "Hyjal Summit", "raid", 0, "", 20, 0, false, 9999 end
+  env.GetSubZoneText = function() return "Southern Peaks" end
+  check(ns0.CurrentBiomes() and ns0.CurrentBiomes().snow, "en Southern Peaks el terreno es nevado")
   -- opcion apagada
   eva.ns.db.ui.bossTrinket = false
   P:Hide(); ns0.BossTrinketCheck()

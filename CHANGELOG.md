@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.83.0
+- Boss trinkets from Warcraft Logs: when you target a Hyjal Summit, Barrow Deeps or Onyxia boss, the window now recommends the trinkets the top 100 players of your spec use more on that boss than elsewhere (e.g. Seal/Rune of the Dawn on Gharalis and Kathris), if you have them. Raid terrain by wing and boss: Southern Peaks snowy, Bandalar forest, Chillhowl snowy.
+- Trinkets por jefe sacados de Warcraft Logs: al poner de objetivo un jefe de Hyjal, Barrow Deeps u Onyxia, la ventanita recomienda los trinkets que el top 100 de tu spec usa mas en ese jefe que en los demas (p. ej. Sello/Runa del Alba en Gharalis y Kathris), si los tienes. Terreno de las bandas por ala y jefe: ala sur nevada, Bandalar bosque, Chillhowl nevado.
+
 ## 1.82.0
 - Raid help: in dungeons and raids a small movable text shows your zone, subzone and terrain (Forever biomes: forest, snowy, haunted...). When you target a boss, a small window recommends trinkets: the ones you saved for that boss, anti-undead/demon trinkets, or trinkets in your bags boosted by the current terrain, with a button to equip them (queued if in combat). On zone change you get a chat notice if a bag trinket is boosted there. Both can be turned off in You > Features.
 - Ayudas de banda: en mazmorras y bandas un texto pequeno y movible muestra la zona, la subzona y el terreno (biomas de Forever: bosque, nevado, encantado...). Al poner de objetivo a un jefe, una ventanita recomienda trinkets: los que guardaste para ese jefe, los de contra no-muertos y demonios, o los de la mochila que mejoran en el terreno, con un boton para ponerlos (en combate quedan en cola). Al cambiar de zona avisa en el chat si un trinket de la mochila mejora ahi. Las dos cosas se apagan en Tu > Funcionalidades.

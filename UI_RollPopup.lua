@@ -43,6 +43,7 @@ end
 
 -- boton moderno: fondo oscuro, borde fino, icono y texto; se ilumina al pasar el raton
 local function modernButton(parent, icon, text, r, g, b, fn)
+  if ns.FancyButton then return ns.FancyButton(parent, (W - 24) / 3, 30, icon, text, r, g, b, fn) end
   local bt = CreateFrame("Button", nil, parent, "BackdropTemplate")
   bt:SetSize((W - 24) / 3, 30)
   bt:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })

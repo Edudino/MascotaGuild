@@ -1649,3 +1649,32 @@ do
   for k, f in pairs(fns) do ns0[k] = f end
   P:Hide()
 end
+
+print("== 157. Ventanas de Necesidad / Codicia / Pasar ==")
+do
+  local ns0, env = eva.ns, eva.env
+  local sv = { GetLootRollItemInfo = env.GetLootRollItemInfo, GetLootRollItemLink = env.GetLootRollItemLink, RollOnLoot = env.RollOnLoot }
+  local rolled = {}
+  env.GetLootRollItemInfo = function(id) return 134400, "Objeto " .. id, 1, 4, id == 2, id ~= 3, true end
+  env.GetLootRollItemLink = function(id) return "|cffa335ee|Hitem:" .. id .. "|h[Objeto]|h|r" end
+  env.RollOnLoot = function(id, kind) rolled[#rolled + 1] = id .. ":" .. kind end
+  for id = 1, 5 do ns0.GLAdd(id, 60000) end
+  local st = ns0.GLState()
+  local open = 0
+  for _, c in ipairs(st) do if c.open then open = open + 1 end end
+  check(#st == 5 and open == 3 and not st[4].open and not st[5].open, "5 objetos: 3 desplegados y 2 minimizados")
+  ns0.GLToggle(4)
+  check(ns0.GLState()[4].open, "+ despliega uno minimizado")
+  ns0.GLToggle(4)
+  check(not ns0.GLState()[4].open, "- lo vuelve a minimizar")
+  ns0.GLRoll(1, 1)
+  check(rolled[1] == "1:1", "Necesidad tira con RollOnLoot(id, 1)")
+  st = ns0.GLState()
+  check(#st == 4 and st[3].id == 4 and st[3].open and not st[4].open, "al tirar uno se despliega el siguiente minimizado")
+  ns0.GLEnd(2); ns0.GLDismiss(3)
+  st = ns0.GLState()
+  check(#st == 2 and st[1].open and st[2].open, "al acabar o cerrar se despliegan los que quedan")
+  ns0.GLRoll(4, 2); ns0.GLRoll(5, 0)
+  check(rolled[2] == "4:2" and rolled[3] == "5:0" and #ns0.GLState() == 0, "Codicia (2) y Pasar (0)")
+  for k, f in pairs(sv) do env[k] = f end
+end

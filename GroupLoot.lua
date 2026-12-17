@@ -1,0 +1,343 @@
+-- Guild Helper - ventanas propias de tirada de botin en grupo (Necesidad / Codicia / Pasar) en lugar de las del juego.
+--  * Una tarjeta por objeto (START_LOOT_ROLL): icono, nombre con su color, barra de tiempo y botones modernos.
+--  * Como mucho ns.GL_MAX_OPEN (3) desplegadas a la vez; las demas salen minimizadas (una fila con icono, nombre y
+--    tiempo). Boton "+" junto a la X para desplegar una y "-" para minimizarla. Al acabar una desplegada se despliega
+--    la siguiente minimizada.
+--  * La X solo cierra la tarjeta (sin tirar: al acabar el tiempo el juego cuenta como Pasar).
+--  * Las ventanas del juego (GroupLootFrame1..4) se esconden mientras la opcion este activada; la confirmacion de
+--    "se liga al recogerlo" sigue siendo la del juego.
+--  Opcion ns.db.ui.groupLoot (de serie activada; false deja las del juego). Posicion en ns.db.ui.glPos. Prueba 157.
+--  ns.FancyButton(parent, w, h, icono, texto, r, g, b, fn) es el boton moderno que usan tambien otras ventanas.
+local ADDON, ns = ...
+local L = ns.L
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+ns.GL_MAX_OPEN = 3
+
+local function safe(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d, e, f, g, h = pcall(fn, ...)
+  if ok then return a, b, c, d, e, f, g, h end
+end
+local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
+
+function ns.GroupLootOn() return not (ns.db and ns.db.ui and ns.db.ui.groupLoot == false) end
+
+---------------------------------------------------------------------------
+-- Boton moderno: fondo oscuro con degradado, borde fino del color del boton, franja de color a la izquierda,
+-- icono y texto. Se ilumina al pasar el raton, se hunde al pulsar y se apaga si no se puede usar.
+---------------------------------------------------------------------------
+local function grad(tex, r1, g1, b1, a1, r2, g2, b2, a2)
+  if CreateColor and tex.SetGradient then
+    if pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2)) then return end
+  end
+  tex:SetColorTexture((r1 + r2) / 2, (g1 + g2) / 2, (b1 + b2) / 2, (a1 + a2) / 2)
+end
+
+function ns.FancyButton(parent, w, h, icon, text, r, g, b, fn)
+  local bt = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  bt:SetSize(w, h)
+  if bt.SetBackdrop then
+    bt:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    bt:SetBackdropColor(0.07, 0.07, 0.09, 1)
+    bt:SetBackdropBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
+  end
+  bt.bg = bt:CreateTexture(nil, "BACKGROUND", nil, 1)
+  bt.bg:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.bg:SetPoint("BOTTOMRIGHT", bt, "BOTTOMRIGHT", -1, 1)
+  bt.bg:SetTexture(WHITE)
+  grad(bt.bg, r * 0.10, g * 0.10, b * 0.10, 1, r * 0.22, g * 0.22, b * 0.22, 1)
+  bt.accent = bt:CreateTexture(nil, "ARTWORK")
+  bt.accent:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.accent:SetPoint("BOTTOMLEFT", bt, "BOTTOMLEFT", 1, 1)
+  bt.accent:SetWidth(3); bt.accent:SetColorTexture(r, g, b, 0.9)
+  bt.shine = bt:CreateTexture(nil, "ARTWORK")
+  bt.shine:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.shine:SetPoint("TOPRIGHT", bt, "TOPRIGHT", -1, -1)
+  bt.shine:SetHeight(math.floor(h / 2)); bt.shine:SetTexture(WHITE)
+  grad(bt.shine, 1, 1, 1, 0, 1, 1, 1, 0.06)
+  bt.ic = bt:CreateTexture(nil, "OVERLAY")
+  bt.ic:SetSize(h - 10, h - 10); bt.ic:SetPoint("LEFT", bt, "LEFT", 9, 0)
+  if icon then bt.ic:SetTexture(icon) end
+  bt.tx = bt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bt.tx:SetPoint("LEFT", bt.ic, "RIGHT", 5, 0); bt.tx:SetPoint("RIGHT", bt, "RIGHT", -4, 0)
+  bt.tx:SetJustifyH("LEFT"); bt.tx:SetText(text); bt.tx:SetTextColor(r, g, b)
+  bt.label = bt.tx
+  bt.col = { r, g, b }
+  bt:SetScript("OnEnter", function(self)
+    if self.off then return end
+    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(r, g, b, 1) end
+    grad(self.bg, r * 0.18, g * 0.18, b * 0.18, 1, r * 0.38, g * 0.38, b * 0.38, 1)
+    if self.tipText and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true); GameTooltip:Show()
+    end
+  end)
+  bt:SetScript("OnLeave", function(self)
+    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(r * 0.55, g * 0.55, b * 0.55, 1) end
+    grad(self.bg, r * 0.10, g * 0.10, b * 0.10, 1, r * 0.22, g * 0.22, b * 0.22, 1)
+    if GameTooltip then GameTooltip:Hide() end
+  end)
+  bt:SetScript("OnMouseDown", function(self) if not self.off then self.ic:SetPoint("LEFT", self, "LEFT", 10, -1) end end)
+  bt:SetScript("OnMouseUp", function(self) self.ic:SetPoint("LEFT", self, "LEFT", 9, 0) end)
+  bt:SetScript("OnClick", function(self) if not self.off and fn then fn(self) end end)
+  bt.fn = function() if not bt.off and fn then fn(bt) end end
+  -- apagado: gris y sin efecto (p. ej. no puedes pedir Necesidad de ese objeto)
+  function bt:SetUsable(on, why)
+    self.off = not on
+    self.tipText = (not on) and why or nil
+    local k = on and 1 or 0.35
+    self.tx:SetTextColor(r * k + (1 - k) * 0.5, g * k + (1 - k) * 0.5, b * k + (1 - k) * 0.5)
+    if self.ic.SetDesaturated then self.ic:SetDesaturated(not on) end
+    self.accent:SetAlpha(on and 0.9 or 0.25)
+  end
+  return bt
+end
+
+---------------------------------------------------------------------------
+-- Tarjetas
+---------------------------------------------------------------------------
+local W, H_OPEN, H_MIN, GAP = 300, 102, 26, 4
+local cards = {}   -- en orden de llegada: { id = rollID, open = bool, frame = Frame }
+local pool = {}
+local anchor
+
+local QCOL = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
+
+local function savePos()
+  local p, _, rp, x, y = anchor:GetPoint()
+  ns.db.ui.glPos = { p, rp, x, y }
+end
+
+local function buildAnchor()
+  if anchor or not CreateFrame or not UIParent then return end
+  anchor = CreateFrame("Frame", "MascotaGuildGroupLoot", UIParent)
+  anchor:SetSize(W, 16)
+  anchor:SetMovable(true); anchor:SetClampedToScreen(true)
+  local p = ns.db and ns.db.ui and ns.db.ui.glPos
+  local ok = type(p) == "table" and p[1] and pcall(anchor.SetPoint, anchor, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+  if not ok then anchor:ClearAllPoints(); anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260) end
+end
+
+local function smallBtn(parent, text, fn)
+  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  b:SetSize(18, 18)
+  if b.SetBackdrop then
+    b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    b:SetBackdropColor(0.12, 0.12, 0.15, 1); b:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
+  end
+  b.tx = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  b.tx:SetPoint("CENTER", b, "CENTER", 0, 1); b.tx:SetText(text); b.tx:SetTextColor(0.9, 0.9, 0.9)
+  b.label = b.tx
+  b:SetScript("OnEnter", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.9, 0.75, 0.3, 1) end end)
+  b:SetScript("OnLeave", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.35, 0.35, 0.4, 1) end end)
+  b:SetScript("OnClick", fn)
+  b.fn = fn
+  return b
+end
+
+local function cardOf(id) for i, c in ipairs(cards) do if c.id == id then return c, i end end end
+local relayout
+
+local function newFrame()
+  local f = table.remove(pool)
+  if f then return f end
+  f = CreateFrame("Frame", nil, anchor, "BackdropTemplate")
+  f:SetSize(W, H_OPEN)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+    f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+  end
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() anchor:StartMoving() end)
+  f:SetScript("OnDragStop", function() anchor:StopMovingOrSizing(); savePos() end)
+  f.stripe = f:CreateTexture(nil, "ARTWORK")
+  f.stripe:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1); f.stripe:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1); f.stripe:SetWidth(3)
+  f.close = smallBtn(f, "x", function() if f.card then ns.GLDismiss(f.card.id) end end)
+  f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+  f.toggle = smallBtn(f, "-", function() if f.card then ns.GLToggle(f.card.id) end end)
+  f.toggle:SetPoint("RIGHT", f.close, "LEFT", -3, 0)
+  f.iconBtn = CreateFrame("Button", nil, f)
+  f.icon = f.iconBtn:CreateTexture(nil, "ARTWORK"); f.icon:SetAllPoints()
+  f.iconBtn:SetScript("OnEnter", function(self)
+    if f.card and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if not pcall(GameTooltip.SetLootRollItem, GameTooltip, f.card.id) and f.card.link then
+        pcall(GameTooltip.SetHyperlink, GameTooltip, f.card.link)
+      end
+      GameTooltip:Show()
+    end
+  end)
+  f.iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  f.iconBtn:SetScript("OnClick", function() if f.card and f.card.link and HandleModifiedItemClick then pcall(HandleModifiedItemClick, f.card.link) end end)
+  f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
+  f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.sub:SetJustifyH("LEFT")
+  f.time = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  f.barBg = f:CreateTexture(nil, "ARTWORK"); f.barBg:SetColorTexture(0.15, 0.15, 0.18, 1)
+  f.bar = f:CreateTexture(nil, "OVERLAY"); f.bar:SetTexture(WHITE)
+  local bw = math.floor((W - 24 - 8) / 3)
+  f.bNeed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L("Necesidad"), 0.30, 0.90, 0.40, function() ns.GLRoll(f.card.id, 1) end)
+  f.bGreed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Coin-Up", L("Codicia"), 1, 0.82, 0.25, function() ns.GLRoll(f.card.id, 2) end)
+  f.bPass = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L("Pasar"), 0.80, 0.80, 0.85, function() ns.GLRoll(f.card.id, 0) end)
+  f:SetScript("OnUpdate", function(self, el)
+    self.acc = (self.acc or 0) + (el or 0)
+    if self.acc < 0.1 then return end
+    self.acc = 0
+    local c = self.card
+    if not c then return end
+    local left = tonumber(safe(GetLootRollTimeLeft, c.id))
+    if left and notSecret(left) then
+      c.left = left / 1000
+      c.total = math.max(c.total or 0, c.left)
+    end
+    local frac = (c.total and c.total > 0 and c.left) and math.max(0, math.min(1, c.left / c.total)) or 0
+    self.bar:SetWidth(math.max(1, (self.barW or 1) * frac))
+    self.bar:SetVertexColor(frac > 0.5 and 0.3 or 1, frac > 0.25 and 0.85 or 0.3, 0.3, 1)
+    self.time:SetText(c.left and string.format("%d s", math.floor(c.left + 0.5)) or "")
+  end)
+  return f
+end
+
+local function paint(c)
+  local f = c.frame
+  local col = QCOL[c.quality or 1] or QCOL[1]
+  f.stripe:SetColorTexture(col[1], col[2], col[3], 1)
+  if f.SetBackdropBorderColor then f:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
+  f.icon:SetTexture(c.icon or 134400)
+  f.name:SetText((c.name or "?") .. ((c.count or 1) > 1 and (" x" .. c.count) or ""))
+  f.name:SetTextColor(col[1], col[2], col[3])
+  f.close:Show(); f.toggle:Show()
+  f.iconBtn:ClearAllPoints(); f.name:ClearAllPoints(); f.time:ClearAllPoints(); f.barBg:ClearAllPoints(); f.bar:ClearAllPoints()
+  if c.open then
+    f:SetHeight(H_OPEN)
+    f.toggle.tx:SetText("-")
+    f.iconBtn:SetSize(38, 38); f.iconBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+    f.name:SetPoint("TOPLEFT", f.iconBtn, "TOPRIGHT", 8, -2); f.name:SetPoint("RIGHT", f.toggle, "LEFT", -6, 0)
+    f.sub:ClearAllPoints(); f.sub:SetPoint("BOTTOMLEFT", f.iconBtn, "BOTTOMRIGHT", 8, 2)
+    f.sub:SetText(c.bop and ("|cffff8040" .. L("Se liga al recogerlo") .. "|r") or ("|cffaaaaaa" .. L("Tirada de grupo") .. "|r"))
+    f.sub:Show()
+    f.barBg:SetPoint("TOPLEFT", f.iconBtn, "BOTTOMLEFT", 0, -7); f.barBg:SetPoint("RIGHT", f, "RIGHT", -12, 0); f.barBg:SetHeight(4)
+    f.time:SetPoint("BOTTOMRIGHT", f.barBg, "TOPRIGHT", 0, 3)
+    f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0); f.bar:SetHeight(4)
+    f.barW = W - 24
+    f.bNeed:ClearAllPoints(); f.bNeed:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 9)
+    f.bGreed:ClearAllPoints(); f.bGreed:SetPoint("LEFT", f.bNeed, "RIGHT", 4, 0)
+    f.bPass:ClearAllPoints(); f.bPass:SetPoint("LEFT", f.bGreed, "RIGHT", 4, 0)
+    f.bNeed:SetUsable(c.canNeed ~= false, L("No puedes pedir Necesidad de este objeto"))
+    f.bGreed:SetUsable(c.canGreed ~= false, L("No puedes pedir Codicia de este objeto"))
+    f.bPass:SetUsable(true)
+    f.bNeed:Show(); f.bGreed:Show(); f.bPass:Show()
+  else
+    f:SetHeight(H_MIN)
+    f.toggle.tx:SetText("+")
+    f.iconBtn:SetSize(18, 18); f.iconBtn:SetPoint("LEFT", f, "LEFT", 8, 0)
+    f.name:SetPoint("LEFT", f.iconBtn, "RIGHT", 6, 0); f.name:SetPoint("RIGHT", f.time, "LEFT", -6, 0)
+    f.time:SetPoint("RIGHT", f.toggle, "LEFT", -6, 0)
+    f.sub:Hide()
+    f.barBg:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 2); f.barBg:SetPoint("RIGHT", f, "RIGHT", -4, 0); f.barBg:SetHeight(2)
+    f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0); f.bar:SetHeight(2)
+    f.barW = W - 8
+    f.bNeed:Hide(); f.bGreed:Hide(); f.bPass:Hide()
+  end
+end
+
+relayout = function()
+  if not anchor then return end
+  local y = 0
+  for _, c in ipairs(cards) do
+    local f = c.frame
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOM", anchor, "TOP", 0, y)
+    paint(c)
+    f:Show()
+    y = y + (c.open and H_OPEN or H_MIN) + GAP
+  end
+end
+
+local function countOpen()
+  local n = 0
+  for _, c in ipairs(cards) do if c.open then n = n + 1 end end
+  return n
+end
+
+-- estado para las pruebas: lista de { id, open }
+function ns.GLState()
+  local out = {}
+  for _, c in ipairs(cards) do out[#out + 1] = { id = c.id, open = c.open } end
+  return out
+end
+
+function ns.GLAdd(id, secs)
+  if not id or cardOf(id) then return end
+  buildAnchor()
+  if not anchor then return end
+  local tex, name, count, quality, bop, canNeed, canGreed = safe(GetLootRollItemInfo, id)
+  local c = { id = id, icon = tex, name = name, count = tonumber(count) or 1, quality = tonumber(quality) or 1,
+    bop = bop and true or false, canNeed = canNeed, canGreed = canGreed,
+    link = safe(GetLootRollItemLink, id), total = tonumber(secs) and (secs / 1000) or nil }
+  c.left = c.total
+  c.open = countOpen() < ns.GL_MAX_OPEN
+  c.frame = newFrame()
+  c.frame.card = c
+  cards[#cards + 1] = c
+  relayout()
+end
+
+local function removeCard(id)
+  local c, i = cardOf(id)
+  if not c then return end
+  table.remove(cards, i)
+  c.frame:Hide(); c.frame.card = nil
+  pool[#pool + 1] = c.frame
+  -- si se cerro una desplegada, se despliega la siguiente minimizada
+  if c.open and countOpen() < ns.GL_MAX_OPEN then
+    for _, o in ipairs(cards) do if not o.open then o.open = true; break end end
+  end
+  relayout()
+end
+
+function ns.GLRoll(id, kind)
+  if not id then return end
+  safe(RollOnLoot, id, kind)
+  -- el juego confirma los que se ligan al recogerlos con su propio aviso; la tarjeta se quita ya
+  removeCard(id)
+end
+function ns.GLDismiss(id) removeCard(id) end
+function ns.GLEnd(id) removeCard(id) end
+
+function ns.GLToggle(id)
+  local c = cardOf(id)
+  if not c then return end
+  c.open = not c.open
+  relayout()
+end
+
+-- esconder las ventanas del juego mientras usamos las nuestras
+local hooked = {}
+local function hideBlizzard()
+  if not ns.GroupLootOn() then return end
+  for i = 1, 4 do
+    local f = _G["GroupLootFrame" .. i]
+    if f and not hooked[f] and f.HookScript then
+      hooked[f] = true
+      f:HookScript("OnShow", function(self) if ns.GroupLootOn() then self:Hide() end end)
+    end
+    if f and f.IsShown and f:IsShown() then f:Hide() end
+  end
+end
+ns.GLHideBlizzard = hideBlizzard
+
+local ev = CreateFrame and CreateFrame("Frame")
+if ev then
+  pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
+  pcall(ev.RegisterEvent, ev, "CANCEL_LOOT_ROLL")
+  ev:SetScript("OnEvent", function(_, e, id, secs)
+    if not ns.db or not ns.GroupLootOn() then return end
+    if not notSecret(id) then return end
+    if e == "START_LOOT_ROLL" then
+      pcall(ns.GLAdd, id, secs)
+      pcall(hideBlizzard)
+      if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(hideBlizzard) end) end
+    else
+      pcall(ns.GLEnd, id)
+    end
+  end)
+end

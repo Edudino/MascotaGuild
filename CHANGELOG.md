@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.85.0
+- New Need / Greed / Pass windows: at most 3 are expanded at once and the rest come minimized; + next to the close button expands one and - minimizes it, and when an expanded one ends the next opens. Modern buttons (also in the guild roll window). Can be turned off in You > Features to get the game's windows back.
+- Nuevas ventanas de Necesidad / Codicia / Pasar: como mucho 3 desplegadas a la vez y el resto minimizadas; + junto a cerrar despliega una y - la minimiza, y al acabar una desplegada se abre la siguiente. Botones modernos (tambien en la ventanita de tiradas de la guild). Se apaga en Tu > Funcionalidades para volver a las del juego.
+
 ## 1.84.0
 - Raid BiS list updated to wowtbc.gg's new phase 1 lists (225 of 503 slots changed across all specs); enchant recommendations updated (pre-raid and raid); Preparation accepts the Restored Healing Potion as an alternative. Pre-BiS already matched OneForAll 6.17.0.
 - Lista de BiS de banda al dia con las nuevas listas de fase 1 de wowtbc.gg (225 de 503 huecos cambiados entre todas las specs); encantamientos recomendados al dia (pre-raid y banda); Preparacion acepta la Pocion de sanacion restaurada como alternativa. El Pre-BiS ya estaba al dia con OneForAll 6.17.0.

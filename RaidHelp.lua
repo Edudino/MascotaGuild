@@ -81,6 +81,10 @@ ns.BIOME_BOSS = { ["Bandalar"] = "forest", ["Anara Chillwind"] = "snow", ["Elder
   ["Tracker Stillwind"] = "snow", ["Old Gloomlurker"] = "haunted", ["Gharalis the Abyssal"] = "haunted",
   ["Kathris the Haunted"] = "haunted", ["Chillhowl"] = "snow cavern", ["Onyxia"] = "cavern" }
 
+-- banda entera, por su id conocido (BotinData.lua; ns.LootCurrentRaid la reconoce aunque la instancia real tenga
+-- otro id): Barrow Deeps es una red de prisiones subterraneas bajo el monte Hyjal (Wowhead) = caverna.
+ns.BIOME_RAID = { [16871] = "cavern" }
+
 local function biomeSet(str)
   local out = {}
   for w in string.gmatch(str or "", "%a+") do out[w] = true end
@@ -93,6 +97,8 @@ function ns.CurrentBiomes()
   if inInst then
     local sub = clean(safe(GetSubZoneText))
     if type(sub) == "string" and ns.BIOME_SUBZONE[sub] then return biomeSet(ns.BIOME_SUBZONE[sub]) end
+    local rid = ns.LootCurrentRaid and safe(ns.LootCurrentRaid)
+    if rid and ns.BIOME_RAID[rid] then return biomeSet(ns.BIOME_RAID[rid]) end
     local id = select(8, safe(GetInstanceInfo))
     id = tonumber(clean(id))
     if id and ns.BIOME_INST[id] then return biomeSet(ns.BIOME_INST[id]) end

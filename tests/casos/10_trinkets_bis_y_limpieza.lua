@@ -1635,6 +1635,11 @@ do
   env.GetInstanceInfo = function() return "Hyjal Summit", "raid", 0, "", 20, 0, false, 9999 end
   env.GetSubZoneText = function() return "Southern Peaks" end
   check(ns0.CurrentBiomes() and ns0.CurrentBiomes().snow, "en Southern Peaks el terreno es nevado")
+  local svLCR = ns0.LootCurrentRaid
+  env.GetSubZoneText = function() return "Prision" end
+  ns0.LootCurrentRaid = function() return 16871, "Barrow Deeps" end
+  check(ns0.CurrentBiomes() and ns0.CurrentBiomes().cavern, "Barrow Deeps: caverna")
+  ns0.LootCurrentRaid = svLCR
   -- opcion apagada
   eva.ns.db.ui.bossTrinket = false
   P:Hide(); ns0.BossTrinketCheck()

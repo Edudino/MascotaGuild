@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.83.2
+- Terrain: the whole Barrow Deeps now counts as Cavernous/Underground (Chillhowl also Snowy), so cavern trinkets are recommended there.
+- Terreno: todo Barrow Deeps cuenta ya como caverna/subterraneo (Chillhowl ademas nevado), asi que ahi se recomiendan los trinkets de caverna.
+
 ## 1.83.1
 - Loot tab: added the last Barrow Deeps bosses (Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow, Umbrinoth) and Ancient Verdict (trash); Hyjal lists updated with items now assigned to their bosses (The Wild King, Nythus, Elder Minderel, Council of Thorns).
 - Botin: anadidos los ultimos jefes de Barrow Deeps (Del'lynar Songwood, Ravus y Darlissa, Sonya Darkhallow, Umbrinoth) y el Veredicto ancestral (basura); listas de Hyjal al dia con objetos ya asignados a su jefe (Rey Salvaje, Nythus, Anciano Minderel, Consejo de Espinas).

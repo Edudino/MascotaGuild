@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.84.0
+- Raid BiS list updated to wowtbc.gg's new phase 1 lists (225 of 503 slots changed across all specs); enchant recommendations updated (pre-raid and raid); Preparation accepts the Restored Healing Potion as an alternative. Pre-BiS already matched OneForAll 6.17.0.
+- Lista de BiS de banda al dia con las nuevas listas de fase 1 de wowtbc.gg (225 de 503 huecos cambiados entre todas las specs); encantamientos recomendados al dia (pre-raid y banda); Preparacion acepta la Pocion de sanacion restaurada como alternativa. El Pre-BiS ya estaba al dia con OneForAll 6.17.0.
+
 ## 1.83.2
 - Terrain: the whole Barrow Deeps now counts as Cavernous/Underground (Chillhowl also Snowy), so cavern trinkets are recommended there.
 - Terreno: todo Barrow Deeps cuenta ya como caverna/subterraneo (Chillhowl ademas nevado), asi que ahi se recomiendan los trinkets de caverna.

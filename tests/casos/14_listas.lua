@@ -26,7 +26,7 @@ end
 check(has("WARRIOR",2,"flask",274274) and has("WARRIOR",2,"flask",13510),"frascos alternativos sin perder el original")
 check(has("HUNTER",1,"agi",250328) and has("SHAMAN",2,"el2",250328),"elixir de astucia")
 check(has("PRIEST",2,"mender",250949,true) and has("DRUID",3,"rejuv",18253,true),"pociones de sanador opcionales")
-check(n.PrepEnchInfo(n.PREP_ENCH.MAGE[3].hands).ench==25074,"guantes de escarcha")
+check(n.PrepEnchInfo(n.PREP_ENCH.MAGE[3].hands).ench==13948,"guantes de escarcha: prisa menor (wowtbc 17/12)")
 check(n.PrepEnchInfo(n.PREP_ENCH.MAGE[2].hands).ench==25078,"guantes de fuego")
 local featured = {
   [279493]="Chillhowl", [279496]="Khalith the Dreadspinner", [279494]="Amethrax",

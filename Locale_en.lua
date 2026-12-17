@@ -1761,3 +1761,4 @@ E["(los que guardes para cada jefe, contra no-muertos y demonios, y los que mejo
 E["En los registros, los mejores de tu spec llevan aquí (Warcraft Logs):"] = "In the logs, the top players of your spec use here (Warcraft Logs):"
 E["aquí"] = "here"
 E["en otros jefes"] = "on other bosses"
+E["Poción de sanación restaurada"] = "Restored Healing Potion"

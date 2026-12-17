@@ -29,7 +29,7 @@ ns.PREP = {
     R("food", "Comida", "food", FOOD_STR),
     R("oil", "Piedra de afilar", "oil", { 18262, 287980 }),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-    R("pot2", "Poción de curación", "potion", { 13446 }, true),
+    R("pot2", "Poción de curación", "potion", { 13446, 282011 }, true),
   },
   agi = {
     R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
@@ -38,14 +38,14 @@ ns.PREP = {
     R("food", "Comida", "food", FOOD_AGI),
     R("oil", "Piedra de afilar", "oil", { 18262, 287980 }),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-    R("pot2", "Poción de curación", "potion", { 13446 }, true),
+    R("pot2", "Poción de curación", "potion", { 13446, 282011 }, true),
   },
   hunter = {
     R("flask", "Frasco", "flask", { 13510, 274274, 274273 }),
     R("el1", "Elixir de agilidad", "elixir", { 13452, 250328 }),
     R("food", "Comida", "food", FOOD_AGI),
     R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
-    R("pot2", "Poción de curación", "potion", { 13446 }, true),
+    R("pot2", "Poción de curación", "potion", { 13446, 282011 }, true),
   },
   caster = {
     R("flask", "Frasco", "flask", { 13512 }),
@@ -73,7 +73,7 @@ ns.PREP = {
     R("el2", "Elixir de regeneración de salud", "elixir", { 3826 }, true),
     R("el3", "Elixir de fuerza", "elixir", { 13453 }),
     R("food", "Comida", "food", FOOD_TANK),
-    R("pot1", "Poción de curación", "potion", { 13446 }, true),
+    R("pot1", "Poción de curación", "potion", { 13446, 282011 }, true),
     R("pot2", "Poción de armadura", "potion", { 13455 }, true),
   },
 }
@@ -85,7 +85,7 @@ ns.PREP_NAMES = {
   [246948] = "Aguafuego destilada", [13454] = "Elixir arcano superior", [250337] = "Elixir del búho",
   [250333] = "Elixir de sanador superior", [250341] = "Elixir de sangre de mago superior", [250329] = "Elixir de la falange",
   [3826] = "Elixir de sangre de trol", [13453] = "Elixir de fuerza bruta", [9264] = "Elixir de poder de las sombras",
-  [17708] = "Elixir de poder de escarcha", [250343] = "Elixir de poder de la naturaleza", [13446] = "Poción de sanación mayor",
+  [17708] = "Elixir de poder de escarcha", [250343] = "Elixir de poder de la naturaleza", [13446] = "Poción de sanación mayor", [282011] = "Poción de sanación restaurada",
   [13444] = "Poción de maná mayor", [282013] = "Poción de maná restaurada", [287980] = "Piedra de afilar elemental", [287974] = "Calamar a la parrilla", [250937] = "Poción de espectáculo de hechizos mayor", [250943] = "Poción de frenesí mayor",
   [250949] = "Poción de sanador mayor", [13455] = "Poción de escudo de piedra superior", [18262] = "Piedra de afilar elemental",
   [20747] = "Aceite de maná inferior",
@@ -216,7 +216,7 @@ do
         R("oil", "Aceite de maná", "oil", { 20747 }),
         R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
-        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446, 282011 }, true),
       },
       [3] = {
         R("flask", "Frasco", "flask", { 13512 }),
@@ -254,7 +254,7 @@ do
         R("food", "Comida (aguante o fuerza)", "food", { 250081, 250068, 16766, 17222, 250070, 250071, 250065, 13810 }),
         R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829, 3824 }),
         R("pot1", "Poción de ira", "potion", { 13442, 5633 }, true),
-        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446, 282011 }, true),
       },
     },
     PALADIN = {
@@ -267,7 +267,7 @@ do
         R("food", "Comida (aguante o daño de hechizos)", "food", { 250081, 250068, 16766, 17222, 13933, 13935, 6887 }),
         R("oil", "Aceite o piedra para el arma", "oil", { 3829, 3824, 20750 }),
         R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
-        R("pot2", "Poción de salud", "potion", { 13446 }, true),
+        R("pot2", "Poción de salud", "potion", { 13446, 282011 }, true),
       },
       [3] = {
         R("flask", "Frasco", "flask", { 13512 }),
@@ -330,7 +330,7 @@ do
         R("hp", "Elixir de salud", "elixir", { 250329, 250335 }, true),
         R("food", "Comida", "food", { 250072, 250069, 250070, 250071, 20452 }),
         R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829 }, true),
-        R("pot1", "Poción de combate", "potion", { 13442, 13444, 282013, 250955, 9224, 250943, 13446 }, true),
+        R("pot1", "Poción de combate", "potion", { 13442, 13444, 282013, 250955, 9224, 250943, 13446, 282011 }, true),
       },
     },
   }

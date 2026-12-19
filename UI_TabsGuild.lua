@@ -341,6 +341,10 @@ function UI.TabPrep(S, out, inp)
   if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = mine and (ns.MySpec() or 1) or 1 end
   local role = ns.PrepRole(cls, spec, (mine and spec == ns.MySpec()) and e and e.role or nil)
   add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
+  if ns.AmOfficer() and ns.RCStart then
+    add(out, c("muted", L("Oficiales: ver de toda la banda quién no lleva frasco, comida, elixires, encantamientos o durabilidad (contestan los que tienen el addon).")),
+      L("Repasar la banda"), function() local ok, e2 = ns.RCStart(); if not ok then ns.Print(e2) end end, "primary")
+  end
   inp[#inp + 1] = { kind = "picker", label = L("Ver la preparación de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
     options = function()
       local opts, seen = {}, {}

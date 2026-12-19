@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.0
+- Raid check for officers (Guild > Preparation or /mascota check): one click shows the whole group with flask, food, elixirs, oil, potions, missing enchants and lowest durability, from what each player with the addon has; button to post what's missing in raid chat. Officers can now add or remove a +1 for anyone (Guild > Loot > +1). Protocol 57.
+- Repaso de la banda para oficiales (Guild > Preparacion o /mascota repaso): con un clic ves a todo el grupo con frasco, comida, elixires, aceite, pociones, encantamientos que faltan y durabilidad mas baja, segun lo que tiene cada uno con el addon; boton para avisar en banda de lo que falta. Los oficiales pueden sumar o quitar un +1 a cualquiera (Guild > Botin > +1). Protocolo 57.
+
 ## 1.85.1
 - Terrain: the zone/terrain text in dungeons and raids and the terrain trinket notice in chat now come off by default (turn them on in You > Features).
 - Terreno: el texto de zona y terreno en mazmorras y bandas y el aviso de trinkets del terreno en el chat vienen ahora apagados de serie (se encienden en Tu > Funcionalidades).

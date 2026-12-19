@@ -1478,6 +1478,11 @@ function Comm.OnMessage(text, channel, sender)
     onBulk(sender, text, channel)
   elseif kind == "X" then
     if channel == "GUILD" or channel == "WHISPER" then onSkips(sender, ns.Split(text, ";", 4)) end
+  elseif kind == "C" then
+    -- repaso de la banda (RaidCheck.lua): pregunta del oficial y respuestas
+    if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnCheckMsg then
+      ns.OnCheckMsg(sender, ns.Split(text, ";"))
+    end
   elseif kind == "L" then
     -- tirada de botin del maestro despojador (Botin.lua): ventanita con botones para tirar
     if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnLootMsg then
@@ -1498,7 +1503,7 @@ function Comm.Init()
     if isSecret(prefix) then return end
     if prefix == ns.PREFIX_LOOT then
       -- canal propio de las tiradas de botin: solo mensajes L
-      if not isSecret(text) and type(text) == "string" and string.sub(text, 1, 2) == "L;" then Comm.OnMessage(text, channel, sender) end
+      if not isSecret(text) and type(text) == "string" and (string.sub(text, 1, 2) == "L;" or string.sub(text, 1, 2) == "C;") then Comm.OnMessage(text, channel, sender) end
       return
     end
     if prefix ~= ns.PREFIX then return end

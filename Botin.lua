@@ -272,6 +272,17 @@ function ns.UndoAward(ref)
   return true
 end
 
+-- un oficial suma (+1) o quita (-1) un +1 a un personaje
+function ns.AdjustPlusOne(guid, delta)
+  local ok, e = officerOnly()
+  if not ok then return ok, e end
+  delta = math.floor(tonumber(delta) or 0)
+  if type(guid) ~= "string" or not string.find(guid, "^Player%-[%w%-]+$") or delta == 0 then return false, L("Elige a alguien.") end
+  if delta < 0 and ns.PlusOf(guid) <= 0 then return false, L("No tiene +1.") end
+  if not ns.AddOwn("PA;" .. ns.Num(GetServerTime()) .. ";" .. guid .. ";" .. delta .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  return true
+end
+
 function ns.ResetPlusOnes()
   local ok, e = officerOnly()
   if not ok then return ok, e end

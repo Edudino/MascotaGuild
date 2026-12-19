@@ -17,6 +17,7 @@ que no conocen y los campos de más al final; todo lo nuevo tiene que seguir fun
 | `B` | GUILD / susurro | `B;autor;seq=registro,seq=registro...` | Varios registros del mismo autor juntos. Los registros con comas van sueltos como `R`. | siempre |
 | `X` | GUILD / susurro | `X;dia;autor;a-b,c,...` | Al atender `K`: registros que cuento como recibidos pero cuyo texto ya no tengo (anteriores a la copia compactada `dia`). Quien tenga la misma copia los apunta como saltados y deja de esperarlos. | 1.79.3 |
 | `L` | RAID / PARTY (prefijo `MascotaGuildL` desde 1.79.7, y tambien el de siempre) | `L;r;objeto;segundos;token;banda;hora` / `L;e;token` | Tirada de botin del maestro despojador: abre / cierra la tarjeta para tirar. El prefijo propio evita el limite de envio que gasta la sincronizacion; se ignora el repetido (token) y si llega tarde sale con el tiempo que queda. | 1.76 (hora y prefijo: 1.79.7) |
+| `C` | RAID / PARTY (prefijo `MascotaGuildL`) | `C;q;token` / `C;a;token;guid;frasco;comida;elixires;elixires_que_tocan;aceite;pociones;sin_encantar;durabilidad` | Repaso de la banda (RaidCheck.lua): un oficial pregunta y cada uno contesta con lo suyo (frasco/comida/aceite: `1` puesto, `b` en la mochila, `0` no, `-` no le toca). No es registro. | 1.86.0 |
 | `S` | GUILD | `S;proto;ver;dia;n;hash;guid;nombre;lo;hi;huella;autor=seq,...` | Resumen completo: quién soy, mi copia compactada (día, nº, hash), hasta dónde tengo de cada autor (en trozos `lo..hi` de 2-3 autores por mensaje) y la huella de mi mascota (`hora:registros:hash`). | siempre |
 | `D` | GUILD | `D;proto;ver;guid;nombre;dia;n;hash;huella-registros;huella-mascota` | Resumen corto de 1 mensaje. Si la huella de registros coincide con la mía, no hace falta nada más; si no, cada uno manda su `S`. Solo se usa cuando todos los conectados tienen la 1.55.0 o más nueva. | 1.55.0 |
 | `Q` | susurro (o GUILD si los susurros fallan) | `Q;dia[;guid][;z]` | Pide mi copia compactada (snapshot) de ese día. Con `z` (4.º campo) la quiere comprimida. | siempre (`z` 1.55.0) |
@@ -37,13 +38,13 @@ Un registro es `tipo;hora;...` y su identificador es `autor#seq` (autor = GUID d
 de ese autor). La simulación (`Sim.lua`) los aplica en orden y **tiene que ser determinista**: todos calculan la misma
 mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que entiende `Sim.Parse`:
 
-`A B BA BJ BK BL BS BV C CA CL CO CR D E EQ EV F G GB GD GM H HC I J K L M N O PF LA LS LX PZ RC RL RN RO RX SK SR TE TJ U V W WD WG X Y Z ZQ`
+`A B BA BJ BK BL BS BV C CA CL CO CR D E EQ EV F G GB GD GM H HC I J K L M N O PA PF LA LS LX PZ RC RL RN RO RX SK SR TE TJ U V W WD WG X Y Z ZQ`
 
 - Los de juego (`G CR L H J A D BS TE GM BJ`) llevan al final una semilla `~numero` (`ns.AddOwn`).
 - `RX;t;guid;rol;main;clase;nivel;rN` (1.75+): un oficial apunta, cambia o quita (rol `-`) del roster a otro personaje.
 - Mensaje `L` (1.77+, por RAID/PARTY, no es registro): `L;r;objeto;segundos;token;banda` el maestro despojador empieza una tirada (a todos les sale la ventanita para tirar) y `L;e;token` se acabó. Las versiones viejas lo ignoran.
-- Botín de banda (1.76+, Botin.lua): `LS;t;inst;nombre;id,id...` botín visto en una banda; `SR;t;inst;semana;id;id` reservas (0 = hueco libre; la semana es Sim.LootWeek, miércoles 04:00 UTC); `SK;t;inst;semana;1|0;rN` bloquear reservas; `LA;t;inst;id;guid;sr|ms|os|de;rN` adjudicar (ms suma +1); `LX;t;idRegistroLA;rN` deshacer; `PZ;t;rN` +1 a cero.
-- Las acciones de oficial (`X Z U GB Y RX SK LA LX PZ`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
+- Botín de banda (1.76+, Botin.lua): `LS;t;inst;nombre;id,id...` botín visto en una banda; `SR;t;inst;semana;id;id` reservas (0 = hueco libre; la semana es Sim.LootWeek, miércoles 04:00 UTC); `SK;t;inst;semana;1|0;rN` bloquear reservas; `LA;t;inst;id;guid;sr|ms|os|de;rN` adjudicar (ms suma +1); `LX;t;idRegistroLA;rN` deshacer; `PZ;t;rN` +1 a cero; `PA;t;guid;cambio;rN` (1.86, protocolo 57) un oficial suma o quita +1 a alguien (no baja de cero).
+- Las acciones de oficial (`X Z U GB Y RX SK LA LX PZ PA`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
 - `RN` (La Huida) va troceado: `RN;t;semilla;trozo;total;movimientos`.
 - Un registro que una versión no entiende **no se descarta**: se guarda en `g.unk`, se reenvía a quien lo pida y se
   vuelve a leer al actualizar (`ns.RetryUnknown`).

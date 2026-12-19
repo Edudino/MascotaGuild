@@ -228,7 +228,7 @@ local _ = (function()
   local ALPHA = { "", "0", "1", "-1", "99999999999999999999", "1e308", "nan", "x", "Player-4184-0A1B2C3D", "Player-1-X",
     ";", "=", ",", "#", ":", "~", "|", "%", "1=2", "a#1", "1.2.3", "ñ", string.rep("z", 200), "C;1;2", "I;1;Nombre;1",
     "s1.2.3", "r1", "999:abc", "5:abc", "z" }
-  local KINDS = { "R", "S", "D", "Q", "P", "K", "B", "N", "Z", "V", "X", "", "RR", "L" }
+  local KINDS = { "R", "S", "D", "Q", "P", "K", "B", "N", "Z", "V", "X", "", "RR", "L", "C" }
   local seed = 12345
   local function rnd(m) seed = (seed * 1103515245 + 12345) % 2147483648; return (seed % m) + 1 end
   local errors, first = 0, nil
@@ -1682,4 +1682,34 @@ do
   ns0.GLRoll(4, 2); ns0.GLRoll(5, 0)
   check(rolled[2] == "4:2" and rolled[3] == "5:0" and #ns0.GLState() == 0, "Codicia (2) y Pasar (0)")
   for k, f in pairs(sv) do env[k] = f end
+end
+
+print("== 158. +1 a mano y repaso de la banda ==")
+do
+  local base = eva.ns.PlusOf(caro.guid)
+  check(beto.ns.AdjustPlusOne(caro.guid, 1), "un oficial suma +1")
+  check(beto.ns.AdjustPlusOne(caro.guid, 1), "y otro")
+  H.Settle(10)
+  check(eva.ns.PlusOf(caro.guid) == base + 2, "todos lo ven (" .. eva.ns.PlusOf(caro.guid) .. ")")
+  check(beto.ns.AdjustPlusOne(caro.guid, -1), "un oficial quita uno")
+  H.Settle(10)
+  check(eva.ns.PlusOf(caro.guid) == base + 1, "baja uno")
+  check(not eva.ns.AdjustPlusOne(caro.guid, 1), "un miembro normal no puede")
+  while beto.ns.PlusOf(caro.guid) > 0 do beto.ns.AdjustPlusOne(caro.guid, -1); H.Settle(5) end
+  check(not beto.ns.AdjustPlusOne(caro.guid, -1), "no baja de cero")
+  -- repaso: la respuesta lleva lo de tu personaje y el oficial la apunta
+  local st = eva.ns.RCMyStatus()
+  check(type(st) == "table" and tonumber(st.dur) and st.flask, "cada uno calcula lo suyo")
+  beto.ns.RC.token = 4242
+  beto.ns.RC.answers = {}
+  beto.ns.OnCheckMsg("Eva Luz", beto.ns.Split(eva.ns.RCAnswerPayload(4242), ";"))
+  check(beto.ns.RC.answers[eva.guid] ~= nil, "el oficial apunta la respuesta")
+  beto.ns.OnCheckMsg("Eva Luz", beto.ns.Split("C;a;1;" .. caro.guid .. ";1;1;0;0;-;0;0;100", ";"))
+  check(beto.ns.RC.answers[caro.guid] == nil, "una respuesta de otro repaso no cuenta")
+  beto.ns.OnCheckMsg("Caro Paz", beto.ns.Split("C;a;4242;" .. caro.guid .. ";0;1;0;2;-;3;2;20", ";"))
+  local a = beto.ns.RC.answers[caro.guid]
+  check(a and a.flask == "0" and a.elNeed == 2 and a.noEnch == 2 and a.dur == 20, "se leen todos los campos")
+  check(type(beto.ns.RCAnnounceText()) == "string", "texto para avisar en banda")
+  beto.ns.OnCheckMsg("x", { "C", "a" }); beto.ns.OnCheckMsg("x", { "C", "q" }); beto.ns.OnCheckMsg("x", {})
+  check(true, "mensajes rotos no fallan")
 end

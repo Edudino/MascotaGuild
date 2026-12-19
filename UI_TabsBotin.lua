@@ -193,6 +193,38 @@ local function tabBotin(S, out, inp)
   for _, e in ipairs(plist) do parts[#parts + 1] = nameOf(S, e.ch) .. c("accent", " +" .. e.n) end
   if #parts > 0 then K.para(out, table.concat(parts, c("muted", ",  "))) end
   if officer then
+    -- sumar o quitar +1 a cualquiera (registro PA)
+    local who = US.plusWho
+    inp[#inp + 1] = { kind = "picker", label = L("Cambiar el +1 de"), btn = L("Elegir"), placeholder = L("Elige a alguien de la guild..."),
+      options = function()
+        local opts, seen = {}, {}
+        local function addo(ch)
+          if type(ch) == "string" and string.find(ch, "^Player%-") and not seen[ch] and ns.CharInGuild(ch) then
+            seen[ch] = true; opts[#opts + 1] = { value = ch, text = charName(S, ch) .. ((ns.PlusOf(ch) > 0) and ("  +" .. ns.PlusOf(ch)) or "") }
+          end
+        end
+        local n = (type(GetNumGroupMembers) == "function" and GetNumGroupMembers()) or 0
+        local raid = type(IsInRaid) == "function" and IsInRaid()
+        for i = 1, n do
+          local ok, g = pcall(UnitGUID, raid and ("raid" .. i) or (i == 1 and "player" or ("party" .. (i - 1))))
+          if ok then addo(g) end
+        end
+        local rest = {}
+        for ch in pairs(S.roster or {}) do rest[#rest + 1] = ch end -- orden indiferente: se ordena
+        for ch in pairs(S.plus or {}) do rest[#rest + 1] = ch end -- orden indiferente: se ordena
+        table.sort(rest, function(a, b) return charName(S, a) < charName(S, b) end)
+        for _, ch in ipairs(rest) do addo(ch) end
+        return opts
+      end,
+      fn = function(o) US.plusWho = o.value; UI.RefreshWindow() end }
+    if who then
+      add(out, L("+1 de ") .. nameOf(S, who) .. ": " .. c("accent", "+" .. ns.PlusOf(who)), L("Sumar +1"), function()
+        local ok, e = ns.AdjustPlusOne(who, 1); if not ok then ns.Print(e) end
+      end, "primary")
+      add(out, c("muted", L("Quitarle uno (no baja de cero)")), L("Quitar +1"), function()
+        local ok, e = ns.AdjustPlusOne(who, -1); if not ok then ns.Print(e) end
+      end, "ghost")
+    end
     add(out, c("muted", L("Ponerlos a cero (por ejemplo, al empezar una fase nueva)")), L("Poner a cero"), function()
       local ok, e = ns.ResetPlusOnes(); if not ok then ns.Print(e) end
     end, "danger")

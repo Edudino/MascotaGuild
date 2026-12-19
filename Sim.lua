@@ -12,7 +12,7 @@ ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
 local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true, RX = true,
-  SK = true, LA = true, LX = true, PZ = true }
+  SK = true, LA = true, LX = true, PZ = true, PA = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -273,6 +273,10 @@ function Sim.Parse(id, payload)
     if type(r.ref) ~= "string" or not string.find(r.ref, "#%d+$") then return nil end
   elseif k == "PZ" then
     -- (sin campos)
+  elseif k == "PA" then
+    -- un oficial suma o quita +1 a alguien: PA;t;guid;cambio;rN
+    r.target, r.delta = f[3], floor(tonumber(f[4]) or 0)
+    if type(r.target) ~= "string" or not string.find(r.target, "^Player%-[%w%-]+$") or r.delta == 0 or r.delta < -9 or r.delta > 9 then return nil end
   elseif k == "GB" then
     r.m, r.d = floor(tonumber(f[3]) or 0), floor(tonumber(f[4]) or 0)
     if r.m < 1 or r.m > 12 or r.d < 1 or r.d > 31 then return nil end
@@ -3110,6 +3114,11 @@ function Sim.Apply(S, r)
     end
   elseif k == "PZ" then
     if byOfficer(r) then S.plus, S.plusReset, S.plusPeriod = {}, T, r.id end
+  elseif k == "PA" then
+    if byOfficer(r) then
+      local v = (S.plus[r.target] or 0) + r.delta
+      S.plus[r.target] = (v > 0) and v or nil
+    end
   elseif k == "RO" or (k == "RX" and byOfficer(r)) then
     -- RX: lo hace un oficial para otro personaje (quitar a quien se fue de la guild, cambiarle el rol, apuntarlo)
     local ch = (k == "RX") and r.target or r.char

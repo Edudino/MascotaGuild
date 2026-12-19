@@ -107,6 +107,7 @@ local function reportPerf()
 end
 
 local HELP = {
+  "|cffffcc00/mascota repaso|r - (oficiales) repasa frascos, comida, elixires, encantamientos y durabilidad de la banda",
   "/mascota perf on | off | reset · diagnóstico local de banda (30 min)",
   "|cffffcc00/mascota|r - abre o cierra la ventana",
   "|cffffcc00/mascota nombre <Nombre>|r - propone un nombre (o lo guarda para la próxima)",
@@ -139,6 +140,7 @@ local HELP = {
 }
 
 local HELP_EN = {
+  "|cffffcc00/mascota check|r - (officers) checks flasks, food, elixirs, enchants and durability of the raid",
   "/mascota perf on | off | reset · local raid diagnostics (30 min)",
   "|cffffcc00/mascota|r - opens or closes the window",
   "|cffffcc00/mascota name <Name>|r - proposes a name (or saves it for the next one)",
@@ -376,6 +378,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "repaso" or cmd == "check" then
+    local ok, e = ns.RCStart(); if not ok then ns.Print(e) end
   elseif cmd == "botin" or cmd == "loot" then
     -- por que sale o no la ventanita de reparto (diagnostico)
     for _, line in ipairs(ns.LootDiag()) do ns.Print(line) end

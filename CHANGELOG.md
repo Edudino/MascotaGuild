@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.4
+- Character sheet: item tooltips now show the enchant (and random suffix) of each item; everyone needs this version for it (protocol 58). Loot tab: the reserve box now filters the raid's loot list as you type (by item or boss name).
+- Ficha de personaje: el tooltip de cada objeto ensena ahora su encantamiento (y su sufijo aleatorio); hace falta esta version en quien lo lleva (protocolo 58). Pestana Botin: la caja de reservar va filtrando el botin de la banda segun escribes (por nombre del objeto o del jefe).
+
 ## 1.86.3
 - Loot: fixed the reserve lock showing as unlocked when it had been set inside the raid before the addon matched it to the known raid (the two raid numbers are now treated as the same raid for locks and reserves).
 - Botin: arreglado el bloqueo de reservas que salia como desbloqueado cuando se habia puesto dentro de la banda antes de que el addon la asociara a la banda conocida (los dos numeros de la banda cuentan ahora como la misma para bloqueos y reservas).

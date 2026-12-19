@@ -1756,3 +1756,41 @@ do
   check(beto.ns.S.sr[SEED .. ":" .. wk] ~= nil and beto.ns.S.sr[REAL .. ":" .. wk] == nil, "reservar con el numero real va a la conocida")
   beto.ns.db.raidAlias[REAL] = nil
 end
+
+print("== 161. Encantamientos en la ficha de personaje ==")
+do
+  local ns0 = eva.ns
+  check(ns0.AddOwn("EE;" .. ns0.Num(eva.env.GetServerTime()) .. ";2504,0,1219580.-12.10153"), "manda encantamientos del equipo")
+  H.Settle(10)
+  local gx = beto.ns.S.gearX and beto.ns.S.gearX[eva.guid]
+  check(gx and gx.s == "2504,0,1219580.-12.10153", "los demas lo reciben")
+  local x = beto.ns.ParseGearExtra(gx and gx.s)
+  check(x[1].e == 2504 and x[2].e == 0 and x[3].e == 1219580 and x[3].s == -12 and x[3].b == 10153, "se lee por hueco")
+  check(beto.ns.GearLink(19019, x[1]) == "item:19019:2504::::::::::::", "enlace con encantamiento")
+  check(beto.ns.GearLink(19019, x[3]) == "item:19019:1219580:::::-12::::::1:10153", "enlace con sufijo y bonus")
+  check(beto.ns.GearLink(19019, x[2]) == "item:19019", "sin nada, enlace normal")
+  check(not beto.ns.Sim.Parse("x#1", "EE;1;abc"), "un EE con basura no vale")
+end
+
+print("== 162. Buscador en la pestana Botin ==")
+do
+  local n = beto.ns
+  local function render(filter)
+    n.UIK.state.lootInst = 16871
+    n.UIK.state.lootFilter = filter
+    local out, inp = {}, {}
+    n.UITabs.tabBotin(n.S, out, inp)
+    local rows, txt = 0, {}
+    for _, r in ipairs(out) do if r.item and r.btn == n.L("Reservar") then rows = rows + 1 end; txt[#txt + 1] = tostring(r.text) end
+    return rows, table.concat(txt, "\n"), inp
+  end
+  local all, _, inp = render(nil)
+  local hasSearch = false
+  for _, d in ipairs(inp) do if d.onChange then hasSearch = true end end
+  check(hasSearch, "hay buscador que filtra al escribir")
+  local some, txt = render("chillhowl")
+  check(all > 20 and some > 0 and some < all, "buscar por jefe deja solo su botin (" .. some .. " de " .. all .. ")")
+  local none, txt2 = render("zzzz no existe")
+  check(none == 0 and txt2:find(n.L("Ningún objeto coincide con la búsqueda."), 1, true), "sin coincidencias lo dice")
+  n.UIK.state.lootFilter = nil
+end

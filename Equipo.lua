@@ -45,6 +45,54 @@ function ns.ReadGear()
   return table.concat(parts, ","), missingInfo
 end
 
+-- encantamiento, sufijo aleatorio y primer bonus de cada hueco (registro EE; el EQ no los lleva y las versiones
+-- viejas no entenderian un EQ con mas campos). "0" = nada; si no, "ench" o "ench.sufijo.bonus".
+function ns.ReadGearExtra()
+  if type(GetInventoryItemLink) ~= "function" then return nil end
+  local parts, any = {}, false
+  for i, slot in ipairs(ns.GEAR_SLOTS) do
+    local link = call(GetInventoryItemLink, "player", slot)
+    local e, s, b = 0, 0, 0
+    if type(link) == "string" and notSecret(link) then
+      local str = string.match(link, "item:[%-%d:]*")
+      if str then
+        local f = {}
+        for x in string.gmatch(str .. ":", "([^:]*):") do f[#f + 1] = x end
+        e = math.floor(tonumber(f[3]) or 0)
+        s = math.floor(tonumber(f[8]) or 0)
+        if (tonumber(f[14]) or 0) > 0 then b = math.floor(tonumber(f[15]) or 0) end
+      end
+    end
+    if e ~= 0 or s ~= 0 or b ~= 0 then any = true end
+    parts[i] = (s == 0 and b == 0) and tostring(e) or (e .. "." .. s .. "." .. b)
+  end
+  if not any then return nil end
+  local out = table.concat(parts, ",")
+  if #out > 240 then -- muy largo: solo los encantamientos
+    for i, p in ipairs(parts) do parts[i] = string.match(p, "^(%-?%d+)") end
+    out = table.concat(parts, ",")
+  end
+  return out
+end
+
+-- { [i] = { e, s, b } } del registro EE de un personaje
+function ns.ParseGearExtra(s)
+  local out, i = {}, 0
+  for item in string.gmatch(s or "", "[^,]+") do
+    i = i + 1
+    local e, su, b = string.match(item, "^(%-?%d+)%.?(%-?%d*)%.?(%-?%d*)$")
+    out[i] = { e = tonumber(e) or 0, s = tonumber(su) or 0, b = tonumber(b) or 0 }
+  end
+  return out
+end
+
+-- enlace para el tooltip con encantamiento y sufijo (item:id:ench:g1:g2:g3:g4:suf:uniq:nivel:spec:mods:ctx:nBonus:b1)
+function ns.GearLink(id, x)
+  if not x or (x.e == 0 and x.s == 0 and x.b == 0) then return "item:" .. id end
+  local f = { id, x.e ~= 0 and x.e or "", "", "", "", "", x.s ~= 0 and x.s or "", "", "", "", "", "", (x.b ~= 0) and 1 or "", x.b ~= 0 and x.b or "" }
+  return "item:" .. table.concat(f, ":")
+end
+
 -- manda profesiones y equipo si han cambiado desde la ultima vez (lo compartido)
 local profGearResent = false
 function ns.SendProfGear()
@@ -59,7 +107,7 @@ function ns.SendProfGear()
     for id, pl in pairs(g and g.recs or {}) do
       local a, sq = string.match(id, "^(.+)#(%d+)$")
       local k = string.match(pl, "^(%u+);")
-      if a == me and (k == "PF" or k == "EQ") and (not last[k] or tonumber(sq) > last[k].s) then last[k] = { id = id, s = tonumber(sq), pl = pl } end
+      if a == me and (k == "PF" or k == "EQ" or k == "EE") and (not last[k] or tonumber(sq) > last[k].s) then last[k] = { id = id, s = tonumber(sq), pl = pl } end
     end
     for _, e in pairs(last) do ns.Comm.BroadcastRecord(e.id, e.pl, true) end
   end
@@ -82,6 +130,11 @@ function ns.SendProfGear()
     if not cur or cur.s ~= gear then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. gear) end
     -- si el juego aun no tenia la informacion de algun objeto, se vuelve a mirar en un rato
     if missing and C_Timer then C_Timer.After(20, function() local g2 = ns.ReadGear(); local c2 = ns.S and ns.S.gear and ns.S.gear[me]; if g2 and (not c2 or c2.s ~= g2) then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. g2) end end) end
+  end
+  local ex = ns.ReadGearExtra()
+  if ex then
+    local cur = S.gearX and S.gearX[me]
+    if not cur or cur.s ~= ex then ns.AddOwn("EE;" .. ns.Num(GetServerTime()) .. ";" .. ex) end
   end
 end
 

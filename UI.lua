@@ -3461,7 +3461,8 @@ local function createFicha()
       local it = self.item
       if it and it.id > 0 then
         local ok = false
-        if GameTooltip.SetItemByID then ok = pcall(GameTooltip.SetItemByID, GameTooltip, it.id) end
+        if it.x and (it.x.e ~= 0 or it.x.s ~= 0 or it.x.b ~= 0) then ok = pcall(GameTooltip.SetHyperlink, GameTooltip, ns.GearLink(it.id, it.x)) end
+        if not ok and GameTooltip.SetItemByID then ok = pcall(GameTooltip.SetItemByID, GameTooltip, it.id) end
         if not ok then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. it.id) end
       else
         GameTooltip:SetText((self.slotName or L("Hueco")) .. L(": vacío"))
@@ -3490,8 +3491,10 @@ function UI.ShowFicha(top, c)
   fpanel.sub:SetText((cls and className(cls) or "") .. (lvl and (L("  ·  nivel ") .. lvl) or "") .. (avg and (L("  ·  nivel medio de equipo ") .. avg) or "") ..
     (S.gear and S.gear[c] and (L("  ·  visto el ") .. date("%d/%m", S.gear[c].t)) or ""))
   local items = ns.ParseGear(gs)
+  local extra = ns.ParseGearExtra(S.gearX and S.gearX[c] and S.gearX[c].s)
   for i, b in ipairs(fpanel.slots) do
     local it = items[i] or { id = 0, q = 1, il = 0 }
+    it.x = extra[i]
     b.item, b.slotName = it, ns.SLOT_NAMES[ns.GEAR_SLOTS[i]]
     if it.id > 0 then
       b.icon:SetTexture(ItemIcon(it.id)); b.icon:SetAlpha(1)

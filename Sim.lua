@@ -217,6 +217,10 @@ function Sim.Parse(id, payload)
       list[n] = (id and tonumber(id) > 0) and (tonumber(id) .. "." .. (tonumber(q) or 1) .. "." .. (tonumber(il) or 0)) or "0"
     end
     r.gear = table.concat(list, ",")
+  elseif k == "EE" then
+    -- encantamiento, sufijo y primer bonus de cada hueco del equipo (mismo orden que EQ): EE;t;e.s.b,e,0,...
+    r.gear = f[3] or ""
+    if #r.gear > 240 or string.find(r.gear, "[^0-9%.,%-]") then return nil end
   elseif k == "RO" then
     -- roster: RO;t;rol;main;clase;nivel  (rol "-" = quitarse del roster)
     r.role = f[3]
@@ -3060,6 +3064,8 @@ function Sim.Apply(S, r)
     sp["s" .. r.slot] = (r.item > 0) and r.item or nil
   elseif k == "EQ" then
     S.gear[r.char] = { s = r.gear, t = T }
+  elseif k == "EE" then
+    S.gearX[r.char] = { s = r.gear, t = T }
   elseif k == "LS" then
     local rl = S.raidLoot[tostring(r.inst)]
     if not rl then rl = { name = r.name, items = {} }; S.raidLoot[tostring(r.inst)] = rl end
@@ -3214,6 +3220,7 @@ function Sim.Upgrade(S)
   S.awards = S.awards or {}     -- adjudicaciones { id, inst, item, who, kind, t, by }
   S.plus = S.plus or {}         -- [personaje] = +1 desde el ultimo reinicio
   S.prof = S.prof or {}
+  S.gearX = S.gearX or {}       -- [personaje] = { s = "ench.sufijo.bonus,..." } (lo que el EQ no lleva, 1.86.4)
   S.rcp = S.rcp or {}
   S.bis = S.bis or {}
   S.gear = S.gear or {}

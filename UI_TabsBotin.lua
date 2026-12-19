@@ -110,21 +110,54 @@ local function tabBotin(S, out, inp)
         add(out, "   " .. i .. ".  " .. c("muted", L("(libre)")))
       end
     end
+    -- buscador: lo que escribes va filtrando el botin de la banda de abajo (por nombre del objeto o del jefe); con un
+    -- enlace o un numero, el boton lo reserva
+    local function setFilter(txt)
+      txt = txt or ""
+      local f = (string.find(txt, "item:%d") or string.match(txt, "^%s*%d+%s*$")) and "" or string.lower(string.gsub(txt, "^%s+", ""))
+      if f == (US.lootFilter or "") then return end
+      US.lootFilter = (f ~= "") and f or nil
+      if C_Timer and C_Timer.After then
+        US.lootFilterGen = (US.lootFilterGen or 0) + 1
+        local gen = US.lootFilterGen
+        C_Timer.After(0.25, function() if US.lootFilterGen == gen then UI.RefreshWindow() end end)
+      else
+        UI.RefreshWindow()
+      end
+    end
     if not locked then
-      inp[#inp + 1] = { label = L("Reservar un objeto: pega su enlace (Mayús+clic) o escribe su número"), btn = L("Reservar"), fn = function(txt)
+      inp[#inp + 1] = { label = L("Buscar en el botín (parte del nombre) o reservar: pega el enlace (Mayús+clic) o el número"), btn = L("Reservar"),
+        onChange = setFilter, fn = function(txt)
         local id = tonumber(string.match(txt or "", "item:(%d+)") or string.match(txt or "", "^%s*(%d+)%s*$"))
-        if not id then ns.Print(L("No es un objeto válido.")) return false end
+        if not id then
+          if US.lootFilter then return false end -- es una busqueda: el filtro ya esta puesto
+          ns.Print(L("No es un objeto válido.")) return false
+        end
         local ok, e = ns.AddReserve(inst, id)
         if not ok then ns.Print(e) return false end
         return true
       end }
+    else
+      inp[#inp + 1] = { label = L("Buscar en el botín (parte del nombre del objeto o del jefe)"), btn = L("Limpiar"),
+        onChange = setFilter, fn = function() US.lootFilter = nil; UI.RefreshWindow(); return true end }
     end
 
     -- botin conocido de la banda
-    local items = ns.LootItems(inst)
-    if #items > 0 then
+    local allItems = ns.LootItems(inst)
+    local items = allItems
+    local flt = US.lootFilter
+    if flt then
+      items = {}
+      for _, id in ipairs(allItems) do
+        local nm = string.lower(ns.ItemName and ns.ItemName(id) or "")
+        local bs = string.lower(ns.LootBossOf(id) or "")
+        if string.find(nm, flt, 1, true) or string.find(bs, flt, 1, true) then items[#items + 1] = id end
+      end
+    end
+    if #allItems > 0 then
       gap(out)
-      header(out, L("Botín de la banda") .. c("muted", "  (" .. #items .. ")"))
+      header(out, L("Botín de la banda") .. c("muted", "  (" .. (flt and (#items .. L(" de ") .. #allItems .. L(" con «") .. flt .. "»") or #allItems) .. ")"))
+      if flt and #items == 0 then add(out, c("muted", L("Ningún objeto coincide con la búsqueda.")), L("Limpiar"), function() US.lootFilter = nil; UI.RefreshWindow() end, "ghost") end
       local lastBoss
       for _, id in ipairs(items) do
         local boss = ns.LootBossOf(id) or "?"

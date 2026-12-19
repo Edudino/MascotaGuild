@@ -1735,3 +1735,24 @@ do
   check(bad == 0, "llevar otro frasco no cuenta como que le falta")
   env.GetItemSpell, env.C_Item = svG, svC
 end
+
+print("== 160. Bloqueo de reservas con la banda asociada despues ==")
+do
+  local REAL, SEED = 777001, 16871
+  local wk = beto.ns.LootWeek()
+  -- el oficial bloquea dentro de la banda antes de que se asocie (numero real) y luego se asocia a la conocida
+  check(beto.ns.LockReserves(REAL, true), "bloquea con el numero real")
+  H.Settle(10)
+  check(beto.ns.ReservesLocked(REAL), "bloqueada con el numero real")
+  beto.ns.db.raidAlias = beto.ns.db.raidAlias or {}
+  beto.ns.db.raidAlias[REAL] = SEED
+  check(beto.ns.ReservesLocked(SEED), "y se ve bloqueada en la banda conocida una vez asociada")
+  check(beto.ns.LockReserves(SEED, false), "desbloquear desde la conocida")
+  H.Settle(10)
+  check(not beto.ns.ReservesLocked(SEED) and not beto.ns.ReservesLocked(REAL), "quita tambien el bloqueo del numero real")
+  -- reservar con el numero real se guarda en la conocida
+  beto.ns.SetReserves(REAL, 0, 0)
+  H.Settle(10)
+  check(beto.ns.S.sr[SEED .. ":" .. wk] ~= nil and beto.ns.S.sr[REAL .. ":" .. wk] == nil, "reservar con el numero real va a la conocida")
+  beto.ns.db.raidAlias[REAL] = nil
+end

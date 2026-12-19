@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.3
+- Loot: fixed the reserve lock showing as unlocked when it had been set inside the raid before the addon matched it to the known raid (the two raid numbers are now treated as the same raid for locks and reserves).
+- Botin: arreglado el bloqueo de reservas que salia como desbloqueado cuando se habia puesto dentro de la banda antes de que el addon la asociara a la banda conocida (los dos numeros de la banda cuentan ahora como la misma para bloqueos y reservas).
+
 ## 1.86.2
 - Preparation and raid check: if someone is using a flask or elixir that isn't the one on their list, it now shows (and counts as done) instead of 'missing'; the raid check has a new column with those other consumables.
 - Preparacion y repaso de la banda: si alguien lleva un frasco o elixir distinto al de su lista, ahora sale (y cuenta como puesto) en vez de 'falta'; el repaso tiene una columna nueva con esos otros consumibles.

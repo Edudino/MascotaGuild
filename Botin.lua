@@ -163,21 +163,52 @@ function ns.LootItems(inst)
 end
 
 -- reservas de la semana de una banda: { [personaje] = { id, id } }
+-- una banda puede estar apuntada con dos numeros: el de la lista conocida (BotinData.lua) y el de la instancia real,
+-- si alguien reservo o bloqueo antes de que se asociaran (dentro de la banda, sin haber visto botin). Se juntan.
+local function canon(inst) return ns.LootCanon(inst) or tonumber(inst) end
+local function sameRaidKeys(tbl, inst, week)
+  local out = {}
+  if not tbl then return out end
+  local c = canon(inst)
+  local keys = {}
+  for key in pairs(tbl) do keys[#keys + 1] = key end -- orden indiferente: se ordena
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local ki, kw = string.match(key, "^(%d+):(%d+)$")
+    if tonumber(kw) == week and (tonumber(ki) == tonumber(inst) or canon(ki) == c) then out[#out + 1] = key end
+  end
+  return out
+end
+ns.LootSameRaidKeys = sameRaidKeys
+
 function ns.ReservesFor(inst, week)
   local S = ns.S
-  return (S and S.sr[inst .. ":" .. (week or ns.LootWeek())]) or {}
+  if not S or not inst then return {} end
+  week = week or ns.LootWeek()
+  local keys = sameRaidKeys(S.sr, inst, week)
+  if #keys <= 1 then return (keys[1] and S.sr[keys[1]]) or {} end
+  -- en dos sitios: vale la del numero conocido (canonico) y, si no, la otra
+  local out = {}
+  local c = canon(inst)
+  for _, key in ipairs(keys) do
+    for ch, list in pairs(S.sr[key]) do -- orden indiferente: se rellena por personaje
+      if not out[ch] or tonumber(string.match(key, "^(%d+):")) == c then out[ch] = list end
+    end
+  end
+  return out
 end
 -- (lo que acabas de reservar tarda un momento en aplicarse: mientras, vale lo que mandaste, para que dos clics
 -- seguidos no se pisen)
 local pendingSR = {}
 function ns.MyReserves(inst)
-  local p = pendingSR[inst]
+  local p = pendingSR[canon(inst)]
   if p and p.week == ns.LootWeek() and GetTime() - p.t < 15 then return p.list end
   return ns.ReservesFor(inst)[ns.Me()] or {}
 end
 function ns.ReservesLocked(inst, week)
   local S = ns.S
-  return S and S.srLock[inst .. ":" .. (week or ns.LootWeek())] ~= nil
+  if not S or not inst then return false end
+  return #sameRaidKeys(S.srLock, inst, week or ns.LootWeek()) > 0
 end
 
 -- quien ha reservado un objeto esta semana: { { ch, n } } (n = 2 si es reserva doble). inst nil = en cualquier banda
@@ -192,7 +223,7 @@ function ns.ReservedBy(id, inst)
   local seen = {}
   for _, key in ipairs(keys) do
     local ki, kw = string.match(key, "^(%d+):(%d+)$")
-    if tonumber(kw) == week and (not inst or tonumber(ki) == inst) then
+    if tonumber(kw) == week and (not inst or tonumber(ki) == tonumber(inst) or canon(ki) == canon(inst)) then
       for ch, list in pairs(S.sr[key]) do -- orden indiferente: se ordena
         local n = 0
         for _, x in ipairs(list) do if x == id then n = n + 1 end end
@@ -216,6 +247,7 @@ end
 ---------------------------------------------------------------------------
 function ns.SetReserves(inst, i1, i2)
   if not inst then return false, L("elige una banda") end
+  inst = canon(inst)
   if ns.ReservesLocked(inst) then return false, L("las reservas de esta banda ya están bloqueadas esta semana") end
   if not ns.AddOwn("SR;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (i1 or 0) .. ";" .. (i2 or 0)) then return false, L("No se pudo guardar la reserva.") end
   local list = {}
@@ -252,7 +284,25 @@ end
 function ns.LockReserves(inst, on)
   local ok, e = officerOnly()
   if not ok then return ok, e end
-  if not ns.AddOwn("SK;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (on and "1" or "0") .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  if not inst then return false, L("elige una banda") end
+  local week = ns.LootWeek()
+  local targets = {}
+  if on then
+    -- con el numero conocido (y, si alguien reservo con el de la instancia real, tambien ese)
+    local c = canon(inst)
+    targets[1] = c
+    for _, key in ipairs(sameRaidKeys(ns.S and ns.S.sr, inst, week)) do
+      local ki = tonumber(string.match(key, "^(%d+):"))
+      if ki ~= c then targets[#targets + 1] = ki end
+    end
+  else
+    -- desbloquear todos los bloqueos de esta banda (con cualquiera de sus numeros)
+    for _, key in ipairs(sameRaidKeys(ns.S and ns.S.srLock, inst, week)) do targets[#targets + 1] = tonumber(string.match(key, "^(%d+):")) end
+    if #targets == 0 then targets[1] = canon(inst) end
+  end
+  for _, t in ipairs(targets) do
+    if not ns.AddOwn("SK;" .. ns.Num(GetServerTime()) .. ";" .. t .. ";" .. week .. ";" .. (on and "1" or "0") .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  end
   return true
 end
 

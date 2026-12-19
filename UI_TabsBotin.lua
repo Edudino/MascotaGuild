@@ -77,6 +77,8 @@ local function tabBotin(S, out, inp)
   local raids = ns.LootRaids()
   local cur = ns.LootCurrentRaid()
   if not US.lootInst then US.lootInst = cur or (raids[1] and raids[1].inst) end
+  -- si la banda elegida se asocio despues a una conocida, se pasa a su numero (si no, no se veria el bloqueo)
+  if US.lootInst then US.lootInst = ns.LootCanon(US.lootInst) or US.lootInst end
   header(out, L("Banda"))
   if #raids == 0 then
     add(out, c("muted", L("Todavía no se conoce ninguna banda. La lista se llena sola en cuanto alguien de la guild con el addon ve botín dentro de una banda; mientras, entra en la banda o pega el enlace del objeto abajo.")))

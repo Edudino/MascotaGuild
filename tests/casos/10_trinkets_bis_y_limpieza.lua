@@ -1819,3 +1819,15 @@ do
   local okPet = pcall(ns0.UI.SetCombat, true); pcall(ns0.UI.SetCombat, false)
   check(okPet, "la mascota deja pasar los clics en combate sin error")
 end
+
+print("== 165. El contenedor de tiradas del juego no tapa clics ==")
+do
+  local ns0 = eva.ns
+  local mouse = true
+  local box = { EnableMouse = function(_, v) mouse = v end, HookScript = function() end }
+  local sv = _G.GroupLootContainer
+  _G.GroupLootContainer = box -- (el addon lo busca en _G, como en el juego)
+  ns0.GLHideBlizzard()
+  check(mouse == false, "GroupLootContainer deja de coger el raton")
+  _G.GroupLootContainer = sv
+end

@@ -341,6 +341,20 @@ local function hideBlizzard()
     end
     if f and f.IsShown and f:IsShown() then f:Hide() end
   end
+  -- el contenedor del juego (GroupLootContainer) sigue guardando el hueco de las ventanas escondidas y se comia
+  -- los clics en medio de la pantalla: que no coja el raton (no se esconde ni se mueve: es del juego)
+  local box = _G.GroupLootContainer
+  if box and box.EnableMouse then
+    pcall(box.EnableMouse, box, false)
+    if box.SetMouseClickEnabled then pcall(box.SetMouseClickEnabled, box, false) end
+    if box.SetMouseMotionEnabled then pcall(box.SetMouseMotionEnabled, box, false) end
+    if not hooked[box] and box.HookScript then
+      hooked[box] = true
+      box:HookScript("OnShow", function(self)
+        if ns.GroupLootOn() then pcall(self.EnableMouse, self, false) end
+      end)
+    end
+  end
 end
 ns.GLHideBlizzard = hideBlizzard
 

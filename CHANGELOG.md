@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.6
+- Fixed an invisible box in the middle of the screen blocking clicks during loot rolls: the game's loot roll container kept the space of its hidden windows.
+- Arreglado un cuadro invisible en medio de la pantalla que tapaba los clics durante las tiradas de botín: el contenedor de tiradas del juego seguía guardando el hueco de sus ventanas escondidas.
+
 ## 1.86.5
 - Shorter tooltips: long name lists (Reserved by, BiS of / Sub-BiS of, BiS item) are cut with '... (+N)'. Fixed loot roll cards that could stay on screen and block clicks when the game did not report the end of the roll; the pet no longer catches clicks in combat. New /mascota mouse: tells which frame is under the cursor and closes it if it belongs to the addon.
 - Tooltips más cortos: las listas largas de nombres (Reservado por, BiS de / Sub-BiS de, Objeto BiS) se cortan con '... (+N)'. Arreglado que las tarjetas de tirada de botín pudieran quedarse en pantalla tapando los clics si el juego no avisaba del final; la mascota ya no coge los clics en combate. Nuevo /mascota raton: dice qué marco hay bajo el ratón y lo cierra si es del addon.

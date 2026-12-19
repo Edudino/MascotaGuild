@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.2
+- Preparation and raid check: if someone is using a flask or elixir that isn't the one on their list, it now shows (and counts as done) instead of 'missing'; the raid check has a new column with those other consumables.
+- Preparacion y repaso de la banda: si alguien lleva un frasco o elixir distinto al de su lista, ahora sale (y cuenta como puesto) en vez de 'falta'; el repaso tiene una columna nueva con esos otros consumibles.
+
 ## 1.86.1
 - Raid check: the raid chat notice also lists who has no addon (and fixes the 1.86.0 package, which didn't upload).
 - Repaso de la banda: el aviso en banda dice tambien quien no tiene el addon (y arregla el paquete de la 1.86.0, que no llego a subirse).

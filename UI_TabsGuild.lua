@@ -489,9 +489,10 @@ function UI.TabPrep(S, out, inp)
     local itx = "|T" .. ic .. ":16:16|t " .. (col and (col .. nameTxt .. "|r") or nameTxt)
     local stTxt
     if st.status == "active" then stTxt = c("green", L("puesto"))
+    elseif st.status == "other" then stTxt = c("green", L("llevas otro"))
     elseif st.status == "bag" then stTxt = c("accent", L("en la mochila") .. " x" .. st.count)
     else stTxt = c("red", L("falta")) end
-    if not r.opt then total = total + 1; if st.status == "active" then okCount = okCount + 1 end end
+    if not r.opt then total = total + 1; if st.status == "active" or st.status == "other" then okCount = okCount + 1 end end
     local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
     local row = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
     if useCustom then
@@ -506,6 +507,12 @@ function UI.TabPrep(S, out, inp)
     end
     out[#out + 1] = row
     prepAlts(r, id)
+  end
+  for _, o in ipairs(res.others or {}) do
+    if not o.used then
+      local ic = ns.ItemIcon(o.id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+      out[#out + 1] = { text = c("white", L("También llevas")) .. "   |T" .. ic .. ":16:16|t " .. (ns.PrepName(o.id)) .. "   " .. c("green", L("puesto")), item = o.id }
+    end
   end
   add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
   gap(out)

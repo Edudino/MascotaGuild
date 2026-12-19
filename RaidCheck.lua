@@ -47,8 +47,9 @@ function ns.RCMyStatus()
   local res = ns.PrepScan and ns.PrepScan(rows) or {}
   local st = { flask = "-", food = "-", oil = "-", el = 0, elNeed = 0, pots = 0 }
   local function mark(key, s)
-    local v = (s == "active" and "1") or (s == "bag" and "b") or "0"
-    if st[key] == "-" or v == "1" or (v == "b" and st[key] == "0") then st[key] = v end
+    local v = (s == "active" and "1") or (s == "other" and "o") or (s == "bag" and "b") or "0"
+    local rank = { ["-"] = 0, ["0"] = 1, b = 2, o = 3, ["1"] = 4 }
+    if rank[v] > rank[st[key]] then st[key] = v end
   end
   for i, r in ipairs(rows) do
     local s = res[i] and res[i].status or "missing"
@@ -57,7 +58,7 @@ function ns.RCMyStatus()
     elseif r.kind == "oil" then mark("oil", s)
     elseif r.kind == "elixir" then
       if not r.opt then st.elNeed = st.elNeed + 1 end
-      if s == "active" then st.el = st.el + 1 end
+      if s == "active" or s == "other" then st.el = st.el + 1 end
     elseif r.kind == "potion" then
       st.pots = st.pots + ((res[i] and res[i].count) or 0)
     end
@@ -72,6 +73,10 @@ function ns.RCMyStatus()
     end
   end
   st.noEnch = noEnch
+  -- consumibles puestos que no son los de su lista (otro frasco u otro elixir)
+  local oth = {}
+  for _, o in ipairs(res.others or {}) do oth[#oth + 1] = tostring(o.id) end
+  st.others = table.concat(oth, ",")
   local _, lowest = nil, nil
   if ns.PrepGear then _, lowest = ns.PrepGear() end
   st.dur = tonumber(lowest) or 100
@@ -80,7 +85,7 @@ end
 
 function ns.RCAnswerPayload(token)
   local s = ns.RCMyStatus()
-  return table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur }, ";")
+  return table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "" }, ";")
 end
 
 ---------------------------------------------------------------------------
@@ -108,10 +113,12 @@ function ns.OnCheckMsg(sender, f)
   elseif f[2] == "a" then
     local token, guid = tonumber(f[3]), f[4]
     if not token or token ~= ns.RC.token or type(guid) ~= "string" or not string.find(guid, "^Player%-[%w%-]+$") then return end
-    local function flag(v) return (v == "1" or v == "b" or v == "0" or v == "-") and v or "-" end
+    local function flag(v) return (v == "1" or v == "o" or v == "b" or v == "0" or v == "-") and v or "-" end
+    local others = {}
+    for id in string.gmatch(f[13] or "", "%d+") do if #others < 6 then others[#others + 1] = tonumber(id) end end
     ns.RC.answers[guid] = {
       flask = flag(f[5]), food = flag(f[6]), el = tonumber(f[7]) or 0, elNeed = tonumber(f[8]) or 0, oil = flag(f[9]),
-      pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or 100,
+      pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or 100, others = others,
     }
     if ns.RCPaint then pcall(ns.RCPaint) end
   end
@@ -189,12 +196,13 @@ end
 -- Ventanita
 ---------------------------------------------------------------------------
 local P
-local ROWS, ROW_H, WIDTH = 40, 16, 470
+local ROWS, ROW_H, WIDTH = 40, 16, 640
 local COLS = { { "name", 12, 130 }, { "flask", 145, 50 }, { "food", 195, 50 }, { "el", 245, 50 }, { "oil", 295, 50 },
-  { "pots", 345, 40 }, { "ench", 385, 40 }, { "dur", 425, 40 } }
+  { "pots", 345, 40 }, { "ench", 385, 40 }, { "dur", 425, 40 }, { "others", 470, 160 } }
 
 local function cell(v)
   if v == "1" then return "|cff40ff40" .. L("Sí") .. "|r" end
+  if v == "o" then return "|cff9fff60" .. L("Otro") .. "|r" end
   if v == "b" then return "|cffffa040" .. L("Mochila") .. "|r" end
   if v == "0" then return "|cffff4040No|r" end
   return "|cff808080-|r"
@@ -226,7 +234,7 @@ local function build()
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() P:Hide() end)
   P.head = {}
-  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur.") }
+  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), L("Otros consumibles") }
   for i, col in ipairs(COLS) do
     local h = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -30); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
@@ -283,6 +291,9 @@ function ns.RCPaint()
         row[5]:SetText(cell(a.oil))
         row[6]:SetText((a.pots > 0 and "|cffffffff" or "|cffff4040") .. a.pots .. "|r")
         row[7]:SetText(a.noEnch > 0 and ("|cffff4040" .. a.noEnch .. "|r") or "|cff40ff40ok|r")
+        local on = {}
+        for _, id in ipairs(a.others or {}) do on[#on + 1] = (ns.ItemName and ns.ItemName(id)) or ("#" .. id) end
+        row[9]:SetText("|cff9fff60" .. table.concat(on, ", ") .. "|r")
         row[8]:SetText((a.dur < 30 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
       end
     end

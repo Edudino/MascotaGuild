@@ -451,7 +451,81 @@ function ns.PrepScan(rows)
     if status ~= "active" and count > 0 then status = "bag" end
     res[i] = { status = status, id = showId, count = count }
   end
+  -- consumibles puestos que no son los de tu lista (otro frasco u otro elixir): cuentan para el hueco de su tipo
+  -- que te falte, con estado "other"
+  local others = ns.PrepOthersActive(rows, auras)
+  for _, o in ipairs(others) do
+    for i, r in ipairs(rows) do
+      if r.kind == o.kind and res[i].status ~= "active" and res[i].status ~= "other" and not o.used then
+        res[i] = { status = "other", id = o.id, count = res[i].count, wanted = res[i].id }
+        o.used = true
+      end
+    end
+  end
+  res.others = others
   return res
+end
+
+-- todos los frascos y elixires que conoce el addon (de todas las listas) y los que llevas en la mochila
+local knownCons
+local function allConsumables()
+  if not knownCons then
+    knownCons = {}
+    local function addRows(rows)
+      for _, r in ipairs(rows or {}) do
+        if r.kind == "flask" or r.kind == "elixir" then
+          for _, id in ipairs(r.ids or {}) do knownCons[id] = r.kind end
+        end
+      end
+    end
+    for _, rows in pairs(ns.PREP or {}) do addRows(rows) end -- orden indiferente: se junta
+    for _, specs in pairs(ns.PREP_SPEC or {}) do
+      for _, rows in pairs(specs) do addRows(rows) end -- orden indiferente: se junta
+    end
+  end
+  local out = {}
+  for id, k in pairs(knownCons) do out[id] = k end -- orden indiferente: copia
+  -- de la mochila: consumibles de tipo elixir (subclase 2) o frasco (3)
+  local C = C_Container
+  local nb = (C and C.GetContainerNumSlots and C.GetContainerItemID) and 4 or -1
+  for bag = 0, nb do
+    local ok, n = pcall(C.GetContainerNumSlots, bag)
+    for slot = 1, (ok and tonumber(n) or 0) do
+      local ok2, id = pcall(C.GetContainerItemID, bag, slot)
+      if ok2 and tonumber(id) and not out[id] and C_Item and C_Item.GetItemInfoInstant then
+        local ok3, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfoInstant, id)
+        if ok3 and classID == 0 and (subID == 2 or subID == 3) then out[id] = (subID == 3) and "flask" or "elixir" end
+      end
+    end
+  end
+  return out
+end
+
+-- consumibles puestos que no salen en rows: lista { id, kind } ordenada por id
+function ns.PrepOthersActive(rows, auras)
+  auras = auras or playerAuras()
+  local mine, seenSpell, out = {}, {}, {}
+  for _, r in ipairs(rows or {}) do
+    for _, id in ipairs(r.ids or {}) do
+      mine[id] = true
+      local sn = useSpellName(id)
+      if sn then seenSpell[sn] = true end -- (el mismo buff que uno de tu lista ya cuenta como el tuyo)
+    end
+  end
+  local all = allConsumables()
+  local ids = {}
+  for id in pairs(all) do ids[#ids + 1] = id end -- orden indiferente: se ordena
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    if not mine[id] then
+      local sn = useSpellName(id)
+      if sn and auras[sn] and not seenSpell[sn] then
+        seenSpell[sn] = true
+        out[#out + 1] = { id = id, kind = all[id] }
+      end
+    end
+  end
+  return out
 end
 
 -- Encantamientos recomendados por clase y spec: ns.PREP_ENCH y ns.PREP_ENCH_IDS estan en PrepEnch.lua, generado de las

@@ -1713,3 +1713,25 @@ do
   beto.ns.OnCheckMsg("x", { "C", "a" }); beto.ns.OnCheckMsg("x", { "C", "q" }); beto.ns.OnCheckMsg("x", {})
   check(true, "mensajes rotos no fallan")
 end
+
+print("== 159. Consumibles que no son los de la lista ==")
+do
+  local ns0, env = eva.ns, eva.env
+  local svG, svC = env.GetItemSpell, env.C_Item
+  env.GetItemSpell = function(id) return "Buff" .. id end
+  env.C_Item = nil
+  local rows = { { kind = "flask", ids = { 13512 } } }
+  local o = ns0.PrepOthersActive(rows, { Buff13510 = true })
+  check(#o == 1 and o[1].id == 13510 and o[1].kind == "flask", "lleva otro frasco que conoce el addon (Titanes)")
+  check(#ns0.PrepOthersActive({ { kind = "flask", ids = { 13510 } } }, { Buff13510 = true }) == 0, "si es el de su lista no sale como otro")
+  check(#ns0.PrepOthersActive(rows, {}) == 0, "sin buff no hay nada")
+  -- la respuesta del repaso lleva los otros y el oficial los lee
+  beto.ns.RC.token = 777; beto.ns.RC.answers = {}
+  beto.ns.OnCheckMsg("Caro Paz", beto.ns.Split("C;a;777;" .. caro.guid .. ";o;1;2;2;-;1;0;90;13510,9187", ";"))
+  local a = beto.ns.RC.answers[caro.guid]
+  check(a and a.flask == "o" and a.others[1] == 13510 and a.others[2] == 9187, "repaso: frasco 'otro' y lista de otros consumibles")
+  local bad = 0
+  for _, r in ipairs(beto.ns.RCRows()) do if r.guid == caro.guid then bad = #r.bad end end
+  check(bad == 0, "llevar otro frasco no cuenta como que le falta")
+  env.GetItemSpell, env.C_Item = svG, svC
+end

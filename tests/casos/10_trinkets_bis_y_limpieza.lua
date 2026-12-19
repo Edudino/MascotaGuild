@@ -1615,8 +1615,13 @@ do
   local r2 = ns0.BossTrinketRec("nX", "Bestia")
   check(r2 and r2.why == "terreno" and r2.ids[1] == 500, "y lo recomienda para el jefe")
   local said = #(eva.chat or {})
+  check(not ns0.RaidZoneOn(), "lo del terreno viene apagado de serie")
+  ns0.BiomeNotice()
+  check(#(eva.chat or {}) == said, "apagado: no avisa del terreno")
+  eva.ns.db.ui.raidZone = true
   ns0.BiomeNotice()
   check(#(eva.chat or {}) > said, "aviso en el chat al entrar")
+  eva.ns.db.ui.raidZone = nil
   -- Warcraft Logs: un picaro sutileza contra Kathris lleva el Sello del Alba (13209) segun los registros
   check(ns0.BossLogsList("Bandalar", "ROGUE", 3) ~= nil, "los datos de logs valen con el nombre corto del jefe")
   local svUC, svSpec = env.UnitClass, ns0.MySpec

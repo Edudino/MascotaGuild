@@ -1770,3 +1770,4 @@ E["No puedes pedir Necesidad de este objeto"] = "You can't roll Need on this ite
 E["No puedes pedir Codicia de este objeto"] = "You can't roll Greed on this item"
 E["Ventanas propias de Necesidad / Codicia / Pasar "] = "Own Need / Greed / Pass windows "
 E["(máximo 3 desplegadas, el resto minimizadas; apagado = las del juego)"] = "(at most 3 expanded, the rest minimized; off = the game's)"
+E["En mazmorras y bandas, texto con la zona y el terreno donde estás, y aviso de trinkets del terreno "] = "In dungeons and raids, text with your zone and terrain, and terrain trinket notice "

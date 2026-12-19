@@ -201,7 +201,9 @@ function ns.BiomeTrinketsHere(here)
   return out, here
 end
 
-function ns.RaidZoneOn() return not (ns.db and ns.db.ui and ns.db.ui.raidZone == false) end
+-- de serie apagado (1.85.1): se enciende en Tu > Funcionalidades (raidZone = true); tambien manda el aviso de
+-- trinkets por terreno al cambiar de zona
+function ns.RaidZoneOn() return ns.db and ns.db.ui and ns.db.ui.raidZone == true or false end
 function ns.BossTrinketOn() return not (ns.db and ns.db.ui and ns.db.ui.bossTrinket == false) end
 
 local function instType()
@@ -530,7 +532,7 @@ end
 -- por zona y sesion). Va con la misma opcion que los trinkets por jefe.
 local noticed = {}
 function ns.BiomeNotice()
-  if not ns.BossTrinketOn() then return end
+  if not ns.BossTrinketOn() or not ns.RaidZoneOn() then return end
   local zone = clean(safe(GetRealZoneText)) or clean(safe(GetZoneText))
   if type(zone) ~= "string" or zone == "" or noticed[zone] then return end
   local list, here = ns.BiomeTrinketsHere()

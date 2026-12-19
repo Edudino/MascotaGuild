@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.85.1
+- Terrain: the zone/terrain text in dungeons and raids and the terrain trinket notice in chat now come off by default (turn them on in You > Features).
+- Terreno: el texto de zona y terreno en mazmorras y bandas y el aviso de trinkets del terreno en el chat vienen ahora apagados de serie (se encienden en Tu > Funcionalidades).
+
 ## 1.85.0
 - New Need / Greed / Pass windows: at most 3 are expanded at once and the rest come minimized; + next to the close button expands one and - minimizes it, and when an expanded one ends the next opens. Modern buttons (also in the guild roll window). Can be turned off in You > Features to get the game's windows back.
 - Nuevas ventanas de Necesidad / Codicia / Pasar: como mucho 3 desplegadas a la vez y el resto minimizadas; + junto a cerrar despliega una y - la minimiza, y al acabar una desplegada se abre la siguiente. Botones modernos (tambien en la ventanita de tiradas de la guild). Se apaga en Tu > Funcionalidades para volver a las del juego.

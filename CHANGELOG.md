@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.1
+- Raid check: the raid chat notice also lists who has no addon (and fixes the 1.86.0 package, which didn't upload).
+- Repaso de la banda: el aviso en banda dice tambien quien no tiene el addon (y arregla el paquete de la 1.86.0, que no llego a subirse).
+
 ## 1.86.0
 - Raid check for officers (Guild > Preparation or /mascota check): one click shows the whole group with flask, food, elixirs, oil, potions, missing enchants and lowest durability, from what each player with the addon has; button to post what's missing in raid chat. Officers can now add or remove a +1 for anyone (Guild > Loot > +1). Protocol 57.
 - Repaso de la banda para oficiales (Guild > Preparacion o /mascota repaso): con un clic ves a todo el grupo con frasco, comida, elixires, aceite, pociones, encantamientos que faltan y durabilidad mas baja, segun lo que tiene cada uno con el addon; boton para avisar en banda de lo que falta. Los oficiales pueden sumar o quitar un +1 a cualquiera (Guild > Botin > +1). Protocolo 57.

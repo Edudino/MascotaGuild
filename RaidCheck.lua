@@ -180,6 +180,7 @@ function ns.RCAnnounceText()
   for _, key in ipairs({ L("frasco"), L("comida"), L("elixires"), L("aceite/piedra"), L("encantamientos"), L("durabilidad") }) do
     if miss[key] then parts[#parts + 1] = L("Falta ") .. key .. ": " .. table.concat(miss[key], ", ") end
   end
+  if #noAddon > 0 then parts[#parts + 1] = L("Sin addon: ") .. table.concat(noAddon, ", ") end
   if #parts == 0 then return L("Repaso: todos listos.") end
   return L("Repaso") .. " - " .. table.concat(parts, " | ")
 end

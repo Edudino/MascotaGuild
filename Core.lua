@@ -740,6 +740,26 @@ end
 -- RaidNotice_AddMessage.
 ---------------------------------------------------------------------------
 local bigF, bigLines
+-- linea de tooltip "Etiqueta: a, b, c..." que no pasa de unas ~48 letras visibles: si no caben todos, corta con
+-- "..." y el numero de los que faltan (p. ej. "Reservado por: Ana Luz, Beto Gil... (+5)"). Asi no se ensancha el tooltip.
+ns.TIP_MAX = 60
+function ns.TipList(label, list, maxLen)
+  maxLen = maxLen or ns.TIP_MAX
+  local function vis(s) return #(string.gsub(string.gsub(s, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")) end
+  local used = vis(label) + 1
+  local shown = {}
+  for i, n in ipairs(list or {}) do
+    local add = vis(n) + ((i > 1) and 2 or 0)
+    if i > 1 and used + add > maxLen then break end
+    shown[#shown + 1] = n
+    used = used + add
+  end
+  local txt = label .. " " .. table.concat(shown, ", ")
+  local rest = #(list or {}) - #shown
+  if rest > 0 then txt = txt .. "... (+" .. rest .. ")" end
+  return txt
+end
+
 function ns.BigAlert(text, color)
   if type(text) ~= "string" or text == "" then return end
   if ns.BigAlertHook then pcall(ns.BigAlertHook, text) end -- (las pruebas lo usan para ver los avisos)

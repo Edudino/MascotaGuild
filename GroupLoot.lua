@@ -109,6 +109,7 @@ local function buildAnchor()
   anchor = CreateFrame("Frame", "MascotaGuildGroupLoot", UIParent)
   anchor:SetSize(W, 16)
   anchor:SetMovable(true); anchor:SetClampedToScreen(true)
+  if anchor.EnableMouse then anchor:EnableMouse(false) end -- (solo sirve de ancla: no tapa clics)
   local p = ns.db and ns.db.ui and ns.db.ui.glPos
   local ok = type(p) == "table" and p[1] and pcall(anchor.SetPoint, anchor, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then anchor:ClearAllPoints(); anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260) end
@@ -187,7 +188,12 @@ local function newFrame()
     if left and notSecret(left) then
       c.left = left / 1000
       c.total = math.max(c.total or 0, c.left)
+    elseif c.left then
+      c.left = math.max(0, c.left - 0.1)
     end
+    -- por si el juego no avisa del final (CANCEL_LOOT_ROLL perdido): a los 3 s de acabarse el tiempo se quita sola,
+    -- para que no se quede una tarjeta tapando la pantalla
+    if ns.GLStale(c, GetTime()) then ns.GLEnd(c.id); return end
     local frac = (c.total and c.total > 0 and c.left) and math.max(0, math.min(1, c.left / c.total)) or 0
     self.bar:SetWidth(math.max(1, (self.barW or 1) * frac))
     self.bar:SetVertexColor(frac > 0.5 and 0.3 or 1, frac > 0.25 and 0.85 or 0.3, 0.3, 1)
@@ -274,6 +280,7 @@ function ns.GLAdd(id, secs)
     bop = bop and true or false, canNeed = canNeed, canGreed = canGreed,
     link = safe(GetLootRollItemLink, id), total = tonumber(secs) and (secs / 1000) or nil }
   c.left = c.total
+  c.t0 = GetTime()
   c.open = countOpen() < ns.GL_MAX_OPEN
   c.frame = newFrame()
   c.frame.card = c
@@ -300,6 +307,18 @@ function ns.GLRoll(id, kind)
   -- el juego confirma los que se ligan al recogerlos con su propio aviso; la tarjeta se quita ya
   removeCard(id)
 end
+-- tarjeta que ya deberia haberse ido (el juego no aviso del final): 3 s con el tiempo a cero, o 5 min sin saber el tiempo
+function ns.GLStale(c, now)
+  if not c then return false end
+  if not c.left then return now - (c.t0 or now) > 300 end
+  if c.left <= 0 then
+    c.zeroAt = c.zeroAt or now
+    return now - c.zeroAt > 3
+  end
+  c.zeroAt = nil
+  return false
+end
+
 function ns.GLDismiss(id) removeCard(id) end
 function ns.GLEnd(id) removeCard(id) end
 

@@ -1046,13 +1046,10 @@ function ns.ReserveTooltipLines(id)
   local res = ns.ReservedBy(id)
   if #res == 0 then return nil end
   local names = {}
-  for i = 1, math.min(#res, 8) do
-    local e = res[i]
+  for _, e in ipairs(res) do
     names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") .. ((ns.PlusOf(e.ch) > 0) and (" +" .. ns.PlusOf(e.ch)) or "")
   end
-  local txt = "|cfff48cba" .. L("Reservado por:") .. "|r " .. table.concat(names, ", ")
-  if #res > 8 then txt = txt .. " +" .. (#res - 8) end
-  return { txt }
+  return { ns.TipList("|cfff48cba" .. L("Reservado por:") .. "|r", names) }
 end
 
 ---------------------------------------------------------------------------

@@ -1814,3 +1814,6 @@ E["Buscar en el botín (parte del nombre del objeto o del jefe)"] = "Search the 
 E["Limpiar"] = "Clear"
 E[" con «"] = " with «"
 E["Ningún objeto coincide con la búsqueda."] = "No item matches the search."
+E["Debajo del ratón no hay ningún marco (el clic llega al juego)."] = "There is no frame under the mouse (clicks reach the game)."
+E["Debajo del ratón: "] = "Under the mouse: "
+E["Era de este addon: cerrado."] = "It belonged to this addon: closed."

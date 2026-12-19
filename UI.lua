@@ -607,7 +607,11 @@ end
 
 function UI.SetCombat(v)
   inCombat = v
-  if pet then pet:SetAlpha(v and 0.25 or 1) end
+  if pet then
+    pet:SetAlpha(v and 0.25 or 1)
+    -- casi transparente en combate: que no se coma los clics del juego
+    if pet.EnableMouse then pet:EnableMouse(not v) end
+  end
 end
 
 function UI.TogglePet()

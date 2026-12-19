@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.5
+- Shorter tooltips: long name lists (Reserved by, BiS of / Sub-BiS of, BiS item) are cut with '... (+N)'. Fixed loot roll cards that could stay on screen and block clicks when the game did not report the end of the roll; the pet no longer catches clicks in combat. New /mascota mouse: tells which frame is under the cursor and closes it if it belongs to the addon.
+- Tooltips más cortos: las listas largas de nombres (Reservado por, BiS de / Sub-BiS de, Objeto BiS) se cortan con '... (+N)'. Arreglado que las tarjetas de tirada de botín pudieran quedarse en pantalla tapando los clics si el juego no avisaba del final; la mascota ya no coge los clics en combate. Nuevo /mascota raton: dice qué marco hay bajo el ratón y lo cierra si es del addon.
+
 ## 1.86.4
 - Character sheet: item tooltips now show the enchant (and random suffix) of each item; everyone needs this version for it (protocol 58). Loot tab: the reserve box now filters the raid's loot list as you type (by item or boss name).
 - Ficha de personaje: el tooltip de cada objeto ensena ahora su encantamiento (y su sufijo aleatorio); hace falta esta version en quien lo lleva (protocolo 58). Pestana Botin: la caja de reservar va filtrando el botin de la banda segun escribes (por nombre del objeto o del jefe).

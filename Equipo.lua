@@ -434,17 +434,22 @@ end
 function ns.BisTooltipLines(id)
   local out
   local specs = ns.BisSpecsOf(id)
-  if specs then out = { "|cff00ff96" .. L("Objeto BiS") .. "|r (" .. table.concat(specs, ", ") .. ")" } end
+  if specs then out = { ns.TipList("|cff00ff96" .. L("Objeto BiS") .. ":|r", specs) } end
   local alt = ns.BisAltSpecsOf(id)
   if alt then
     out = out or {}
-    out[#out + 1] = "|cff7fd4ff" .. L("Posible BiS") .. "|r (" .. table.concat(alt, ", ") .. ")"
+    out[#out + 1] = ns.TipList("|cff7fd4ff" .. L("Posible BiS") .. ":|r", alt)
   end
   if out then -- de donde sale (mazmorra y jefe, mision, oficio...), si se sabe
     local k, txt = ns.BisSource(tonumber(id))
     if k and txt and txt ~= "" then
       local lbl = (k == "D" and L("Mazmorra")) or (k == "Q" and L("Misión")) or (k == "P" and L("Oficio")) or
         (k == "J" and L("JcJ")) or (k == "S" and L("Conjunto")) or (k == "W" and L("Mundo")) or L("Origen")
+      if #txt > ns.TIP_MAX then
+        local cut = ns.TIP_MAX - 3
+        while cut > 1 and string.byte(txt, cut + 1) and string.byte(txt, cut + 1) >= 128 and string.byte(txt, cut + 1) < 192 do cut = cut - 1 end
+        txt = string.sub(txt, 1, cut) .. "..."
+      end
       out[#out + 1] = "|cffb0b0b0" .. lbl .. ":|r " .. txt
     end
   end
@@ -518,12 +523,8 @@ function ns.BisWhoLines(id)
   local bis, sub = ns.BisWho(id)
   local out
   local function line(lbl, color, l)
-    local shown = {}
-    for i = 1, math.min(#l, 6) do shown[i] = l[i] end
-    local txt = color .. lbl .. "|r " .. table.concat(shown, ", ")
-    if #l > 6 then txt = txt .. " +" .. (#l - 6) end
     out = out or {}
-    out[#out + 1] = txt
+    out[#out + 1] = ns.TipList(color .. lbl .. "|r", l)
   end
   if bis then line(L("BiS de:"), "|cff00ff96", bis) end
   if sub then line(L("Sub-BiS de:"), "|cff7fd4ff", sub) end

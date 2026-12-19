@@ -107,6 +107,7 @@ local function reportPerf()
 end
 
 local HELP = {
+  "|cffffcc00/mascota raton|r - dice qué marco hay debajo del ratón (si algo invisible tapa los clics) y, si es del addon, lo cierra",
   "|cffffcc00/mascota repaso|r - (oficiales) repasa frascos, comida, elixires, encantamientos y durabilidad de la banda",
   "/mascota perf on | off | reset · diagnóstico local de banda (30 min)",
   "|cffffcc00/mascota|r - abre o cierra la ventana",
@@ -140,6 +141,7 @@ local HELP = {
 }
 
 local HELP_EN = {
+  "|cffffcc00/mascota mouse|r - tells which frame is under the mouse (if something invisible blocks clicks) and closes it if it is the addon's",
   "|cffffcc00/mascota check|r - (officers) checks flasks, food, elixirs, enchants and durability of the raid",
   "/mascota perf on | off | reset · local raid diagnostics (30 min)",
   "|cffffcc00/mascota|r - opens or closes the window",
@@ -378,6 +380,36 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     ns.Print(ns.UI.PetCompact() and L("Cuadro de la mascota: compacto.") or L("Cuadro de la mascota: completo."))
   elseif cmd == "reset" then
     ns.UI.ResetLayout()
+  elseif cmd == "raton" or cmd == "mouse" then
+    -- que marco hay debajo del raton (por si algo invisible tapa los clics). Si es de este addon, se cierra.
+    local foci = {}
+    if type(GetMouseFoci) == "function" then
+      local ok, l = pcall(GetMouseFoci); if ok and type(l) == "table" then foci = l end
+    elseif type(GetMouseFocus) == "function" then
+      local ok, f = pcall(GetMouseFocus); if ok and f then foci = { f } end
+    end
+    if #foci == 0 then ns.Print(L("Debajo del ratón no hay ningún marco (el clic llega al juego).")) return end
+    for _, f in ipairs(foci) do
+      local chain, ours, top = {}, nil, f
+      local cur = f
+      while cur and #chain < 6 do
+        local ok, nm = pcall(cur.GetName, cur)
+        nm = ok and nm or nil
+        chain[#chain + 1] = nm or "(sin nombre)"
+        if nm and string.find(nm, "^MascotaGuild") then ours = cur end
+        top = cur
+        local ok2, p = pcall(cur.GetParent, cur)
+        cur = ok2 and p or nil
+        if cur == UIParent then break end
+      end
+      ns.Print(L("Debajo del ratón: ") .. table.concat(chain, " < "))
+      if ours and ours.Hide then pcall(ours.Hide, ours); ns.Print(L("Era de este addon: cerrado.")) end
+      if not ours and top then
+        -- marcos sin nombre del addon (tarjetas de botin): se reconocen por estar dentro de uno nuestro
+        local ok, p = pcall(top.GetName, top)
+        if ok and p == nil and f.card and ns.GLDismiss then ns.GLDismiss(f.card.id) end
+      end
+    end
   elseif cmd == "repaso" or cmd == "check" then
     local ok, e = ns.RCStart(); if not ok then ns.Print(e) end
   elseif cmd == "botin" or cmd == "loot" then

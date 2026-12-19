@@ -1794,3 +1794,28 @@ do
   check(none == 0 and txt2:find(n.L("Ningún objeto coincide con la búsqueda."), 1, true), "sin coincidencias lo dice")
   n.UIK.state.lootFilter = nil
 end
+
+print("== 163. Tooltips cortos ==")
+do
+  local n = eva.ns
+  local list = {}
+  for i = 1, 12 do list[i] = "Nombre" .. i .. " Apellido" .. i end
+  local t = n.TipList("|cfff48cbaReservado por:|r", list)
+  local vis = (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  check(#vis <= n.TIP_MAX + 12 and t:find("...", 1, true) and t:find("(+", 1, true), "muchos nombres: se corta con ... y cuantos faltan (" .. vis .. ")")
+  local t2 = n.TipList("BiS de:", { "Ana", "Beto" })
+  check(t2 == "BiS de: Ana, Beto", "pocos nombres: salen todos")
+  check(n.TipList("X:", { string.rep("a", 80) }):find("aaaa", 1, true), "al menos sale uno aunque sea largo")
+end
+
+print("== 164. Nada se queda tapando la pantalla ==")
+do
+  local ns0 = eva.ns
+  check(not ns0.GLStale({ left = 10 }, 100), "tarjeta con tiempo: se queda")
+  local c = { left = 0 }
+  check(not ns0.GLStale(c, 100), "tiempo a cero: espera un poco al aviso del juego")
+  check(ns0.GLStale(c, 104), "y a los 3 s sin aviso se quita sola")
+  check(ns0.GLStale({ t0 = 0 }, 301), "sin saber el tiempo, a los 5 min se quita")
+  local okPet = pcall(ns0.UI.SetCombat, true); pcall(ns0.UI.SetCombat, false)
+  check(okPet, "la mascota deja pasar los clics en combate sin error")
+end

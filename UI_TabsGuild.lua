@@ -205,7 +205,7 @@ local function tabReclutar(S, out, inp)
   local cfg = ns.RecruitCfg()
   intro(out, L("WoW no deja que un addon escriba solo en los canales públicos: hace falta un clic tuyo. ") ..
     L("Cuando toque, te sale una ventanita con el botón «Enviar anuncio»."))
-  inp[#inp + 1] = { label = L("Tu anuncio (máx. 255 letras)"), btn = L("Guardar"), maxLetters = 255, fn = function(txt)
+  inp[#inp + 1] = { label = L("Tu anuncio (máx. 255 letras)"), btn = L("Guardar"), maxLetters = 255, prefill = cfg.msg, fn = function(txt)
     txt = ns.SanitizeText(txt or "", 255)
     if txt == "" then ns.Print(L("Escribe el anuncio primero.")) return false end
     cfg.msg = txt

@@ -5039,6 +5039,17 @@ function UI.RefreshWindow()
       w.box.mgBis = def.bis or nil
       if def.bis then UI.bisBox = w.box end
       if def.maxLetters then w.box:SetMaxLetters(def.maxLetters) else w.box:SetMaxLetters(80) end
+      -- texto de partida (p. ej. el anuncio guardado, para cambiarlo sin escribirlo de 0): se pone si cambia
+      -- o si la caja esta vacia, nunca mientras se escribe
+      if def.prefill then
+        if (w.prefill ~= def.prefill or (w.box:GetText() or "") == "") and not w.box:HasFocus() then
+          w.box:SetText(def.prefill); w.box:SetCursorPosition(0)
+        end
+        w.prefill = def.prefill
+      elseif w.prefill then
+        w.prefill = nil
+        if not w.box:HasFocus() then w.box:SetText("") end
+      end
       if def.kind == "picker" then
         if w.def ~= nil and w.def.kind ~= "picker" then w.value = nil end
         w.box:Hide(); w.dd:Show()
@@ -5052,6 +5063,7 @@ function UI.RefreshWindow()
     else
       w.def, w.value = nil, nil
       w.box.onChange = nil
+      if w.prefill then w.prefill = nil; w.box:SetText("") end
       w.holder:Hide()
     end
   end

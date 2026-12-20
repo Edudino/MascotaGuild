@@ -1831,3 +1831,21 @@ do
   check(mouse == false, "GroupLootContainer deja de coger el raton")
   _G.GroupLootContainer = sv
 end
+
+print("== 166. El anuncio de reclutamiento sale escrito en la caja para cambiarlo ==")
+do
+  local ns0 = eva.ns
+  local cfg = ns0.RecruitCfg()
+  cfg.msg = "Sons of Odyn recluta, susurra"
+  pcall(function() ns0.UI.OpenTab("reclutar"); ns0.UI.RefreshWindow() end)
+  local w = ns0.UI._inputs[1]
+  check(w and w.box:GetText() == cfg.msg, "la caja empieza con el anuncio guardado")
+  w.box:SetText("Sons of Odyn recluta, susurra a Ana")
+  ns0.UI.RefreshWindow()
+  check(w.box:GetText() == "Sons of Odyn recluta, susurra a Ana", "lo que escribes no se pisa al repintar")
+  cfg.msg = ns0.RECRUIT_DEFAULT
+  ns0.UI.RefreshWindow()
+  check(w.box:GetText() == ns0.RECRUIT_DEFAULT, "al cambiar el anuncio guardado, la caja lo muestra")
+  pcall(function() ns0.UI.OpenTab("perfil"); ns0.UI.RefreshWindow() end)
+  check(ns0.UI._inputs[1].box:GetText() ~= ns0.RECRUIT_DEFAULT, "al salir de la pestaña la caja se vacía")
+end

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.8
+- Guild > Recruit: the box now starts with your saved announcement, so you can edit it instead of writing it from scratch.
+- Guild > Reclutar: la caja del anuncio ya sale con el anuncio guardado, para cambiarlo sin escribirlo de 0.
+
 ## 1.86.7
 - BiS lists updated to OneForAll - Forever 6.18.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.18.0 (Guild > BiS y el aviso de BiS al caer).

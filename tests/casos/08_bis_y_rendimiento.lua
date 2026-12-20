@@ -23,7 +23,9 @@ local _ = (function()
       for _, v in ipairs(l or {}) do if not caro.ns.BisSpecsOf(v) then altId = v; break end end
       if altId then
         local ls = caro.ns.BisTooltipLines(altId)
-        check(ls and string.find(ls[#ls], "Posible BiS", 1, true), "una alternativa sale como Posible BiS en el tooltip")
+        local hit = false -- (puede llevar debajo la linea de origen: se busca en todas)
+        for _, x in ipairs(ls or {}) do if string.find(x, "Posible BiS", 1, true) then hit = true end end
+        check(hit, "una alternativa sale como Posible BiS en el tooltip")
       end
       check(caro.ns.BisAltSpecsOf(777) == nil, "un objeto fuera de las listas no es posible BiS")
       do -- preparacion de raid

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.86.7
+- BiS lists updated to OneForAll - Forever 6.18.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.18.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.86.6
 - Fixed an invisible box in the middle of the screen blocking clicks during loot rolls: the game's loot roll container kept the space of its hidden windows.
 - Arreglado un cuadro invisible en medio de la pantalla que tapaba los clics durante las tiradas de botín: el contenedor de tiradas del juego seguía guardando el hueco de sus ventanas escondidas.

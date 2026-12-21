@@ -287,7 +287,7 @@ function ns.GLAdd(id, secs)
   if not anchor then return end
   local tex, name, count, quality, bop, canNeed, canGreed = safe(GetLootRollItemInfo, id)
   local c = { id = id, icon = tex, name = name, count = tonumber(count) or 1, quality = tonumber(quality) or 1,
-    bop = bop and true or false, canNeed = canNeed, canGreed = canGreed,
+    bop = bop, canNeed = canNeed, canGreed = canGreed,
     link = safe(GetLootRollItemLink, id), total = tonumber(secs) and (secs / 1000) or nil }
   c.left = c.total
   c.t0 = GetTime()
@@ -313,11 +313,22 @@ local function removeCard(id, dismiss)
   relayout()
 end
 
+local function confirmingRoll(id)
+  local popup = safe(StaticPopup_FindVisible, "CONFIRM_LOOT_ROLL", id)
+  return popup and notSecret(popup.data) and popup.data == id
+end
+
 function ns.GLRoll(id, kind)
-  if not id then return end
-  safe(RollOnLoot, id, kind)
-  -- el juego confirma los que se ligan al recogerlos con su propio aviso; la tarjeta se quita ya
-  removeCard(id)
+  local c = cardOf(id)
+  if not c or confirmingRoll(id) then return end
+  local ok, result = pcall(RollOnLoot, id, kind)
+  if not ok or result == false or cardOf(id) ~= c then return end
+  -- En objetos ligados (o aún sin datos) el clic solo solicita la tirada.
+  -- WoW cierra esta tarjeta con CANCEL_LOOT_ROLL al confirmar. Cancelar
+  -- el aviso o pulsar Escape deja la tarjeta y su tiempo original intactos.
+  if kind == 0 or (c.bop == false and not confirmingRoll(id)) then
+    removeCard(id)
+  end
 end
 -- tarjeta que ya deberia haberse ido (el juego no aviso del final): 3 s con el tiempo a cero, o 5 min sin saber el tiempo
 function ns.GLStale(c, now)

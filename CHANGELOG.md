@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.87.4
+- Bind-on-pickup rolls stay visible until WoW confirms your choice. Cancel or press Escape to choose again with the remaining time. Passing still closes the roll immediately.
+- Las tiradas de objetos que se ligan al recogerlos siguen visibles hasta que WoW confirma tu elección. Si cancelas el aviso o pulsas Escape, puedes volver a elegir con el tiempo restante. Pasar sigue cerrando la tirada al instante.
+
 ## 1.87.3
 - Group loot rolls now release the space used by the original roll frames so the cast bar can stay in place. Shared reward alerts remain visible.
 - Shift-click an item to insert its link into chat. Faster loot searches and roll updates in large raids.

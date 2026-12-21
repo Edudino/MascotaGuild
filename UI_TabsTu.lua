@@ -332,7 +332,7 @@ local function tabFunciones(S, out)
   end
   gap(out); header(out,tr("Rendimiento","Performance"))
   local light=not (ns.db.ui and ns.db.ui.fullRaid)
-  add(out,tr("Bajo consumo automático en bandas de 20 o más","Reduce background updates in raids of 20+"),yesno(light),
+  add(out,tr("Bajo consumo en grupos, mazmorras y bandas","Reduce background updates in parties, dungeons and raids"),yesno(light),
     function() ns.db.ui=ns.db.ui or {}; ns.db.ui.fullRaid=light; UI.RefreshWindow() end,kind(light))
   gap(out); header(out, L("Simulador"))
   add(out, L("Tu equipo puesto y lo que llevas en las bolsas, en un solo texto para pegar en el simulador ") ..

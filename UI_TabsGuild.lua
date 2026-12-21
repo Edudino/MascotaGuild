@@ -766,22 +766,24 @@ local function guildRecipes(S)
       h.who[#h.who + 1] = src
     end
   end
-  for _, group in pairs(groups) do
-    for _, h in pairs(group) do table.sort(h.who,function(a,b) return a.name<b.name end) end
-  end
   UI.rcpParsed = parsed
   index = { sources = sources, count = count, groups = groups }
   return groups
 end
 
-local function showCatalog(S, out)
-  local filter, hits = US.profFilter, {}
-  for code, group in pairs(guildRecipes(S)) do
+local function catalogHits(S,filter)
+  local groups=guildRecipes(S)
+  local now=GetTime()
+  if index.hits and index.filter==filter and index.starOnly==UI.starOnly and index.starRev==UI.starRev and
+      index.lang==ns.lang and now<index.untilTime then return index.hits end
+  local hits,pending={},false
+  for code, group in pairs(groups) do
     local prof = ns.RECIPE_PROFS[code]
     local whole = not filter or string.find(string.lower(prof), filter, 1, true)
       or string.find(string.lower(L(prof)), filter, 1, true)
     for _, h in pairs(group) do
       h.name = ns.RecipeName(h.id, h.item)
+      if h.name:sub(1,1)=="#" then pending=true end
       if (not UI.starOnly or UI.RecipeStar(h.id)) and (whole or string.find(string.lower(h.name),filter,1,true)) then hits[#hits+1]=h end
     end
   end
@@ -790,6 +792,13 @@ local function showCatalog(S, out)
     if a.name ~= b.name then return a.name < b.name end
     return a.id < b.id
   end)
+  index.hits,index.filter,index.starOnly,index.starRev=hits,filter,UI.starOnly,UI.starRev
+  index.lang,index.untilTime=ns.lang,now+(pending and 1 or 30)
+  return hits
+end
+local function showCatalog(S,out)
+  local filter=US.profFilter
+  local hits=catalogHits(S,filter)
   local pages = math.max(1, math.ceil(#hits / 30))
   page = math.min(page, pages)
   local function pager()
@@ -804,6 +813,10 @@ local function showCatalog(S, out)
   for i = (page - 1) * 30 + 1, math.min(page * 30, #hits) do
     local h = hits[i]
     if previous ~= h.code then header(out, L(ns.RECIPE_PROFS[h.code])); previous = h.code end
+    if not h.sorted then
+      table.sort(h.who,function(a,b) return a.name<b.name end)
+      h.sorted=true
+    end
     local authors={}
     for j,src in ipairs(h.who) do authors[j]=artisanName(src.guid,src.name,false) end
     para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(authors, c("muted", ",  ")))

@@ -215,43 +215,63 @@ local function newFrame()
   return f
 end
 
-function ns.LootHint(id,inst)
-  if not id or not ns.S or not ns.ready then return "" end
+local display
+local function lootData(inst)
   local cls=ns.MyClassLevel()
   local sp=tonumber(ns.cdb and ns.cdb.bisSpec) or ns.MySpec() or 1
-  local t1,pre,alt,eq=false,false,false,false
+  local phase=ns.BisPhase()
+  local now,me=GetTime(),ns.Me()
+  local state,roster=ns.CacheStamp(ns.S),ns.CacheStamp(ns.rosterInfo)
+  if display and display.state==state and display.cls==cls and display.spec==sp and
+     display.me==me and display.phase==phase and display.inst==inst and display.bis==ns.bisRev and
+     display.gear==ns.gearRev and display.roster==roster and now<display.untilTime then return display end
+  local d={state=state,cls=cls,spec=sp,me=me,phase=phase,inst=inst,bis=ns.bisRev,gear=ns.gearRev,
+    roster=roster,untilTime=now+1,t1={},pre={},eq={},alt={},sr={},mine={},bags={}}
+  local function add(set,id) if id and notSecret(id) then set[id]=true end end
   for _,slot in ipairs(ns.GEAR_SLOTS) do
-    t1=t1 or ns.PhaseItem(cls,sp,slot,"t1")==id
-    pre=pre or ns.PhaseItem(cls,sp,slot,"pre")==id
-    eq=eq or safe(GetInventoryItemID,"player",slot)==id
-    for _,tbl in ipairs({ns.BIS_T1_ALT or {}, ns.BIS_ALT or {}}) do
-      local a=tbl[cls] and tbl[cls][sp]
-      for _,it in ipairs(a and a[slot] or {}) do if it==id then alt=true;break end end
-    end
-    for _,it in ipairs(ns.SimBisAlts(sp,slot)) do if it==id then alt=true;break end end
+    add(d.t1,ns.PhaseItem(cls,sp,slot,"t1"))
+    add(d.pre,ns.PhaseItem(cls,sp,slot,"pre"))
+    if GetInventoryItemID then add(d.eq,safe(GetInventoryItemID,"player",slot))
+    else add(d.eq,ns.EquippedIn(ns.S,me,slot)) end
+    for _,it in ipairs(ns.SimBisAlts(sp,slot)) do add(d.alt,it) end
   end
+  for _,tbl in ipairs({ns.BIS_T1_ALT or {},ns.BIS_ALT or {}}) do
+    for _,list in pairs(tbl[cls] and tbl[cls][sp] or {}) do
+      for _,it in ipairs(list) do add(d.alt,it) end
+    end
+  end
+  -- Solo presentación. La entrega vuelve a consultar reservas y permisos.
+  if inst then
+    for ch,list in pairs(ns.ReservesFor(inst)) do
+      if ns.CharInGuild(ch) then
+        for _,id in ipairs(list) do
+          d.sr[id]=(d.sr[id] or 0)+1
+          if ch==me then d.mine[id]=(d.mine[id] or 0)+1 end
+        end
+      end
+    end
+  end
+  display=d
+  return d
+end
+function ns.LootHint(id,inst)
+  if not id or not ns.S or not ns.ready then return "" end
+  local d=lootData(inst or ns.LootCurrentRaid())
+  local t1,pre,alt,eq=d.t1[id],d.pre[id],d.alt[id],d.eq[id]
   local en=ns.lang=="en"
   local parts={}
   local label=t1 and "BiS" or pre and "Pre-BiS" or alt and (en and "Alternative" or "Alternativa")
   if label then parts[1]="|cffffd180"..label.."|r" end
-  local mine,n=0,0
-  inst=inst or ns.LootCurrentRaid()
-  if inst then
-    for _,e in ipairs(ns.ReservedBy(id,inst)) do
-      if e.ch==ns.Me() then mine=e.n end
-      n=n+e.n
-    end
-    if n>0 then parts[#parts+1]=(mine>0 and ("|cff83ddb9"..(en and "You" or "Tú").." ×"..mine.."|r · ") or "")..n.." SR" end
-  end
-  if not GetInventoryItemID then
-    for _,slot in ipairs(ns.GEAR_SLOTS) do if ns.EquippedIn(ns.S,ns.Me(),slot)==id then eq=true;break end end
-  end
+  local mine,n=d.mine[id] or 0,d.sr[id] or 0
+  if n>0 then parts[#parts+1]=(mine>0 and ("|cff83ddb9"..(en and "You" or "Tú").." ×"..mine.."|r · ") or "")..n.." SR" end
+  if not eq and d.bags[id]==nil then d.bags[id]=ns.BagHas(id) end
   if eq then parts[#parts+1]=en and "Equipped" or "Equipado"
-  elseif ns.BagHas(id) then parts[#parts+1]=en and "In bags" or "Mochila" end
+  elseif d.bags[id] then parts[#parts+1]=en and "In bags" or "Mochila" end
   return table.concat(parts," · ")
 end
 local function paint(c)
   local f = c.frame
+  c.drawn=c.open
   local col = QCOL[c.quality or 1] or QCOL[1]
   f.stripe:SetColorTexture(col[1], col[2], col[3], 1)
   if f.SetBackdropBorderColor then f:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
@@ -303,10 +323,28 @@ relayout = function()
     local f = c.frame
     f:ClearAllPoints()
     f:SetPoint("BOTTOM", anchor, "TOP", 0, y)
-    paint(c)
+    if c.drawn~=c.open then paint(c) end
     f:Show()
     y = y + (c.open and H_OPEN or H_MIN) + GAP
   end
+end
+
+local hintDue
+function ns.QueueLootHints()
+  if hintDue or not C_Timer then return end
+  if #cards==0 and not (ns.RollPopupShown and ns.RollPopupShown()) then return end
+  hintDue=true
+  C_Timer.After(0.1,function()
+    hintDue=nil
+    display=nil
+    if ns.RollPopupShown and ns.RollPopupShown() then pcall(ns.RollPopupPaint) end
+    for _,c in ipairs(cards) do
+      if c.open then
+        local ok,hint=pcall(function() return ns.LootHint(ns.ParseItemId(c.link)) end)
+        c.frame.hint:SetText(ok and hint or "")
+      end
+    end
+  end)
 end
 
 local function countOpen()

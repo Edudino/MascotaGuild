@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.88.1
+- Menos trabajo repetido al tirar por varios objetos, consultar BiS, buscar botín y abrir profesiones. Actualizaciones agrupadas del roster y del historial.
+- Bajo consumo en grupos y bandas de todos los tamaños. El repaso manual conserva las respuestas si el envío está bloqueado. Más detalle con /mascota perf on.
+- Reduced group loot, roster, history and search overhead. Combat throttling also covers parties and small raids. A blocked raid check keeps previous replies. Extended local profiling.
+
 ## 1.88.0
 - Repaso de banda con filtros, borrador de susurro y actualización cada 30 segundos fuera de combate. Bajo consumo opcional en bandas de 20 o más.
 - Recuperar tiradas aún activas, recomendaciones en las tarjetas, prioridad explicada e historial de dados local para quien registra el reparto.

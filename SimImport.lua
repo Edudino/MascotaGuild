@@ -368,7 +368,7 @@ function ns.SimImport(text, defSpec)
   end
   if nBis > 0 then
     report[#report + 1] = L("BiS: ") .. nBis .. L(" huecos puestos (los ve la guild en Guild > BiS).")
-    if db then db.simBis[ns.BisPhase()..":"..spec] = alts end
+    if db then db.simBis[ns.BisPhase()..":"..spec] = alts; ns.InvalidateBis() end
     local nAlt = 0
     for _ in pairs(alts) do nAlt = nAlt + 1 end -- orden indiferente: solo se cuentan
     if nAlt > 0 then report[#report + 1] = L("Alternativas del simulador en ") .. nAlt .. L(" huecos (al elegir el hueco en Guild > BiS).") end

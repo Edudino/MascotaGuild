@@ -631,7 +631,9 @@ ns.LootRoll = nil
 -- repinta la ventanita de reparto (UI_LootPanel.lua) y la pestana si esta abierta
 function ns.LootRefresh()
   if ns.LootPanelPaint then pcall(ns.LootPanelPaint) end
-  if ns.UI and ns.UI.RefreshWindow and (not ns.UIK or ns.UIK.state.currentTab == "botin") then pcall(ns.UI.RefreshWindow) end
+  if ns.UI and ns.UI.RefreshWindow and (not ns.UIK or ns.UIK.state.currentTab=="botin") then
+    if ns.LightRaid() and ns.UI.QueueWindow then ns.UI.QueueWindow() else pcall(ns.UI.RefreshWindow) end
+  end
 end
 
 -- canal de la banda para los mensajes de addon de las tiradas
@@ -1171,6 +1173,7 @@ local function rescan(w)
   end)
 end
 
+local rosterDue
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("LOOT_CLOSED")
@@ -1184,7 +1187,16 @@ ev:SetScript("OnEvent", function(_, event, a1)
   if event == "PARTY_LOOT_METHOD_CHANGED" or event == "GROUP_ROSTER_UPDATE" then
     burst = nil
     if window then rescan(window)
-    elseif ns.LootRoll then ns.LootRefresh() end
+    elseif ns.LootRoll then
+      if event=="PARTY_LOOT_METHOD_CHANGED" then ns.LootRefresh()
+      elseif not rosterDue then
+        rosterDue=true
+        C_Timer.After(0.1,function()
+          rosterDue=nil
+          if ns.LootRoll and not window then ns.LootRefresh() end
+        end)
+      end
+    end
   elseif event == "CHAT_MSG_SYSTEM" then
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then

@@ -271,8 +271,23 @@ function ns.DeepCopy(v)
   local tk = ns.activeTick -- dentro de un trabajo repartido (ns.RunSliced) cede el turno si se pasa de tiempo
   if tk then tk() end
   local t = {}
-  for k, x in pairs(v) do t[k] = ns.DeepCopy(x) end
+  local n=0
+  for k,x in pairs(v) do
+    t[k]=ns.DeepCopy(x)
+    if tk then
+      n=n+1
+      if n%256==0 then tk(true) end
+    end
+  end
   return t
+end
+
+-- Una caché de interfaz no debe retener copias antiguas de toda la guild.
+local stamps=setmetatable({},{__mode="k"})
+function ns.CacheStamp(source)
+  if not source then return nil end
+  if not stamps[source] then stamps[source]={} end
+  return stamps[source]
 end
 
 ---------------------------------------------------------------------------
@@ -284,25 +299,49 @@ end
 -- tick(true) fuerza la comprobacion del reloj (para llamar una vez por lote). ns.SliceBudget (pruebas) lo cambia.
 ---------------------------------------------------------------------------
 local unpack = unpack or table.unpack
+-- Las acciones del usuario y el reparto no pasan por este planificador.
+function ns.LightRaid()
+  if ns.db and ns.db.ui and ns.db.ui.fullRaid then return false end
+  if (IsInRaid and IsInRaid()) or (IsInGroup and IsInGroup()) then return true end
+  if GetNumGroupMembers and (GetNumGroupMembers() or 0)>1 then return true end
+  if IsInInstance then
+    local inside,kind=IsInInstance()
+    return inside and (kind=="party" or kind=="raid") or false
+  end
+  return false
+end
+function ns.LightCombat()
+  return InCombatLockdown and InCombatLockdown() and ns.LightRaid()
+end
+local frameAt,spent=nil,0
 local sliceClock = debugprofilestop or function() return os.clock() * 1000 end
 function ns.RunSliced(fn, onDone, budget, onYield)
   local h = { done = false }
-  local n, t0 = 0, 0
+  local n, t0, limit = 0, 0, 25
   local co
   local function tick(force)
     n = n + 1
     if force or n >= 64 then
       n = 0
-      if sliceClock() - t0 > (ns.SliceBudget or budget or 25) then coroutine.yield() end
+      if sliceClock() - t0 > limit then coroutine.yield() end
     end
   end
   local function step()
     if h.cancelled or h.done then return end
+    local light=not ns.SliceSync and ns.LightCombat()
+    local frame=GetTime()
+    if frame~=frameAt then frameAt,spent=frame,0 end
+    if light and spent>=4 then C_Timer.After(0.02,step); return end
+    limit=ns.SliceBudget or budget or 25
+    if light then limit=math.min(limit,4-spent) end
     t0 = sliceClock()
     local prev = ns.activeTick
     ns.activeTick = tick
     local r = { coroutine.resume(co, tick) }
     ns.activeTick = prev
+    local elapsed=math.max(0,sliceClock()-t0)
+    if light then spent=spent+elapsed end
+    if ns.RaidPerf and ns.PerfSpan then ns.PerfSpan("RunSliced",elapsed) end
     if not r[1] then
       h.done, h.err = true, r[2]
       if ns.Debug then ns.Debug("Trabajo repartido con error: " .. tostring(r[2])) end

@@ -27,6 +27,34 @@ local function cancelRecompute()
   recJob = nil
   ns.ResetIncremental()
 end
+-- La primera notificación y las altas/bajas se aplican de inmediato.
+-- Una ráfaga del mismo tamaño tiene una lectura final del estado real.
+do
+  local last,count,epoch,pending
+  local function rebuild()
+    last,count,epoch=GetTime(),GetNumGuildMembers(),ns.guildEpoch
+    ns.UpdateRoster()
+    if ns.QueueLootHints then ns.QueueLootHints() end
+    ns.ReviewMinVer()
+  end
+  function ns.RosterEvent()
+    if not last or epoch~=ns.guildEpoch or count~=GetNumGuildMembers() or
+       GetTime()-last>=0.25 or not ns.LightRaid() then
+      pending=nil
+      rebuild()
+    elseif not pending then
+      local token={}
+      pending=token
+      C_Timer.After(0.25,function()
+        if pending~=token then return end
+        pending=nil
+        if epoch~=ns.guildEpoch then return end
+        rebuild()
+        if ns.UI and ns.UI.QueueWindow then ns.UI.QueueWindow() end
+      end)
+    end
+  end
+end
 local rosterPaint -- ultima vez que un cambio de roster repinto la interfaz
 local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
 function ns.MarkDirty() dirty = true end
@@ -58,11 +86,15 @@ end
 
 function ns.SortedRecords(g, minT)
   local cc = sortCache
-  if cc and cc.g == g and cc.minT == minT then
+  if cc and cc.g == g and cc.minT == minT and #sortAdded<128 then
     if #sortAdded == 0 then return cc.list end
+    -- Copia estable. Si llega otro registro durante una pausa no perderlo.
+    local tk,version,added=ns.activeTick,recVer,sortAdded
+    local count=#added
     local src, list = cc.list, {}
-    for i = 1, #src do list[i] = src[i] end
-    for _, id in ipairs(sortAdded) do
+    for i = 1, #src do list[i] = src[i]; if tk then tk() end end
+    for i=1,count do
+      local id=added[i]
       local payload = g.recs[id]
       local r = payload and parsed(id, payload)
       if r and r.t >= minT then
@@ -73,9 +105,12 @@ function ns.SortedRecords(g, minT)
         end
         table.insert(list, lo, r)
       end
+      if tk then tk(true) end
     end
-    sortAdded = {}
-    sortCache = { g = g, minT = minT, list = list }
+    if version==recVer then
+      sortAdded = {}
+      sortCache = { g = g, minT = minT, list = list }
+    end
     return list
   end
   local v0 = recVer
@@ -572,6 +607,7 @@ local function recDone(j, ok, base, S)
   inc = { g = j.g, snap = j.snap, n = #j.list, list = j.list, base = base }
   cps = j.cps
   ns.S = S
+  if ns.QueueLootHints then ns.QueueLootHints() end
   ns.CheckAlerts()
   ns.CheckCasino()
   ns.CheckBossTour()
@@ -600,7 +636,7 @@ function ns.Recompute()
       -- SortedRecords publica una lista nueva al añadir o sustituir registros.
       for i = 1, (old == list and 0 or inc.n) do
         if list[i] ~= old[i] then same = false; break end
-        if i % 512 == 0 then tick() end
+        if i % 512 == 0 then tick(true) end
       end
       if same then base = inc.base end
     end
@@ -613,7 +649,7 @@ function ns.Recompute()
       if old == list or (base and inc.list == old) then k = lim + 1 end
       while k <= lim and list[k] == old[k] do
         k = k + 1
-        if k % 512 == 0 then tick() end
+        if k % 512 == 0 then tick(true) end
       end
       for _, p in ipairs(cps.pts) do if p.n < k then keep[#keep + 1] = p end end
     end
@@ -632,7 +668,7 @@ function ns.Recompute()
       return nil
     end
     local fresh = list
-    if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i] end end
+    if from > 0 then fresh = {}; for i = from + 1, n do fresh[#fresh + 1] = list[i]; tick() end end
     j.fresh = fresh
     local k = #fresh
     local pts = keep
@@ -2446,8 +2482,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.MarkDirty()
   elseif event == "GUILD_ROSTER_UPDATE" then
     changeGuild()
-    ns.UpdateRoster()
-    ns.ReviewMinVer()
+    ns.RosterEvent()
     -- la partida (Sim) no depende de la lista de la guild: no hace falta rehacerla (era el pico de CPU
     -- de ~150 ms cada pocos segundos, porque este evento salta sin parar). Solo se repinta, con tope.
     local tn = GetTime()
@@ -2461,9 +2496,11 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
   elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
     if ns.TodoOnFaction then ns.TodoOnFaction(a1) end
   elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE_COOLDOWN" then
+    if event=="BAG_UPDATE_DELAYED" then ns.InvalidateEquipment() end
     if ns.UI and ns.UI.QueueTrinketRefresh then ns.UI.QueueTrinketRefresh() end
   elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_LIST_UPDATE" then
     if ns.UI and ns.UI.QueueTrinketRefresh then ns.UI.QueueTrinketRefresh() end
+    if event=="PLAYER_EQUIPMENT_CHANGED" then ns.InvalidateEquipment() end
     ns.QueueProfGear(15)
     if event == "TRADE_SKILL_LIST_UPDATE" then ns.QueueRecipes(3); ns.QueueTodoScan() end
   elseif event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then

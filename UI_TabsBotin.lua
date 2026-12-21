@@ -15,6 +15,30 @@ local function nameOf(S, ch)
   return classColor(e and e.class, charName(S, ch))
 end
 
+local searchPage,searchKey=1,nil
+local function limitSearch(out,items,view,inst,filter)
+  if not view or not filter or view.selected or #items<=40 then
+    searchPage,searchKey=1,nil
+    return items
+  end
+  local key=inst..":"..filter
+  if searchKey~=key then searchPage,searchKey=1,key end
+  local pages=math.ceil(#items/40)
+  searchPage=math.min(searchPage,pages)
+  local function move(d)
+    searchPage=math.max(1,math.min(pages,searchPage+d))
+    UI.resetRaidScroll=true; UI.RefreshWindow()
+  end
+  local function pager()
+    add(out,c("muted",#items..shortLabel(" objetos"," items").." · "..searchPage.." / "..pages),
+      searchPage<pages and L("Siguiente") or nil,function() move(1) end,"ghost",
+      searchPage>1 and L("Anterior") or nil,function() move(-1) end,"ghost")
+  end
+  pager()
+  local part={}
+  for i=(searchPage-1)*40+1,math.min(searchPage*40,#items) do part[#part+1]=items[i] end
+  return part,pager
+end
 local function tabBotin(S,out,inp,view)
   local officer=ns.AmOfficer()
   local page=view and view.page
@@ -203,18 +227,10 @@ local function tabBotin(S,out,inp,view)
       if flt and #items == 0 then add(out, c("muted", L("Ningún objeto coincide con la búsqueda.")), L("Limpiar"), function() US.lootFilter = nil; UI.RefreshWindow() end, "ghost") end
       end
       -- Índices solo para esta vista. La prioridad de reparto sigue en ReservedBy.
-      local bisSet, counts = {}, {}
+      local pager
+      items,pager=limitSearch(out,items,view,inst,flt)
+      local counts = {}
       if #items > 0 and ns.S then
-        local me = ns.ready and ns.Me()
-        if me then
-          local cls = ns.MyClassLevel()
-          for spec = 1, 4 do
-            for _, slot in ipairs(ns.GEAR_SLOTS) do
-              local id = ns.BisItem(ns.S, me, cls, spec, slot)
-              if id then bisSet[id] = true end
-            end
-          end
-        end
         for ch, ids in pairs(ns.ReservesFor(inst)) do
           if ns.CharInGuild(ch) then
             local counted = {}
@@ -240,7 +256,7 @@ local function tabBotin(S,out,inp,view)
           view.lastBoss=boss
           out[#out].text=c("accent",view.byName[boss].label.."  ("..#view.byName[boss].ids..")")
         end
-        local bis, itemText = bisSet[tonumber(id)], ns.ItemText(id)
+        local bis, itemText = ns.BisSpecsOf(id), ns.ItemText(id)
         out[#out + 1] = {
           text = "   " .. itemText .. (bis and c("green", L("  tu BiS")) or "") ..
             (count > 0 and c("muted", "   " .. count .. " SR") or ""),
@@ -254,6 +270,7 @@ local function tabBotin(S,out,inp,view)
           row.raidWidths={6,48}
         end
       end
+      if pager then pager() end
     end
     end
     if not page or page=="guild" then

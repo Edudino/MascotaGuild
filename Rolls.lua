@@ -210,9 +210,14 @@ end
 ns.RollsCanonName = short
 local function playerIn(r, name)
   if r.players[name] then return name end
-  local l = norm(name)
-  for k in pairs(r.players) do if norm(k) == l then return k end end -- orden indiferente: como mucho hay uno
-  return name
+  -- Solo indexar jugadores ya registrados. La búsqueda de un nombre no lo añade.
+  if r.indexFor~=r.players then r.indexFor,r.byName,r.indexed=r.players,{},0 end
+  for i=r.indexed+1,#r.order do
+    local k=r.order[i]
+    r.byName[norm(k)]=k
+  end
+  r.indexed=#r.order
+  return r.byName[norm(name)] or name
 end
 
 -- a que tirada va un mensaje: si sale otra vez el mismo objeto, el mensaje es de la tirada que aun le falta ese dato
@@ -239,7 +244,7 @@ end
 
 function ns.RollsActive() return rolls end
 
-local batching, queued, dirty, history
+local batching, queued, dirty, history, schedule, previousDrops
 local function refresh()
   if batching then dirty = true; return end
   if ns.UI and ns.UI.RollsPaint then
@@ -252,6 +257,7 @@ end
 function ns.SetRollsOn(on)
   ns.db.rollsOn = on
   if not on then
+    previousDrops=nil
     for i = #rolls, 1, -1 do table.remove(rolls, i) end
     dirty, history, roster = nil, nil, nil
   end
@@ -306,7 +312,9 @@ function ns.RollsStart(rollID, rollTime, tries, started)
   end
   -- por si el juego no avisa del final (desconexion, tirada que no llega a cerrarse): se da por terminada al rato
   if C_Timer then
-    C_Timer.After((r.ends - GetTime()) + 10, function() if not r.done then pcall(ns.RollsCancel, r.id) end end)
+    C_Timer.After((r.ends - GetTime()) + 10, function()
+      if not r.done and not r.finishing then pcall(ns.RollsCancel,r.id,r) end
+    end)
   end
   refresh()
 end
@@ -314,21 +322,29 @@ end
 local function finish(r)
   if r and not r.done then
     r.done = GetTime()
-    C_Timer.After(KEEP + 1, function() prune(); refresh() end)
+    C_Timer.After(KEEP + 1, function()
+      local count=#rolls
+      prune()
+      if #rolls~=count then dirty=true; schedule() end
+    end)
   end
 end
 
 -- CANCEL_LOOT_ROLL salta tambien cuando TU eliges (se cierra tu ventana), no solo al acabar la tirada: no se da por
 -- terminada (si no, dejaban de salir los que aun no habian elegido). Se termina con el ganador, "todos pasan" o al
 -- pasar su tiempo.
-function ns.RollsCancel(rollID)
+function ns.RollsCancel(rollID,expired)
   for _, r in ipairs(rolls) do
-    if r.id == rollID and not r.done then
+    if r.id == rollID and not r.done and not r.finishing and (not expired or r==expired) then
+      r.finishing=true
       local left = math.max(0, (r.ends or GetTime()) - GetTime())
-      C_Timer.After(left + 3, function() if not r.done then finish(r); refresh() end end)
+      C_Timer.After(left + 3, function()
+        r.finishing=nil
+        if not r.done and ns.RollsOn() then finish(r); dirty=true; schedule() end
+      end)
     end
   end
-  refresh()
+  if not expired then refresh() end
 end
 
 function ns.RollsOnLoot(msg, parsed)
@@ -413,31 +429,48 @@ local function eachModernDrop(fn)
   return true
 end
 function ns.RollsHistoryKeys(item)
-  local out = {}
-  -- solo las ya terminadas (con ganador o todos pasan): la de la tirada que empieza ahora puede estar ya en la lista
-  pcall(eachModernDrop, function(key, d)
-    if itemId(d.itemHyperlink) == item and (d.winner or d.allPassed) then out[key] = true end
-  end)
-  return out
+  -- Un solo recorrido por ráfaga de START_LOOT_ROLL. Las actualizaciones
+  -- reales invalidan la lectura, incluso dentro del mismo fotograma.
+  local frame=GetTime()
+  if not batching or not previousDrops or previousDrops.frame~=frame or previousDrops.source~=C_LootHistory then
+    local map={}
+    local ok=pcall(eachModernDrop,function(key,d)
+      if d.winner or d.allPassed then
+        local id=itemId(d.itemHyperlink)
+        if id then map[id]=map[id] or {}; map[id][key]=true end
+      end
+    end)
+    if not ok then return {} end
+    previousDrops={frame=frame,source=C_LootHistory,items=map}
+  end
+  return previousDrops.items[item] or {}
 end
 
 function ns.RollsFromHistory()
   if not ns.RollsOn() or #rolls == 0 or not C_LootHistory then return end
   local H = C_LootHistory
-  local claimed = {}
-  for _, r in ipairs(rolls) do if r.drop then claimed[r.drop] = r end end
+  local claimed,active = {},{}
+  for _,r in ipairs(rolls) do
+    if r.drop then claimed[r.drop]=r end
+    if r.item then
+      local t=active[r.item] or {}
+      t[#t+1]=r
+      active[r.item]=t
+    end
+  end
   local modern = eachModernDrop(function(key, d)
     local id = itemId(d.itemHyperlink)
     local r = claimed[key]
     -- ¿hay otra tirada abierta o reciente del mismo objeto? (dos iguales a la vez: el chat no siempre sabe de cual es)
-    local twins = 0
-    for _, x in ipairs(rolls) do if x.item == id then twins = twins + 1 end end
+    local matching=active[id]
+    if not matching then return end
+    local twins=#matching
     if not r then
       -- un drop nuevo es de la tirada de ese objeto que aun no tiene el suyo y no lo tenia ya de antes: la de su
       -- mismo numero si coincide, si no la que mas se parece a lo que ya ha dicho el chat, si no la primera
       local best, bestScore
-      for _, x in ipairs(rolls) do
-        if x.item == id and not x.drop and not (x.oldDrops and x.oldDrops[key]) then
+      for _, x in ipairs(matching) do
+        if not x.drop and not (x.oldDrops and x.oldDrops[key]) then
           local score = 0
           if d.lootListID and x.id == d.lootListID then score = 1000 end
           for _, ri in ipairs(d.rollInfos or {}) do
@@ -488,7 +521,7 @@ function ns.RollsFromHistory()
 end
 -- Los resultados se guardan al recibirlos. Solo se difiere el trabajo comun.
 local function flush()
-  queued = nil
+  queued,previousDrops = nil,nil
   if history and #rolls > 0 and ns.RollsOn() then
     roster = snapshot()
     if pcall(ns.RollsFromHistory) then dirty = true end
@@ -498,6 +531,11 @@ local function flush()
   roster = nil
 end
 
+schedule=function()
+  if queued or not (dirty or history) then return end
+  queued=true
+  if C_Timer and C_Timer.After then C_Timer.After(0.1,flush) else flush() end
+end
 local f = CreateFrame("Frame")
 for _, ev in ipairs({ "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_ROLL_CHANGED", "LOOT_HISTORY_ROLL_COMPLETE",
     "LOOT_HISTORY_FULL_UPDATE", "LOOT_HISTORY_UPDATE_ENCOUNTER" }) do
@@ -507,6 +545,7 @@ f:RegisterEvent("START_LOOT_ROLL")
 pcall(f.RegisterEvent, f, "CANCEL_LOOT_ROLL")
 f:RegisterEvent("CHAT_MSG_LOOT")
 f:SetScript("OnEvent", function(_, ev, a1, a2)
+  if ev~="START_LOOT_ROLL" then previousDrops=nil end
   if ev == "GROUP_ROSTER_UPDATE" then
     roster = nil
     if #rolls == 0 then return end
@@ -527,15 +566,14 @@ f:SetScript("OnEvent", function(_, ev, a1, a2)
   elseif ev == "CHAT_MSG_LOOT" then
     if parsed and #rolls > 0 then roster = snapshot() end
     pcall(ns.RollsOnLoot, a1, parsed)
-    if #rolls > 0 then history = true end
+    if #rolls>0 and (parsed or (type(a1)=="string" and notSecret(a1) and a1:find("item:",1,true))) then
+      history=true
+    end
   elseif ev ~= "GROUP_ROSTER_UPDATE" and #rolls > 0 then
     history = true
   end
   batching = nil
-  if not queued and (dirty or history) then
-    queued = true
-    if C_Timer and C_Timer.After then C_Timer.After(0.1, flush) else flush() end
-  end
+  schedule()
 end)
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
 

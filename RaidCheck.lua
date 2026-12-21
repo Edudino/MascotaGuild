@@ -105,11 +105,16 @@ local function tr(a,b) return ns.lang == "en" and b or a end
 local function send(msg)
   local chan = groupChan()
   if not chan or not ns.Comm or not ns.Comm.SendNow then return false end
-  ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
-  return true
+  return ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
 end
 
 -- f = campos del mensaje (f[1] = "C")
+local function queuePaint()
+  if repaint then return end
+  if not C_Timer or not C_Timer.After then ns.RCPaint(); return end
+  repaint=true
+  C_Timer.After(0.15,function() repaint=false; pcall(ns.RCPaint) end)
+end
 function ns.OnCheckMsg(sender, f)
   if type(f) ~= "table" then return end
   if f[2] == "q" then
@@ -131,12 +136,7 @@ function ns.OnCheckMsg(sender, f)
       flask = flag(f[5]), food = flag(f[6]), el = tonumber(f[7]) or 0, elNeed = tonumber(f[8]) or 0, oil = flag(f[9]),
       pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or -1, others = others, elBag = tonumber(f[14]) or 0,
     }
-    if C_Timer and C_Timer.After then
-      if not repaint then
-        repaint = true
-        C_Timer.After(0.15, function() repaint=false; pcall(ns.RCPaint) end)
-      end
-    else pcall(ns.RCPaint) end
+    queuePaint()
   end
 end
 
@@ -144,12 +144,16 @@ function ns.RCStart()
   if not (ns.AmOfficer and ns.AmOfficer()) then return false, L("Solo los oficiales pueden repasar la banda.") end
   if not groupChan() then return false, L("Tienes que estar en un grupo o banda.") end
   if ns.IsGuildGroup and not ns.IsGuildGroup() then return false, L("Solo en grupos de la guild.") end
-  ns.RC.token = math.floor((GetServerTime and GetServerTime() or 0) % 100000) * 10 + math.floor((GetTime() * 10) % 10)
-  ns.RC.answers = {}
-  ns.RC.at = GetTime()
-  -- lo mio, sin esperar al mensaje
-  ns.OnCheckMsg(ns.Me(), ns.Split(ns.RCAnswerPayload(ns.RC.token), ";"))
-  send("C;q;" .. ns.RC.token)
+  if InCombatLockdown and InCombatLockdown() then
+    return false,tr("Espera a salir de combate para repasar.","Wait until combat ends to check the raid.")
+  end
+  local token=math.floor((GetServerTime and GetServerTime() or 0)%100000)*10+math.floor((GetTime()*10)%10)
+  if token==ns.RC.token then token=token+1 end
+  if not send("C;q;"..token) then
+    return false,tr("No se pudo enviar el repaso. Se conservan las respuestas.","Check not sent. Previous replies kept.")
+  end
+  ns.RC.token,ns.RC.answers,ns.RC.at=token,{},GetTime()
+  ns.OnCheckMsg(ns.Me(),ns.Split(ns.RCAnswerPayload(token),";"))
   if ns.RCShow then ns.RCShow() end
   return true
 end
@@ -316,19 +320,22 @@ local function build()
     ns.RCPaint()
   end)
   P.auto:SetSize(132,24); P.auto:SetPoint("BOTTOMRIGHT",P,"BOTTOMRIGHT",-12,10)
-  P.elapsed=0
+  P.elapsed,P.nextTryAt=0,0
   P:SetScript("OnUpdate",function(self,dt)
     self.elapsed=(self.elapsed or 0)+dt
     if self.elapsed<1 then return end
     self.elapsed=0
     if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() then self:Hide(); return end
     if not (ns.db.ui and ns.db.ui.rcManual) and not sending and not safe(InCombatLockdown)
-       and GetTime()-(ns.RC.at or 0)>=30 then ns.RCStart() end
+       and GetTime()-(ns.RC.at or 0)>=30 and GetTime()>=(self.nextTryAt or 0) then
+      self.nextTryAt=GetTime()+10
+      ns.RCStart()
+    end
   end)
   P:RegisterEvent("GROUP_ROSTER_UPDATE")
   P:SetScript("OnEvent",function(self)
     if not self:IsShown() then return end
-    if not groupChan() then self:Hide() else ns.RCPaint() end
+    if not groupChan() then self:Hide() else queuePaint() end
   end)
   P.head = {}
   local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), L("Otros consumibles") }

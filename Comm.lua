@@ -424,36 +424,36 @@ function Comm.MyPrint()
   if not g then return "0:0:0" end
   local G = floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
   local snapDay = g.snap and g.snap.day or 0
-  -- clave barata (sin ordenar nada): instante + registros hasta ese instante + copia; si no ha cambiado se devuelve la ya calculada
-  local version = ns.RecordsVersion()
-  local nrec = printCache.nrec
-  if printCache.version ~= version or printCache.g ~= g or printCache.day ~= snapDay or printCache.cut ~= G then
-    nrec = 0
-    for id, payload in pairs(g.recs) do
-      local r = ns.ParsedRecord(id, payload)
-      if r and r.t >= snapDay and r.t <= G then nrec = nrec + 1 end
-    end
-    printCache.version, printCache.g, printCache.day = version, g, snapDay
-    printCache.cut, printCache.nrec = G, nrec
+  -- Evitar recorrer todos los registros antes de ceder el primer fotograma.
+  local version,snap=ns.RecordsVersion(),g.snap
+  if printCache.g==g and printCache.snap==snap and printCache.cut==G and printCache.version==version then
+    return printCache.value
   end
-  local count = (g.snap and g.snap.count or 0) + nrec
-  local key = G .. ":" .. count .. ":" .. (g.snap and g.snap.hash or 0)
-  if printCache.key == key then return printCache.value end
-  if printJob and printJob.key == key then return printCache.value or "0:0:0" end
-  if printJob then printJob.cancelled = true; if printJob.h then printJob.h.cancelled = true end; printJob = nil end
-  local j = { key = key }
-  printJob = j
+  if printJob and printJob.g==g and printJob.snap==snap and printJob.cut==G then
+    return printCache.value or "0:0:0"
+  end
+  if printJob then printJob.cancelled=true; if printJob.h then printJob.h.cancelled=true end end
+  local j={g=g,snap=snap,cut=G}
+  printJob=j
   j.h = ns.RunSliced(function(tick)
-    local list = ns.SortedRecords(g, snapDay)
-    local upto = {}
-    for _, r in ipairs(list) do if r.t <= G then upto[#upto + 1] = r end end
+    local list = ns.SortedRecords(g,snapDay)
+    local lo,hi=0,#list
+    while lo<hi do
+      local mid=floor((lo+hi+1)/2)
+      if list[mid].t<=G then lo=mid else hi=mid-1 end
+    end
+    j.count=lo
+    if printCache.g==g and printCache.snap==snap and printCache.cut==G and printCache.count==lo then
+      return printCache.value
+    end
+    local upto=list
     local S
-    if g.snap then S = ns.DeepCopy(g.snap.state) elseif #upto > 0 then S = ns.Sim.NewState(upto[1].t) end
-    if not S or S.t > G then return G .. ":" .. #upto + (g.snap and g.snap.count or 0) .. ":0" end
+    if snap then S = ns.DeepCopy(snap.state) elseif j.count > 0 then S = ns.Sim.NewState(upto[1].t) end
+    if not S or S.t > G then return G .. ":" .. j.count + (snap and snap.count or 0) .. ":0" end
     local i = 1
-    while i <= #upto do
+    while i <= j.count do
       local batch, n = {}, 0
-      while i <= #upto and n < 25 do n = n + 1; batch[n] = upto[i]; i = i + 1 end
+      while i <= j.count and n < 25 do n = n + 1; batch[n] = upto[i]; i = i + 1 end
       ns.Sim.RunPart(S, batch)
       tick(true)
     end
@@ -465,13 +465,14 @@ function Comm.MyPrint()
       if np >= 256 then ns.HashAdd(st, table.concat(pieces, "", 1, np)); np = 0; tick(true) end
     end)
     if np > 0 then ns.HashAdd(st, table.concat(pieces, "", 1, np)) end
-    return G .. ":" .. #upto + (g.snap and g.snap.count or 0) .. ":" .. (ns.HashEnd(st) % 1000000)
+    return G .. ":" .. j.count + (snap and snap.count or 0) .. ":" .. (ns.HashEnd(st) % 1000000)
   end, function(ok, value)
     if printJob == j then printJob = nil end
-    if j.cancelled or ns.G() ~= g then return end
-    printCache.key, printCache.value = key, ok and value or (G .. ":0:0")
+    if j.cancelled or ns.G() ~= g or g.snap~=snap then return end
+    if ok then
+      printCache={g=g,snap=snap,cut=G,count=j.count,version=version,value=value}
+    end
   end, Comm.PrintBudget or PRINT_BUDGET)
-  if printCache.key == key then return printCache.value end
   return printCache.value or "0:0:0"
 end
 

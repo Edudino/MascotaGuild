@@ -1358,7 +1358,7 @@ function UI.CreateWindow()
   -- solo sirve para los contadores de tiempo (los datos nuevos ya repintan al rehacer la partida):
   -- cada 15 s basta
   C_Timer.NewTicker(15, function()
-    if win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
+    if not ns.LightCombat() and win:IsShown() and (currentTab == "votos" or currentTab == "aventuras" or currentTab == "jugar" or currentTab == "fichas" or currentTab == "torneo") and not UI.Animating() then UI.RefreshWindow() end
   end)
 end
 
@@ -3724,7 +3724,7 @@ do
   function UI.RecipeStar(id,toggle)
     if not ns.cdb then return false end
     local stars=ns.cdb.recipeStars or {}
-    if toggle then stars[id]=not stars[id] or nil; ns.cdb.recipeStars=stars end
+    if toggle then stars[id]=not stars[id] or nil; ns.cdb.recipeStars=stars; UI.starRev=(UI.starRev or 0)+1 end
     return stars[id]
   end
   function UI.ShowRecipes(top, rv)
@@ -6162,9 +6162,21 @@ function UI.MiniFrameForTests() return mini end
 
 do
   local pending,petPending,fullPending
-  function ns.LightRaid()
-    return not (ns.db and ns.db.ui and ns.db.ui.fullRaid) and IsInRaid and IsInRaid()
-      and GetNumGroupMembers and GetNumGroupMembers()>=20
+  -- Las ventanas de dados y el panel de reparto se actualizan por sus eventos.
+  -- Los clics siguen usando RefreshWindow directamente.
+  local windowDue
+  function UI.QueueWindow()
+    if windowDue or not win or not win:IsShown() then return end
+    if not C_Timer or not C_Timer.After then UI.RefreshWindow();return end
+    local tab=currentTab
+    windowDue=true
+    C_Timer.After(ns.LightCombat() and 0.18 or 0.08,function()
+      windowDue=nil
+      if win and win:IsShown() and currentTab==tab then
+        local ok,err=pcall(UI.RefreshWindow)
+        if not ok then reportErr(err) end
+      end
+    end)
   end
   local function paint(pet,full)
     local ok,err
@@ -6172,9 +6184,10 @@ do
     if full then ok,err=pcall(UI.RefreshWindow); if not ok then reportErr(err) end end
   end
   local function flush()
-    local pet,full=petPending,fullPending
+    local needPet,full=petPending,fullPending
     pending,petPending,fullPending=nil,nil,nil
-    paint(pet,full)
+    if needPet and ns.LightRaid() and not ((pet and pet:IsShown()) or (mini and mini:IsShown())) then needPet=false end
+    paint(needPet,full)
   end
   local function queue(full)
     if not ns.LightRaid() or not (C_Timer and C_Timer.After) then
@@ -6184,7 +6197,7 @@ do
     end
     petPending=true
     if full and (currentTab=="botin" or currentTab=="prep") then
-      fullPending=nil; paint(false,true)
+      fullPending=nil; UI.QueueWindow()
     elseif full then fullPending=true end
     if not pending then
       pending=true

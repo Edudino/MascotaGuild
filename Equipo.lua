@@ -134,6 +134,7 @@ local function confirmLoss(S,me,profs)
 end
 function ns.SendProfGear()
   if not ns.ready or not ns.S then return end
+  if ns.LightCombat() then ns.QueueProfGear(5); return end
   local S, me = ns.S, ns.Me()
   -- una vez por sesion se vuelven a mandar tus ultimas profesiones y equipo (por si a alguien le
   -- llegaron cortados con una version anterior)
@@ -166,7 +167,12 @@ function ns.SendProfGear()
     local cur = S.gear and S.gear[me]
     if not cur or cur.s ~= gear then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. gear) end
     -- si el juego aun no tenia la informacion de algun objeto, se vuelve a mirar en un rato
-    if missing and C_Timer then C_Timer.After(20, function() local g2 = ns.ReadGear(); local c2 = ns.S and ns.S.gear and ns.S.gear[me]; if g2 and (not c2 or c2.s ~= g2) then ns.AddOwn("EQ;" .. ns.Num(GetServerTime()) .. ";" .. g2) end end) end
+    if missing and C_Timer then C_Timer.After(20, function()
+      if ns.LightCombat() then ns.QueueProfGear(5); return end
+      local g2=ns.ReadGear()
+      local c2=ns.S and ns.S.gear and ns.S.gear[me]
+      if g2 and (not c2 or c2.s~=g2) then ns.AddOwn("EQ;"..ns.Num(GetServerTime())..";"..g2) end
+    end) end
   end
   local ex = ns.ReadGearExtra()
   if ex then
@@ -234,7 +240,17 @@ function ns.BisPhase()
   if p == "pre" or not (ns.BIS_T1 and next(ns.BIS_T1)) then return "pre" end
   return "t1"
 end
+-- El cambio de lista y las ediciones locales son visibles antes de sincronizar.
+function ns.InvalidateEquipment()
+  ns.gearRev=(ns.gearRev or 0)+1
+  if ns.QueueLootHints then ns.QueueLootHints() end
+end
+function ns.InvalidateBis()
+  ns.bisRev=(ns.bisRev or 0)+1
+  if ns.QueueLootHints then ns.QueueLootHints() end
+end
 function ns.SetBisPhase(p)
+  ns.InvalidateBis()
   if not ns.db then return end
   ns.db.ui = ns.db.ui or {}
   ns.db.ui.bisPhase = (p == "pre") and "pre" or nil
@@ -312,6 +328,7 @@ function ns.SetBis(spec, slot, item)
     p[ns.BisPhase()]=item
     ns.cdb.bisPhases[k]=p
   end
+  ns.InvalidateBis()
   bisPending[spec .. ":" .. slot] = {id=item, char=ns.Me(), guild=ns.G(), untilTime=GetTime()+15}
   return true
 end
@@ -462,25 +479,34 @@ end
 
 -- ¿es un objeto de tu BiS (de cualquier especializacion de este personaje)? Devuelve la lista de nombres de
 -- especializacion donde lo es, o nil.
-function ns.BisSpecsOf(id)
-  local S = ns.S
-  id = tonumber(id)
-  if not S or not ns.ready or not id then return nil end
-  local cls = ns.MyClassLevel()
-  local me = ns.Me()
-  if not me then return nil end
-  local names = ns.SPEC_NAMES[cls] or {}
-  local out
-  for spec = 1, 4 do
-    for _, slot in ipairs(ns.GEAR_SLOTS) do
-      if ns.BisItem(S, me, cls, spec, slot) == id then
-        out = out or {}
-        out[#out + 1] = names[spec] or ("#" .. spec)
-        break
+do
+  local index
+  function ns.BisSpecsOf(id)
+    id=tonumber(id)
+    if not id or not ns.ready or not ns.S then return end
+    local me,cls,phase=ns.Me(),ns.MyClassLevel(),ns.BisPhase()
+    if not me then return end
+    local state=ns.S
+    if not index or ns.CacheStamp(state)~=index.state or me~=index.me or cls~=index.cls or phase~=index.phase
+      or ns.bisRev~=index.rev or GetTime()>=index.untilTime then
+      local map,names={},ns.SPEC_NAMES[cls] or {}
+      for spec=1,4 do
+        local seen={}
+        for _,slot in ipairs(ns.GEAR_SLOTS) do
+          local it=ns.BisItem(state,me,cls,spec,slot)
+          if it and not seen[it] then
+            local t=map[it] or {}
+            t[#t+1]=names[spec] or ("#"..spec)
+            map[it],seen[it]=t,true
+          end
+        end
       end
+      index={me=me,state=ns.CacheStamp(state),cls=cls,phase=phase,rev=ns.bisRev,untilTime=GetTime()+3,map=map}
     end
+    local found=index.map[id]
+    if found then return {(unpack or table.unpack)(found)} end
+    return nil
   end
-  return out
 end
 
 -- especializaciones donde el objeto esta entre las opciones de BiS del selector (alternativas), sin contar
@@ -544,6 +570,24 @@ end
 -- Devuelve dos listas de nombres (bis, sub) o nil. Se guarda unos segundos por objeto: el tooltip se pinta mucho.
 function ns.BisWhoOn() return ns.db and ns.db.ui and ns.db.ui.bisWho == true end
 local whoCache, whoAt = {}, {}
+local whoIndex
+-- Solo se construye si se activa el tooltip de la guild. Las listas base
+-- son comunes a toda la clase, las elecciones personalizadas no.
+local function sharedSlots(cache,cls,spec)
+  local key=cls..spec
+  local info=cache[key]
+  if info then return info end
+  info={base={},alts={}}
+  for _,slot in ipairs(ns.GEAR_SLOTS) do
+    local it=(ns.BisBaseOf(cls,spec) or {})[slot]
+    if it and not info.base[it] then info.base[it]=slot end
+  end
+  for slot,items in pairs(ns.BisAltOf(cls,spec) or {}) do
+    for _,it in ipairs(items) do if not info.alts[it] then info.alts[it]=slot end end
+  end
+  cache[key]=info
+  return info
+end
 local function specFits(cls, spec, role)
   if not role or not ns.ROLES[role] then return true end
   local pr = ns.PrepRole(cls, spec)
@@ -556,6 +600,11 @@ function ns.BisWho(id)
   local S = ns.S
   if not id or not S or not ns.ready then return nil end
   local now = GetTime and GetTime() or 0
+  if not whoIndex or whoIndex.state~=ns.CacheStamp(S) or whoIndex.phase~=ns.BisPhase() or whoIndex.roster~=ns.CacheStamp(ns.rosterInfo)
+      or now>=whoIndex.untilTime then
+    whoIndex={state=ns.CacheStamp(S),phase=ns.BisPhase(),roster=ns.CacheStamp(ns.rosterInfo),untilTime=now+5}
+    whoCache,whoAt={},{}
+  end
   if whoAt[id] and now - whoAt[id] < 5 then return whoCache[id].bis, whoCache[id].sub end
   local me = ns.Me()
   local chars = {}
@@ -570,16 +619,18 @@ function ns.BisWho(id)
       local isBis, isSub, slotOf = {}, {}, nil
       for spec = 1, 4 do
         if names[spec] and specFits(cls, spec, e.role) then
-          for _, slot in ipairs(ns.GEAR_SLOTS) do
-            if ns.BisItem(S, ch, cls, spec, slot) == id then isBis[#isBis + 1] = L(names[spec]); slotOf = slot; break end
-          end
-          if #isBis == 0 or isBis[#isBis] ~= L(names[spec]) then
-            local lists = ns.BisAltOf(cls, spec)
-            local found
-            for slot, l in pairs(lists or {}) do -- orden indiferente: solo se busca si esta
-              for _, v in ipairs(l) do if v == id then found = slot; break end end
-              if found then break end
+          local shared=sharedSlots(whoIndex,cls,spec)
+          local mine=S.bis and S.bis[ch] and S.bis[ch][tostring(spec)]
+          local slot=shared.base[id]
+          if mine and next(mine) then
+            slot=nil
+            for _,sl in ipairs(ns.GEAR_SLOTS) do
+              if ns.BisItem(S,ch,cls,spec,sl)==id then slot=sl;break end
             end
+          end
+          if slot then isBis[#isBis+1]=L(names[spec]);slotOf=slot
+          else
+            local found=shared.alts[id]
             if found then isSub[#isSub + 1] = L(names[spec]); slotOf = slotOf or found end
           end
         end
@@ -645,14 +696,14 @@ end
 
 -- Lectura local de bolsas. Se reutiliza una sola exploración por fotograma.
 do
-  local at,counts
+  local at,counts,revision
   function ns.BagHas(id)
     if not id then return false end
     local slots=C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
     local item=C_Container and C_Container.GetContainerItemID or GetContainerItemID
     if slots and item then
-      if at~=GetTime() then
-        at,counts=GetTime(),{}
+      if at~=GetTime() or revision~=ns.gearRev then
+        at,counts,revision=GetTime(),{},ns.gearRev
         for b=0,(NUM_BAG_SLOTS or 4) do
           for i=1,tonumber((call(slots,b))) or 0 do
             local v=call(item,b,i)

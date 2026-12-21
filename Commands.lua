@@ -42,6 +42,23 @@ local function sample(d)
   end
 end
 
+local function peak(d,key,ms)
+  if ms<4 then return end
+  local log=d.spikes
+  if #log==10 and ms<=log[10].ms then return end
+  log[#log+1]={key=key,ms=ms,at=GetTime()-d.start,combat=InCombatLockdown and InCombatLockdown(),
+    size=GetNumGroupMembers and GetNumGroupMembers() or 0}
+  table.sort(log,function(a,b) return a.ms>b.ms end)
+  log[11]=nil
+end
+function ns.PerfSpan(key,elapsed)
+  local d=ns.RaidPerf
+  if not d then return end
+  local stat=d.stats[key] or {calls=0,total=0,peak=0,errors=0}
+  stat.calls,stat.total,stat.peak=stat.calls+1,stat.total+elapsed,math.max(stat.peak,elapsed)
+  d.stats[key]=stat
+  peak(d,key,elapsed)
+end
 local function instrument(d, tbl, key)
   local original = tbl[key]
   if type(original) ~= "function" then return end
@@ -49,6 +66,7 @@ local function instrument(d, tbl, key)
   d.stats[key] = s
   local function finish(t, ok, ...)
     local elapsed = math.max(0, clock() - t)
+    peak(d,key,elapsed)
     s.calls, s.total, s.peak = s.calls + 1, s.total + elapsed, math.max(s.peak, elapsed)
     if not ok then
       s.errors = s.errors + 1
@@ -75,11 +93,12 @@ end
 
 local function startPerf()
   stopPerf()
-  local d = { start = GetTime(), stats = {}, restore = {}, tx = 0, rx = 0, failed = 0, queue = 0, loot = {} }
+  local d = { start = GetTime(), spikes={}, stats = {}, restore = {}, tx = 0, rx = 0, failed = 0, queue = 0, loot = {} }
   session, ns.RaidPerf = d, d
   for _, key in ipairs({ "Recompute", "LootPanelPaint", "LootOnSystem", "LootWindowItems", "OnLootMsg",
-      "RollsFromHistory", "RollsOnLoot", "BisDrop", "LootGive" }) do instrument(d, ns, key) end
-  for _, key in ipairs({ "Refresh", "RefreshWindow", "RollsPaint", "ShowRecipes" }) do instrument(d, ns.UI, key) end
+      "RollsFromHistory", "RollsOnLoot", "BisDrop", "LootGive", "GLAdd", "GLEnd", "LootHint",
+      "BisWho", "BisSpecsOf", "RollsHistoryKeys", "RCPaint", "RCMyStatus", "PrepScan", "UpdateRoster", "SendProfGear" }) do instrument(d, ns, key) end
+  for _, key in ipairs({ "Refresh", "RefreshWindow", "RollsPaint", "ShowRecipes", "TrinketRefresh", "RaidView" }) do instrument(d, ns.UI, key) end
   for _, key in ipairs({ "OnMessage", "MyPrint", "SendSummary", "MaybeCreateSnapshot" }) do instrument(d, ns.Comm, key) end
   local function tick()
     if ns.RaidPerf ~= d then return end
@@ -104,6 +123,10 @@ local function reportPerf()
     ns.Print(string.format("%s x%d · %.2f ms total · %.2f ms max · %d err", k, s.calls, s.total, s.peak, s.errors))
   end
   for _, line in ipairs(d.loot) do ns.Print(line) end
+  for _,p in ipairs(d.spikes) do
+    ns.Print(string.format("+%.1fs  %s  %.2f ms  (%d%s)",p.at,p.key,p.ms,p.size,
+      p.combat and (ns.lang=="en" and ", combat" or ", combate") or ""))
+  end
 end
 
 local HELP = {

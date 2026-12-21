@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local W, ROW, MAXROWS = 360, 20, 10
+local W, ROW, MAXROWS = 376, 23, 10
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local P, rows, closedKey
 
@@ -48,10 +48,9 @@ local function restorePos()
 end
 
 local function button(parent, text, w, fn)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w, 18)
-  b:SetText(text)
+  local b = ns.UIK.button(parent, w, 19, text, "ghost")
   b:SetScript("OnClick", fn)
+
   return b
 end
 
@@ -60,8 +59,12 @@ local function row(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, P)
   r:SetSize(W - 16, ROW)
+  r.shade = r:CreateTexture(nil, "BACKGROUND")
+  r.shade:SetAllPoints(r); r.shade:SetTexture(WHITE)
+  r.shade:SetVertexColor(0.55,0.72,0.95,i % 2 == 0 and 0.07 or 0.02)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
   r.txt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  if r.txt.SetWordWrap then r.txt:SetWordWrap(false) end
   r.txt:SetJustifyH("LEFT")
   r.btn = button(r, "", 88, function(self) if self.fn then self.fn() end end)
   r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
@@ -79,7 +82,7 @@ local function build()
   P:SetSize(W, 120)
   if P.SetFrameStrata then P:SetFrameStrata("HIGH") end
   P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P:SetBackdropColor(0.04, 0.04, 0.06, 0.92)
+  P:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
   P:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
@@ -88,7 +91,7 @@ local function build()
   P.title = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 8, -6)
   P.clock = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  P.clock:SetPoint("TOPRIGHT", P, "TOPRIGHT", -28, -6)
+  P.clock:SetPoint("TOPRIGHT", P, "TOPRIGHT", -53, -7)
   P:SetScript("OnUpdate", function(self)
     local r = ns.LootRoll
     if not r or r ~= self.key or not r.deadline or r.pending or r.delivery or r.ended then return end
@@ -98,14 +101,20 @@ local function build()
     self.clock:SetText((r.tie and ("/roll " .. r.tie.hi .. "  ") or "") .. left .. "s")
     if left == 0 then self.announce:Hide() end
   end)
-  P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
-  P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
-  P.close:SetScript("OnClick", function() closedKey = P.key; P:Hide() end)
+  P.close = ns.LootControl(P, "x", function() closedKey = P.key; P:Hide() end)
+  P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", -4, -3)
+  P.toggle = ns.LootControl(P, "-", function()
+    P.mini = not P.mini
+    ns.LootPanelPaint()
+  end)
+  P.toggle:SetPoint("RIGHT", P.close, "LEFT", -3, 0)
+  P.title:SetWidth(W - 158); P.title:SetJustifyH("LEFT")
+  if P.title.SetWordWrap then P.title:SetWordWrap(false) end
   -- tarjeta del objeto (tirada en curso)
   P.card = CreateFrame("Frame", nil, P, "BackdropTemplate")
   P.card:SetPoint("TOPLEFT", P, "TOPLEFT", 6, -22); P.card:SetSize(W - 12, 46)
   P.card:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P.card:SetBackdropColor(0.08, 0.08, 0.11, 1)
+  P.card:SetBackdropColor(0.09, 0.14, 0.19, 1)
   P.card.stripe = P.card:CreateTexture(nil, "ARTWORK"); P.card.stripe:SetTexture(WHITE)
   P.card.stripe:SetPoint("TOPLEFT", P.card, "TOPLEFT", 1, -1); P.card.stripe:SetPoint("BOTTOMLEFT", P.card, "BOTTOMLEFT", 1, 1)
   P.card.stripe:SetWidth(3)
@@ -116,6 +125,7 @@ local function build()
   P.card.name:SetJustifyH("LEFT")
   P.card.sr = P.card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   P.card.sr:SetPoint("BOTTOMLEFT", P.card.icon, "BOTTOMRIGHT", 7, 1); P.card.sr:SetPoint("RIGHT", P.card, "RIGHT", -6, 0)
+  if P.card.sr.SetWordWrap then P.card.sr:SetWordWrap(false); P.card.name:SetWordWrap(false) end
   P.card.sr:SetJustifyH("LEFT")
   if P.card.EnableMouse then P.card:EnableMouse(true) end
   P.card:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
@@ -124,6 +134,7 @@ local function build()
   P.card:SetScript("OnDragStart", function() P:StartMoving() end)
   P.card:SetScript("OnDragStop", function() P:StopMovingOrSizing(); savePos() end)
   P.announce = button(P, L("Anunciar"), 80, function() ns.LootAnnounce() end)
+  P.announce:SetKind("primary")
   P.cancel = button(P, L("Cancelar"), 80, function() ns.LootCancelRoll(); ns.LootPanelPaint() end)
   P.tie = button(P, L("Desempate"), 108, function() ns.LootTieRound(P.key) end)
   P.tie:SetPoint("LEFT", P.cancel, "RIGHT", 6, 0)
@@ -159,19 +170,29 @@ function ns.LootPanelPaint()
   local key = roll or ns.lootWindowOpen
   if closedKey and closedKey == key then P:Hide() return end
   closedKey = nil
+  if P.key ~= key then P.mini = false end
   P.key = key
+  P.toggle.tx:SetText(P.mini and "+" or "-")
   P.tie:Hide()
   P.lastSecond = nil
   P.clock:SetText("")
   local y = -24
   P.recover:Hide()
   P.recover.roll = nil
+  if P.mini then
+    P.title:SetText(roll and itemInfo(roll.id, roll.link) or (L("Botín del cuerpo") .. " (" .. #corpse .. ")"))
+    P.card:Hide(); P.announce:Hide(); P.cancel:Hide(); P.more:Hide()
+    for _, row in ipairs(rows) do row:Hide() end
+    P:SetHeight(26); P:Show()
+    return
+  end
   local n = 0
   local function nextRow()
     n = n + 1
     local r = row(n)
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y)
     y = y - ROW
+    r.btn:SetKind("ghost")
     r:Show()
     return r
   end
@@ -194,7 +215,7 @@ function ns.LootPanelPaint()
       if ns.CanRecoverLoot(roll) then
         P.card.sr:SetText(L("Verificar entrega a ") .. roll.pending.name .. " (" .. roll.pending.kind .. ")")
         P.recover.roll = roll
-        P.recover:SetText(roll.armed and L("Confirmar") or L("Revisar entrega"))
+        P.recover:SetLabel(roll.armed and L("Confirmar") or L("Revisar entrega"))
         P.recover:ClearAllPoints(); P.recover:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.recover:Show()
         y = y - 24
       end
@@ -238,7 +259,8 @@ function ns.LootPanelPaint()
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
       local delivery = roll.delivery
       if watch or blocked or (roll.tie and not delivery and i ~= 1) or (delivery and delivery.guid ~= e.guid) then r.btn:Hide()
-      else r.btn:SetText(delivery and L("Confirmar") or L("Dar")); r.btn:Show() end
+      else r.btn:SetLabel(delivery and L("Confirmar") or L("Dar")); r.btn:Show() end
+      r.btn:SetKind((delivery or i == 1) and "primary" or "ghost")
       r.btn.fn = function()
         if ns.LootRoll ~= roll then return end
         local ok, a
@@ -258,7 +280,7 @@ function ns.LootPanelPaint()
       r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
       r.txt:SetText(L("Cola") .. " " .. i .. " · " .. it.link)
-      r.btn:SetText(L("Priorizar")); r.btn:Show()
+      r.btn:SetLabel(L("Priorizar")); r.btn:Show()
       r.btn.fn = function() ns.LootPrioritize(roll, it) end
     end
   else
@@ -274,7 +296,7 @@ function ns.LootPanelPaint()
       local res = ns.ReservedBy(it.id, inst)
       local hex = string.format("|cff%02x%02x%02x", math.floor(cr * 255), math.floor(cg * 255), math.floor(cb * 255))
       r.txt:SetText(hex .. name .. "|r" .. (#res > 0 and ("  |cff9d9d9d" .. #res .. " SR|r") or ""))
-      r.btn:SetText(L("Tirar")); r.btn:Show()
+      r.btn:SetLabel(L("Tirar")); r.btn:Show()
       r.btn.fn = function() ns.LootStartItem(inst, it) end
     end
   end

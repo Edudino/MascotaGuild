@@ -1,6 +1,7 @@
 -- Guild Helper - pestanas de la Mascota (inicio, aventuras, votos, cosmeticos, diario, historia) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
 local ADDON, ns = ...
 local K = ns.UIK
+local function tr(es,en) return ns.lang=="en" and en or es end
 local US = K.state -- estado de la ventana que cambia (apuesta elegida, ficha abierta...)
 ns.UITabs = ns.UITabs or {}
 local C, L, STATUS_TXT, UI, add, c, dayLabel = K.C, K.L, K.STATUS_TXT, K.UI, K.add, K.c, K.dayLabel
@@ -8,7 +9,6 @@ local displayStatus, floor, gap, header, intro, max, mult = K.displayStatus, K.f
 local nm, para, pct, petName, plural, stageRange, stageText, tombRows = K.nm, K.para, K.pct, K.petName, K.plural, K.stageRange, K.stageText, K.tombRows
 
 local function tabDiario(S, out)
-  intro(out, petName(S) .. L(" escribe cada noche lo que ha pasado en la guild. Sin filtro."))
   local pages = {}
   for _, e in ipairs(S.diary or {}) do if e.gen == S.gen then pages[#pages + 1] = e end end
   header(out, L("Diario de ") .. petName(S))
@@ -84,19 +84,26 @@ end
 
 local function tabEstado(S, out, inp)
   local st = displayStatus(S)
-  intro(out, L("Cómo está la mascota y qué necesita. Haced misiones, pescad o jugad juntos para cuidarla."))
-  header(out, L("Resumen"))
-  add(out, c("white", petName(S)) .. "   " .. c("muted", stageText(S) .. L(" · generación ") .. S.gen))
-  add(out, L("Estado: ") .. c((st == "enferma" or st == "agonizando") and "red" or "green", STATUS_TXT[st] or st))
+  local done=0
+  for _,k in ipairs({"wowdle","grindr","cluewow"}) do if UI.CardStatus(k)~="Disponible" then done=done+1 end end
+  add(out,c("accent",petName(S)).."   "..(S.stage==0 and "" or c((st=="enferma" or st=="agonizando") and "red" or "green",STATUS_TXT[st] or st)).."\n"..
+    c("muted",stageText(S)..L(" · generación ")..S.gen).."\n"..L("Juegos diarios hechos: ")..done.."/3",
+    (UI.todayOpen and "- " or "+ ")..L("Lo de hoy"),function() UI.todayOpen=not UI.todayOpen;UI.resetRaidScroll=true;UI.RefreshWindow() end,"ghost")
+  out[#out].portrait=true
   if S.padrino then add(out, L("Padrino/Madrina del nombre: ") .. nm(S.padrino)) end
   local _, hi = stageRange(S)
   add(out, L("Experiencia: ") .. c("purple", floor(S.xp)) .. (hi and c("muted", " / " .. hi .. L(" para la siguiente fase")) or ""))
   if S.stage == 3 and not S.has60 then add(out, c("muted", L("Para ser legendaria alguien de la guild tiene que llegar a nivel 60."))) end
   if S.stage > 0 then
-    add(out, c("ffff9940", L("Hambre ") .. pct(S.H)) .. "    " .. c("ffffd64d", L("Felicidad ") .. pct(S.F)) .. "    " .. c("ff66b3ff", L("Aventura ") .. pct(S.A)))
+    for _,v in ipairs({{tr("Saciedad","Fullness"),S.H},{L("Felicidad "),S.F},{L("Aventura "),S.A}}) do
+      out[#out+1]={text=v[1].."  "..pct(v[2]).."%",meter=v[2],tint=v[2]<30 and {1,.62,.34} or nil}
+    end
   else
     add(out, c("muted", L("Es un huevo: no necesita comer. Ganad XP para que se abra.")))
   end
+  gap(out); header(out, L("Cuidarla"))
+  local me = ns.MyKey()
+  add(out, L("Tus caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY, L("Acariciar"), function() ns.Pet(); UI.RefreshWindow() end, "primary")
   if S.persona then
     local pd = ns.PERSONAS[S.persona]
     add(out, L("Personalidad: ") .. c("pink", pd.name) .. c("muted", "  -  " .. pd.effect))
@@ -134,9 +141,6 @@ local function tabEstado(S, out, inp)
     if S.cap.done then add(out, c("green", L("Cumplido: ")) .. def.txt)
     else add(out, def.txt .. c("muted", "  (" .. S.cap.prog .. "/" .. def.n .. ")")) end
   end
-  gap(out); header(out, L("Cuidarla"))
-  local me = ns.MyKey()
-  add(out, L("Tus caricias de hoy: ") .. ((S.pets and S.pets[me]) or 0) .. "/" .. C.PETS_PER_DAY, L("Acariciar"), function() ns.Pet(); UI.RefreshWindow() end, "primary")
   if S.stage > 0 then
     local carrying, untilT = ns.Carrying()
     local wait, ban = ns.CarryWait(), ns.CarryBan()
@@ -167,7 +171,7 @@ local function tabAventuras(S, out, inp)
   local now = GetServerTime()
   local x = S.exp
   local me = ns.MyKey()
-  intro(out, L("Las dos cosas se proponen y se votan. La aventura la hace ella sola; contra el jefe lucháis en directo."))
+  intro(out,tr("Aventura en solitario · Combate en grupo por votación","Solo adventure · Vote to fight as a group"))
   local b = S.boss
   header(out, L("Jefes"))
   if b and b.state == "vote" then
@@ -186,6 +190,7 @@ local function tabAventuras(S, out, inp)
     local busy = (S.stage == 0 and L("Un huevo no puede luchar.")) or (S.rescue and L("Está agonizando.")) or (x and L("Está de aventura."))
       or (S.bossDay == today and L("Ya ha luchado hoy. Mañana más."))
     if busy then add(out, c("muted", busy)) end
+    local locked={}
     local power = ns.Sim.PetPower(S)
     for _, key in ipairs(ns.BOSS_ORDER) do
       local def = ns.BOSSES[key]
@@ -194,12 +199,17 @@ local function tabAventuras(S, out, inp)
       local txt = c("white", def.name) .. c("muted", "   " .. def.diff .. " · +" .. def.xp .. " XP · +" .. def.chips .. L(" fichas a cada participante"))
       if (S.bossWins or {})[key] then txt = txt .. c("green", L("  ·  ganado ") .. S.bossWins[key] .. "x") end
       if S.stage < def.minStage then
-        add(out, txt .. c("red", L("  ·  necesita ser ") .. string.lower(ns.STAGES[def.minStage])))
+        locked[#locked+1]={text=txt..c("muted","  ·  "..ns.STAGES[def.minStage])}
       elseif busy then add(out, txt)
       else
         add(out, txt, L("Proponer"), function() local ok, err = ns.ProposeBoss(key); if not ok then ns.Print(err) end end, def.lethal > 0 and "danger" or "primary")
       end
       end
+    end
+    if #locked>0 then
+      add(out,tr("Jefes bloqueados","Locked bosses").." ("..#locked..")", UI.lockedBosses and "-" or "+",function() UI.lockedBosses=not UI.lockedBosses;UI.RefreshWindow() end)
+      out[#out].fold=true
+      if UI.lockedBosses then for _,d in ipairs(locked) do out[#out+1]=d end end
     end
     if S.stage > 0 then add(out, c("muted", L("Su fuerza ahora: ") .. floor(power + 0.5) .. L(". Sube al crecer y baja si tiene hambre o está triste. Contra Onyxia, si perdéis, puede morir."))) end
   end
@@ -297,7 +307,6 @@ local function tabAventuras(S, out, inp)
 end
 
 local function tabVotos(S, out, inp)
-  intro(out, L("Aquí se decide el nombre de cada mascota nueva y el epitafio de las que mueren."))
   local now = GetServerTime()
   local e = S.elec
   local me = ns.MyKey()
@@ -363,16 +372,17 @@ local function tabVotos(S, out, inp)
 end
 
 local function tabCosmeticos(S, out)
-  intro(out, L("Lo que desbloqueáis entre todos. Lleva puesto lo más votado de los últimos 7 días."))
+  intro(out,tr("Se equipa lo más votado de los últimos 7 días.","Most votes in the last 7 days wins."))
   header(out, L("Lleva puesto"))
   add(out, S.equipped and (UI.AccTag(S.equipped) .. c("accent", ns.COSMETICS[S.equipped].name)) or c("muted", L("Nada")))
-  gap(out); header(out, L("Armario"))
+  add(out,L("Armario"),UI.lockedLooks and tr("Solo disponibles","Available") or tr("Ver bloqueados","Show locked"),function() UI.lockedLooks=not UI.lockedLooks;UI.RefreshWindow() end)
+  out[#out].wide=true
   for _, key in ipairs(ns.COSMETIC_ORDER) do
     local def = ns.COSMETICS[key]
     if S.unlocked[key] then
       local n = (S.cosVotes and S.cosVotes[key]) or 0
       add(out, UI.AccTag(key) .. c("green", def.name) .. c("muted", "   " .. plural(n, "voto", "votos")), L("Votar"), function() ns.VoteCosmetic(key) end, "primary")
-    else
+    elseif UI.lockedLooks then
       add(out, c("muted", def.name .. L("  ·  se desbloquea: ") .. string.lower(string.sub(def.how, 1, 1)) .. string.sub(def.how, 2)))
     end
   end
@@ -394,10 +404,9 @@ local function tabAlbum(S, out)
 end
 
 local function tabHistoria(S, out)
-  intro(out, L("Las mascotas que se fueron y los momentos de la guild."))
-  tabCementerio(S, out)
-  gap(out)
-  tabAlbum(S, out)
+  add(out,"",L("Cementerio"),function() UI.historyGraves=true;UI.RefreshWindow() end,UI.historyGraves and "primary" or "ghost",
+    L("Álbum"),function() UI.historyGraves=false;UI.RefreshWindow() end,not UI.historyGraves and "primary" or "ghost")
+  if UI.historyGraves then tabCementerio(S,out) else tabAlbum(S,out) end
 end
 
 ns.UITabs.tabDiario = tabDiario

@@ -65,3 +65,47 @@ b.ns.UIK.button=function(...)
 end
 b.ns.UI.OpenTab("prep")
 check(not officer,"no se ofrece informe de oficiales a miembros")
+
+-- Navegación, permisos y cambios reversibles.
+do
+  local function rows(client,page)
+    local defs={}
+    client.UI.settingsPage=page
+    client.UITabs.tabAjustes(client.S,defs)
+    return defs
+  end
+  check(rows(n,"general")[1].btn4=="Oficiales","controles de oficial en su propia sección")
+  check(not rows(b.ns,"guild")[1].btn4 and not b.ns.UI.settingsPage,"un miembro no accede a Oficiales")
+  local alerts=rows(n,"alerts")
+  local first=n.NOTIF_CATS[1].key
+  local function enabled() return n.Notif().chat[first]~=false end
+  local initial=enabled()
+  alerts[3].fn()
+  check(initial~=enabled(),"cambia el canal de avisos")
+  rows(n,"alerts")[3].fn()
+  check(initial==enabled(),"restaura el canal de avisos")
+  for _,pair in ipairs({{"Necesidad, Codicia y Pasar",n.GroupLootOn},{"Dados de reparto",n.RollPopupOn},{"Trinkets recomendados",n.BossTrinketOn}}) do
+    local function toggle()
+      for _,d in ipairs(rows(n,"tools")) do if d.text==pair[1] then d.fn();return true end end
+    end
+    local before=pair[2]()
+    check(toggle() and pair[2]()~=before and toggle() and pair[2]()==before,"interruptor reversible "..pair[1])
+  end
+  u.OpenTab("funciones")
+  check(u.settingsPage=="tools" and u.odyn.links.ajustes.mark:IsShown(),"acceso anterior abre Herramientas")
+  u.OpenTab("ayuda")
+  u._inputs[1].def.fn("reservas")
+  check(u._rows[1].text:GetText():find("Botín",1,true),"búsqueda de reservas en Ayuda")
+  u._rows[1].btn.fn()
+  check(u.odyn.links.botin.mark:IsShown(),"Ayuda lleva al menú correspondiente")
+  u.OpenTab("inicio")
+  u._rows[1].btn.fn()
+  check(u.todayOpen,"desplegar el resumen diario")
+  u._rows[1].btn.fn()
+  check(not u.todayOpen,"plegar el resumen diario")
+  u.OpenTab("logros")
+  u._rows[1].btn3.fn()
+  check(u.achFilter=="pending","filtro de logros pendientes")
+  u._rows[1].btn2.fn()
+  check(u.achFilter=="done","filtro de logros conseguidos")
+end

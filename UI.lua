@@ -791,7 +791,7 @@ local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
   { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "botin", "tareas", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
-  { key = "tu", label = "Tú", tabs = { "perfil", "logros", "funciones", "ajustes", "ayuda" } },
+  { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
@@ -872,6 +872,12 @@ local function getRow(i)
   end)
   r:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
+    if self.tipNote and not self.itemId and not self.enchId then
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(self.tipNote, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+      return
+    end
     if self.itemId then
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
       pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.itemId)
@@ -2056,6 +2062,8 @@ function UI.Toggle()
 end
 
 function UI.OpenTab(key)
+  if key=="funciones" then key="ajustes"; UI.settingsPage="tools" end
+  UI.resetRaidScroll=true
   UI.CreateWindow()
   if key == "prep" then UI.prepRetry = 0 end
   if key == "bis" then UI.bisRetry, UI.bisRetryMain = 0, 0 end -- (los reintentos de carga de objetos empiezan de nuevo)
@@ -2442,7 +2450,7 @@ end -- do trinkets
 
 local function pct(v) return floor(v + 0.5) end
 local casinoBet = 10 -- apuesta elegida (casino y apuestas de aventura)
-local function intro(out, text) out[#out + 1] = { text = c("muted", text) } end
+local function intro(out, text) out[#out + 1] = { text = c("muted", text), wrap=true } end
 local function para(out, text) out[#out + 1] = { text = text, wrap = true } end -- texto de varias lineas
 
 local function dayLabel(day)
@@ -4728,7 +4736,7 @@ end
 
 local runTab      -- lienzo y controles de la pestaña
 function UI.RunTabRender(S, out)
-  intro(out, L("Corre por el pasillo huyendo de Hogger. Cámbiate de carril con las flechas o los botones, salta el fuego y deslízate bajo los rayos. Coge monedas."))
+  intro(out, ns.lang=="en" and "Switch lanes · Jump over fire · Slide under beams" or "Cambia de carril · Salta el fuego · Deslízate bajo los rayos")
   header(out, L("Fichas"))
   add(out, L("1 ficha por cada %d puntos", C.RUN_CHIP_PTS) .. L(", hasta %d al día.", C.RUN_DAY_CAP) ..
     c("muted", "  " .. L("Hoy: ") .. ns.RunChipsToday() .. "/" .. C.RUN_DAY_CAP))
@@ -4803,16 +4811,14 @@ end -- fin del ambito de La Huida
 
 
 function UI.TabHub(S, out, inp)
-  header(out, L("Todos los juegos"))
-  add(out, c("muted", L("Elige un juego. Los marcados como disponibles tienen premio hoy.")))
+  add(out,c("muted",ns.lang=="en" and "Available · Daily reward still open" or "Disponible · Aún puedes ganar el premio diario"))
 end
 
 function UI.TabGrindr(S, out, inp)
   local g = ns.GrindrState()
   if not g then return end
-  header(out, "Grindr")
-  add(out, c("muted", L("Una baraja de 10 perfiles al día, la misma para toda la guild. Desliza a la derecha (LIKE) lo que encaje con lo que buscas hoy y a la izquierda (NOPE) lo demás.")))
-  add(out, c("muted", L("Ojo: la foto, la edad y lo que dice el perfil tienen que cuadrar. Un perfil que dice una cosa y enseña otra es un catfish: siempre nope.")))
+  add(out,c("accent",ns.lang=="en" and "10 profiles · LIKE right / NOPE left" or "10 perfiles · LIKE derecha / NOPE izquierda"))
+  add(out,ns.lang=="en" and "Photo, age or story at odds? Always NOPE." or "Si la foto, edad o historia no cuadran, siempre NOPE.")
   add(out, c("muted", L("Premio: ") .. ns.GRINDR_CHIPS .. L(" fichas por acierto, y ") .. ns.GRINDR_PERFECT .. L(" más si aciertas los 10. Una baraja al día por cuenta; el modo infinito no da fichas.")))
   gap(out); header(out, L("Hoy en la guild"))
   local today = S.grd and S.grd[g.day] or {}
@@ -4954,9 +4960,8 @@ function UI.TabClue(S, out, inp)
   local info = ns.ClueToday()
   if not info then return end
   local case = info.case
-  header(out, "ClueWoW")
   add(out, c("white", L(ns.CLUE_CRIMES[case.crime])))
-  add(out, c("muted", L("Hay 5 sospechosos sentados en fila y uno es el culpable. Cada pista cuesta %d fichas (hasta %d al día) y es una declaración sobre el culpable: descarta tú a quien no encaje, con tus propias deducciones. Si aciertas, ganas %d fichas. Solo puedes acusar una vez al día.", ns.CLUE_COST, ns.CLUE_MAX, ns.CLUE_PRIZE)))
+  add(out,c("accent",ns.lang=="en" and "One accusation a day" or "Una acusación al día").."   ·   +"..ns.CLUE_PRIZE..L(" fichas").."   ·   "..info.n.."/"..ns.CLUE_MAX.." "..L("Pistas"))
   gap(out); header(out, L("Pistas"))
   for k = 1, info.n do add(out, c("accent", L("Pista ") .. k .. ": ") .. ns.ClueText(case, k)) end
   if info.n == 0 then add(out, c("muted", L("Todavía no has comprado ninguna pista."))) end
@@ -4968,7 +4973,7 @@ function UI.TabClue(S, out, inp)
     end
     add(out, c("muted", L("Mañana, otro caso.")))
   elseif info.n < ns.CLUE_MAX then
-    add(out, L("Siguiente pista: ") .. c("white", ns.CLUE_COST .. L(" fichas")), L("Comprar pista"), function()
+    add(out, L("Siguiente pista: ") .. c("white", ns.CLUE_COST .. L(" fichas")), (ns.lang=="en" and "Buy · " or "Pista · ")..ns.CLUE_COST, function()
       local ok, e = ns.ClueBuy()
       if not ok and e then ns.Print(e) end
       UI.RefreshWindow()
@@ -5143,7 +5148,7 @@ function UI.RefreshWindow()
     elseif currentTab == "torneo" then ns.UITabs.tabTorneo(S, out)
     elseif currentTab == "fichas" then ns.UITabs.tabFichas(S, out, inp)
     elseif currentTab == "perfil" then ns.UITabs.tabPerfil(S, out, inp)
-    elseif currentTab == "ayuda" then ns.UITabs.tabAyuda(S, out) end
+    elseif currentTab == "ayuda" then ns.UITabs.tabAyuda(S, out, inp) end
   end
   local count = UI.odynCount
   if currentTab=="bis" and UI.bisSlot and count then
@@ -5295,7 +5300,7 @@ function UI.RefreshWindow()
   else
     UI.HideHub()
   end
-  if currentTab == "inicio" and S then
+  if currentTab == "inicio" and S and UI.todayOpen then
     UI.ShowToday(top, S)
     top = top - UI.TODAY_H - 10
   else
@@ -5328,11 +5333,11 @@ function UI.RefreshWindow()
     -- las frases largas pasan a la fila siguiente (solo cabeceras y huecos no)
     local wrap = (def.wrap ~= false) and not def.header and not def.gap
     r.text:SetWordWrap(wrap and true or false)
-    r.text:SetText(ns.TS(def.text))
+    r.text:SetText(ns.TS(def.display or def.text))
     r.accent:Hide()
     r.itemId, r.enchId, r.tipNote = def.item, def.ench, def.note
     r.fold=def.fold or false
-    r:EnableMouse((def.item or def.ench or def.fold) and true or false)
+    r:EnableMouse((def.item or def.ench or def.fold or def.note) and true or false)
     if def.header then
       r.bg:SetColorTexture(0, 0, 0, 0)
       r.text:SetFontObject(GameFontNormalSmall)
@@ -5349,7 +5354,7 @@ function UI.RefreshWindow()
       r.text:ClearAllPoints(); r.text:SetPoint("LEFT", r, "LEFT", 10, 0)
     end
     local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0) + (def.btn3 and 1 or 0)
-    local btnW=def.wide and 116 or (def.cells and not def.prof and 106 or 88)
+    local btnW=def.buttonWidth or (def.wide and 116 or (def.cells and not def.prof and 106 or 88))
     if def.btn4 then
       nb=nb+1
       btnW=min(126,floor((listWidth-78)/4)-6)
@@ -5363,7 +5368,14 @@ function UI.RefreshWindow()
     r.btn:ClearAllPoints()
     r.btn:SetPoint("RIGHT",r,"RIGHT",def.btn4 and -12-btnW or -6,0)
     r.btn:SetWidth(btnW); r.btn2:SetWidth(btnW); r.btn3:SetWidth(btnW)
-    r.btn:SetHeight((def.cells or def.fold) and 23 or 18)
+    if def.switch and not def.btn4 and def.btn3 and def.text=="" then
+      btnW=min(126,floor((listWidth-24)/3)-6)
+      r.btn:SetWidth(btnW);r.btn2:SetWidth(btnW);r.btn3:SetWidth(btnW)
+    end
+    r.btn:SetHeight((def.cells or def.fold or def.switch) and 23 or 18)
+    r.btn2:SetHeight(def.switch and 23 or 18)
+    r.btn3:SetHeight(def.switch and 23 or 18)
+    if def.switch then h=max(h,31) end
     r.text:SetWidth(listWidth - 20 - nb * (btnW+6))
     if wrap then
       local sh = r.text.GetStringHeight and r.text:GetStringHeight()
@@ -5405,8 +5417,38 @@ function UI.RefreshWindow()
       if rawget(r,"odynCols") then for _,cell in ipairs(r.odynCols) do cell:Hide() end end
     end
     if def.fold then h=max(h,34); r.bg:SetColorTexture(0.13,0.19,0.26,0.75) end
+    if def.meter then
+      if not rawget(r,"meter") then
+        r.meter=bar(r,100,3,T.green)
+        r.meter:SetPoint("BOTTOMLEFT",r,"BOTTOMLEFT",10,2)
+      end
+      h=max(h+4,32)
+      r.meter:SetWidth(max(10,listWidth-20-nb*(btnW+6)))
+      r.meter:SetValue(min(100,max(0,def.meter)))
+      local col=def.tint or T.green
+      r.meter:SetStatusBarColor(col[1],col[2],col[3],1)
+      r.meter:Show()
+    elseif rawget(r,"meter") then r.meter:Hide() end
+    if def.portrait then
+      if not rawget(r,"portrait") then
+        r.portrait=r:CreateTexture(nil,"ARTWORK")
+        r.portrait:SetSize(64,64);r.portrait:SetPoint("LEFT",r,"LEFT",10,0)
+      end
+      UI.ApplyLook(r.portrait,S,displayStatus(S));r.portrait:Show()
+      r.text:ClearAllPoints();r.text:SetPoint("LEFT",r,"LEFT",88,0)
+      r.text:SetWidth(listWidth-104-nb*(btnW+6))
+      r.bg:SetColorTexture(.085,.15,.21,.9)
+      h=max(78,(r.text:GetStringHeight() or 0)+18)
+    elseif rawget(r,"portrait") then r.portrait:Hide() end
     r:SetHeight(h)
     y = y + h
+    if def.check then
+      local function mark(value)
+        return value==1 and "|TInterface\\Buttons\\UI-CheckBox-Check:20:20|t" or "|TInterface\\Buttons\\UI-CheckBox-Up:20:20|t"
+      end
+      def.btn=mark(def.check);def.kind="ghost"
+      if def.check2 then def.btn2=mark(def.check2);def.kind2="ghost" end
+    end
     if def.btn then r.btn:SetLabel(def.btn); r.btn:SetKind(def.kind or "ghost"); r.btn.fn = def.fn; r.btn:Show()
     else r.btn:Hide(); r.btn.fn = nil end
     if def.btn2 then
@@ -5699,26 +5741,21 @@ do
     f:SetScript("OnHyperlinkLeave", tipHide)
     f:SetScript("OnHyperlinkClick", function(_, data, link) itemClick(link or data) end)
   end
+  -- Cada control se vincula al registro de la tirada, incluso con enlaces iguales.
+  function UI.RollControlsForTests() return rp.controls end
   local function build()
     if rp then return rp end
     rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
+    rp.controls = {}
     rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
     rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx and UI.OnePx(rp) or 1 })
-    rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    rp:SetBackdropColor(0.05, 0.09, 0.13, 0.96); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
     rp.txt = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     rp.txt:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, -6); rp.txt:SetWidth(344)
     rp.txt:SetJustifyH("LEFT"); rp.txt:SetJustifyV("TOP")
     if rp.txt.SetSpacing then rp.txt:SetSpacing(2) end
     -- se arrastra con el boton izquierdo y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio)
     rp:SetMovable(true); rp:EnableMouse(true)
-    -- X para cerrarla: oculta las tiradas que hay ahora; si empieza otra, la ventana vuelve a salir con la nueva
-    rp.close = CreateFrame("Button", nil, rp, "UIPanelCloseButton")
-    rp.close:SetSize(20, 20); rp.close:SetPoint("TOPRIGHT", rp, "TOPRIGHT", 1, 1)
-    if rp.close.SetFrameLevel then rp.close:SetFrameLevel((rp:GetFrameLevel() or 1) + 10) end
-    rp.close:SetScript("OnClick", function()
-      for _, r in ipairs(ns.RollsActive and ns.RollsActive() or {}) do r.uiHidden = true end
-      rp:Hide()
-    end)
     -- estilo clasico: la rueda sobre la ventana pasa por la gente de todas las tiradas (en el moderno, cada tarjeta la suya)
     if rp.EnableMouseWheel then rp:EnableMouseWheel(true) end
     rp:SetScript("OnMouseWheel", function(self, delta)
@@ -5897,7 +5934,7 @@ do
     return 0.9, 0.9, 0.9
   end
   paintModern = function(blocks)
-    local W = math.max(300, 12 + MCOLW)
+    local W = math.max(336, 12 + MCOLW)
     rp:SetWidth(W); lastCols = 1
     local y, nr = -6, 0
     local live = {}
@@ -5905,16 +5942,18 @@ do
       local r = blk.r
       local n = #blk.rows
       local first, last = viewRange(r, n)
-      local rowsH = math.min(n, PER_COL) * MROW
+      ns.PaintLootControl(rp, bi, y - 3, r)
+      if r.uiMini then last = first - 1 end
+      local rowsH = r.uiMini and 0 or math.min(n, PER_COL) * MROW
       local c = card(bi)
       c.roll, c.nrows = r, n
-      if n > PER_COL then c.more:SetText(first .. "-" .. last .. " / " .. n .. "  " .. L("(rueda)")); c.more:Show() else c.more:Hide() end
+      if not r.uiMini and n > PER_COL then c.more:SetText(first .. "-" .. last .. " / " .. n .. "  " .. L("(rueda)")); c.more:Show() else c.more:Hide() end
       c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", UI.SnapPx(rp, 6), UI.SnapPx(rp, y)); c:SetSize(UI.SnapPx(rp, W - 12), UI.SnapPx(rp, HEAD + rowsH + 6))
       local qr, qg, qb = qualityRGB(r.link)
-      c:SetBackdropColor(0.08, 0.08, 0.1, 0.95); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
+      c:SetBackdropColor(0.075, 0.116, 0.16, 0.98); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
       c.stripe:SetVertexColor(qr, qg, qb, 1); c.iconBorder:SetVertexColor(qr, qg, qb, 1)
       c.icon:SetTexture(itemIcon(r.link) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      c.name:SetText(r.link); c.name:SetWidth(W - 70); c.link = r.link
+      c.name:SetText(r.link); c.name:SetWidth(W - 112); c.link = r.link
       local st
       if r.winner then st = "|cffffd040" .. L("gana ") .. r.winner .. "|r"
       elseif r.allpass then st = "|cff909090" .. L("todos pasan") .. "|r"
@@ -5923,6 +5962,8 @@ do
         for _, row in ipairs(blk.rows) do if not row.pending then chosen = chosen + 1 end end
         st = "|cffb0b0b0" .. chosen .. "/" .. n .. " " .. L("han elegido") .. "|r"
       end
+      c.status:SetWidth(W - ((not r.uiMini and n > PER_COL) and 173 or 72))
+      if c.status.SetWordWrap then c.status:SetWordWrap(false) end
       c.status:SetText(st)
       if r.done or r.winner or r.allpass then c.bar:Hide()
       else
@@ -5984,6 +6025,11 @@ do
   UI.RollsItemTipForTests = itemTip
   function UI.RollsPaint(rolls)
     build()
+    for _, pair in ipairs(rp.controls) do
+      pair.roll = nil
+      pair.close:Hide()
+      pair.toggle:Hide()
+    end
     local shown = {}
     for _, r in ipairs(rolls) do if not r.uiHidden then shown[#shown + 1] = r end end -- (las cerradas con la X no)
     rolls = shown
@@ -6028,27 +6074,28 @@ do
     rp.txt:Hide()
     if UI.RollsModern() then
       for i = 1, #pool do pool[i]:Hide() end
-      rp:SetBackdropColor(0.03, 0.03, 0.05, 0.94); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
+      rp:SetBackdropColor(0.035, 0.064, 0.095, 0.96); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
       paintModern(blocks)
       anchor()
       rp:Show()
       return
     end
     hideModern()
-    rp:SetBackdropColor(0.04, 0.04, 0.06, 0.88); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    rp:SetBackdropColor(0.05, 0.09, 0.13, 0.96); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
     -- una columna; de cada objeto se ven 5 personas y el resto con la rueda del raton (sobre la ventana: mueve todos)
     local W = 360
     rp:SetWidth(W); lastCols = 1
     rp.blocks = blocks
     local used, y = 0, -6
-    for _, blk in ipairs(blocks) do
+    for bi, blk in ipairs(blocks) do
+      ns.PaintLootControl(rp, bi, y, blk.r)
       used = used + 1
       local h = cell(used)
-      h:ClearAllPoints(); h:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, y); h:SetWidth(W - 16); h:SetText(blk.head); h:Show()
-      y = y - ROW
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, y - 3); h:SetWidth(W - 62); h:SetText(blk.head); h:Show()
+      y = y - 22
       local n = #blk.cells
       local first, last = viewRange(blk.r, n)
-      if n > PER_COL then h:SetText(blk.head .. "  |cff808080" .. first .. "-" .. last .. " / " .. n .. "|r") end
+      if blk.r.uiMini then last = first - 1 elseif n > PER_COL then h:SetText(blk.head .. "  |cff808080" .. first .. "-" .. last .. " / " .. n .. "|r") end
       for i = first, last do
         used = used + 1
         local fs = cell(used)

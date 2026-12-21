@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.87.1
+- Minimize, restore or close individual loot rolls, including identical drops. Guild dice and master loot panels keep independent controls.
+- Odyn menus now put pet care first, group notification preferences and tools in Settings, and add filters for guild members and achievements. Search Help to open a section directly.
+- Updated task tracking, game instructions, profile, wardrobe and raid loot layout. Fixed toggles for group loot, guild dice and trinket suggestions.
+- Cada tirada se pliega, restaura y cierra por separado, incluso con dos copias del mismo objeto. Dados y reparto conservan sus propios controles.
+- Inicio prioriza los cuidados. Ajustes reúne avisos y herramientas. Nuevos filtros en Roster y Logros, y buscador en Ayuda con acceso directo.
+- Mejoras en tareas, juegos, perfil, armario y botín. Corregida la reactivación de tiradas de grupo, dados de reparto y recomendaciones de abalorios.
+
 ## 1.87.0
 - Odyn interface with expandable navigation. Professions now show current guild members by skill and recipe count, with an online indicator.
 - BiS now includes a progress bar, a missing gear filter and a dedicated alternatives view. Raid readiness separates pending tasks from the full list and editor.

@@ -433,12 +433,21 @@ local _ = (function()
   check(r20.uiScroll == 7, "y no pasa del final (" .. tostring(r20.uiScroll) .. ")")
   n.UI.RollsScroll(r20, 50, 12)
   check(r20.uiScroll == 0, "ni del principio")
-  rp.close:GetScript("OnClick")(rp.close)
-  check(not rp:IsShown() and r20.uiHidden, "la X cierra la ventana")
+  local function findPair(roll)
+    for _, pair in ipairs(n.UI.RollControlsForTests()) do if pair.roll == roll then return pair end end
+  end
+  local function click(button) button:GetScript("OnClick")(button) end
+  local prior = rp.txt:GetText()
+  click(findPair(r20).toggle)
+  check(r20.uiMini and rp:IsShown(), "minimizar conserva el resultado")
+  click(findPair(r20).toggle)
+  check(not r20.uiMini, "restaurar la tirada")
+  click(findPair(r20).close)
+  check(r20.uiHidden and not findPair(r20), "la X cierra solo la tirada elegida")
   n.RollsOnLoot("Jugador9 ha seleccionado Codicia para: " .. link4)
-  check(not rp:IsShown(), "y no vuelve a salir por la misma tirada")
+  check(not findPair(r20), "no vuelve a salir por la misma tirada")
   for _, x in ipairs(n.RollsActive()) do x.uiHidden = nil end
-  local blk = string.match(rp.txt:GetText(), "Botas de banda.*$") or ""
+  local blk = string.match(prior, "Botas de banda.*$") or ""
   blk = string.match(blk, "^(.-)\n|c") or blk -- solo el bloque de esta tirada
   local _, pend = string.gsub(blk, "Jugador%d+  |cff606060%.%.%.", "")
   check(pend == 4, "en banda tambien salen los que aun no han elegido (" .. pend .. ")")
@@ -450,6 +459,20 @@ local _ = (function()
   check(pcall(n.RollsOnLoot, "un mensaje cualquiera de botin"), "otros mensajes de botin no molestan")
   local ok = pcall(function() n.UI.OpenTab("ajustes"); n.UI.RefreshWindow() end)
   check(ok, "Ajustes con la opcion se pinta")
+  for _,modern in ipairs({true,false}) do
+    n.UI.RollsSetModern(modern)
+    env.GetLootRollItemLink = function() return link4 end
+    n.RollsStart(modern and 61 or 63,60000); n.RollsStart(modern and 62 or 64,60000)
+    local list = n.RollsActive()
+    local a,b = list[#list-1],list[#list]
+    click(findPair(b).toggle)
+    check(b.uiMini and not a.uiMini, "dos objetos iguales, minimizar solo uno")
+    click(findPair(a).close)
+    check(rp:IsShown() and a.uiHidden and not b.uiHidden and findPair(b) and b.uiMini, "cerrar uno mantiene el otro minimizado")
+    click(findPair(b).toggle)
+    check(not b.uiMini and not findPair(a), "controles reutilizados apuntan a la tirada correcta")
+    click(findPair(b).close)
+  end
   n.db.rollsOn = false
   for _, k in ipairs({ "LOOT_ROLL_NEED", "LOOT_ROLL_GREED", "LOOT_ROLL_PASSED", "LOOT_ROLL_NEED_SELF", "LOOT_ROLL_ROLLED_NEED",
       "LOOT_ROLL_ROLLED_GREED", "LOOT_ROLL_WON", "LOOT_ROLL_ALL_PASSED" }) do G[k] = nil end
@@ -1675,10 +1698,10 @@ do
   ns0.GLRoll(1, 1)
   check(rolled[1] == "1:1", "Necesidad tira con RollOnLoot(id, 1)")
   st = ns0.GLState()
-  check(#st == 4 and st[3].id == 4 and st[3].open and not st[4].open, "al tirar uno se despliega el siguiente minimizado")
+  check(#st == 4 and st[3].id == 4 and not st[3].open and st[4].open, "solo se abre la siguiente automatica")
   ns0.GLEnd(2); ns0.GLDismiss(3)
   st = ns0.GLState()
-  check(#st == 2 and st[1].open and st[2].open, "al acabar o cerrar se despliegan los que quedan")
+  check(#st == 2 and not st[1].open and st[2].open, "cerrar respeta el minimizado manual")
   ns0.GLRoll(4, 2); ns0.GLRoll(5, 0)
   check(rolled[2] == "4:2" and rolled[3] == "5:0" and #ns0.GLState() == 0, "Codicia (2) y Pasar (0)")
   for k, f in pairs(sv) do env[k] = f end

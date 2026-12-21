@@ -1,15 +1,34 @@
 -- Guild Helper - pestanas de Tu (perfil, logros, funcionalidades, ajustes, ayuda) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
 local ADDON, ns = ...
 local K = ns.UIK
+local function tr(es,en) return ns.lang=="en" and en or es end
 ns.UITabs = ns.UITabs or {}
 local C, L, UI, add, c, floor, gap, header = K.C, K.L, K.UI, K.add, K.c, K.floor, K.gap, K.header
-local intro, min, nm = K.intro, K.min, K.nm
+local min, nm = K.min, K.nm
 
+local function refresh() UI.resetRaidScroll=true; UI.RefreshWindow() end
+local function switches(out, label, opts, active, pick)
+  local d={text=label,switch=true}
+  for i,t in ipairs(opts) do
+    local suffix=({"","2","3","4"})[(i==#opts and #opts==4) and 4 or (math.min(3,#opts)-i+1)]
+    local k=t[1]
+    d["btn"..suffix]=t[2]
+    d["kind"..suffix]=k==active and "primary" or "ghost"
+    d["fn"..suffix]=function() pick(k); refresh() end
+  end
+  out[#out+1]=d
+end
 local function tabAjustes(S, out)
+  local officer=ns.AmOfficer()
+  local pages={{"general","General"},{"alerts",tr("Avisos","Alerts")},{"tools",tr("Herramientas","Tools")}}
+  if officer then pages[4]={"guild",L("Oficiales")} elseif UI.settingsPage=="guild" then UI.settingsPage=nil end
+  local page=UI.settingsPage or "general"
+  switches(out,"",pages,page,function(k) UI.settingsPage=k end)
+  if page=="tools" then ns.UITabs.tabFunciones(S,out);return end
   local n = ns.Notif()
   local function yesno(v) return v and L("Sí") or "No" end
   local function kind(v) return v and "primary" or "ghost" end
-  if ns.AmOfficer() then
+  if page=="guild" and officer then
     header(out, L("Oficiales"))
     local mv = ns.MinVerActive()
     add(out, L("Versión mínima del addon ") .. c("muted", L("(quien tenga una más vieja no juega y guarda sus aportaciones hasta actualizar)")) ..
@@ -34,8 +53,9 @@ local function tabAjustes(S, out)
         if not ok then ns.Print(err) end
         UI.RefreshWindow()
       end, locked and "danger" or "ghost")
-    gap(out)
+    return
   end
+  if page=="general" then
   -- idioma: cambia toda la interfaz (hace falta recargarla)
   header(out, "Idioma / Language")
   local function setLang(l)
@@ -48,26 +68,28 @@ local function tabAjustes(S, out)
   out[#out + 1] = { text = L("Idioma del addon") .. c("muted", ns.db.lang and "" or L("  (ahora, el del juego)")),
     btn = "English", fn = setLang("en"), kind = (ns.lang == "en") and "primary" or "ghost",
     btn2 = "Español", fn2 = setLang("es"), kind2 = (ns.lang == "es") and "primary" or "ghost" }
-  add(out, c("muted", L("Al cambiarlo se recarga la interfaz. Lo que escribe la mascota (diario, actividad...) también se traduce.")))
+  add(out,c("muted",tr("El cambio de idioma recarga la interfaz.","Changing language reloads the interface.")))
   gap(out)
-  intro(out, L("Elige qué avisos quieres y cómo. Solo cambia en tu PC; a los demás les sigue llegando todo."))
   header(out, "General")
-  add(out, L("Cuadro de la mascota compacto ") .. c("muted", L("(más pequeño y transparente hasta que pasas el ratón)")),
+  add(out,L("Cuadro de la mascota compacto "),
     yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
-  add(out, L("Avisos grandes en pantalla ") .. c("muted", L("(los de en medio, como los de banda)")),
+  add(out,L("Avisos grandes en pantalla "),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
-  add(out, L("Bocadillos de la mascota ") .. c("muted", L("(lo que dice encima de su icono)")),
+  add(out,L("Bocadillos de la mascota "),
     yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
-  gap(out); header(out, L("Por tipo de aviso"))
-  add(out, c("muted", L("«Pantalla» = aviso grande en medio (y bocadillo y sonido)  ·  «Chat» = mensaje en el chat")))
-  for _, cat in ipairs(ns.NOTIF_CATS) do
-    local scr, cht = n.screen[cat.key] ~= false, n.chat[cat.key] ~= false
-    add(out, c("white", cat.name) .. c("muted", "  -  " .. cat.desc),
-      "Chat: " .. yesno(cht), function() n.chat[cat.key] = not cht; UI.RefreshWindow() end, kind(cht),
-      L("Pantalla: ") .. yesno(scr), function() n.screen[cat.key] = not scr; UI.RefreshWindow() end, (scr and n.screenAll) and "primary" or "ghost")
+  return
   end
-  if not n.screenAll then add(out, c("accent", L("Los avisos grandes están apagados del todo (arriba), aunque aquí ponga «Sí»."))) end
+  if not n.screenAll then add(out,c("accent",tr("Pantalla desactivada en General.","Screen alerts disabled in General."))) end
+  out[#out+1]={text=tr("Solo para ti","Personal settings"),cells={tr("Solo para ti","Personal settings"),"",tr("Pantalla       Chat","Screen       Chat")},raidWidths={156,177}}
+  for _,cat in ipairs(ns.NOTIF_CATS) do
+    local key=cat.key
+    local scr,cht=n.screen[key]~=false,n.chat[key]~=false
+    add(out,cat.name,cht and "[x]" or "[  ]",function() n.chat[key]=not cht;UI.RefreshWindow() end,kind(cht),
+      scr and "[x]" or "[  ]",function() n.screen[key]=not scr;UI.RefreshWindow() end,kind(scr and n.screenAll))
+    out[#out].switch=true;out[#out].buttonWidth=77;out[#out].check=cht and 1 or 0;out[#out].check2=scr and 1 or 0
+    out[#out].note=cat.desc
+  end
   gap(out)
   add(out, c("muted", L("Volver a dejarlo todo activado")), L("Restablecer"), function()
     ns.db.notif = nil
@@ -77,13 +99,13 @@ end
 
 local function tabPerfil(S, out, inp)
   local me = ns.MyKey()
-  intro(out, L("Todos los personajes de tu cuenta son un mismo jugador: comparten fichas, puesto, votos y paga diaria."))
   header(out, L("Cómo te ven los demás"))
-  add(out, L("Apareces como ") .. c("accent", nm(me)) .. (S.nick[me] and c("muted", L("   (tu apodo)")) or c("muted", L("   (el nombre de tu personaje; arriba puedes ponerte un apodo)"))))
+  add(out,c("accent",nm(me)),UI.nickEdit and L("Cerrar") or tr("Cambiar apodo","Edit name"),function() UI.nickEdit=not UI.nickEdit;refresh() end,"ghost")
+  add(out,c("muted",tr("Fichas, votos y puesto compartidos por cuenta.","Chips, votes and rank are shared by your account.")))
   local last = S.nickT[me]
   if last and GetServerTime() < last + C.DAY then
     add(out, c("muted", L("Podrás cambiar el apodo otra vez en ") .. ns.FmtTime(last + C.DAY - GetServerTime()) .. "."))
-  else
+  elseif UI.nickEdit then
     inp[#inp + 1] = { label = L("Tu apodo (2-16 caracteres, una vez al día)"), btn = L("Guardar apodo"), fn = function(txt)
       local ok, res = ns.SetNick(txt)
       if ok then ns.Print(L("Ahora te llamas ") .. res .. ".") else ns.Print(res) end
@@ -161,26 +183,22 @@ local function tabLogros(S, out)
   local ps = (S.ps and S.ps[me]) or {}
   local n, xp = 0, 0
   for _, a in ipairs(ns.ACHIEVEMENTS) do if got[a.key] then n = n + 1; xp = xp + a.xp end end
-  intro(out, L("Son tuyos para siempre (de todos tus personajes). Cada logro da XP a la mascota y, con la XP, fichas."))
-  add(out, L("Conseguidos: ") .. c("white", n .. "/" .. #ns.ACHIEVEMENTS) .. c("muted", "   ·   " .. xp .. L(" XP para la mascota gracias a ti")))
-  for _, cat in ipairs(ns.ACH_CATS) do
-    gap(out); header(out, cat.name)
-    for _, a in ipairs(ns.ACHIEVEMENTS) do
-      if a.cat == cat.key then
-        local left
-        if got[a.key] then
-          left = c("green", L("Conseguido: ") .. a.name)
-        else
-          left = c("white", a.name)
-        end
-        local prog = ""
-        if not got[a.key] and a.stat then
-          local v = min(a.goal, ps[a.stat] or 0)
-          prog = "   " .. c("accent", v .. "/" .. a.goal)
-        end
-        add(out, left .. c("muted", "  -  " .. a.desc) .. prog .. "   " .. c("purple", "+" .. a.xp .. " XP"))
-      end
+  local filter=UI.achFilter or "all"
+  switches(out,n.."/"..#ns.ACHIEVEMENTS.." · "..xp.." XP",{{"pending",tr("Pendientes","Pending")},{"done",tr("Conseguidos","Earned")},{"all",tr("Todos","All")}},filter,function(k) UI.achFilter=k end)
+  local items={}
+  for i,a in ipairs(ns.ACHIEVEMENTS) do
+    local done=got[a.key] and true or false
+    if filter=="all" or done==(filter=="done") then
+      local v=a.stat and min(a.goal,ps[a.stat] or 0) or 0
+      items[#items+1]={a=a,i=i,done=done,v=v,p=done and 100 or (a.stat and v*100/a.goal or 0)}
     end
+  end
+  table.sort(items,function(x,y) if x.done~=y.done then return not x.done end if x.p==y.p then return x.i<y.i end return x.p>y.p end)
+  if #items==0 then add(out,c("muted",filter=="pending" and tr("¡Todos conseguidos!","All earned!") or tr("Sin logros todavía.","No achievements yet."))) end
+  for _,e in ipairs(items) do
+    local a=e.a
+    local state=e.done and c("green",tr("Hecho","Done")) or (a.stat and e.v.."/"..a.goal or "")
+    out[#out+1]={text=a.name.."  "..a.desc,cells={a.name,c("muted",a.desc),state.."  "..c("accent","+"..a.xp.." XP")},raidWidths={136,136},meter=e.p}
   end
   -- quien tiene mas logros
   local list = {}
@@ -196,8 +214,7 @@ local function tabLogros(S, out)
   end
 end
 
-local function tabAyuda(S, out)
-  intro(out, L("Resumen rápido de cada sección. Todo también se puede hacer con /mascota."))
+local function helpRows(S, out)
   header(out, L("Mascota"))
   add(out, c("white", L("Inicio")) .. L("   cómo está, su personalidad, su capricho, rescates y modo valiente"))
   add(out, c("white", L("Votaciones")) .. L("   nombre de la mascota (10 min) y epitafios"))
@@ -236,14 +253,43 @@ end
 ns.UITabs.tabAjustes = tabAjustes
 ns.UITabs.tabPerfil = tabPerfil
 ns.UITabs.tabLogros = tabLogros
-ns.UITabs.tabAyuda = tabAyuda
+local query={text=""}
+function ns.UITabs.tabAyuda(S,out,inp)
+  local function search(txt)
+    if txt~=query.text then query.text=txt;refresh() end
+    return true
+  end
+  if inp then inp[1]={label=tr("Buscar tema o comando","Search topics or commands"),btn=L("Buscar"),guildSearch=query,fn=search,onChange=search} end
+  local topics={"inicio","votos","aventuras","armario","diario","historia","roster","personajes","profesiones","ranking","reclutar","jugar","gemas","huida","torneo","fichas","wowdle","perfil","logros","ajustes"}
+  local rows={}
+  helpRows(S,rows)
+  local i=0
+  local function match(t) return string.find(string.lower(t),string.lower(query.text),1,true) end
+  local function link(k,t)
+    if match(t.." "..k) then add(out,t,tr("Abrir","Open"),function() UI.OpenTab(k) end,"ghost") end
+  end
+  link("botin",tr("Botín · Reservas, reparto, tiradas y +1","Loot · Reserves, rolls and +1"))
+  link("prep",tr("Preparación · Consumibles y encantamientos","Readiness · Consumables and enchants"))
+  link("bis",tr("BiS · Equipo y alternativas","BiS · Gear and alternatives"))
+  link("tareas",tr("Tareas · Diarias y semanales","Tasks · Daily and weekly"))
+  link("funciones",tr("Herramientas · Tiradas, abalorios y simulador","Tools · Rolls, trinkets and simulator"))
+  link("grindr",tr("Grindr · Perfiles del día","Grindr · Daily profiles"))
+  link("cluewow",tr("ClueWoW · Pistas y sospechosos","ClueWoW · Clues and suspects"))
+  for _,d in ipairs(rows) do
+    if not d.header and not d.gap then
+      i=i+1
+      if topics[i] then link(topics[i],d.text)
+      elseif match(d.text) then out[#out+1]=d end
+    end
+  end
+  if #out==0 then add(out,tr("Sin coincidencias","No matches")) end
+end
 
 -- Tu > Funcionalidades: las herramientas que se pueden encender o apagar (tiradas, BiS, trinkets, simulador)
 local function tabFunciones(S, out)
   local function yesno(v) return v and L("Sí") or "No" end
   local function kind(v) return v and "primary" or "ghost" end
-  header(out, L("Funcionalidades"))
-  add(out, c("muted", L("Herramientas del addon que puedes encender o apagar. Lo de la mascota y los avisos está en Ajustes.")))
+  header(out,L("Botín"))
   gap(out)
   add(out, L("Tiradas de botín: ver quién elige Necesidad, Codicia o Pasar ") .. c("muted", L("(debajo de la ventana de tirada del juego)")),
     yesno(ns.RollsOn()), function() ns.db.rollsOn = not ns.RollsOn(); UI.RefreshWindow() end, kind(ns.RollsOn()))
@@ -257,13 +303,13 @@ local function tabFunciones(S, out)
   add(out, L("En el tooltip de los objetos, de quién de la guild es BiS o sub-BiS ") .. c("muted", L("(según su clase y rol del roster)")),
     yesno(ns.BisWhoOn()), function() ns.db.ui.bisWho = (not ns.BisWhoOn()) or nil; UI.RefreshWindow() end, kind(ns.BisWhoOn()))
   add(out, L("Ventanas propias de Necesidad / Codicia / Pasar ") .. c("muted", L("(máximo 3 desplegadas, el resto minimizadas; apagado = las del juego)")),
-    yesno(ns.GroupLootOn()), function() ns.db.ui.groupLoot = (not ns.GroupLootOn()) and nil or false; UI.RefreshWindow() end, kind(ns.GroupLootOn()))
+    yesno(ns.GroupLootOn()), function() ns.db.ui.groupLoot = not ns.GroupLootOn(); UI.RefreshWindow() end, kind(ns.GroupLootOn()))
   add(out, L("Ventanita para tirar los dados cuando el que reparte empieza una tirada ") .. c("muted", L("(solo en grupos de la guild)")),
-    yesno(ns.RollPopupOn()), function() ns.db.ui.rollPopup = (not ns.RollPopupOn()) and nil or false; UI.RefreshWindow() end, kind(ns.RollPopupOn()))
+    yesno(ns.RollPopupOn()), function() ns.db.ui.rollPopup = not ns.RollPopupOn(); UI.RefreshWindow() end, kind(ns.RollPopupOn()))
   add(out, L("En mazmorras y bandas, texto con la zona y el terreno donde estás, y aviso de trinkets del terreno ") .. c("muted", L("(se mueve arrastrándolo)")),
     yesno(ns.RaidZoneOn()), function() ns.db.ui.raidZone = (not ns.RaidZoneOn()) or nil; pcall(ns.RaidZoneUpdate); UI.RefreshWindow() end, kind(ns.RaidZoneOn()))
   add(out, L("Trinkets recomendados al poner de objetivo a un jefe y por terreno ") .. c("muted", L("(los que guardes para cada jefe, contra no-muertos y demonios, y los que mejoran en el terreno)")),
-    yesno(ns.BossTrinketOn()), function() ns.db.ui.bossTrinket = (not ns.BossTrinketOn()) and nil or false; UI.RefreshWindow() end, kind(ns.BossTrinketOn()))
+    yesno(ns.BossTrinketOn()), function() ns.db.ui.bossTrinket = not ns.BossTrinketOn(); UI.RefreshWindow() end, kind(ns.BossTrinketOn()))
   add(out, L("Barra de trinkets ") .. c("muted", L("(cambio rápido de trinkets; también /mascota trinkets)")),
     yesno(UI.TrinketShown()), function() UI.TrinketInit(not UI.TrinketShown()); UI.RefreshWindow() end, kind(UI.TrinketShown()))
   if UI.TrinketShown() then
@@ -288,4 +334,20 @@ local function tabFunciones(S, out)
   add(out, L("Tu equipo puesto y lo que llevas en las bolsas, en un solo texto para pegar en el simulador ") ..
     c("muted", L("(también vale en wowsims.com/forever: Importar > Addon)")), L("Copiar equipo"), function() ns.SimExportShow() end, "success")
 end
-ns.UITabs.tabFunciones = tabFunciones
+function ns.UITabs.tabFunciones(S,out)
+  local first=#out+1
+  tabFunciones(S,out)
+  local labels={
+    {"Tiradas de botín","Loot rolls"},{"Estilo de las tiradas · clásico / moderno","Roll style · classic / modern"},
+    {"BiS que cae aquí","Local BiS drops"},{"BiS en objetos","BiS in tooltips"},
+    {"Necesidad, Codicia y Pasar","Need, Greed and Pass"},{"Dados de reparto","Master loot dice"},
+    {"Zona y terreno","Zone and terrain"},{"Trinkets recomendados","Suggested trinkets"},{"Barra de trinkets","Trinket bar"}}
+  if not ns.RollsOn() then table.remove(labels,2) end
+  local j=0
+  for i=first,#out do
+    local d=out[i]
+    if d.btn and j<#labels then
+      j=j+1;d.note=d.text;d.text=tr(labels[j][1],labels[j][2]);d.switch=true
+    end
+  end
+end

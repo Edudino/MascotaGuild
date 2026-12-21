@@ -1,6 +1,7 @@
 -- Guild Helper - pestanas de Juegos (jugar, torneo, fichas) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
 local ADDON, ns = ...
 local K = ns.UIK
+local function tr(es,en) return ns.lang=="en" and en or es end
 local US = K.state -- estado de la ventana que cambia (apuesta elegida, ficha abierta...)
 ns.UITabs = ns.UITabs or {}
 local C, DAYNAME, L, UI, add, c, floor = K.C, K.DAYNAME, K.L, K.UI, K.add, K.c, K.floor
@@ -39,7 +40,8 @@ local function tabTorneo(S, out)
   local ws = ns.Sim.WeekStart(w)
   local t = S.tour
   if t and t.week ~= w then t = nil end
-  intro(out, L("Apúntate de lunes a miércoles (") .. C.TOUR_FEE .. L(" fichas, que van al premio). El jueves se sortea el cuadro; hay una ronda al día y la final es el domingo. Un combate sin jugar se tira solo a medianoche."))
+  intro(out,tr("Lun–mié · Inscripción ","Mon–Wed · Entry ")..C.TOUR_FEE..L(" fichas")..tr(" · Sorteo el jueves · Final el domingo"," · Draw Thursday · Final Sunday"))
+  add(out,c("muted",tr("Los duelos pendientes se resuelven a medianoche.","Unplayed duels resolve at midnight.")))
   header(out, L("Torneo de esta semana"))
   if not t or t.state == "signup" then
     local n = t and #t.players or 0
@@ -127,7 +129,7 @@ local function tabJugar(S, out, inp)
     end
     return
   end
-  inp[#inp + 1] = { kind = "picker", label = L("Deathroll: elige a quién retar (verde = conectado) · apuestas lo que marques abajo"), btn = L("Retar"),
+  inp[#inp+1]={kind="picker",label="Deathroll   ·   "..tr("Saldo ","Balance ")..ns.Chips()..L(" fichas"),btn=L("Retar").." · "..US.casinoBet,
     placeholder = L("Elige a quién retar..."),
     options = function()
       local opts = {}
@@ -158,7 +160,7 @@ local function tabFichas(S, out, inp)
   local pos, n = ns.ChipRank()
   intro(out, L("Gana la semana quien tenga más fichas. El lunes todos vuelven a ") .. C.CHIPS_START .. ".")
   header(out, L("Premio de la semana"))
-  add(out, S.prize and c("accent", S.prize) or c("muted", L("Aún sin premio") .. (officer and L(": ponlo en el cuadro de arriba.") or ".")))
+  add(out,S.prize and c("accent",S.prize) or c("muted",L("Aún sin premio")),officer and (UI.editPrize and L("Cerrar") or L("Editar")) or nil,function() UI.editPrize=not UI.editPrize;UI.RefreshWindow() end,"ghost")
   add(out, L("Acaba el ") .. c("white", date(L("%d/%m a las %H:%M"), endT)) .. c("muted", L("   (quedan ") .. ns.FmtTime(endT - GetServerTime()) .. ")"))
   add(out, L("Tienes ") .. c("accent", ns.Chips() .. L(" fichas")) .. L(" y vas ") .. c("white", ns.Ord(pos)) .. c("muted", L(" de ") .. n))
   local lastT = S.tourLog and S.tourLog[#S.tourLog]
@@ -217,10 +219,10 @@ local function tabFichas(S, out, inp)
     end, "danger")
   end
   if officer then
-    inp[#inp + 1] = { label = L("Oficiales: premio de esta semana (p. ej. 500 de oro, una montura...)"), btn = L("Poner premio"), fn = function(txt)
+    if UI.editPrize then inp[#inp + 1] = { label = L("Oficiales: premio de esta semana (p. ej. 500 de oro, una montura...)"), btn = L("Poner premio"), fn = function(txt)
       local ok, res = ns.SetPrize(txt)
       if ok then ns.Print(L("Premio de la semana: ") .. res) else ns.Print(res) end
-    end }
+    end } end
     -- comprobador de suerte (solo oficiales)
     gap(out); header(out, L("Comprobador de suerte (oficiales)"))
     add(out, c("muted", L("Marca a quien apuesta mucho más cuando gana que cuando pierde, o tiene resultados que por pura suerte saldrían una vez entre un millón (ganar demasiado en dados y tragaperras, retirarse siempre justo antes de que explote el crash, ganar demasiadas manos de blackjack). Solo cuenta desde esta versión. Es una pista, no una prueba.")))
@@ -282,7 +284,6 @@ local function tabRanking(S, out)
   for _, rk in ipairs(RANKS) do if rk.key == US.rankKind then def = rk end end
   def = def or RANKS[1]
   if def.key == "xp" then
-    intro(out, L("Quién cuida más a la mascota (XP que le da). El primero del día lleva corona."))
     local who, xp = caretakerToday(S)
     header(out, L("Cuidador del día"))
     if who then add(out, c("accent", nm(who)) .. c("muted", "  ·  " .. floor(xp) .. L(" XP hoy")))
@@ -336,7 +337,7 @@ local function tabWowdle(S, out, inp)
   if not w then return end
   local num = ns.WordleNumber(w.day)
   if not w.done then
-    inp[#inp + 1] = { label = "Wowdle #" .. num .. L(": una palabra de WoW de ") .. #word .. L(" letras. Escríbela o usa el teclado (6 intentos)."),
+    inp[#inp+1]={label="Wowdle #"..num.."   ·   "..#word..tr(" letras   ·   Intento "," letters   ·   Try ")..(#w.guesses+1).."/"..ns.WOWDLE_TRIES,
       btn = L("Comprobar"), maxLetters = #word,
       onChange = function(txt) US.wTyped = ns.WordleNorm(txt); paintWordle() end,
       fn = function(txt)
@@ -355,7 +356,7 @@ local function tabWowdle(S, out, inp)
         UI.RefreshWindow()
       end }
   end
-  header(out, "Wowdle #" .. num)
+  if w.done then header(out, "Wowdle #" .. num) end
   if w.done then
     if w.won then add(out, c("green", L("¡Resuelto en ") .. #w.guesses .. "/" .. ns.WOWDLE_TRIES .. "!") .. L("   La palabra era ") .. c("white", word) .. c("muted", L(".   Mañana, otra.")))
     else add(out, c("red", L("Hoy no ha habido suerte.")) .. L("   La palabra era ") .. c("white", word) .. c("muted", L(".   Mañana, otra."))) end

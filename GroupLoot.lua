@@ -115,12 +115,12 @@ local function buildAnchor()
   if not ok then anchor:ClearAllPoints(); anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260) end
 end
 
-local function smallBtn(parent, text, fn)
+function ns.LootControl(parent, text, fn)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
   b:SetSize(18, 18)
   if b.SetBackdrop then
     b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    b:SetBackdropColor(0.12, 0.12, 0.15, 1); b:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
+    b:SetBackdropColor(0.125, 0.175, 0.225, 1); b:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
   end
   b.tx = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   b.tx:SetPoint("CENTER", b, "CENTER", 0, 1); b.tx:SetText(text); b.tx:SetTextColor(0.9, 0.9, 0.9)
@@ -142,7 +142,7 @@ local function newFrame()
   f:SetSize(W, H_OPEN)
   if f.SetBackdrop then
     f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+    f:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
   end
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
@@ -150,9 +150,9 @@ local function newFrame()
   f:SetScript("OnDragStop", function() anchor:StopMovingOrSizing(); savePos() end)
   f.stripe = f:CreateTexture(nil, "ARTWORK")
   f.stripe:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1); f.stripe:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1); f.stripe:SetWidth(3)
-  f.close = smallBtn(f, "x", function() if f.card then ns.GLDismiss(f.card.id) end end)
+  f.close = ns.LootControl(f, "x", function() if f.card then ns.GLDismiss(f.card.id) end end)
   f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
-  f.toggle = smallBtn(f, "-", function() if f.card then ns.GLToggle(f.card.id) end end)
+  f.toggle = ns.LootControl(f, "-", function() if f.card then ns.GLToggle(f.card.id) end end)
   f.toggle:SetPoint("RIGHT", f.close, "LEFT", -3, 0)
   f.iconBtn = CreateFrame("Button", nil, f)
   f.icon = f.iconBtn:CreateTexture(nil, "ARTWORK"); f.icon:SetAllPoints()
@@ -208,6 +208,7 @@ local function paint(c)
   f.stripe:SetColorTexture(col[1], col[2], col[3], 1)
   if f.SetBackdropBorderColor then f:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
   f.icon:SetTexture(c.icon or 134400)
+  if f.name.SetWordWrap then f.name:SetWordWrap(false) end
   f.name:SetText((c.name or "?") .. ((c.count or 1) > 1 and (" x" .. c.count) or ""))
   f.name:SetTextColor(col[1], col[2], col[3])
   f.close:Show(); f.toggle:Show()
@@ -288,15 +289,15 @@ function ns.GLAdd(id, secs)
   relayout()
 end
 
-local function removeCard(id)
+local function removeCard(id, dismiss)
   local c, i = cardOf(id)
   if not c then return end
   table.remove(cards, i)
   c.frame:Hide(); c.frame.card = nil
   pool[#pool + 1] = c.frame
   -- si se cerro una desplegada, se despliega la siguiente minimizada
-  if c.open and countOpen() < ns.GL_MAX_OPEN then
-    for _, o in ipairs(cards) do if not o.open then o.open = true; break end end
+  if not dismiss and c.open and countOpen() < ns.GL_MAX_OPEN then
+    for _, o in ipairs(cards) do if not o.open and not o.manualMini then o.open = true; break end end
   end
   relayout()
 end
@@ -319,13 +320,14 @@ function ns.GLStale(c, now)
   return false
 end
 
-function ns.GLDismiss(id) removeCard(id) end
+function ns.GLDismiss(id) removeCard(id, true) end
 function ns.GLEnd(id) removeCard(id) end
 
 function ns.GLToggle(id)
   local c = cardOf(id)
   if not c then return end
   c.open = not c.open
+  c.manualMini = not c.open
   relayout()
 end
 
@@ -374,3 +376,32 @@ if ev then
     end
   end)
 end
+
+  function ns.PaintLootControl(rp, i, y, roll)
+    local controls = rp.controls
+    local pair = controls[i]
+    if not pair then
+      pair = {}
+      controls[i] = pair
+      pair.close = ns.LootControl(rp, "x", function()
+        if not pair.roll then return end
+        pair.roll.uiHidden = true
+        ns.UI.RollsPaint(ns.RollsActive())
+      end)
+      pair.toggle = ns.LootControl(rp, "-", function()
+        if not pair.roll then return end
+        pair.roll.uiMini = not pair.roll.uiMini
+        ns.UI.RollsPaint(ns.RollsActive())
+      end)
+      pair.toggle:SetPoint("RIGHT", pair.close, "LEFT", -3, 0)
+      for _, b in ipairs({pair.close, pair.toggle}) do
+        if b.SetFrameLevel then b:SetFrameLevel((rp:GetFrameLevel() or 1) + 10) end
+      end
+    end
+    pair.roll = roll
+    pair.close:ClearAllPoints()
+    pair.close:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, y)
+    pair.toggle.tx:SetText(roll.uiMini and "+" or "-")
+    pair.close:Show()
+    pair.toggle:Show()
+  end

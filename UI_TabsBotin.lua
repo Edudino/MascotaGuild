@@ -7,6 +7,7 @@ local L, UI, add, c, charName, classColor = K.L, K.UI, K.add, K.c, K.charName, K
 local gap, header, intro = K.gap, K.header, K.intro
 
 local KIND_TXT = { sr2 = "SR x2", sr = "SR", ms = "Principal", os = "Secundaria", de = "Desencantar" }
+local function shortLabel(es,en) return ns.lang=="en" and en or es end
 local function kindTxt(k) return L(KIND_TXT[k] or k) end
 
 local function nameOf(S, ch)
@@ -41,7 +42,7 @@ local function tabBotin(S,out,inp,view)
       add(out, L("Resuelve el empate antes de entregar."), not ns.LootTieWaiting(roll) and L("Desempate") or nil,
         function() ns.LootTieRound(roll) end, "primary")
     end
-    if #rolls == 0 then add(out, c("muted", L("Esperando tiradas (/roll principal, /roll 99 secundaria)..."))) end
+    if #rolls == 0 then add(out, c("muted", shortLabel("Principal  /roll     ·     Secundaria  /roll 99","Main  /roll     ·     Off  /roll 99"))) end
     for i, r in ipairs(rolls) do
       local delivery = roll.delivery
       local give = function()
@@ -52,9 +53,12 @@ local function tabBotin(S,out,inp,view)
         UI.RefreshWindow()
       end
       out[#out + 1] = {
-        text = "   " .. (i == 1 and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
+        cells = {c("accent", tostring(r.roll)), (i == 1 and not blocked and c("green", r.name) or r.name) ..
+          (r.again and c("red", L("   (tiró otra vez)")) or ""), kindTxt(r.kind) .. c("muted", "   +" .. r.plus)},
+        raidWidths = {52,124},
+        text = "   " .. (i == 1 and not blocked and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
           c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
-        btn = (not blocked and not delivery and (not roll.tie or i == 1) and L("Dar")) or (delivery and delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (i == 1) and "primary" or "ghost",
+        btn = (not blocked and not delivery and (not roll.tie or i == 1) and L("Dar")) or (delivery and delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (not blocked and i == 1) and "primary" or "ghost",
       }
     end
     gap(out)
@@ -141,7 +145,7 @@ local function tabBotin(S,out,inp,view)
       end
     end
     if not locked then
-      inp[#inp + 1] = { label = L("Buscar en el botín (parte del nombre) o reservar: pega el enlace (Mayús+clic) o el número"), btn = L("Reservar"),
+      inp[#inp + 1] = { label = shortLabel("Buscar objeto o jefe   ·   Reserva con enlace o ID","Search item or boss   ·   Reserve by link or ID"), btn = L("Reservar"),
         onChange = setFilter, fn = function(txt)
         local id = tonumber(string.match(txt or "", "item:(%d+)") or string.match(txt or "", "^%s*(%d+)%s*$"))
         if not id then
@@ -153,7 +157,7 @@ local function tabBotin(S,out,inp,view)
         return true
       end }
     else
-      inp[#inp + 1] = { label = L("Buscar en el botín (parte del nombre del objeto o del jefe)"), btn = L("Limpiar"),
+      inp[#inp + 1] = { label = shortLabel("Buscar objeto o jefe","Search item or boss"), btn = L("Limpiar"),
         onChange = setFilter, fn = function() US.lootFilter = nil; UI.RefreshWindow(); return true end }
     end
     inp[#inp].lootSearch=inst
@@ -268,7 +272,7 @@ local function tabBotin(S,out,inp,view)
   -- +1
   gap(out)
   header(out, "+1")
-  add(out, c("muted", L("Suma +1 quien gana un objeto en principal sin reserva. En cada tirada va antes quien tiene menos.")))
+  add(out, c("muted", shortLabel("Principal sin reserva suma +1. Tiene prioridad quien acumule menos.","Unreserved main spec wins add +1. Lower totals have priority.")))
   local plist = {}
   for ch, n in pairs(S.plus or {}) do -- orden indiferente: se ordena
     if n > 0 and ns.CharInGuild(ch) then plist[#plist + 1] = { ch = ch, n = n } end

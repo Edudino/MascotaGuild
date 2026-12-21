@@ -1,20 +1,26 @@
 -- Guild Helper - pestanas de Guild (lista, reclutar, gemas) (sacadas de UI.lua; usan las piezas comunes de ns.UIK)
 local ADDON, ns = ...
 local K = ns.UIK
+local function tr(es,en) return ns.lang=="en" and en or es end
 local US = K.state -- estado de la ventana que cambia (apuesta elegida, ficha abierta...)
 ns.UITabs = ns.UITabs or {}
 local C, L, UI, add, c, charName, classColor, className = K.C, K.L, K.UI, K.add, K.c, K.charName, K.classColor, K.className
 local gap, gearOf, header, ilvlTxt, intro, nm, para = K.gap, K.gearOf, K.header, K.ilvlTxt, K.intro, K.nm, K.para
 local plural = K.plural
 
+local presencePath="|TInterface\\AddOns\\"..ADDON.."\\art\\odyn_"
+local dotOn=presencePath.."online:10:10:0:0|t "
+local dotOff=presencePath.."blank:10:10:0:0|t "
 local function tabRoster(S, out, inp)
   local roster = S.roster or {}
   local me = ns.Me()
   local mine = roster[me]
   local cls, lvl = ns.MyClassLevel()
-  intro(out, L("Apunta cada personaje: su rol y si es tu main o un alter. La clase y el nivel se ponen solos."))
   if ns.AmOfficer() then
-    header(out, L("Oficiales"))
+    add(out,L("Oficiales"),UI.rosterTools and "-" or "+",function() UI.rosterTools=not UI.rosterTools;UI.RefreshWindow() end)
+    out[#out].fold=true
+  end
+  if ns.AmOfficer() and UI.rosterTools then
     local list, rn = ns.RaiderInviteList()
     if list then
       add(out, L("Invitar al grupo a los conectados con rango ") .. c("white", rn) .. L(" o superior ") .. c("muted", "(" .. #list .. ")"),
@@ -124,12 +130,30 @@ local function tabRoster(S, out, inp)
       L("Quitarme"), function() ns.LeaveRoster() end, "danger")
   end
 
+  local function choose(role) UI.roleFilter=role; UI.RefreshWindow() end
+  local sel=UI.roleFilter
+  gap(out)
+  add(out,tr("Filtrar miembros","Filter members").."  ·  "..(sel and ns.ROLES[sel].plural or tr("Todos","All"))..(UI.onlineOnly and tr(" · En línea"," · Online") or ""),
+    UI.showFilters and "-" or "+",function() UI.showFilters=not UI.showFilters;UI.RefreshWindow() end)
+  out[#out].fold=true
+  if UI.showFilters then
+  local filters={text=tr("Rol","Role"),switch=true}
+  for i,key in ipairs(ns.ROLE_ORDER) do
+    local suffix=({"3","2",""})[i]
+    filters["btn"..suffix]=ns.ROLES[key].name
+    filters["fn"..suffix]=function() choose(key) end
+    filters["kind"..suffix]=sel==key and "primary" or "ghost"
+  end
+  filters.btn4=tr("Todos","All");filters.kind4=not sel and "primary" or "ghost";filters.fn4=function() choose(nil) end
+  out[#out+1]=filters
+  add(out,tr("Solo conectados","Online only"),UI.onlineOnly and L("Sí") or "No",function() UI.onlineOnly=not UI.onlineOnly;UI.RefreshWindow() end,UI.onlineOnly and "primary" or "ghost")
+  end
   -- personajes apuntados
   local list = {}
   for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do if ns.CharInGuild(k) then t[#t + 1] = k end end table.sort(t) return t end)()) do
     local e = roster[c2]
     local online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me
-    list[#list + 1] = { c = c2, e = e, name = charName(S, c2), online = online }
+    if (not UI.onlineOnly or online) and (not sel or sel==e.role) then list[#list+1]={c=c2,e=e,name=charName(S,c2),online=online} end
   end
   local byRole, mainsByRole, byClass = {}, {}, {}
   for _, it in ipairs(list) do
@@ -139,7 +163,7 @@ local function tabRoster(S, out, inp)
   end
   gap(out); header(out, L("Resumen de la guild (") .. plural(#list, L("personaje apuntado"), L("personajes apuntados")) .. ")")
   if #list == 0 then
-    add(out, c("muted", L("Todavía no se ha apuntado nadie. ¡Empieza tú!")))
+    add(out, c("muted", (sel or UI.onlineOnly) and tr("Sin coincidencias","No matches") or L("Todavía no se ha apuntado nadie. ¡Empieza tú!")))
   else
     local parts, mparts = {}, {}
     for _, r in ipairs(ns.ROLE_ORDER) do
@@ -176,7 +200,7 @@ local function tabRoster(S, out, inp)
           end)
           local names = {}
           for _, it in ipairs(here) do
-            names[#names + 1] = (it.online and c("green", "* ") or "") .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or L(" (alter)")))
+            names[#names + 1] = (it.online and dotOn or dotOff) .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or L(" (alter)")))
           end
           para(out, classColor(k, className(k)) .. c("muted", " (" .. #here .. "):  ") .. table.concat(names, c("muted", ",  ")))
         end
@@ -188,7 +212,7 @@ local function tabRoster(S, out, inp)
   for guid, inf in pairs(ns.rosterInfo or {}) do
     if not roster[guid] then missing[#missing + 1] = inf end
   end
-  if #missing > 0 then
+  if #missing > 0 and not sel and not UI.onlineOnly then
     table.sort(missing, function(x, y) if (x.level or 0) ~= (y.level or 0) then return (x.level or 0) > (y.level or 0) end return (x.name or "") < (y.name or "") end)
     gap(out); header(out, L("Sin apuntar (") .. #missing .. ")")
     local names = {}
@@ -197,14 +221,13 @@ local function tabRoster(S, out, inp)
       names[i] = classColor(inf.class, inf.name or "?") .. c("muted", " " .. (inf.level or "?"))
     end
     para(out, table.concat(names, c("muted", ",  ")) .. ((#missing > 40) and c("muted", L("  y ") .. (#missing - 40) .. L(" más")) or ""))
-    add(out, c("muted", L("Solo pueden apuntarse quienes tengan el addon. Un * verde = conectado.")))
+    add(out,c("muted",tr("Para apuntarse hace falta el addon.","Registration requires the addon.")))
   end
 end
 
 local function tabReclutar(S, out, inp)
   local cfg = ns.RecruitCfg()
-  intro(out, L("WoW no deja que un addon escriba solo en los canales públicos: hace falta un clic tuyo. ") ..
-    L("Cuando toque, te sale una ventanita con el botón «Enviar anuncio»."))
+  intro(out,tr("El aviso te recuerda cuándo enviar. Solo se publica al pulsar Enviar.","Reminders only. Click Send to post."))
   inp[#inp + 1] = { label = L("Tu anuncio (máx. 255 letras)"), btn = L("Guardar"), maxLetters = 255, prefill = cfg.msg, fn = function(txt)
     txt = ns.SanitizeText(txt or "", 255)
     if txt == "" then ns.Print(L("Escribe el anuncio primero.")) return false end
@@ -240,9 +263,9 @@ local function tabReclutar(S, out, inp)
   end
   local ch = ns.RecruitChannel()
   add(out, L("Canal: ") .. (ch and c("white", ch.name) or c("red", L("no estás en ningún canal"))) .. c("muted", cfg.chan and "" or L("  (elegido solo; puedes cambiarlo arriba)")))
-  gap(out); header(out, L("Anuncio"))
+  gap(out); header(out,tr("Vista previa","Preview"))
   para(out, c("white", cfg.msg))
-  add(out, c("muted", #cfg.msg .. L(" letras")), L("Enviar ahora"), function()
+  add(out, c("muted", #cfg.msg .. "/255"), L("Enviar ahora"), function()
     local ok, res = ns.RecruitSend()
     ns.Print(ok and (L("Anuncio enviado a ") .. res .. ".") or res)
     UI.RefreshWindow()
@@ -252,7 +275,7 @@ end
 
 local function tabGemas(S, out)
   local me = ns.MyKey()
-  intro(out, L("Elige una gema y luego una vecina para cambiarlas: si juntas 3 o más iguales, desaparecen y caen otras. El tablero no se acaba nunca. Las cadenas y las líneas largas dan más puntos."))
+  intro(out,tr("Intercambia gemas vecinas y junta 3 iguales. Las cadenas dan más puntos.","Swap adjacent gems to match 3. Chains score more."))
   header(out, L("Fichas"))
   add(out, L("1 ficha por cada ") .. c("white", C.GEM_PTS .. L(" puntos")) .. L(", hasta ") .. C.GEM_DAY_CAP .. L(" al día.") ..
     c("muted", ns.GemChipsToday() >= C.GEM_DAY_CAP and L("  Hoy ya tienes el tope: puedes seguir jugando por puntos.") or ""))
@@ -281,16 +304,43 @@ local para = K.para
 
 -- Guild > Tareas: diarias y semanales (todo local a tu personaje)
 function UI.TabTareas(S, out, inp)
-  add(out, c("muted", L("Recordatorio de tus tareas diarias y semanales. Solo lo ves tú: no se comparte con nadie. Pulsa una tarea para marcarla o desmarcarla.")))
+  local total,count=0,0
+  for _,it in ipairs(ns.TODO_ITEMS) do
+    if it.period=="d" or (it.period=="w" and ns.TodoAvailable(it)) then
+      total=total+1
+      if ns.TodoDone(it.key) then count=count+1 end
+    end
+  end
+  out[#out+1]={text=tr("Solo para ti","Private").."   ·   "..count.."/"..total,meter=100*count/math.max(1,total)}
   local function fmt(sec) return ns.FmtTime(sec) end
   header(out, L("Diarias"))
   for _, it in ipairs(ns.TODO_ITEMS) do
     if it.period == "d" then
       local done = ns.TodoDone(it.key)
       local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
-      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
+      add(out, c("white", L(it.label)) .. "   " .. st, done and "[x]" or "[  ]", function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, done and "success" or "ghost")
+      out[#out].fold=true;out[#out].buttonWidth=44;out[#out].check=done and 1 or 0
     end
   end
+  gap(out)
+  header(out, L("Semanales"))
+  local anyW = false
+  for _, it in ipairs(ns.TODO_ITEMS) do
+    if it.period == "w" and ns.TodoAvailable(it) then
+      anyW = true
+      local done = ns.TodoDone(it.key)
+      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
+      add(out, c("white", L(it.label)) .. "   " .. st, done and "[x]" or "[  ]", function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, done and "success" or "ghost")
+      out[#out].fold=true;out[#out].buttonWidth=44;out[#out].check=done and 1 or 0
+    end
+  end
+  if not anyW then
+    add(out, c("muted", L("Las tareas semanales son para personajes de nivel 60.")))
+  end
+  if anyW and ns.TodoData().wkApprox then
+    add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
+  end
+  gap(out);header(out,tr("Profesiones · Automático","Professions · Automatic"))
   local ds = ns.TodoDedicatedStudy()
   if ds then
     local st = (ds <= 0) and c("green", L("disponible")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(ds) .. ")"))
@@ -302,26 +352,9 @@ function UI.TabTareas(S, out, inp)
     add(out, c("white", e.name) .. c("muted", "  [" .. L(e.prof) .. "]") .. "   " .. st)
   end
   if #pc == 0 then
-    add(out, c("muted", L("Tela lunar, transmutaciones y pellejo curtido salen solos. Otros cooldowns de profesión aparecen después de abrir la ventana de esa profesión una vez.")))
+    add(out,c("muted",tr("Abre tu profesión para actualizar los tiempos.","Open your profession to update timers.")))
   end
-  gap(out)
-  header(out, L("Semanales"))
-  local anyW = false
-  for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == "w" and ns.TodoAvailable(it) then
-      anyW = true
-      local done = ns.TodoDone(it.key)
-      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
-      add(out, c("white", L(it.label)) .. "   " .. st, done and L("Desmarcar") or L("Marcar"), function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, "ghost")
-    end
-  end
-  if not anyW then
-    add(out, c("muted", L("Las tareas semanales son para personajes de nivel 60.")))
-  end
-  if anyW and ns.TodoData().wkApprox then
-    add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
-  end
-  add(out, c("muted", L("La libranza se marca sola al entregar una orden (si no, márcala tú). Cada orden se puede entregar una vez al día.")))
+
 end
 
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
@@ -612,7 +645,6 @@ local function tabPersonajes(S, out)
       L("Cerrar ficha"), function() US.fichaChar = nil; UI.RefreshWindow() end, "ghost")
     gap(out)
   end
-  intro(out, L("Los personajes de la guild que tienen el addon. Pulsa Ficha para ver su equipo arriba."))
   local seen, list = {}, {}
   local function addChar(c2)
     if seen[c2] then return end
@@ -635,7 +667,7 @@ local function tabPersonajes(S, out)
   header(out, L("Personajes (") .. #list .. ")")
   if #list == 0 then add(out, c("muted", L("Aún no hay ninguno. Se añaden solos al rato de entrar con el addon."))) end
   for _, it in ipairs(list) do
-    local txt = (it.online and c("green", "* ") or "") .. classColor(it.class, it.name) ..
+    local txt = (it.online and dotOn or dotOff) .. classColor(it.class, it.name) ..
       c("muted", "  " .. (it.lvl or "?") .. (it.e and ("  ·  " .. ns.ROLES[it.e.role].name .. (it.e.main and "  ·  main" or L("  ·  alter"))) or L("  ·  sin apuntar")) .. ilvlTxt(S, it.c))
     if gearOf(S, it.c) then
       local cc = it.c
@@ -644,11 +676,11 @@ local function tabPersonajes(S, out)
         US.win.scroll:SetVerticalScroll(0)
         UI.RefreshWindow()
       end, (US.fichaChar == cc) and "primary" or "ghost")
+      out[#out].fold=true
     else
       add(out, txt)
     end
   end
-  add(out, c("muted", L("Un * verde = conectado. El equipo y las profesiones se comparten solos.")))
 end
 
 -- Profesiones: las de cada uno, leidas del juego
@@ -669,7 +701,6 @@ local function recipeCount(entry)
   recipeCounts[entry]={data=entry.s,n=n}
   return n
 end
-local function tr(es,en) return ns.lang=="en" and en or es end
 local function searchGuild(text, players)
   local term = (text or ""):match("^%s*(.-)%s*$")
   query = { text = term }
@@ -683,9 +714,6 @@ end
 
 -- Reutilizar el indice al cambiar de pagina. Comprobar tambien cambios en
 -- el mismo estado, como recetas recibidas o personajes que salen de la guild.
-local presencePath="|TInterface\\AddOns\\"..ADDON.."\\art\\odyn_"
-local dotOn=presencePath.."online:10:10:0:0|t "
-local dotOff=presencePath.."blank:10:10:0:0|t "
 local function artisanName(guid,name,pad)
   if guid==ns.Me() or (ns.rosterOnline and ns.rosterOnline[guid]) then return dotOn..name end
   return (pad and dotOff or "")..name
@@ -774,7 +802,7 @@ local function tabProfesiones(S, out, inp)
   end
   add(out, L("Recetas de la guild"), L("Mostrar todo"), function() searchGuild("") end, "primary",
     (catalog or UI.recipeView) and L("Por jugador") or nil, function() searchGuild("", true) end, "ghost")
-  intro(out, L("Las recetas se comparten al abrir la ventana de tu profesión en el juego."))
+  if not (S.rcp and S.rcp[me] and next(S.rcp[me])) then intro(out,L("Las recetas se comparten al abrir la ventana de tu profesión en el juego.")) end
 
   -- recetas de una persona (se abre con el boton Recetas de cada una)
   local rv = UI.recipeView
@@ -941,7 +969,7 @@ do
         btn2 = L("BiS"), fn2 = function() ns.SetBisPhase("t1"); UI.bisSlot = nil; UI.RefreshWindow() end,
         kind2 = (ph == "t1") and "primary" or "ghost" }
     end
-    local def = { text = L("Spec:") }
+    local def = { text = L("Spec:"), display=tr("Especialización","Spec") }
     local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
     for i = 1, 3 do
       local sp = 4 - i -- los botones se colocan de derecha a izquierda

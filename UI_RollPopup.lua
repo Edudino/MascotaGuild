@@ -66,7 +66,7 @@ local function build()
   P:SetSize(W, H)
   if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
   P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
+  P:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
   P:SetScript("OnDragStart", function(self) self:StartMoving() end)
@@ -75,9 +75,16 @@ local function build()
   P.stripe:SetPoint("TOPLEFT", P, "TOPLEFT", 1, -1); P.stripe:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 1, 1); P.stripe:SetWidth(3)
   P.head = P:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   P.head:SetPoint("TOPLEFT", P, "TOPLEFT", 12, -7)
-  P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
-  P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
-  P.close:SetScript("OnClick", function() P:Hide() end)
+  P.close = ns.LootControl(P, "x", function() cur = nil; P:Hide() end)
+  P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", -4, -3)
+  P.toggle = ns.LootControl(P, "-", function()
+    if cur then cur.mini = not cur.mini; ns.RollPopupPaint() end
+  end)
+  P.toggle:SetPoint("RIGHT", P.close, "LEFT", -3, 0)
+  P.clock = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  P.clock:SetPoint("RIGHT", P.toggle, "LEFT", -8, 0)
+  P.head:SetWidth(W - 110); P.head:SetJustifyH("LEFT")
+  if P.head.SetWordWrap then P.head:SetWordWrap(false) end
   P.iconBtn = CreateFrame("Button", nil, P)
   P.iconBtn:SetSize(36, 36); P.iconBtn:SetPoint("TOPLEFT", P, "TOPLEFT", 12, -24)
   P.icon = P.iconBtn:CreateTexture(nil, "ARTWORK"); P.icon:SetAllPoints()
@@ -127,6 +134,8 @@ local function build()
     if not cur then return end
     local left = cur.ends - GetTime()
     if left <= 0 then P:Hide(); return end
+    local seconds = math.ceil(left)
+    if seconds ~= cur.second then cur.second = seconds; P.clock:SetText(seconds .. "s") end
     P.bar:SetWidth(math.max(1, (P.barBg:GetWidth() or (W - 60)) * left / cur.secs))
   end)
   restorePos()
@@ -164,12 +173,27 @@ function ns.RollPopupPaint()
   if done == "ms" then P.doneTxt:SetText("|cff40ff40" .. L("Has tirado Principal") .. "|r"); P.doneTxt:Show()
   elseif done == "os" then P.doneTxt:SetText("|cffffd100" .. L("Has tirado Secundaria") .. "|r"); P.doneTxt:Show()
   else P.doneTxt:Hide() end
+  if P.name.SetWordWrap then P.name:SetWordWrap(false); P.sub:SetWordWrap(false) end
+  P:SetHeight(cur.mini and 42 or H)
+  P.toggle.tx:SetText(cur.mini and "+" or "-")
+  P.iconBtn:SetShown(not cur.mini); P.name:SetShown(not cur.mini); P.sub:SetShown(not cur.mini)
+  P.barBg:ClearAllPoints()
+  if cur.mini then
+    P.head:SetText(name); P.head:SetTextColor(r,g,b)
+    P.bMain:Hide(); P.bOff:Hide(); P.bPass:Hide(); P.doneTxt:Hide()
+    P.barBg:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 7)
+  else
+    P.head:SetTextColor(0.78,0.83,0.9)
+    P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -8)
+  end
+  P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0)
   P:Show()
 end
 
 function ns.RollPopupShow(info)
   if not ns.RollPopupOn() then return end
-  info.ends = GetTime() + (info.secs or 60)
+  info.secs = math.max(1, tonumber(info.secs) or 60)
+  info.ends = GetTime() + info.secs
   cur = info
   ns.RollPopupPaint()
   if ns.Sfx then pcall(ns.Sfx, "click") end

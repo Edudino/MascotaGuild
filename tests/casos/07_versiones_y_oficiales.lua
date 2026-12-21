@@ -342,6 +342,13 @@ local _ = (function()
   -- interfaz: boton Recetas, lista y busqueda por receta
   eva.ns.UI.OpenTab("profesiones"); eva.ns.UI.RefreshWindow()
   local recBtn
+  for _,r in ipairs(eva.ns.UI._rows) do
+    if r._shown and r.fold and r.text._text:find("Herrería",1,true) then
+      check(r.btn.label:GetText()=="Desplegar","profesiones plegadas por defecto")
+      r.btn.fn()
+      break
+    end
+  end
   for _, r in ipairs(eva.ns.UI._rows) do
     if not recBtn and r._shown and (r.text._text or ""):find("Caro", 1, true) and r.btn and r.btn.fn and r.btn:IsShown() then recBtn = r.btn end
   end

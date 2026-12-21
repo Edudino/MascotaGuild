@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.87.0
+- Odyn interface with expandable navigation. Professions now show current guild members by skill and recipe count, with an online indicator.
+- BiS now includes a progress bar, a missing gear filter and a dedicated alternatives view. Raid readiness separates pending tasks from the full list and editor.
+- Loot is grouped by boss with pinned reservations and separate guild, distribution and history views. Added 57 raid drops and updated boss assignments.
+- Interfaz Odyn con menú desplegable. Profesiones agrupa a los miembros actuales por oficio, nivel y recetas e indica quién está conectado.
+- BiS muestra el progreso, los huecos pendientes y una vista de alternativas. Preparación separa las tareas pendientes, la lista completa y el editor.
+- Botín por jefe con reservas siempre visibles y vistas de hermandad, reparto e historial. Se añaden 57 objetos de banda y se actualizan las asignaciones por jefe.
+
 ## 1.86.8
 - Guild > Recruit: the box now starts with your saved announcement, so you can edit it instead of writing it from scratch.
 - Guild > Reclutar: la caja del anuncio ya sale con el anuncio guardado, para cambiarlo sin escribirlo de 0.

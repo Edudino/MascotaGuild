@@ -6,7 +6,7 @@
 local CASES = {
   "00_base", "01_mascota", "02_red_y_bloqueos", "03_juegos", "04_cuentas_y_juegos", "05_calendario_y_guild",
   "06_juegos_y_huida", "07_versiones_y_oficiales", "08_bis_y_rendimiento", "09_sincronizacion",
-  "10_trinkets_bis_y_limpieza", "11_transiciones", "12_estabilidad", "13_relevo", "14_listas", "15_botin40", "16_banda", "99_final",
+  "10_trinkets_bis_y_limpieza", "11_transiciones", "12_estabilidad", "13_relevo", "14_listas", "15_botin40", "16_banda", "17_odyn", "99_final",
 }
 local env = setmetatable({}, { __index = _G })
 for _, name in ipairs(CASES) do
@@ -24,3 +24,4 @@ for _, name in ipairs(CASES) do
   if os.getenv("TIEMPOS") then io.stderr:write(string.format("%-28s %6.1f s\n", name, os.clock() - t0)) end
   if not ok then print("ERROR en " .. path .. ": " .. tostring(e)); os.exit(2) end
 end
+

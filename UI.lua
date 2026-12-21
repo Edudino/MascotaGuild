@@ -13,13 +13,13 @@ ns.UI = UI
 ---------------------------------------------------------------------------
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local T = {
-  bg      = { 0.067, 0.071, 0.090, 0.96 },
-  panel   = { 0.105, 0.110, 0.137, 1 },
-  panel2  = { 0.135, 0.140, 0.172, 1 },
-  border  = { 0.220, 0.225, 0.270, 1 },
+  bg      = { 0.067, 0.098, 0.137, 0.99 },
+  panel   = { 0.090, 0.137, 0.192, 1 },
+  panel2  = { 0.106, 0.157, 0.215, 1 },
+  border  = { 0.196, 0.25, 0.314, 1 },
   text    = { 0.93, 0.93, 0.95 },
-  muted   = { 0.58, 0.60, 0.66 },
-  accent  = { 1.00, 0.76, 0.28 },
+  muted   = { 0.67, 0.72, 0.79 },
+  accent  = { 0.96, 0.79, 0.52 },
   purple  = { 0.62, 0.50, 1.00 },
   green   = { 0.35, 0.85, 0.50 },
   red     = { 0.95, 0.35, 0.35 },
@@ -29,7 +29,7 @@ local T = {
   adv     = { 0.40, 0.70, 1.00 },
 }
 local HEX = {
-  accent = "ffffc247", muted = "ff959aa8", green = "ff59d980", red = "fff25959",
+  accent = "fff5c985", muted = "ffabb8ca", green = "ff59d980", red = "fff25959",
   purple = "ff9e80ff", blue = "ff59a6ff", white = "ffededf2", pink = "ffff80d9",
 }
 local function c(name, txt) return "|c" .. (HEX[name] or name) .. txt .. "|r" end
@@ -168,7 +168,7 @@ end
 
 -- boton plano: kind = "primary" | "ghost" | "danger" | "success"
 local KINDS = {
-  primary = { bg = { 1.00, 0.76, 0.28, 1 }, hover = { 1.00, 0.84, 0.45, 1 }, text = { 0.10, 0.08, 0.05 } },
+  primary = { bg = { 0.96, 0.79, 0.52, 1 }, hover = { 1.00, 0.84, 0.45, 1 }, text = { 0.10, 0.08, 0.05 } },
   ghost   = { bg = { 0.17, 0.175, 0.215, 1 }, hover = { 0.23, 0.235, 0.285, 1 }, text = { 0.93, 0.93, 0.95 } },
   danger  = { bg = { 0.55, 0.18, 0.20, 1 }, hover = { 0.70, 0.24, 0.26, 1 }, text = { 1, 0.92, 0.92 } },
   success = { bg = { 0.17, 0.48, 0.30, 1 }, hover = { 0.22, 0.60, 0.38, 1 }, text = { 0.92, 1, 0.94 } },
@@ -867,6 +867,9 @@ local function getRow(i)
   r.btn3 = button(r, 88, 18, "", "ghost")
   r.btn3:SetPoint("RIGHT", r.btn2, "LEFT", -6, 0)
   r.btn3:Hide()
+  r:SetScript("OnMouseUp",function(self,mouse)
+    if mouse=="LeftButton" and self.fold and self:IsMouseOver() and self.btn.fn then self.btn.fn() end
+  end)
   r:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     if self.itemId then
@@ -993,7 +996,10 @@ local function makeInput(i)
   local function submit()
     local txt = box:GetText() or ""
     local search = w.guildSearch
-    if box.fn and (search or txt ~= "") then box.fn(txt) end
+    if box.fn and (search or txt ~= "") then
+      local done=box.fn(txt)
+      if w.def and w.def.lootSearch and done==false then return end
+    end
     if not search then box:SetText("") end
     box:ClearFocus()
   end
@@ -1185,6 +1191,37 @@ function UI.CreateWindow()
   end
   sinner:SetHeight(-y + 8)
   win.sideH = -y + 8
+  -- Build once. Reanchor only the active section when the player changes groups.
+  UI.odyn = { links = {} }
+  for _, sec in ipairs(SECTIONS) do
+    for _, key in ipairs(sec.tabs) do
+      local tab = key
+      local b = CreateFrame("Button", nil, sinner, "BackdropTemplate")
+      b:SetSize(143, 28)
+      b:SetBackdrop({ bgFile = WHITE })
+      b.label = font(b, "GameFontHighlight", T.muted)
+      b.label:SetPoint("LEFT", b, "LEFT", 28, 0)
+      b.label:SetWidth(110)
+      b.label:SetWordWrap(false)
+      b.mark = b:CreateTexture(nil, "ARTWORK")
+      b.mark:SetSize(3, 26)
+      b.mark:SetPoint("LEFT")
+      b.mark:SetColorTexture(0.96,0.79,0.52,1)
+      b.dot = b:CreateTexture(nil, "OVERLAY")
+      b.dot:SetSize(6,6)
+      b.dot:SetPoint("LEFT",b,"LEFT",13,0)
+      b.dot:SetColorTexture(1,0.36,0.32,1)
+      b:SetScript("OnEnter", function(self) if currentTab ~= tab then self:SetBackdropColor(1,1,1,0.06) end end)
+      b:SetScript("OnLeave", function(self) if currentTab ~= tab then self:SetBackdropColor(0,0,0,0) end end)
+      b:SetScript("OnClick", function()
+        closePopup()
+        win.scroll:SetVerticalScroll(0)
+        UI.OpenTab(tab)
+      end)
+      b:Hide()
+      UI.odyn.links[tab] = b
+    end
+  end
   side = win.side
   local ver = font(side, "GameFontDisableSmall", T.muted)
   ver:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 18, 12)
@@ -1198,6 +1235,46 @@ function UI.CreateWindow()
   subbar:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -10)
   subbar:SetPoint("RIGHT", win, "RIGHT", -18, 0)
   win.subbar = subbar
+  local banner = CreateFrame("Frame", nil, win)
+  UI.odyn.banner = banner
+  banner:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
+  banner:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -57)
+  banner:SetHeight(49)
+  local peak = banner:CreateTexture(nil, "BACKGROUND")
+  peak:SetPoint("RIGHT",banner,"RIGHT",0,0)
+  peak:SetSize(275,49)
+  peak:SetTexture(RART_HUB .. "odyn_peak")
+  peak:SetTexCoord(0,1,0.29,0.65)
+  peak:SetAlpha(0.38)
+  local title = font(banner, "GameFontNormalLarge", T.accent)
+  title:SetPoint("LEFT",banner,"LEFT",18,0)
+  title:SetWordWrap(false)
+  UI.odyn.title = title
+  local rule = banner:CreateTexture(nil,"ARTWORK")
+  rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
+  rule:SetColorTexture(0.22,0.29,0.37,1)
+  local function filter(missing)
+    UI.odynMissing = missing
+    UI.bisSlot = nil
+    win.scroll:SetVerticalScroll(0)
+    UI.RefreshWindow()
+  end
+  UI.odyn.all = button(banner,70,24,"","ghost",function() filter(false) end)
+  UI.odyn.pending = button(banner,112,24,"","ghost",function() filter(true) end)
+  UI.odyn.pending:SetPoint("RIGHT",banner,"RIGHT",-19,0)
+  UI.odyn.all:SetPoint("RIGHT",UI.odyn.pending,"LEFT",-6,0)
+  UI.odyn.progress = font(banner,"GameFontHighlight",T.text)
+  UI.odyn.progress:SetPoint("RIGHT",UI.odyn.all,"LEFT",-18,4)
+  UI.odyn.track = bar(banner,82,4,{0.51,0.87,0.73})
+  UI.odyn.track:ClearAllPoints()
+  UI.odyn.track:SetPoint("TOPRIGHT",UI.odyn.progress,"BOTTOMRIGHT",0,-4)
+  UI.odyn.reset = button(banner,114,24,L("Mostrar todo"),"ghost",function()
+    if inputs[1].guildSearch then inputs[1].clear.fn() end
+  end)
+  UI.odyn.reset:SetPoint("RIGHT",banner,"RIGHT",-19,0)
+  UI.odyn.back=button(banner,136,25,ns.lang=="en" and "Back to BiS" or "Volver al BiS","primary",function() UI.CloseAlternatives() end)
+  UI.odyn.back:SetPoint("RIGHT",banner,"RIGHT",-19,0)
+  UI.odyn.back:Hide()
   local content = CreateFrame("Frame", nil, win)
   content:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -44)
   content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
@@ -4915,6 +4992,13 @@ end
 
 
 
+function UI.CloseAlternatives()
+  local pos=UI.bisReturn or 0
+  UI.bisSlot,UI.bisReturn=nil,nil
+  UI.RefreshWindow()
+  win.scroll:SetVerticalScroll(min(pos,win.scroll:GetVerticalScrollRange() or pos))
+end
+
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
   -- aviso de version nueva (se quita solo cuando ya la tienes)
@@ -4985,9 +5069,48 @@ function UI.RefreshWindow()
     for _, t in ipairs(sec.tabs) do if need[t] then any = true end end
     if any and not active then b.dot:Show() else b.dot:Hide() end
   end
-  local opts = {}
-  for _, t in ipairs(secNow and secNow.tabs or {}) do opts[#opts + 1] = { key = t, label = TAB_LABEL[t], dot = need[t] and t ~= currentTab } end
-  local subH = win.subbar:Set(opts, currentTab, CONTENT_W + 22)
+  win.subbar:Hide()
+  local nav = UI.odyn
+  local pos = 8
+  for _, sec in ipairs(SECTIONS) do
+    local b = win.secs[sec.key]
+    if nav.section ~= secNow then
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT",win.sideInner,"TOPLEFT",0,-pos)
+    end
+    pos = pos + 38
+    for _,key in ipairs(sec.tabs) do
+      local link = nav.links[key]
+      if sec == secNow then
+        local chosen = key == currentTab
+        if nav.section ~= secNow then
+          link:ClearAllPoints()
+          link:SetPoint("TOPLEFT",win.sideInner,"TOPLEFT",0,-pos)
+          link:Show()
+        end
+        link.label:SetText(TAB_LABEL[key])
+        local col = chosen and T.accent or T.muted
+        link.label:SetTextColor(col[1],col[2],col[3])
+        link:SetBackdropColor(0.98,0.72,0.34,chosen and 0.13 or 0)
+        if chosen then link.mark:Show() else link.mark:Hide() end
+        if need[key] and not chosen then link.dot:Show() else link.dot:Hide() end
+        pos = pos + 28
+      elseif nav.section ~= secNow then link:Hide() end
+    end
+  end
+  if nav.section ~= secNow then
+    nav.section = secNow
+    win.sideH = pos + 8
+    win.sideInner:SetHeight(win.sideH)
+    UI.UpdateSideScroll()
+    win.sideBar:SetValue(0)
+  end
+  local subH = 41
+  nav.title:SetText(currentTab=="bis" and (ns.lang=="en" and "BiS gear" or "Equipo BiS") or TAB_LABEL[currentTab] or "")
+  if currentTab=="profesiones" and S then nav.reset:Show() else nav.reset:Hide() end
+  UI.odynCount = nil
+  UI.raidTop, UI.raidInset = 0, 0
+  if UI.raidPanel then UI.raidPanel:Hide() end
   win.content:ClearAllPoints()
   win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
   win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
@@ -5003,8 +5126,8 @@ function UI.RefreshWindow()
     elseif currentTab == "personajes" then ns.UITabs.tabPersonajes(S, out)
     elseif currentTab == "profesiones" then ns.UITabs.tabProfesiones(S, out, inp)
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
-    elseif currentTab == "prep" then UI.TabPrep(S, out, inp)
-    elseif currentTab == "botin" then ns.UITabs.tabBotin(S, out, inp)
+    elseif currentTab == "prep" then UI.RaidView("prep",S,out,inp,CONTENT_W)
+    elseif currentTab == "botin" then UI.RaidView("botin",S,out,inp,CONTENT_W)
     elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
     elseif currentTab == "reclutar" then ns.UITabs.tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then ns.UITabs.tabAjustes(S, out)
@@ -5022,8 +5145,42 @@ function UI.RefreshWindow()
     elseif currentTab == "perfil" then ns.UITabs.tabPerfil(S, out, inp)
     elseif currentTab == "ayuda" then ns.UITabs.tabAyuda(S, out) end
   end
+  local count = UI.odynCount
+  if currentTab=="bis" and UI.bisSlot and count then
+    nav.back:Show()
+    nav.title:SetText((ns.lang=="en" and "Alternatives" or "Alternativas").."  ·  "..L(ns.SLOT_NAMES[UI.bisSlot] or "?"))
+  else nav.back:Hide() end
+  if currentTab=="bis" and not UI.bisSlot and count and count.total>0 then
+    local missing = UI.odynMissing and count.known
+    nav.all:SetLabel(ns.lang=="en" and "All" or "Todo")
+    nav.pending:SetLabel((ns.lang=="en" and "Missing" or "Me falta").." ("..(count.total-count.have)..")")
+    nav.all:SetKind(missing and "ghost" or "primary")
+    nav.pending:SetKind(missing and "primary" or "ghost")
+    if count.known then
+      nav.progress:SetText(count.have.." / "..count.total)
+      nav.track:SetMinMaxValues(0,count.total)
+      nav.track:SetValue(count.have)
+      nav.track:Show(); nav.progress:Show(); nav.all:Show(); nav.pending:Show()
+    else
+      nav.progress:SetText(ns.lang=="en" and "Gear not shared" or "Equipo sin compartir")
+      nav.progress:Show(); nav.track:Hide(); nav.all:Hide(); nav.pending:Hide()
+    end
+  else
+    nav.progress:Hide(); nav.track:Hide(); nav.all:Hide(); nav.pending:Hide()
+  end
   for i = 1, 3 do
     local w, def = inputs[i], inp[i]
+    w.holder:ClearAllPoints()
+    w.holder:SetPoint("TOPLEFT",win.content,"TOPLEFT",0,-(i-1)*48-UI.raidTop)
+    if (def and def.lootSearch) or (w.def and w.def.lootSearch) then
+      w.box.onChange=nil
+      if not def or not def.lootSearch or not w.def or w.def.lootSearch~=def.lootSearch then
+        w.box:SetText(def and def.lootSearch and (ns.UIK.state.lootFilter or "") or "")
+      end
+    end
+    if w.def and w.def.bis and (not def or w.def.slot~=def.slot) then
+      w.box:ClearFocus(); w.box:SetText(""); w.box.mgBis=nil; UI.bisBox=nil
+    end
     local search = def and def.guildSearch
     if search or w.guildSearch then
       w.box.onChange = nil
@@ -5051,7 +5208,8 @@ function UI.RefreshWindow()
         if not w.box:HasFocus() then w.box:SetText("") end
       end
       if def.kind == "picker" then
-        if w.def ~= nil and w.def.kind ~= "picker" then w.value = nil end
+        if w.def and (w.def.kind~="picker" or w.def.label~=def.label) then w.value=nil end
+        if def.guildOnly and w.value and not ns.CharInGuild(w.value.value) then w.value=nil end
         w.box:Hide(); w.dd:Show()
         w.dd:SetLabel(w.value and w.value.text or def.placeholder or L("Elige..."))
       else
@@ -5067,7 +5225,7 @@ function UI.RefreshWindow()
       w.holder:Hide()
     end
   end
-  local top = -(#inp * 48) - (#inp > 0 and 6 or 0)
+  local top = -UI.raidTop -(#inp * 48) - (#inp > 0 and 6 or 0)
   local stageH = 0
   if currentTab == "jugar" and S then
     UI.ShowStage(0)
@@ -5156,11 +5314,14 @@ function UI.RefreshWindow()
     UI.HideGrindr()
   end
   win.scroll:ClearAllPoints()
-  win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
+  win.scroll:SetPoint("TOPLEFT", win.content, "TOPLEFT", UI.raidInset, top)
+  local listWidth=CONTENT_W-UI.raidInset
+  win.child:SetWidth(listWidth)
   win.scroll:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", -22, 0)
   local y, zebra = recipeH + stageH, false
   for i, def in ipairs(out) do
     local r = getRow(i)
+    r:SetWidth(listWidth)
     r:ClearAllPoints()
     local h = def.gap and 10 or (def.header and 26 or ROW_H)
     r:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, -y)
@@ -5170,7 +5331,8 @@ function UI.RefreshWindow()
     r.text:SetText(ns.TS(def.text))
     r.accent:Hide()
     r.itemId, r.enchId, r.tipNote = def.item, def.ench, def.note
-    r:EnableMouse((def.item or def.ench) and true or false)
+    r.fold=def.fold or false
+    r:EnableMouse((def.item or def.ench or def.fold) and true or false)
     if def.header then
       r.bg:SetColorTexture(0, 0, 0, 0)
       r.text:SetFontObject(GameFontNormalSmall)
@@ -5187,15 +5349,62 @@ function UI.RefreshWindow()
       r.text:ClearAllPoints(); r.text:SetPoint("LEFT", r, "LEFT", 10, 0)
     end
     local nb = (def.btn and 1 or 0) + (def.btn2 and 1 or 0) + (def.btn3 and 1 or 0)
-    r.text:SetWidth(CONTENT_W - 20 - nb * 94)
+    local btnW=def.wide and 116 or (def.cells and not def.prof and 106 or 88)
+    if def.btn4 then
+      nb=nb+1
+      btnW=min(126,floor((listWidth-78)/4)-6)
+      if not rawget(r,"btn4") then
+        r.btn4=button(r,btnW,20,"","ghost")
+        r.btn4:SetPoint("RIGHT",r,"RIGHT",-6,0)
+      end
+      r.btn4:SetWidth(btnW); r.btn4:SetLabel(def.btn4); r.btn4:SetKind(def.kind4)
+      r.btn4.fn=def.fn4; r.btn4:Show()
+    elseif rawget(r,"btn4") then r.btn4:Hide(); r.btn4.fn=nil end
+    r.btn:ClearAllPoints()
+    r.btn:SetPoint("RIGHT",r,"RIGHT",def.btn4 and -12-btnW or -6,0)
+    r.btn:SetWidth(btnW); r.btn2:SetWidth(btnW); r.btn3:SetWidth(btnW)
+    r.btn:SetHeight((def.cells or def.fold) and 23 or 18)
+    r.text:SetWidth(listWidth - 20 - nb * (btnW+6))
     if wrap then
       local sh = r.text.GetStringHeight and r.text:GetStringHeight()
       if not sh or sh <= 0 then
         local plain = string.gsub(string.gsub(def.text or "", "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
-        sh = 12 * math.ceil(#plain / max(20, floor((CONTENT_W - 20 - nb * 94) / 6)))
+        sh = 12 * math.ceil(#plain / max(20, floor((listWidth - 20 - nb * 94) / 6)))
       end
       h = max(ROW_H, sh + 10)
     end
+    if def.cells then
+      if not rawget(r,"odynCols") then
+        r.odynCols = {}
+        for k=1,3 do
+          local cell = font(r,"GameFontHighlightSmall",T.text)
+          cell:SetWordWrap(true)
+          r.odynCols[k] = cell
+        end
+      end
+      r.text:Hide()
+      -- Reserve the recipe button column even if an artisan has not shared data.
+      local available=listWidth-20-(def.prof and 94 or nb*(btnW+6))
+      local left,right=def.prof and (available-205) or 94,def.prof and 108 or 88
+      if def.raidWidths then left,right=def.raidWidths[1],def.raidWidths[2] end
+      local widths = {left,available-left-right,right}
+      local x = 10
+      h = 33
+      for k,cell in ipairs(r.odynCols) do
+        cell:ClearAllPoints()
+        cell:SetPoint("LEFT",r,"LEFT",x,0)
+        cell:SetWidth(widths[k]-5)
+        cell:SetWordWrap(k==2 or def.raidWidths~=nil)
+        cell:SetText(ns.TS(def.cells[k]))
+        cell:Show()
+        h = max(h,(cell:GetStringHeight() or 0)+10)
+        x = x + widths[k]
+      end
+    else
+      r.text:Show()
+      if rawget(r,"odynCols") then for _,cell in ipairs(r.odynCols) do cell:Hide() end end
+    end
+    if def.fold then h=max(h,34); r.bg:SetColorTexture(0.13,0.19,0.26,0.75) end
     r:SetHeight(h)
     y = y + h
     if def.btn then r.btn:SetLabel(def.btn); r.btn:SetKind(def.kind or "ghost"); r.btn.fn = def.fn; r.btn:Show()
@@ -5212,6 +5421,7 @@ function UI.RefreshWindow()
   end
   for i = #out + 1, #rows do rows[i]:Hide() end
   win.child:SetHeight(max(1, y))
+  if UI.resetRaidScroll then win.scroll:SetVerticalScroll(0); UI.resetRaidScroll=nil end
 end
 
 ---------------------------------------------------------------------------
@@ -5281,7 +5491,7 @@ function UI.InocentadaTick()
 end
 
 function UI.Notify(text, big)
-  if ns.NotifOn("personal", "chat") then ns.Print("|cffffc247" .. text .. "|r") end
+  if ns.NotifOn("personal", "chat") then ns.Print("|cfff5c985" .. text .. "|r") end
   if not ns.NotifOn("personal", "screen") then
     if win and win:IsShown() then UI.RefreshWindow() end
     return
@@ -5892,6 +6102,7 @@ end
 
 -- piezas comunes para las pestanas que estan en otros ficheros (UI_Tabs*.lua, se cargan despues de este)
 ns.UIK = {
+  button=button, font=font, bar=bar, openPopup=openPopup,
   C = C,
   DAYNAME = DAYNAME,
   L = L,

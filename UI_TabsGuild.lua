@@ -325,9 +325,10 @@ function UI.TabTareas(S, out, inp)
 end
 
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
-function UI.TabPrep(S, out, inp)
+function UI.TabPrep(S, out, inp, overview)
   local me = ns.Me()
   -- como en Guild > BiS: tu preparacion (con lo que llevas) o la de otro personaje de la guild (solo la lista)
+  if UI.prepChar and not ns.CharInGuild(UI.prepChar) then UI.prepChar=nil; UI.prepViewSpec=nil; UI.prepSel=nil end
   local ch = UI.prepChar or me
   if ch ~= me and not ((S.roster and S.roster[ch]) or (ns.rosterInfo and ns.rosterInfo[ch])) then ch = me; UI.prepChar = nil end
   local mine = (ch == me)
@@ -340,12 +341,16 @@ function UI.TabPrep(S, out, inp)
   local spec = mine and (tonumber(cdb.prepSpec) or ns.MySpec() or 1) or (UI.prepViewSpec or 1)
   if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = mine and (ns.MySpec() or 1) or 1 end
   local role = ns.PrepRole(cls, spec, (mine and spec == ns.MySpec()) and e and e.role or nil)
+  if mine and overview then
+    UI.PrepOverview(S,out,cls,spec,role,names)
+    return
+  end
   add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
   if ns.AmOfficer() and ns.RCStart then
     add(out, c("muted", L("Oficiales: ver de toda la banda quién no lleva frasco, comida, elixires, encantamientos o durabilidad (contestan los que tienen el addon).")),
       L("Repasar la banda"), function() local ok, e2 = ns.RCStart(); if not ok then ns.Print(e2) end end, "primary")
   end
-  inp[#inp + 1] = { kind = "picker", label = L("Ver la preparación de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
+  inp[#inp + 1] = { kind = "picker", guildOnly=true, label = L("Ver la preparación de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
     options = function()
       local opts, seen = {}, {}
       local function addc(c2)
@@ -601,6 +606,7 @@ end
 local function tabPersonajes(S, out)
   local roster = S.roster or {}
   local me = ns.Me()
+  if US.fichaChar and not ns.CharInGuild(US.fichaChar) then US.fichaChar=nil end
   if US.fichaChar and S.gear and S.gear[US.fichaChar] then
     add(out, L("Ficha de ") .. c("white", charName(S, US.fichaChar)) .. c("muted", L("  (pasa el ratón por los objetos para verlos)")),
       L("Cerrar ficha"), function() US.fichaChar = nil; UI.RefreshWindow() end, "ghost")
@@ -653,9 +659,21 @@ local function showPage(p)
   UI.RefreshWindow()
 end
 
+local expanded = {}
+local recipeCounts=setmetatable({}, {__mode="k"})
+local function recipeCount(entry)
+  if not (entry and entry.s) then return -1 end
+  local memo=recipeCounts[entry]
+  if memo and memo.data==entry.s then return memo.n end
+  local _,n=string.gsub(entry.s,"%.","")
+  recipeCounts[entry]={data=entry.s,n=n}
+  return n
+end
+local function tr(es,en) return ns.lang=="en" and en or es end
 local function searchGuild(text, players)
   local term = (text or ""):match("^%s*(.-)%s*$")
   query = { text = term }
+  expanded = {}
   US.profFilter = term ~= "" and string.lower(term) or nil
   UI.recipeView = nil
   catalog = not players
@@ -665,17 +683,24 @@ end
 
 -- Reutilizar el indice al cambiar de pagina. Comprobar tambien cambios en
 -- el mismo estado, como recetas recibidas o personajes que salen de la guild.
+local presencePath="|TInterface\\AddOns\\"..ADDON.."\\art\\odyn_"
+local dotOn=presencePath.."online:10:10:0:0|t "
+local dotOff=presencePath.."blank:10:10:0:0|t "
+local function artisanName(guid,name,pad)
+  if guid==ns.Me() or (ns.rosterOnline and ns.rosterOnline[guid]) then return dotOn..name end
+  return (pad and dotOff or "")..name
+end
 local index
 local function guildRecipes(S)
   local sources, changed, count = {}, not index, 0
   for ch, byCode in pairs(S.rcp or {}) do
     local name = charName(S, ch)
     for code, e in pairs(byCode) do
-      if ns.RECIPE_PROFS[code] then
+      if ns.CharInGuild(ch) and ns.RECIPE_PROFS[code] then
         local key = ch .. ":" .. code
         local old = index and index.sources[key]
         if not old or old.s ~= e.s or old.name ~= name then changed = true end
-        sources[key] = { s = e.s, code = code, name = name }
+        sources[key] = { s = e.s, code = code, name = name, guid = ch }
         count = count + 1
       end
     end
@@ -692,11 +717,11 @@ local function guildRecipes(S)
       group[id] = h
       local item = pe[2][id]
       if item and item > 0 and (not h.item or item < h.item) then h.item = item end
-      h.who[#h.who + 1] = src.name
+      h.who[#h.who + 1] = src
     end
   end
   for _, group in pairs(groups) do
-    for _, h in pairs(group) do table.sort(h.who) end
+    for _, h in pairs(group) do table.sort(h.who,function(a,b) return a.name<b.name end) end
   end
   UI.rcpParsed = parsed
   index = { sources = sources, count = count, groups = groups }
@@ -711,7 +736,7 @@ local function showCatalog(S, out)
       or string.find(string.lower(L(prof)), filter, 1, true)
     for _, h in pairs(group) do
       h.name = ns.RecipeName(h.id, h.item)
-      if whole or string.find(string.lower(h.name), filter, 1, true) then hits[#hits + 1] = h end
+      if whole or string.find(string.lower(h.name),filter,1,true) then hits[#hits+1]=h end
     end
   end
   table.sort(hits, function(a, b)
@@ -733,7 +758,9 @@ local function showCatalog(S, out)
   for i = (page - 1) * 30 + 1, math.min(page * 30, #hits) do
     local h = hits[i]
     if previous ~= h.code then header(out, L(ns.RECIPE_PROFS[h.code])); previous = h.code end
-    para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(h.who, c("muted", ",  ")))
+    local authors={}
+    for j,src in ipairs(h.who) do authors[j]=artisanName(src.guid,src.name,false) end
+    para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(authors, c("muted", ",  ")))
   end
   if pages > 1 then pager() end
   return #hits
@@ -742,17 +769,16 @@ end
 local function tabProfesiones(S, out, inp)
   local me = ns.Me()
   if inp then
-    inp[#inp + 1] = { label = L("Buscar profesión o receta (p. ej. herrería; vacío = todas)"), btn = L("Buscar"),
+    inp[#inp + 1] = { label = (ns.lang=="en" and "Search profession, character or recipe" or "Buscar profesión, personaje o receta"), btn = L("Buscar"),
       guildSearch = query, fn = searchGuild }
   end
   add(out, L("Recetas de la guild"), L("Mostrar todo"), function() searchGuild("") end, "primary",
     (catalog or UI.recipeView) and L("Por jugador") or nil, function() searchGuild("", true) end, "ghost")
-  intro(out, L("Se leen solas del juego. Busca quién tiene una profesión o sabe una receta, y pulsa Recetas para ver las de cada uno."))
   intro(out, L("Las recetas se comparten al abrir la ventana de tu profesión en el juego."))
 
   -- recetas de una persona (se abre con el boton Recetas de cada una)
   local rv = UI.recipeView
-  if rv and not (S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]) then rv = nil; UI.recipeView = nil end
+  if rv and not (ns.CharInGuild(rv.c) and S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]) then rv = nil; UI.recipeView = nil end
   if rv then
     gap(out)
     add(out, L("Recetas de ") .. c("white", charName(S, rv.c)) .. c("muted", "  -  " .. L(ns.RECIPE_PROFS[rv.code]) .. L("  (arriba; pasa el ratón por un icono para ver el objeto y los materiales)")),
@@ -761,11 +787,11 @@ local function tabProfesiones(S, out, inp)
   end
 
   local myProf = S.prof and S.prof[me]
-  header(out, L("Las tuyas"))
+
   if myProf then
     local parts = {}
     for _, p in ipairs(ns.ParseProf(myProf.s)) do parts[#parts + 1] = L(p.name) .. " " .. p.lv .. "/" .. p.mx end
-    add(out, #parts > 0 and c("white", table.concat(parts, "  ·  ")) or c("muted", L("Este personaje no tiene profesiones.")))
+    add(out, #parts > 0 and (c("accent",L("Las tuyas")).."   "..c("white", table.concat(parts, "  ·  "))) or c("muted", L("Este personaje no tiene profesiones.")))
   else
     add(out, c("muted", L("Se comparten solas al rato de entrar (y cuando suben).")))
   end
@@ -775,8 +801,8 @@ local function tabProfesiones(S, out, inp)
   -- profesiones de la guild
   local byProf, profNames = {}, {}
   for c2, e in pairs(S.prof or {}) do
-    for _, p in ipairs(ns.ParseProf(e.s)) do
-      if not US.profFilter or string.find(string.lower(p.name), US.profFilter, 1, true) or string.find(string.lower(L(p.name)), US.profFilter, 1, true) then
+    for _, p in ipairs(ns.CharInGuild(c2) and ns.ParseProf(e.s) or {}) do
+      if not US.profFilter or string.find(string.lower(charName(S,c2)), US.profFilter, 1, true) or string.find(string.lower(p.name), US.profFilter, 1, true) or string.find(string.lower(L(p.name)), US.profFilter, 1, true) then
         if not byProf[p.name] then byProf[p.name] = {}; profNames[#profNames + 1] = p.name end
         local list2 = byProf[p.name]
         list2[#list2 + 1] = { c = c2, name = charName(S, c2), lv = p.lv, mx = p.mx }
@@ -789,22 +815,43 @@ local function tabProfesiones(S, out, inp)
     add(out, c("muted", US.profFilter and L("Nadie tiene esa profesión ni receta (de quienes tienen el addon).") or L("Todavía no ha compartido nadie sus profesiones.")))
   end
   for _, pn in ipairs(profNames) do
-    local l2 = byProf[pn]
-    table.sort(l2, function(x, y) if x.lv ~= y.lv then return x.lv > y.lv end return x.name < y.name end)
-    local code = ns.RecipeProfCode(pn)
-    add(out, c("accent", L(pn)) .. c("muted", " (" .. #l2 .. ")"))
-    for _, it in ipairs(l2) do
-      local e = code and S.rcp and S.rcp[it.c] and S.rcp[it.c][code]
-      local txt = "   " .. c("white", it.name) .. c("muted", " " .. it.lv .. "/" .. it.mx .. (e and ("  ·  " .. #ns.ParseRecipes(e.s) .. L(" recetas")) or ""))
-      if e then
-        local on = rv and rv.c == it.c and rv.code == code
-        add(out, txt, L("Recetas"), function()
-          UI.recipeView = (not on) and { c = it.c, code = code } or nil
+    local people,code=byProf[pn],ns.RecipeProfCode(pn)
+    local open=expanded[pn]
+    if open==nil then open=US.profFilter~=nil end
+    local function toggle()
+      expanded[pn]=not open
+      if open and UI.recipeView and UI.recipeView.code==code then UI.recipeView=nil end
+      UI.RefreshWindow()
+    end
+    add(out,c("accent",(open and "[-]  " or "[+]  ")..L(pn))..c("muted","   ("..#people..")"),
+      open and tr("Plegar","Collapse") or tr("Desplegar","Expand"),toggle,"ghost")
+    out[#out].fold=true
+    if open then
+      for _,it in ipairs(people) do
+        local e=code and S.rcp and S.rcp[it.c] and S.rcp[it.c][code]
+        it.n=recipeCount(e)
+      end
+      table.sort(people,function(a,b)
+        if a.lv~=b.lv then return a.lv>b.lv end
+        if a.n~=b.n then return a.n>b.n end
+        if a.name~=b.name then return a.name<b.name end
+        return a.c<b.c
+      end)
+      for _,it in ipairs(people) do
+        local on=rv and rv.c==it.c and rv.code==code
+        local canOpen=it.n>0
+        local count=it.n>=0 and (it.n..L(" recetas")) or (code and tr("Sin datos","Not shared") or "-")
+        local level=it.lv.."/"..it.mx
+        local function details()
+          if not ns.CharInGuild(it.c) then UI.RefreshWindow(); return end
+          UI.recipeView=not on and {c=it.c,code=code} or nil
           US.win.scroll:SetVerticalScroll(0)
           UI.RefreshWindow()
-        end, on and "primary" or "ghost")
-      else
-        add(out, txt)
+        end
+        out[#out+1]={text=it.name.."   "..level.."   "..count,prof=true,wrap=false,
+          cells={c("white",artisanName(it.c,it.name,true)),level,c(it.n<0 and "muted" or "white",count)},
+          btn=canOpen and (on and L("Cerrar") or L("Recetas")) or nil,
+          fn=canOpen and details or nil,kind=on and "primary" or "ghost"}
       end
     end
   end
@@ -830,7 +877,11 @@ do
     local me = ns.Me()
     local ch = UI.bisChar or me
     if not (S.roster[ch] or (ns.rosterInfo and ns.rosterInfo[ch]) or (S.gear and S.gear[ch]) or ch == me) then ch = me; UI.bisChar = nil end
+    if not ns.CharInGuild(ch) then ch=me; UI.bisChar=nil; UI.bisSpec=nil; UI.bisSlot=nil end
     local mineChar = (ch == me)
+    if not mineChar then UI.bisSlot=nil end
+    local editing=UI.bisSlot
+    local first=#out+1
     local e, inf = S.roster[ch], ns.rosterInfo and ns.rosterInfo[ch]
     local cls = (e and e.class) or (inf and inf.class)
     if mineChar then cls = ns.MyClassLevel() or cls end
@@ -839,7 +890,7 @@ do
     if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = 1 end
     local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
 
-    inp[#inp + 1] = { kind = "picker", label = L("Ver el BiS de otro personaje"), btn = L("Ver"), placeholder = L("Elige un personaje..."),
+    inp[#inp + 1] = { kind = "picker", label = tr("Personaje","Character"), btn = L("Ver"), placeholder = charName(S,ch), guildOnly=true,
       options = function()
         local opts, seen = {}, {}
         local function addc(c2)
@@ -849,16 +900,16 @@ do
         end
         addc(me)
         for c2 in pairs(S.roster or {}) do if ns.CharInGuild(c2) then addc(c2) end end
-        for c2 in pairs(S.gear or {}) do addc(c2) end
+        for c2 in pairs(S.gear or {}) do if ns.CharInGuild(c2) then addc(c2) end end
         table.sort(opts, function(x, y) if x.text ~= y.text then return x.text < y.text end return tostring(x.value) < tostring(y.value) end)
         return opts
       end,
       fn = function(o) UI.bisChar = o.value; UI.bisSpec = nil; UI.bisSlot = nil; UI.RefreshWindow() end }
-    if mineChar then
-      inp[#inp + 1] = { bis = true, label = L("Objeto para el hueco elegido (Mayús+clic en un objeto, o su número)"), btn = L("Poner"), maxLetters = 200, fn = function(txt)
+    if mineChar and UI.bisSlot then
+      inp[#inp + 1] = { bis = true, label = tr("Añadir por ID o Mayús+clic en un objeto","Enter item ID or Shift-click an item"), btn = tr("Usar en BiS","Set as BiS"), slot=editing, maxLetters = 200, fn = function(txt)
         local id = ns.ParseItemId(txt)
         if not id then ns.Print(L("Pon un enlace de objeto (Mayús+clic) o su número.")); return false end
-        if not UI.bisSlot then ns.Print(L("Elige antes el hueco (botón Elegir).")); return false end
+        if not UI.bisSlot then ns.Print(tr("Abre Alternativas en un hueco.","Open Alternatives for a slot.")); return false end
         local ok, err = ns.SetBis(spec, UI.bisSlot, id)
         if not ok then ns.Print(err) return false end
         UI.RefreshWindow()
@@ -866,11 +917,11 @@ do
       end }
     end
 
-    intro(out, L("Lista de mejor equipo (BiS) de cada personaje y spec. Parte de la lista base del addon y cada jugador puede cambiar sus huecos."))
-    header(out, L("BiS de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or ""))
+    local who = L("BiS de ") .. charName(S,ch) .. (cls and ("  -  " .. className(cls)) or "")
+    if not mineChar then header(out,who) end
     if mineChar then
       -- lista del simulador: un texto con tu BiS (y si quieres consumibles y encantamientos) para esta spec
-      add(out, c("muted", L("¿Tienes una lista del simulador? Impórtala aquí (o cópiala para editarla).")), L("Importar"), function()
+      add(out, c("accent",who), L("Importar"), function()
         UI.ShowInput(L("Importar del simulador (BiS, consumibles, encantamientos)"),
           L("Pega el texto del simulador (Ctrl+V) y pulsa Importar. Si no dice la spec, va a la que tienes elegida arriba."),
           function(txt)
@@ -902,17 +953,25 @@ do
       end, (sp == spec) and "primary" or "ghost"
     end
     out[#out + 1] = def
-    if names[4] then -- variante extra (Shockadin, Feral tanque, Supervivencia cuerpo a cuerpo)
-      out[#out + 1] = { text = L("Variante:"), btn = specName(4), fn = function()
-        UI.bisSpec = 4; UI.bisSlot = nil
-        if mineChar and ns.cdb then ns.cdb.bisSpec = 4 end
+    if names[4] then
+      def.btn4=cls=="HUNTER" and tr("Superv. CaC","Melee Survival") or specName(4)
+      def.kind4=spec==4 and "primary" or "ghost"
+      def.fn4=function()
+        UI.bisSpec=4; UI.bisSlot=nil
+        if mineChar and ns.cdb then ns.cdb.bisSpec=4 end
         UI.RefreshWindow()
-      end, kind = (spec == 4) and "primary" or "ghost" }
+      end
     end
-
+    if editing then
+      for i=#out,first,-1 do out[i]=nil end
+      table.remove(inp,1)
+    end
     local have, total = 0, 0
     local rows = {}
     local pendingMain = false
+    local known = S.gear and S.gear[ch] ~= nil
+    local onlyMissing = UI.odynMissing and known
+    local itemText
     for _, slot in ipairs(ns.GEAR_SLOTS) do
       local id, src = ns.BisItem(S, ch, cls, spec, slot)
       local owned = id and ns.EquippedHas(S, ch, slot, id) or false
@@ -920,18 +979,27 @@ do
       local txt = c("white", L(ns.SLOT_NAMES[slot])) .. "   "
       if id then
         local itx, itPending = ns.ItemText(id)
+        itemText = itx
         if itPending then pendingMain = true end
         txt = txt .. itx .. c("muted", (src == "mine") and L("  (elegido)") or L("  (base)")) ..
           (S.gear and S.gear[ch] and (owned and c("green", L("   lo lleva")) or c("red", L("   le falta"))) or "")
       else
         txt = txt .. c("muted", L("(sin definir)"))
       end
-      local row = { text = txt, item = id }
+      local row = { text = txt, item = id, wrap=false }
+      local state = not id and "" or not known and "-" or owned and c("ff83ddb9",tr("Equipado","Equipped")) or c("ffffb18e",tr("Sin equipar","Unequipped"))
+      row.cells={c("muted",L(ns.SLOT_NAMES[slot])), (id and itemText or c("muted",L("(sin definir)"))) .. (src=="mine" and c("accent",tr("  · Personal","  · Custom")) or ""),state}
       if mineChar then
         local sel = (UI.bisSlot == slot)
-        row.btn, row.kind = sel and L("Elegido") or L("Elegir"), sel and "primary" or "ghost"
-        row.fn = function() UI.bisSlot = (UI.bisSlot ~= slot) and slot or nil; UI.bisRetry = 0; UI.RefreshWindow() end
-        row.btn2, row.kind2 = L("Llevo"), "ghost"
+        row.btn, row.kind = sel and L("Cerrar") or tr("Alternativas","Alternatives"), sel and "primary" or "ghost"
+        row.fn = function()
+          if sel then UI.CloseAlternatives(); return end
+          UI.bisReturn=US.win.scroll:GetVerticalScroll() or 0
+          UI.bisSlot=slot; UI.bisRetry=0
+          US.win.scroll:SetVerticalScroll(0)
+          UI.RefreshWindow()
+        end
+        row.btn2, row.kind2 = tr("Usar equipado","Use equipped"), "ghost"
         row.fn2 = function()
           local eq = ns.EquippedIn(S, ch, slot)
           if not eq then ns.Print(L("Ese hueco está vacío o aún no se ha compartido tu equipo.")); return end
@@ -939,12 +1007,23 @@ do
           UI.RefreshWindow()
         end
         if src == "mine" then
-          row.btn3, row.kind3 = L("Base"), "ghost"
+          row.btn3, row.kind3 = tr("Restaurar BiS","Reset to base"), "ghost"
           row.fn3 = function() ns.SetBis(spec, slot, 0); UI.RefreshWindow() end
         end
       end
-      rows[#rows + 1] = row
-      if mineChar and UI.bisSlot == slot then -- selector: el BiS y sus alternativas, agrupadas por origen
+      local visible = (editing==slot) or (not editing and (not onlyMissing or (id and not owned)))
+      if visible then
+        local actions
+        if mineChar and UI.bisSlot==slot then
+          actions={wide=true,text=c("muted",charName(S,ch).."  ·  "..specName(spec).."  ·  "..(ns.BisPhase()=="t1" and "BiS" or "Pre-BiS")),
+            btn=row.btn2,fn=row.fn2,btn2=row.btn3,fn2=row.fn3}
+        end
+        row.btn2,row.fn2,row.btn3,row.fn3=nil,nil,nil,nil
+        if editing then row.btn=nil; row.fn=nil end
+        rows[#rows+1]=row
+        if actions then rows[#rows+1]=actions end
+      end
+      if visible and mineChar and UI.bisSlot == slot then -- selector: el BiS y sus alternativas, agrupadas por origen
         local opts = ns.BisOptions(cls, spec, slot)
         -- las alternativas que trajo tu lista del simulador, delante de todo
         local simAlts = ns.SimBisAlts(spec, slot)
@@ -953,7 +1032,7 @@ do
           for _, aid in ipairs(simAlts) do
             local itx = ns.ItemText(aid)
             local cur = (id == aid)
-            rows[#rows + 1] = { text = "   " .. itx, item = aid, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
+            rows[#rows + 1] = { text = "   " .. itx .. (cur and c("green",tr("   Seleccionado","   Selected")) or ""), item = aid, btn = not cur and tr("Usar en BiS","Set as BiS") or nil, kind = "ghost",
               fn = function() ns.SetBis(spec, slot, aid); UI.RefreshWindow() end }
           end
         end
@@ -975,14 +1054,9 @@ do
             local t = "   " .. itx
             if o.src then t = t .. c("muted", "   " .. o.src) end
             local cur = (id == o.id)
-            rows[#rows + 1] = { text = t, item = o.id, btn = cur and L("Elegido") or L("Poner"), kind = cur and "primary" or "ghost",
+            rows[#rows + 1] = { text = t .. (cur and c("green",tr("   Seleccionado","   Selected")) or ""), item = o.id, btn = not cur and tr("Usar en BiS","Set as BiS") or nil, kind = "ghost",
               fn = function() ns.SetBis(spec, slot, o.id); UI.RefreshWindow() end }
           end
-          rows[#rows + 1] = { text = c("muted", L("   ¿Otro objeto que no está en la lista? Escribe su número o pega su enlace (Mayús+clic) en la caja de arriba.")),
-            btn = L("Escribir id"), kind = "ghost", fn = function()
-              local f = UI.bisBox
-              if f and f.SetFocus then f:SetFocus() end
-            end }
           if pending and (UI.bisRetry or 0) < 4 then
             UI.bisRetry = (UI.bisRetry or 0) + 1
             if C_Timer and C_Timer.After then C_Timer.After(1.5, function() if UI.bisSlot == slot then UI.RefreshWindow() end end) end
@@ -996,14 +1070,17 @@ do
     elseif not pendingMain then
       UI.bisRetryMain = 0
     end
-    if total > 0 then add(out, c("muted", L("Tiene ") .. have .. L(" de ") .. total .. L(" objetos de la lista."))) end
+    UI.odynCount={total=total,have=have,known=known}
+    if not editing and onlyMissing and have==total and total>0 then
+      add(out,c("green",ns.lang=="en" and "All listed items equipped." or "Llevas todos los objetos de la lista."))
+    end
     if next(ns.BIS_BASE) == nil and not (ns.BIS_T1 and next(ns.BIS_T1)) and total == 0 then
-      add(out, c("muted", L("Aún no hay lista base en el addon: elige tus objetos con Elegir y Llevo.")))
+      add(out, c("muted", tr("Sin lista base. Abre Alternativas para elegir objetos.","No base list. Open Alternatives to choose items.")))
     end
     for _, r in ipairs(rows) do out[#out + 1] = r end
     -- lo que falta de esta lista (la spec elegida, de cualquier personaje), agrupado por mazmorra; cada objeto en su
     -- fila con icono y tooltip, como la lista de arriba
-    if cls then
+    if cls and not editing then
       local by = ns.BisMissingByDungeon(spec, ch, cls)
       local dl = {}
       for dn, list in pairs(by) do dl[#dl + 1] = { dn = dn, list = list } end -- orden indiferente: se ordena abajo

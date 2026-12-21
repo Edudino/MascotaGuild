@@ -14,11 +14,14 @@ local function nameOf(S, ch)
   return classColor(e and e.class, charName(S, ch))
 end
 
-local function tabBotin(S, out, inp)
-  local officer = ns.AmOfficer()
+local function tabBotin(S,out,inp,view)
+  local officer=ns.AmOfficer()
+  local page=view and view.page
+  if not page then
   intro(out, L("Reservas (2 por banda y semana; se puede reservar dos veces lo mismo), +1 y reparto del botín. ") ..
     c("muted", L("Las reservas se borran con el reinicio del miércoles.")))
-
+  end
+  if not page or page=="roll" then
   -- reparto en curso (quien reparte)
   local roll = ns.LootRoll
   if roll and officer and not roll.watch then
@@ -72,13 +75,14 @@ local function tabBotin(S, out, inp)
     end
     gap(out)
   end
-
+  end
   -- elegir banda
   local raids = ns.LootRaids()
   local cur = ns.LootCurrentRaid()
   if not US.lootInst then US.lootInst = cur or (raids[1] and raids[1].inst) end
   -- si la banda elegida se asocio despues a una conocida, se pasa a su numero (si no, no se veria el bloqueo)
   if US.lootInst then US.lootInst = ns.LootCanon(US.lootInst) or US.lootInst end
+  if not page then
   header(out, L("Banda"))
   if #raids == 0 then
     add(out, c("muted", L("Todavía no se conoce ninguna banda. La lista se llena sola en cuanto alguien de la guild con el addon ve botín dentro de una banda; mientras, entra en la banda o pega el enlace del objeto abajo.")))
@@ -93,9 +97,14 @@ local function tabBotin(S, out, inp)
       def[keys[3]] = (US.lootInst == r.inst) and "primary" or "ghost"
     end
   end
-  local inst = US.lootInst
+  else
+    view.raids=raids
+    view.inst=US.lootInst
+  end
+  local inst=US.lootInst
   if inst then
-    local locked = ns.ReservesLocked(inst)
+    local locked=ns.ReservesLocked(inst)
+    if not page then
     gap(out)
     header(out, L("Tus reservas en ") .. ns.LootRaidName(inst) .. (locked and c("red", L("  (bloqueadas)")) or ""))
     local mine = ns.MyReserves(inst)
@@ -110,6 +119,11 @@ local function tabBotin(S, out, inp)
         add(out, "   " .. i .. ".  " .. c("muted", L("(libre)")))
       end
     end
+    else
+      view.locked=locked
+      view.mine=ns.MyReserves(inst)
+    end
+    if not page or page=="items" then
     -- buscador: lo que escribes va filtrando el botin de la banda de abajo (por nombre del objeto o del jefe); con un
     -- enlace o un numero, el boton lo reserva
     local function setFilter(txt)
@@ -117,6 +131,7 @@ local function tabBotin(S, out, inp)
       local f = (string.find(txt, "item:%d") or string.match(txt, "^%s*%d+%s*$")) and "" or string.lower(string.gsub(txt, "^%s+", ""))
       if f == (US.lootFilter or "") then return end
       US.lootFilter = (f ~= "") and f or nil
+      UI.lootBoss=nil; UI.resetRaidScroll=true
       if C_Timer and C_Timer.After then
         US.lootFilterGen = (US.lootFilterGen or 0) + 1
         local gen = US.lootFilterGen
@@ -141,7 +156,11 @@ local function tabBotin(S, out, inp)
       inp[#inp + 1] = { label = L("Buscar en el botín (parte del nombre del objeto o del jefe)"), btn = L("Limpiar"),
         onChange = setFilter, fn = function() US.lootFilter = nil; UI.RefreshWindow(); return true end }
     end
-
+    inp[#inp].lootSearch=inst
+    if view then
+      view.groups,view.byName={},{}
+      view.filter=US.lootFilter
+    end
     -- botin conocido de la banda
     local allItems = ns.LootItems(inst)
     local items = allItems
@@ -151,13 +170,34 @@ local function tabBotin(S, out, inp)
       for _, id in ipairs(allItems) do
         local nm = string.lower(ns.ItemName and ns.ItemName(id) or "")
         local bs = string.lower(ns.LootBossOf(id) or "")
+        if bs=="chillhowl" then bs=bs.." deepscar matriarch" end
+        if bs=="trash" then bs=bs.." "..string.lower(L("Bichos de la banda")) end
+        if bs=="unknown" then bs=bs.." "..string.lower(L("Jefe sin confirmar")) end
         if string.find(nm, flt, 1, true) or string.find(bs, flt, 1, true) then items[#items + 1] = id end
       end
     end
+    if view then
+      for _,id in ipairs(items) do
+        local key=ns.LootBossOf(id) or "?"
+        local g=view.byName[key]
+        if not g then
+          local label=key=="?" and L("Otros (visto en la banda)") or key=="Trash" and L("Bichos de la banda") or key=="Unknown" and L("Jefe sin confirmar") or key
+          g={key=key,label=label,ids={}}
+          view.byName[key]=g
+          view.groups[#view.groups+1]=g
+        end
+        g.ids[#g.ids+1]=id
+      end
+      view.selected=view.byName[view.boss] or (not flt and view.groups[1] or nil)
+      if view.selected then items=view.selected.ids end
+      if #items==0 then add(out,c("muted",L("Ningún objeto coincide con la búsqueda."))) end
+    end
     if #allItems > 0 then
+      if not view then
       gap(out)
       header(out, L("Botín de la banda") .. c("muted", "  (" .. (flt and (#items .. L(" de ") .. #allItems .. L(" con «") .. flt .. "»") or #allItems) .. ")"))
       if flt and #items == 0 then add(out, c("muted", L("Ningún objeto coincide con la búsqueda.")), L("Limpiar"), function() US.lootFilter = nil; UI.RefreshWindow() end, "ghost") end
+      end
       local lastBoss
       for _, id in ipairs(items) do
         local boss = ns.LootBossOf(id) or "?"
@@ -167,6 +207,10 @@ local function tabBotin(S, out, inp)
             or boss == "Unknown" and L("Jefe sin confirmar") or boss == "Chillhowl" and "Deepscar Matriarch (Chillhowl)" or boss)))
         end
         local res = ns.ReservedBy(id, inst)
+        if view and boss~=view.lastBoss then
+          view.lastBoss=boss
+          out[#out].text=c("accent",view.byName[boss].label.."  ("..#view.byName[boss].ids..")")
+        end
         local bis = ns.BisSpecsOf and ns.BisSpecsOf(id)
         out[#out + 1] = {
           text = "   " .. ns.ItemText(id) .. (bis and c("green", L("  tu BiS")) or "") ..
@@ -175,9 +219,15 @@ local function tabBotin(S, out, inp)
           btn = (not locked) and L("Reservar") or nil, fn = function()
             local ok, e = ns.AddReserve(inst, id); if not ok then ns.Print(e) end
           end, kind = "ghost" }
+        if view then
+          local row=out[#out]
+          row.cells={"",ns.ItemText(id)..(bis and c("green", L("  tu BiS")) or ""),#res>0 and c("accent",#res.." SR") or c("muted","-")}
+          row.raidWidths={6,48}
+        end
       end
     end
-
+    end
+    if not page or page=="guild" then
     -- reservas de la guild
     local all = ns.ReservesFor(inst)
     local byItem, order = {}, {}
@@ -212,8 +262,9 @@ local function tabBotin(S, out, inp)
           local ok, e = ns.LockReserves(inst, not locked); if not ok then ns.Print(e) end
         end, locked and "ghost" or "primary")
     end
+    end
   end
-
+  if not page or page=="roll" then
   -- +1
   gap(out)
   header(out, "+1")
@@ -285,7 +336,8 @@ local function tabBotin(S, out, inp)
       end,
       fn = function(o) ns.db.ui.lootGreensTo = o.value; ns.Print(L("Los verdes se darán a ") .. o.value); UI.RefreshWindow() end }
   end
-
+  end
+  if not page or page=="history" then
   -- historial
   gap(out)
   header(out, L("Últimos objetos repartidos"))
@@ -305,6 +357,7 @@ local function tabBotin(S, out, inp)
           local ok, e = ns.UndoAward(a.id); if not ok then ns.Print(e) end
         end, kind = "ghost" }
     end
+  end
   end
 end
 

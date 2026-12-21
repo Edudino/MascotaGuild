@@ -7,7 +7,7 @@
 --          (p. ej. mano izquierda con arma a dos manos).
 -- Cada jugador puede cambiar cualquier hueco para su personaje desde Guild > BiS; esta lista es solo el punto de partida.
 -- Origen: el objeto marcado como BiS (pre-raid) de las listas de wowtbc.gg para WoW Forever, tomadas de los datos del
--- addon OneForAll - Forever 6.18.0 (smoergi, GPL-3.0). Feral = Feral DPS y
+-- addon OneForAll - Forever 6.19.1 (smoergi, GPL-3.0). Feral = Feral DPS y
 -- Supervivencia = a distancia; las variantes Shockadin, Feral tanque y Supervivencia cuerpo a cuerpo son la spec 4.
 -- Caballero de la Muerte no tiene lista. Se puede revisar cuando salga la lista de raid.
 local ADDON, ns = ...
@@ -36,8 +36,8 @@ ns.BIS_BASE.ROGUE = {
   [3] = { [1]=226829, [2]=15411, [3]=226826, [15]=13340, [5]=252483, [9]=226830, [10]=15063, [6]=272395, [7]=15062, [8]=226831, [11]=19325, [12]=272408, [13]=22321, [14]=19289, [16]=22384, [17]=12590, [18]=19107 },  -- Subtlety
 }
 ns.BIS_BASE.PRIEST = {
-  [1] = { [1]=226947, [2]=18723, [3]=14139, [15]=18510, [5]=226945, [9]=226949, [10]=226950, [6]=272394, [7]=226946, [8]=226952, [11]=22334, [12]=272407, [13]=18371, [14]=272439, [16]=13360, [17]=19312, [18]=22254 },  -- Discipline
-  [2] = { [1]=226947, [2]=18723, [3]=14139, [15]=18510, [5]=226945, [9]=226949, [10]=226950, [6]=272394, [7]=226946, [8]=226952, [11]=22334, [12]=272407, [13]=18371, [14]=272439, [16]=13360, [17]=19312, [18]=22254 },  -- Holy
+  [1] = { [1]=226947, [2]=18723, [3]=14139, [15]=18510, [5]=226945, [9]=226949, [10]=226950, [6]=272394, [7]=226946, [8]=226952, [11]=22334, [12]=272407, [13]=11832, [14]=272439, [16]=13360, [17]=19312, [18]=22254 },  -- Discipline
+  [2] = { [1]=226947, [2]=18723, [3]=14139, [15]=18510, [5]=226945, [9]=226949, [10]=226950, [6]=272394, [7]=226946, [8]=226952, [11]=22334, [12]=272407, [13]=11832, [14]=272439, [16]=13360, [17]=19312, [18]=22254 },  -- Holy
   [3] = { [1]=22267, [2]=22403, [3]=226955, [15]=272411, [5]=14136, [9]=254067, [10]=14146, [6]=18405, [7]=22342, [8]=226959, [11]=22339, [12]=272406, [13]=272438, [14]=13968, [16]=18372, [17]=19309, [18]=13396 },  -- Shadow
 }
 ns.BIS_BASE.SHAMAN = {

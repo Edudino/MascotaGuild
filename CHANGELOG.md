@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.87.2
+- BiS lists updated to OneForAll - Forever 6.19.1 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.19.1 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.87.1
 - Minimize, restore or close individual loot rolls, including identical drops. Guild dice and master loot panels keep independent controls.
 - Odyn menus now put pet care first, group notification preferences and tools in Settings, and add filters for guild members and achievements. Search Help to open a section directly.

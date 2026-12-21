@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 1.87.3
+- Group loot rolls now release the space used by the original roll frames so the cast bar can stay in place. Shared reward alerts remain visible.
+- Shift-click an item to insert its link into chat. Faster loot searches and roll updates in large raids.
+- Fixed the fallback roll timer, guild resync, compact pet tooltip and retries after a failed blackjack or gem move save.
+- Las tiradas de grupo liberan el espacio de las ventanas originales para que la barra de lanzamiento conserve su posición. Los avisos de recompensa siguen visibles.
+- Mayús + clic inserta el enlace del objeto en el chat. Las búsquedas de botín y las tiradas en bandas grandes requieren menos trabajo.
+- Corregidos el temporizador de tiradas cuando faltan datos del juego, la resincronización de la guild, la información de la mascota compacta y los reintentos de guardado de blackjack y gemas.
+
 ## 1.87.2
 - BiS lists updated to OneForAll - Forever 6.19.1 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.19.1 (Guild > BiS y el aviso de BiS al caer).

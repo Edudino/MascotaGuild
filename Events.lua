@@ -21,7 +21,12 @@ local inc -- ultimo calculo, para el Recompute incremental: { g, snap, n, list, 
 -- { g, snap, list, pts = { { n, state }, ... } } (pts ordenados por n)
 local cps
 local CP_EVERY = 400
-function ns.ResetIncremental() inc = nil end -- para las pruebas
+local recJob
+local function cancelRecompute()
+  if recJob and recJob.h then recJob.h.cancelled = true end
+  recJob = nil
+  ns.ResetIncremental()
+end
 local rosterPaint -- ultima vez que un cambio de roster repinto la interfaz
 local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para no rehacer todo en plena rafaga
 function ns.MarkDirty() dirty = true end
@@ -40,11 +45,16 @@ function ns.ParsedRecord(id, payload) return parsed(id, payload) end
 -- Lista ordenada de registros, en cache: solo se rehace del todo si se borran o cambian registros; si solo llegan
 -- nuevos se insertan en su sitio (la lista devuelta no se debe modificar).
 local sortCache, sortAdded, recVer = nil, {}, 0
+function ns.RecordsVersion() return recVer end
 local function noteAdded(id)
   recVer = recVer + 1
   if sortCache then sortAdded[#sortAdded + 1] = id end
 end
-local function dropSortCache() recVer = recVer + 1; sortCache = nil; sortAdded = {} end
+local function dropSortCache()
+  recVer = recVer + 1
+  sortCache, sortAdded = nil, {}
+  if ns.Comm and ns.Comm.InvalidatePrint then ns.Comm.InvalidatePrint() end
+end
 
 function ns.SortedRecords(g, minT)
   local cc = sortCache
@@ -246,6 +256,10 @@ function ns.StoreRecord(id, payload, remote)
     end
     return false
   end
+  if r.t > GetServerTime() + 900 then
+    if remote then noteReject("futuro", id, payload) end
+    return false
+  end
   local snapDay = g.snap and g.snap.day or 0
   if r.s > (g.maxSeq[r.a] or 0) then g.maxSeq[r.a] = r.s end
   if r.t < snapDay then
@@ -259,10 +273,6 @@ function ns.StoreRecord(id, payload, remote)
       g.oldN = (g.oldN or 0) + 1
     end
     ns.UpdateContig(g, r.a)
-    return false
-  end
-  if r.t > GetServerTime() + 900 then
-    if remote then noteReject("futuro", id, payload) end
     return false
   end
   local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
@@ -462,6 +472,8 @@ function ns.Resync()
   for id, payload in pairs(g.recs) do
     if string.sub(id, 1, #me + 1) == me .. "#" then keep[id] = payload end
   end
+  cancelRecompute()
+  dropSortCache()
   g.recs, g.snap, g.contig, g.skip, g.lastSeen = keep, nil, {}, nil, 0
   ns.parseCache = {}
   for a in pairs(g.maxSeq) do ns.UpdateContig(g, a) end
@@ -531,7 +543,6 @@ function ns.IncBaseHash() return inc and inc.base and ns.Hash(ns.Serialize(inc.b
 function ns.CheckpointInfo() return cps and #cps.pts or 0, ns.lastRecompute end
 -- El calculo completo (al entrar al juego, con mucho historial) se reparte en trozos de unos 25 ms en
 -- varios fotogramas: si no, WoW lo corta con "script ran too long". RunPart en varios trozos da lo mismo.
-local recJob
 -- avance (0-99) del calculo en curso, o nil
 function ns.RecomputePct()
   local j = recJob
@@ -540,6 +551,7 @@ function ns.RecomputePct()
   return math.min(99, math.floor(((j.i or 1) - 1) * 100 / math.max(1, total)))
 end
 local function recDone(j, ok, base, S)
+  if recJob ~= j then return end
   recJob = nil
   if not ok or ns.G() ~= j.g or j.g.snap ~= j.snap then
     inc = nil -- el estado guardado pudo quedar a medias
@@ -575,7 +587,7 @@ function ns.Recompute()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
   local j = { g = g, snap = g.snap, i = 1, t0 = (debugprofilestop and debugprofilestop()) or (GetTime() * 1000) }
   recJob = j
-  ns.RunSliced(function(tick)
+  j.h = ns.RunSliced(function(tick)
     local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
     j.list = list
     -- Recompute incremental: si los registros anteriores son exactamente los mismos (mismas tablas, mismo
@@ -584,7 +596,8 @@ function ns.Recompute()
     local n, base = #list, nil
     if inc and inc.g == g and inc.snap == g.snap and inc.n <= n then
       local same, old = true, inc.list
-      for i = 1, inc.n do
+      -- SortedRecords publica una lista nueva al añadir o sustituir registros.
+      for i = 1, (old == list and 0 or inc.n) do
         if list[i] ~= old[i] then same = false; break end
         if i % 512 == 0 then tick() end
       end
@@ -596,6 +609,7 @@ function ns.Recompute()
     local keep = {}
     if cps and cps.g == g and cps.snap == g.snap then
       local old, k, lim = cps.list, 1, math.min(#cps.list, n)
+      if old == list or (base and inc.list == old) then k = lim + 1 end
       while k <= lim and list[k] == old[k] do
         k = k + 1
         if k % 512 == 0 then tick() end
@@ -1142,7 +1156,11 @@ function ns.BJAct(a)
   local v = ns.Sim.BJPlay(g.seed, acts, false)
   if v.done then
     bjSent[g.id] = true
-    ns.AddOwn("BK;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(g.id) .. ";" .. acts)
+    if not ns.AddOwn("BK;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(g.id) .. ";" .. acts) then
+      bjSent[g.id] = nil
+      ns.db.bjActs[g.id] = string.sub(acts, 1, #acts - #a)
+      return false, L("No se pudo guardar la jugada. Vuelve a intentarlo.")
+    end
   end
   return true
 end
@@ -1188,9 +1206,13 @@ function ns.GemFlush()
   local nz = gemGame.nz
   local S, me = ns.S, ns.MyKey()
   if S and S.gems and S.gems[me] then nz = nil end -- ya tiene tablero: la semilla no se usa
-  ns.AddOwn("GM;" .. ns.Num(GetServerTime()) .. ";" .. table.concat(gemPending) .. ";~" .. (nz or math.random(1, 2147483646)))
+  if not ns.AddOwn("GM;" .. ns.Num(GetServerTime()) .. ";" .. table.concat(gemPending) .. ";~" .. (nz or math.random(1, 2147483646))) then
+    gemLastMove = GetTime()
+    return false
+  end
   gemPending, gemPendingPts = {}, 0
   gemGame.nz = nil
+  return true
 end
 function ns.GemPending() return #gemPending, gemPendingPts end
 -- las gemas no apuestan nada: basta con no estar en combate ni con el addon cerrado por un oficial
@@ -1205,6 +1227,10 @@ function ns.GemMove(i, dir, trace)
   if not g then return false end
   local can, why = gemCan()
   if not can then return false, why end
+  -- No ampliar un lote rechazado. Conservar también los puntos y la semilla.
+  if #gemPending >= ns.C.GEM_SEND and not ns.GemFlush() then
+    return false, L("No se pudo guardar la jugada. Vuelve a intentarlo.")
+  end
   g.trace = trace and {} or nil
   local ok, pts, level = ns.Sim.GemMove(g, i, dir)
   local tr = g.trace
@@ -2283,7 +2309,7 @@ local function changeGuild()
   for _, k in ipairs(ns.KEYS) do pending[k] = 0 end
   gemGame, gemPending, gemLastMove, gemPendingPts = nil, {}, 0, 0
   ns.S, ns.ready, ns.names, ns.parseCache = nil, false, {}, {}
-  ns.ResetIncremental(); ns.DropSortCache()
+  cancelRecompute(); ns.DropSortCache()
   ns.Comm.ChangeGuild()
   ns.UpdateRoster()
   ns.ResetLootGuild()

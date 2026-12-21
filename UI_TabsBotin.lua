@@ -27,7 +27,7 @@ local function tabBotin(S,out,inp,view)
   local roll = ns.LootRoll
   if roll and officer and not roll.watch then
     header(out, L("Tirada en curso"))
-    out[#out + 1] = { text = "   " .. roll.link, item = roll.id,
+    out[#out + 1] = { text = "   " .. roll.link, item = roll.id, itemLink=roll.link,
       btn = L("Cancelar"), fn = function() ns.LootCancelRoll(); UI.RefreshWindow() end, kind = "ghost",
       btn2 = L("Anunciar otra vez"), fn2 = function() ns.LootAnnounce() end, kind2 = "ghost" }
     local res = ns.ReservedBy(roll.id, roll.inst)
@@ -73,7 +73,7 @@ local function tabBotin(S,out,inp,view)
       local names = {}
       for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
       out[#out + 1] = { text = "   " .. ns.ItemText(it.id) .. (#names > 0 and c("muted", "   SR: " .. table.concat(names, ", ")) or ""),
-        item = it.id,
+        item = it.id, itemLink=it.link,
         btn = L("Tirar"), fn = function() ns.LootStartItem(inst, it) end,
         kind = "primary" }
     end
@@ -202,6 +202,36 @@ local function tabBotin(S,out,inp,view)
       header(out, L("Botín de la banda") .. c("muted", "  (" .. (flt and (#items .. L(" de ") .. #allItems .. L(" con «") .. flt .. "»") or #allItems) .. ")"))
       if flt and #items == 0 then add(out, c("muted", L("Ningún objeto coincide con la búsqueda.")), L("Limpiar"), function() US.lootFilter = nil; UI.RefreshWindow() end, "ghost") end
       end
+      -- Índices solo para esta vista. La prioridad de reparto sigue en ReservedBy.
+      local bisSet, counts = {}, {}
+      if #items > 0 and ns.S then
+        local me = ns.ready and ns.Me()
+        if me then
+          local cls = ns.MyClassLevel()
+          for spec = 1, 4 do
+            for _, slot in ipairs(ns.GEAR_SLOTS) do
+              local id = ns.BisItem(ns.S, me, cls, spec, slot)
+              if id then bisSet[id] = true end
+            end
+          end
+        end
+        -- Una persona por objeto aunque repita reserva o aparezca en dos alias.
+        local seen = {}
+        for _, key in ipairs(ns.LootSameRaidKeys(ns.S.sr, inst, ns.LootWeek())) do
+          for ch, ids in pairs(ns.S.sr[key]) do
+            if ns.CharInGuild(ch) then
+              local counted = seen[ch] or {}
+              seen[ch] = counted
+              for _, id in ipairs(ids) do
+                if not counted[id] then
+                  counts[id] = (counts[id] or 0) + 1
+                  counted[id] = true
+                end
+              end
+            end
+          end
+        end
+      end
       local lastBoss
       for _, id in ipairs(items) do
         local boss = ns.LootBossOf(id) or "?"
@@ -210,22 +240,22 @@ local function tabBotin(S,out,inp,view)
           add(out, c("accent", "  " .. (boss == "?" and L("Otros (visto en la banda)") or boss == "Trash" and L("Bichos de la banda")
             or boss == "Unknown" and L("Jefe sin confirmar") or boss == "Chillhowl" and "Deepscar Matriarch (Chillhowl)" or boss)))
         end
-        local res = ns.ReservedBy(id, inst)
+        local count = counts[id] or 0
         if view and boss~=view.lastBoss then
           view.lastBoss=boss
           out[#out].text=c("accent",view.byName[boss].label.."  ("..#view.byName[boss].ids..")")
         end
-        local bis = ns.BisSpecsOf and ns.BisSpecsOf(id)
+        local bis, itemText = bisSet[tonumber(id)], ns.ItemText(id)
         out[#out + 1] = {
-          text = "   " .. ns.ItemText(id) .. (bis and c("green", L("  tu BiS")) or "") ..
-            (#res > 0 and c("muted", "   " .. #res .. " SR") or ""),
+          text = "   " .. itemText .. (bis and c("green", L("  tu BiS")) or "") ..
+            (count > 0 and c("muted", "   " .. count .. " SR") or ""),
           item = id,
           btn = (not locked) and L("Reservar") or nil, fn = function()
             local ok, e = ns.AddReserve(inst, id); if not ok then ns.Print(e) end
           end, kind = "ghost" }
         if view then
           local row=out[#out]
-          row.cells={"",ns.ItemText(id)..(bis and c("green", L("  tu BiS")) or ""),#res>0 and c("accent",#res.." SR") or c("muted","-")}
+          row.cells={"",itemText..(bis and c("green", L("  tu BiS")) or ""),count>0 and c("accent",count.." SR") or c("muted","-")}
           row.raidWidths={6,48}
         end
       end

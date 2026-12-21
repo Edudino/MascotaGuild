@@ -217,7 +217,7 @@ local function reserves(view)
     local x=120+(i-1)*w
     local id=mine[i]
     if id then
-      btn(x,0,w-(locked and 4 or 31),ns.ItemText(id),function() end,false,id)
+      btn(x,0,w-(locked and 4 or 31),ns.ItemText(id),function() ns.ChatItemClick(id) end,false,id)
       if not locked then
         btn(x+w-29,0,24,"x",function()
           local current=ns.MyReserves(inst)

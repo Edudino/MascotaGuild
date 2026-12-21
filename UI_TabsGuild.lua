@@ -789,6 +789,7 @@ local function showCatalog(S, out)
     local authors={}
     for j,src in ipairs(h.who) do authors[j]=artisanName(src.guid,src.name,false) end
     para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(authors, c("muted", ",  ")))
+    out[#out].item=h.item
   end
   if pages > 1 then pager() end
   return #hits

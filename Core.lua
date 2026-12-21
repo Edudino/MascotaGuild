@@ -552,14 +552,14 @@ function ns.UpdateRoster()
   local byGuid, byName, online, info2 = {}, {}, {}, {}
   local n = GetNumGuildMembers() or 0
   for i = 1, n do
-    local info = { GetGuildRosterInfo(i) }
-    local name, rankIndex, guid = ns.StripRealm(info[1]), info[3], info[17]
+    local full, _, rankIndex, level, _, _, _, _, connected, _, class, _, _, _, _, _, guid = GetGuildRosterInfo(i)
+    local name = ns.StripRealm(full)
     if name and rankIndex then
       byName[string.lower(name)] = rankIndex
       if type(guid) == "string" and guid ~= "" then
         byGuid[guid] = rankIndex
-        if info[9] == true then online[guid] = true end
-        info2[guid] = { name = name, full = info[1], rank = rankIndex, level = info[4], class = info[11], online = info[9] == true }
+        if connected == true then online[guid] = true end
+        info2[guid] = { name = name, full = full, rank = rankIndex, level = level, class = class, online = connected == true }
         ns.names[guid] = ns.names[guid] or name
       end
     end

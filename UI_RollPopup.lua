@@ -102,9 +102,11 @@ local function build()
   end
   P.iconBtn:SetScript("OnEnter", tip)
   P.iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  P.iconBtn:SetScript("OnClick", function()
-    if cur and cur.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then pcall(ChatEdit_InsertLink, cur.link) end
-  end)
+  local function share(_,mouse)
+    if cur then ns.ChatItemClick(cur.id,cur.link,mouse) end
+  end
+  P.iconBtn:SetScript("OnClick",share)
+  P:SetScript("OnMouseUp",share)
   -- barra de tiempo
   P.barBg = P:CreateTexture(nil, "BACKGROUND", nil, 1); P.barBg:SetTexture(WHITE); P.barBg:SetVertexColor(0.15, 0.15, 0.18, 1)
   P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -8); P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0); P.barBg:SetHeight(4)

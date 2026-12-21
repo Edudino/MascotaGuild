@@ -6,6 +6,36 @@ local casinoMsgUntil = 0 -- hasta cuando se ve el aviso rojo del casino
 local floor, min, max = math.floor, math.min, math.max
 
 local UI = {}
+
+-- Consumes only a chat-link click. Never send chat or reuse a delayed link in another edit box.
+function ns.ChatItemClick(id, source, mouse)
+  if mouse and mouse~="LeftButton" then return false end
+  if not ((IsModifiedClick and IsModifiedClick("CHATLINK")) or (IsShiftKeyDown and IsShiftKeyDown())) then return false end
+  local original=type(source)=="string" and source or ""
+  local supplied=tonumber(string.match(original,"item:(%d+)"))
+  id=tonumber(id) or supplied
+  if not id or id<=0 then return false end
+  if supplied~=id then original="" end
+  local link=original
+  if not string.find(link,"|Hitem:",1,true) then
+    local get=(C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if get then
+      local ok,_,full=pcall(get,original~="" and original or id)
+      if ok and type(full)=="string" then link=full end
+    end
+  end
+  if tonumber(string.match(link,"|Hitem:(%d+)"))~=id or not string.find(link,"|h",1,true) then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID,id) end
+    ns.Print(ns.lang=="en" and "Loading item. Try Shift-click again." or "Cargando objeto. Vuelve a pulsar Mayús + clic.")
+    return true
+  end
+  if ChatEdit_InsertLink then
+    pcall(ChatEdit_InsertLink,link)
+  elseif HandleModifiedItemClick then
+    pcall(HandleModifiedItemClick,link)
+  end
+  return true
+end
 ns.UI = UI
 
 ---------------------------------------------------------------------------
@@ -575,20 +605,6 @@ end
 
 end
 
-do -- en modo compacto los numeros salen en el tooltip
-local baseTip = UI.Tooltip
-function UI.Tooltip(owner)
-  baseTip(owner)
-  local S = ns.S
-  if UI.PetCompact() and S and S.stage and S.stage >= 1 then
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(L("Hambre ") .. floor(S.H + 0.5) .. "  ·  " .. L("Felicidad ") .. floor(S.F + 0.5) .. "  ·  " .. L("Aventura ") .. floor(S.A + 0.5), 1, 1, 1)
-    if pet and pet.xptext then GameTooltip:AddLine(pet.xptext:GetText() or "", 0.7, 0.7, 0.75) end
-    GameTooltip:Show()
-  end
-end
-end
-
 function UI.Bounce()
   if pet and pet.bounce then pet.bounce:Stop(); pet.bounce:Play() end
 end
@@ -663,6 +679,11 @@ function UI.Tooltip(owner)
       GameTooltip:AddLine(L("RESCATE: ") .. ns.RESCUES[S.rescue.idx].txt, 1, 0.3, 0.3, true)
     end
     GameTooltip:AddLine(" ")
+    if UI.PetCompact() and S and S.stage and S.stage >= 1 then
+      GameTooltip:AddLine(" ")
+      GameTooltip:AddLine(L("Hambre ") .. floor(S.H + 0.5) .. "  ·  " .. L("Felicidad ") .. floor(S.F + 0.5) .. "  ·  " .. L("Aventura ") .. floor(S.A + 0.5), 1, 1, 1)
+      if pet and pet.xptext then GameTooltip:AddLine(pet.xptext:GetText() or "", 0.7, 0.7, 0.75) end
+    end
     local pos, n = ns.ChipRank()
     GameTooltip:AddLine(L("Tus fichas: ") .. ns.Chips() .. "  ·  " .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana"), 1, 0.76, 0.28)
     if S.prize then GameTooltip:AddLine(L("Premio semanal: ") .. S.prize, 1, 0.76, 0.28, true) end
@@ -868,6 +889,7 @@ local function getRow(i)
   r.btn3:SetPoint("RIGHT", r.btn2, "LEFT", -6, 0)
   r.btn3:Hide()
   r:SetScript("OnMouseUp",function(self,mouse)
+    if self.itemId and ns.ChatItemClick(self.itemId,self.itemLink,mouse) then return end
     if mouse=="LeftButton" and self.fold and self:IsMouseOver() and self.btn.fn then self.btn.fn() end
   end)
   r:SetScript("OnEnter", function(self)
@@ -2143,7 +2165,8 @@ function UI.TrinketMenuFill()
       r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
       r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(r); r.hl:SetColorTexture(1, 1, 1, 0.12)
       pcall(function() r.cd = CreateFrame("Cooldown", nil, r, "CooldownFrameTemplate"); r.cd:SetAllPoints(r.icon) end)
-      r:SetScript("OnClick", function(self)
+      r:SetScript("OnClick", function(self,mouse)
+        if self.entry and ns.ChatItemClick(self.entry.id,self.entry.link,mouse) then return end
         local slot = tmenu.slot
         if InCombatLockdown and InCombatLockdown() and ns.TrinketQueueOn() then
           -- en combate: se apunta y se cambia al salir (volver a elegir el mismo lo quita de la cola)
@@ -3559,6 +3582,10 @@ local function createFicha()
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    b:SetScript("OnClick",function(self,mouse)
+      local it=self.item
+      if it and it.id>0 then ns.ChatItemClick(it.id,ns.GearLink(it.id,it.x),mouse) end
+    end)
     fpanel.slots[i] = b
   end
 end
@@ -5335,7 +5362,7 @@ function UI.RefreshWindow()
     r.text:SetWordWrap(wrap and true or false)
     r.text:SetText(ns.TS(def.display or def.text))
     r.accent:Hide()
-    r.itemId, r.enchId, r.tipNote = def.item, def.ench, def.note
+    r.itemId, r.enchId, r.tipNote, r.itemLink = def.item, def.ench, def.note, def.itemLink
     r.fold=def.fold or false
     r:EnableMouse((def.item or def.ench or def.fold or def.note) and true or false)
     if def.header then
@@ -5731,7 +5758,8 @@ do
     GameTooltip:Show()
   end
   local function tipHide() if GameTooltip then GameTooltip:Hide() end end
-  local function itemClick(link)
+  local function itemClick(link,mouse)
+    if ns.ChatItemClick(nil,link,mouse) then return end
     if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then pcall(HandleModifiedItemClick, link) end
   end
   local function hyperlinks(f)
@@ -5739,7 +5767,7 @@ do
     f:SetHyperlinksEnabled(true)
     f:SetScript("OnHyperlinkEnter", function(self, data, link) itemTip(self, link or data) end)
     f:SetScript("OnHyperlinkLeave", tipHide)
-    f:SetScript("OnHyperlinkClick", function(_, data, link) itemClick(link or data) end)
+    f:SetScript("OnHyperlinkClick", function(_, data, link, mouse) itemClick(link or data,mouse) end)
   end
   -- Cada control se vincula al registro de la tirada, incluso con enlaces iguales.
   function UI.RollControlsForTests() return rp.controls end
@@ -5879,7 +5907,7 @@ do
     c.iconHit:SetAllPoints(c.icon)
     c.iconHit:SetScript("OnEnter", function(self) itemTip(self, c.link) end)
     c.iconHit:SetScript("OnLeave", tipHide)
-    c.iconHit:SetScript("OnClick", function() itemClick(c.link) end)
+    c.iconHit:SetScript("OnClick", function(_,mouse) itemClick(c.link,mouse) end)
     hyperlinks(c)
     -- la tarjeta coge el raton (por los enlaces): arrastrarla mueve la ventana entera
     for _, f in ipairs({ c, c.iconHit }) do
@@ -5927,13 +5955,13 @@ do
     for _, w in ipairs(mrows) do w:Hide() end
     if rp then rp:SetScript("OnUpdate", nil) end
   end
-  local function classRGB(name)
-    local cls = ns.RollsClassOf and ns.RollsClassOf(name)
+  local function classRGB(name, data)
+    local cls = ns.RollsClassOf and ns.RollsClassOf(name, data)
     local cc = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
     if cc then return cc.r, cc.g, cc.b end
     return 0.9, 0.9, 0.9
   end
-  paintModern = function(blocks)
+  paintModern = function(blocks, data)
     local W = math.max(336, 12 + MCOLW)
     rp:SetWidth(W); lastCols = 1
     local y, nr = -6, 0
@@ -5979,7 +6007,7 @@ do
         local ri = i - first
         w:ClearAllPoints(); w:SetPoint("TOPLEFT", c, "TOPLEFT", 6, -HEAD - ri * MROW); w:SetWidth(colW - 6)
         if w.SetFrameLevel and c.GetFrameLevel then w:SetFrameLevel((c:GetFrameLevel() or 1) + 1) end
-        local cr, cg, cb = classRGB(row.name)
+        local cr, cg, cb = classRGB(row.name, data)
         w.name:SetText(row.name); w.name:SetTextColor(cr, cg, cb)
         if row.pending then
           w.icon:SetTexture(CHOICE_TEX.need); w.icon:SetAlpha(0.2)
@@ -6034,7 +6062,8 @@ do
     for _, r in ipairs(rolls) do if not r.uiHidden then shown[#shown + 1] = r end end -- (las cerradas con la X no)
     rolls = shown
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
-    local group = ns.RollsGroup()
+    local data = ns.RollsSnapshot()
+    local group = ns.RollsGroup(data)
     local lines, blocks = {}, {}
     for _, r in ipairs(rolls) do
       local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
@@ -6075,7 +6104,7 @@ do
     if UI.RollsModern() then
       for i = 1, #pool do pool[i]:Hide() end
       rp:SetBackdropColor(0.035, 0.064, 0.095, 0.96); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
-      paintModern(blocks)
+      paintModern(blocks, data)
       anchor()
       rp:Show()
       return

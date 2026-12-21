@@ -425,10 +425,16 @@ function Comm.MyPrint()
   local G = floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
   local snapDay = g.snap and g.snap.day or 0
   -- clave barata (sin ordenar nada): instante + registros hasta ese instante + copia; si no ha cambiado se devuelve la ya calculada
-  local nrec = 0
-  for id, payload in pairs(g.recs) do
-    local r = ns.ParsedRecord(id, payload)
-    if r and r.t >= snapDay and r.t <= G then nrec = nrec + 1 end
+  local version = ns.RecordsVersion()
+  local nrec = printCache.nrec
+  if printCache.version ~= version or printCache.g ~= g or printCache.day ~= snapDay or printCache.cut ~= G then
+    nrec = 0
+    for id, payload in pairs(g.recs) do
+      local r = ns.ParsedRecord(id, payload)
+      if r and r.t >= snapDay and r.t <= G then nrec = nrec + 1 end
+    end
+    printCache.version, printCache.g, printCache.day = version, g, snapDay
+    printCache.cut, printCache.nrec = G, nrec
   end
   local count = (g.snap and g.snap.count or 0) + nrec
   local key = G .. ":" .. count .. ":" .. (g.snap and g.snap.hash or 0)
@@ -463,7 +469,7 @@ function Comm.MyPrint()
   end, function(ok, value)
     if printJob == j then printJob = nil end
     if j.cancelled or ns.G() ~= g then return end
-    printCache = { key = key, value = ok and value or (G .. ":0:0") }
+    printCache.key, printCache.value = key, ok and value or (G .. ":0:0")
   end, Comm.PrintBudget or PRINT_BUDGET)
   if printCache.key == key then return printCache.value end
   return printCache.value or "0:0:0"
@@ -1514,7 +1520,16 @@ end
 
 -- cierto si un mensaje nuevo saldria ahora mismo (cola vacia y sin limite de envio)
 -- olvidar lo que se sabia de la sincronizacion (para resincronizar desde cero)
+function Comm.InvalidatePrint()
+  if printJob then
+    printJob.cancelled = true
+    if printJob.h then printJob.h.cancelled = true end
+  end
+  digestCache, digestAt, printCache, printJob = nil, -1000, {}, nil
+end
+
 function Comm.ResetSync()
+  Comm.InvalidatePrint()
   catchup = nil
   for k in pairs(snapReq) do snapReq[k] = nil end
   for k in pairs(Comm.remoteSeq) do Comm.remoteSeq[k] = nil end
@@ -1534,7 +1549,6 @@ function Comm.ChangeGuild()
   heard, heardN, repairSent, dripIds, dripPos, lastDrip = {}, 0, {}, nil, 1, 0
   sendingSnap, pushedN, mismatchKey, serving, helpers, gapAsked, gapServed = {}, {}, {}, {}, {}, {}, {}
   summaryDue, lastSummary, lastFull, lastCatchupTick = nil, -1000, -1000, nil
-  digestCache, digestAt, printCache, printJob = nil, -1000, {}, nil
   lastContigSum, lastProgress = 0, nil
   recentW, goneAt = {}, {}
   Comm.readyScheduled = false

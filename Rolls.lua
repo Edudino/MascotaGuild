@@ -158,13 +158,14 @@ local function snapshot()
   local units = { "player" }
   for i = 1, 4 do units[#units + 1] = "party" .. i end
   if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end end
-  local data = { full = {}, exact = {}, classes = {} }
+  local data = { full = {}, exact = {}, classes = {}, units = {} }
   for _, u in ipairs(units) do
     local nm = ns.UnitFullName(u)
     if nm then
       local key = norm(nm)
       data.full[#data.full + 1] = nm
       data.exact[key] = nm
+      data.units[u] = nm
       if UnitClass then
         local ok, _, cls = pcall(UnitClass, u)
         if ok and type(cls) == "string" and notSecret(cls) then data.classes[key] = cls end
@@ -173,6 +174,8 @@ local function snapshot()
   end
   return data
 end
+
+ns.RollsSnapshot = snapshot
 
 local function groupName(raw)
   if not UnitName then return nil end
@@ -335,16 +338,17 @@ function ns.RollsOnLoot(msg, parsed)
 end
 
 -- clase (MAGE, PRIEST...) de alguien del grupo por su nombre, para pintarlo con su color
-function ns.RollsClassOf(name)
+function ns.RollsClassOf(name, data)
   if not UnitClass or type(name) ~= "string" then return nil end
-  return snapshot().classes[norm(name)]
+  return (data or snapshot()).classes[norm(name)]
 end
 
 -- quien hay en el grupo o la banda (para mostrar a quien le falta elegir); en banda salen en columnas de 5
-function ns.RollsGroup()
+function ns.RollsGroup(data)
   local out = {}
   local function add(u)
-    local nm = ns.UnitFullName(u) -- nombre completo: dos personas con el mismo nombre de pila salen las dos
+    local nm
+    if data then nm = data.units[u] else nm = ns.UnitFullName(u) end -- nombre completo: dos personas con el mismo nombre de pila salen las dos
     if nm then out[#out + 1] = nm end
   end
   if IsInRaid and IsInRaid() then

@@ -70,6 +70,9 @@ local function row(i)
   r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
   r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
   if r.EnableMouse then r:EnableMouse(true) end
+  r:SetScript("OnMouseUp",function(self,mouse)
+    if self.itemId then ns.ChatItemClick(self.itemId,self.link,mouse) end
+  end)
   r:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
   r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   rows[i] = r
@@ -128,6 +131,9 @@ local function build()
   if P.card.sr.SetWordWrap then P.card.sr:SetWordWrap(false); P.card.name:SetWordWrap(false) end
   P.card.sr:SetJustifyH("LEFT")
   if P.card.EnableMouse then P.card:EnableMouse(true) end
+  P.card:SetScript("OnMouseUp",function(self,mouse)
+    if self.itemId then ns.ChatItemClick(self.itemId,self.link,mouse) end
+  end)
   P.card:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
   P.card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   P.card:RegisterForDrag("LeftButton")

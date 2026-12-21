@@ -166,7 +166,14 @@ local function newFrame()
     end
   end)
   f.iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  f.iconBtn:SetScript("OnClick", function() if f.card and f.card.link and HandleModifiedItemClick then pcall(HandleModifiedItemClick, f.card.link) end end)
+  f.iconBtn:SetScript("OnClick", function(_,mouse)
+    if not f.card then return end
+    local link=f.card.link or safe(GetLootRollItemLink,f.card.id)
+    if not ns.ChatItemClick(nil,link,mouse) and link and HandleModifiedItemClick then pcall(HandleModifiedItemClick,link) end
+  end)
+  f:SetScript("OnMouseUp",function(_,mouse)
+    if f.card then ns.ChatItemClick(nil,f.card.link or safe(GetLootRollItemLink,f.card.id),mouse) end
+  end)
   f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
   f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -184,16 +191,18 @@ local function newFrame()
     self.acc = 0
     local c = self.card
     if not c then return end
+    local now = GetTime()
     local left = tonumber(safe(GetLootRollTimeLeft, c.id))
     if left and notSecret(left) then
       c.left = left / 1000
+      c.expires = now + c.left
       c.total = math.max(c.total or 0, c.left)
-    elseif c.left then
-      c.left = math.max(0, c.left - 0.1)
+    elseif c.expires then
+      c.left = math.max(0, c.expires - now)
     end
     -- por si el juego no avisa del final (CANCEL_LOOT_ROLL perdido): a los 3 s de acabarse el tiempo se quita sola,
     -- para que no se quede una tarjeta tapando la pantalla
-    if ns.GLStale(c, GetTime()) then ns.GLEnd(c.id); return end
+    if ns.GLStale(c, now) then ns.GLEnd(c.id); return end
     local frac = (c.total and c.total > 0 and c.left) and math.max(0, math.min(1, c.left / c.total)) or 0
     self.bar:SetWidth(math.max(1, (self.barW or 1) * frac))
     self.bar:SetVertexColor(frac > 0.5 and 0.3 or 1, frac > 0.25 and 0.85 or 0.3, 0.3, 1)
@@ -282,9 +291,11 @@ function ns.GLAdd(id, secs)
     link = safe(GetLootRollItemLink, id), total = tonumber(secs) and (secs / 1000) or nil }
   c.left = c.total
   c.t0 = GetTime()
+  c.expires = c.left and (c.t0 + c.left)
   c.open = countOpen() < ns.GL_MAX_OPEN
   c.frame = newFrame()
   c.frame.card = c
+  c.frame.acc = 0
   cards[#cards + 1] = c
   relayout()
 end
@@ -331,31 +342,69 @@ function ns.GLToggle(id)
   relayout()
 end
 
--- esconder las ventanas del juego mientras usamos las nuestras
+-- El contenedor comparte la pila inferior con la barra de lanzamiento.
+-- Hide() sobre la tarjeta sola deja un hueco en rollFrames.
 local hooked = {}
+local function replaced(f)
+  local id = f.rollID
+  return notSecret(id) and id and cardOf(id) ~= nil
+end
+
+local function releaseSlot(f)
+  if not ns.GroupLootOn() or not replaced(f) then return end
+  local box = _G.GroupLootContainer
+  local remove = _G.GroupLootContainer_RemoveFrame
+  -- Dejar que el juego recalcule los índices y la altura. También puede haber
+  -- avisos de recompensa en este contenedor, que deben conservar su sitio.
+  if box and type(remove) == "function" and type(box.rollFrames) == "table" then
+    for _, item in pairs(box.rollFrames) do
+      if item == f then
+        if pcall(remove, box, f) then return end
+        break
+      end
+    end
+  end
+  if f:IsShown() then f:Hide() end
+end
+
+-- Compatibilidad con clientes sin la función de retirada. No cambiar anclajes
+-- ni tocar un contenedor compartido si no podemos identificar sus ocupantes.
+local function releaseContainer(box)
+  if not ns.GroupLootOn() or not box.IsShown or not box:IsShown() then return end
+  if type(box.rollFrames) ~= "table" or not next(box.rollFrames) or not box.Hide then return end
+  for _, item in pairs(box.rollFrames) do
+    if not hooked[item] or not replaced(item) then return end
+  end
+  box:Hide()
+end
+
 local function hideBlizzard()
   if not ns.GroupLootOn() then return end
   for i = 1, 4 do
     local f = _G["GroupLootFrame" .. i]
     if f and not hooked[f] and f.HookScript then
       hooked[f] = true
-      f:HookScript("OnShow", function(self) if ns.GroupLootOn() then self:Hide() end end)
+      f:HookScript("OnShow", function(self)
+        if not ns.GroupLootOn() or not replaced(self) then return end
+        pcall(releaseSlot, self)
+        if _G.GroupLootContainer then pcall(releaseContainer, _G.GroupLootContainer) end
+      end)
     end
-    if f and f.IsShown and f:IsShown() then f:Hide() end
+    if f and f.IsShown and f:IsShown() then pcall(releaseSlot, f) end
   end
-  -- el contenedor del juego (GroupLootContainer) sigue guardando el hueco de las ventanas escondidas y se comia
-  -- los clics en medio de la pantalla: que no coja el raton (no se esconde ni se mueve: es del juego)
   local box = _G.GroupLootContainer
-  if box and box.EnableMouse then
+  if not box then return end
+  if type(box.rollFrames) == "table" then
+    releaseContainer(box)
+    if not hooked[box] and box.HookScript then
+      hooked[box] = true
+      box:HookScript("OnShow", function(self) pcall(releaseContainer, self) end)
+    end
+  elseif box.EnableMouse then
+    -- Clientes antiguos sin lista de ocupantes.
     pcall(box.EnableMouse, box, false)
     if box.SetMouseClickEnabled then pcall(box.SetMouseClickEnabled, box, false) end
     if box.SetMouseMotionEnabled then pcall(box.SetMouseMotionEnabled, box, false) end
-    if not hooked[box] and box.HookScript then
-      hooked[box] = true
-      box:HookScript("OnShow", function(self)
-        if ns.GroupLootOn() then pcall(self.EnableMouse, self, false) end
-      end)
-    end
   end
 end
 ns.GLHideBlizzard = hideBlizzard
@@ -365,10 +414,11 @@ if ev then
   pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
   pcall(ev.RegisterEvent, ev, "CANCEL_LOOT_ROLL")
   ev:SetScript("OnEvent", function(_, e, id, secs)
-    if not ns.db or not ns.GroupLootOn() then return end
+    if not ns.db then return end
     if not notSecret(id) then return end
     if e == "START_LOOT_ROLL" then
-      pcall(ns.GLAdd, id, secs)
+      if not ns.GroupLootOn() then return end
+      if not pcall(ns.GLAdd, id, secs) or not cardOf(id) then return end
       pcall(hideBlizzard)
       if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(hideBlizzard) end) end
     else

@@ -217,19 +217,23 @@ function ns.ReservedBy(id, inst)
   local out = {}
   if not S or not id then return out end
   local week = ns.LootWeek()
-  local keys = {}
-  for key in pairs(S.sr) do keys[#keys + 1] = key end -- orden indiferente: se ordena
-  table.sort(keys)
-  local seen = {}
-  for _, key in ipairs(keys) do
-    local ki, kw = string.match(key, "^(%d+):(%d+)$")
-    if tonumber(kw) == week and (not inst or tonumber(ki) == tonumber(inst) or canon(ki) == canon(inst)) then
-      for ch, list in pairs(S.sr[key]) do -- orden indiferente: se ordena
-        local n = 0
-        for _, x in ipairs(list) do if x == id then n = n + 1 end end
-        if n > 0 and ns.CharInGuild(ch) then
-          if seen[ch] then seen[ch].n = math.max(seen[ch].n, n) else seen[ch] = { ch = ch, n = n }; out[#out + 1] = seen[ch] end
-        end
+  -- Una lista efectiva por personaje y banda, igual que en la vista de guild.
+  local raids, seen = {}, {}
+  if inst then
+    raids[canon(inst)] = true
+  else
+    for key in pairs(S.sr) do
+      local ki, kw = string.match(key, "^(%d+):(%d+)$")
+      if tonumber(kw) == week then raids[canon(ki)] = true end
+    end
+  end
+  for raid in pairs(raids) do
+    for ch, list in pairs(ns.ReservesFor(raid, week)) do
+      local n = 0
+      for _, x in ipairs(list) do if x == id then n = n + 1 end end
+      if n > 0 and ns.CharInGuild(ch) then
+        if seen[ch] then seen[ch].n = math.max(seen[ch].n, n)
+        else seen[ch] = { ch = ch, n = n }; out[#out + 1] = seen[ch] end
       end
     end
   end
@@ -249,7 +253,25 @@ function ns.SetReserves(inst, i1, i2)
   if not inst then return false, L("elige una banda") end
   inst = canon(inst)
   if ns.ReservesLocked(inst) then return false, L("las reservas de esta banda ya están bloqueadas esta semana") end
-  if not ns.AddOwn("SR;" .. ns.Num(GetServerTime()) .. ";" .. inst .. ";" .. ns.LootWeek() .. ";" .. (i1 or 0) .. ";" .. (i2 or 0)) then return false, L("No se pudo guardar la reserva.") end
+  -- Limpiar también el identificador real al reconocer una banda. El registro
+  -- vacío usa el protocolo existente y solo borra las reservas de este jugador.
+  local week, now, me = ns.LootWeek(), ns.Num(GetServerTime()), ns.Me()
+  local function write(key, a, b)
+    return ns.AddOwn("SR;" .. now .. ";" .. key .. ";" .. week .. ";" .. (a or 0) .. ";" .. (b or 0))
+  end
+  local stale = {}
+  for _, key in ipairs(sameRaidKeys(ns.S and ns.S.sr, inst, week)) do
+    local old = tonumber(string.match(key, "^(%d+):"))
+    if old ~= inst and ns.S.sr[key][me] then stale[old] = true end
+  end
+  for old, p in pairs(pendingSR) do
+    if old ~= inst and p.week == week and canon(old) == inst and #p.list > 0 then stale[old] = true end
+  end
+  for old in pairs(stale) do
+    if not write(old, 0, 0) then return false, L("No se pudo guardar la reserva.") end
+    pendingSR[old] = nil
+  end
+  if not write(inst, i1, i2) then return false, L("No se pudo guardar la reserva.") end
   local list = {}
   if (i1 or 0) > 0 then list[#list + 1] = i1 end
   if (i2 or 0) > 0 then list[#list + 1] = i2 end
@@ -311,8 +333,43 @@ function ns.AwardLoot(inst, id, guid, kind, delivery)
   local ok, e = officerOnly()
   if not ok then return ok, e end
   if not guid then return false, L("no se sabe quién es el ganador") end
-  if not ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. (delivery and ";" .. delivery or "") .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
-  return true
+  local stored,ref=ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. (delivery and ";" .. delivery or "") .. ns.RankTag())
+  if not stored then return false,L("No se pudo guardar el reparto.") end
+  return true,nil,ref
+end
+
+function ns.PriorityReason(a,b)
+  local en=ns.lang=="en"
+  if not a then return en and "Manual" or "Manual" end
+  if not b then return en and "Only roll" or "Única tirada" end
+  if a.rank~=b.rank then return en and "Priority" or "Prioridad" end
+  if a.plus~=b.plus then return en and "Fewer +1" or "Menos +1" end
+  if a.roll~=b.roll then return en and "Higher roll" or "Mayor tirada" end
+  for i=1,math.max(#(a.scores or {}),#(b.scores or {})) do
+    if (a.scores or {})[i]~=(b.scores or {})[i] then return en and "Tie-break" or "Desempate" end
+  end
+  return en and "Tie" or "Empate"
+end
+local function remember(ref,r,guid)
+  if not ref or not ns.db or ns.LootRoll~=r then return end
+  local rows=ns.LootSortedRolls()
+  local data={ref=ref,item=r.id,who=guid,rolls={}}
+  for i,e in ipairs(rows) do
+    local copy={name=e.name,roll=e.roll,kind=e.kind,plus=e.plus,rank=e.rank,guid=e.guid,scores={}}
+    for j,v in pairs(e.scores or {}) do copy.scores[j]=v end
+    data.rolls[i]=copy
+  end
+  ns.db.lootArchive=ns.db.lootArchive or {}
+  local log=ns.db.lootArchive
+  log[#log+1]=data
+  if #log>100 then table.remove(log,1) end
+end
+function ns.AwardDetails(a)
+  local log=ns.db and ns.db.lootArchive or {}
+  for i=#log,1,-1 do
+    local e=log[i]
+    if e.ref==a.id and e.who==a.who and e.item==a.item then return e.rolls end
+  end
 end
 
 function ns.UndoAward(ref)
@@ -731,7 +788,7 @@ end
 -- tirar desde la ventanita: principal 1-100, secundaria 1-99
 function ns.DoRoll(hi)
   local rr = (C_RandomRoll and C_RandomRoll.RandomRoll) or RandomRoll
-  if type(rr) == "function" then return pcall(rr, 1, hi) end
+  if type(rr) == "function" then local ok, result = pcall(rr, 1, hi); return ok and result ~= false end
   return false
 end
 
@@ -915,7 +972,8 @@ end
 function ns.RecoverLoot(r)
   if not ns.CanRecoverLoot(r) then return false end
   local p = r.pending
-  local ok, err = ns.AwardLoot(r.inst, r.id, p.guid, p.kind, p.key)
+  local ok, err, ref = ns.AwardLoot(r.inst, r.id, p.guid, p.kind, p.key)
+  if ok then pcall(remember,ref,r,p.guid) end
   if not ok then ns.Print(err); return false end
   r.ended = true
   ns.LootRefresh()
@@ -978,7 +1036,9 @@ function ns.LootGive(guid, kind, confirmation)
     end
     return false, L("No se encontró al candidato.")
   end
-  ok, e = ns.AwardLoot(r.inst, r.id, guid, award, r.delivery and r.transferKey)
+  local ref
+  ok, e, ref = ns.AwardLoot(r.inst, r.id, guid, award, r.delivery and r.transferKey)
+  if ok then pcall(remember,ref,r,guid) end
   if not ok then return false, e end
   local m
   for _, x in ipairs(groupMembers()) do if x.guid == guid then m = x end end

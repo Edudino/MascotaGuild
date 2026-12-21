@@ -1,5 +1,16 @@
 # Guild Helper
 
+## 1.88.0
+- Repaso de banda con filtros, borrador de susurro y actualización cada 30 segundos fuera de combate. Bajo consumo opcional en bandas de 20 o más.
+- Recuperar tiradas aún activas, recomendaciones en las tarjetas, prioridad explicada e historial de dados local para quien registra el reparto.
+- Favoritas, conectados, susurros y materiales conocidos. BiS y Pre-BiS personales separados, comparador de equipo y lista de compra.
+- Raid check filters, optional refresh and low-power mode. Reopen active rolls, loot hints, local award history, profession favorites, separate personal BiS sets and shopping list.
+
+## 1.87.5
+- Una sola lista de reservas por banda para el reparto y el contador. Corregidas las tiradas, recetas antiguas, guardado de BiS y tareas semanales.
+- El repaso usa tu preparación personalizada y distingue los datos ausentes. Los avisos largos se dividen por jugador.
+- Consistent raid reservations and loot priority. Fixed roll tracking, recipes, BiS saves and weekly reminders. Raid checks respect custom preparation and split long announcements.
+
 ## 1.87.4
 - Bind-on-pickup rolls stay visible until WoW confirms your choice. Cancel or press Escape to choose again with the remaining time. Passing still closes the roll immediately.
 - Las tiradas de objetos que se ligan al recogerlos siguen visibles hasta que WoW confirma tu elección. Si cancelas el aviso o pulsas Escape, puedes volver a elegir con el tiempo restante. Pasar sigue cerrando la tirada al instante.

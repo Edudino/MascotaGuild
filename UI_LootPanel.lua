@@ -73,7 +73,14 @@ local function row(i)
   r:SetScript("OnMouseUp",function(self,mouse)
     if self.itemId then ns.ChatItemClick(self.itemId,self.link,mouse) end
   end)
-  r:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
+  r:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link)
+    elseif self.reason and GameTooltip then
+      GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+      GameTooltip:SetText(self.reason)
+      GameTooltip:AddLine(ns.lang=="en" and "2 SR > SR > Main > Off" or "2 SR > SR > Principal > Secundaria")
+      GameTooltip:AddLine(ns.lang=="en" and "Fewer +1, then higher roll" or "Menos +1 y después mayor tirada")
+      GameTooltip:Show()
+    end end)
   r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   rows[i] = r
   return r
@@ -238,7 +245,7 @@ function ns.LootPanelPaint()
       if roll.delivery then P.title:SetText(L("Pendiente de confirmar")) end
     end
     if #list == 0 then
-      local r = nextRow()
+      local r = nextRow(); r.reason=nil
       r.itemId = nil; r.icon:Hide(); r.btn:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r, "RIGHT", 0, 0)
       r.txt:SetText("|cff9d9d9d" .. L("Esperando tiradas...") .. "|r")
@@ -252,7 +259,7 @@ function ns.LootPanelPaint()
     for pos = 1, math.min(MAXROWS, #list) do
       local i = pos == MAXROWS and pinned or pos
       local e = list[i]
-      local r = nextRow()
+      local r = nextRow(); r.reason=nil
       r.itemId = nil; r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
       local col = (i == 1 and not blocked) and "|cff40ff40" or "|cffffffff"
@@ -261,6 +268,8 @@ function ns.LootPanelPaint()
         local latest = e.scores[roll.tie.round]
         if latest or roll.tie.waiting[e.guid] then result = result .. ">" .. (latest or "-") end
       end
+      r.reason=e.name.." · "..ns.PriorityReason(e,list[2])
+      if i>1 then r.reason=(ns.lang=="en" and "Behind " or "Por detrás de ")..list[i-1].name.." · "..ns.PriorityReason(list[i-1],e) end
       r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. result .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
       local delivery = roll.delivery
@@ -281,7 +290,7 @@ function ns.LootPanelPaint()
       y = y - 16
     else P.more:Hide() end
     for i, it in ipairs(ns.LootQueue()) do
-      local r = nextRow()
+      local r = nextRow(); r.reason=nil
       r.itemId, r.link = it.id, it.link
       r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
@@ -294,7 +303,7 @@ function ns.LootPanelPaint()
     P.card:Hide(); P.announce:Hide(); P.cancel:Hide(); P.more:Hide()
     local inst = ns.LootCurrentRaid()
     for _, it in ipairs(corpse) do
-      local r = nextRow()
+      local r = nextRow(); r.reason=nil
       local name, link, icon, cr, cg, cb = itemInfo(it.id, it.link)
       r.itemId, r.link = it.id, link
       r.icon:SetTexture(icon); r.icon:Show()

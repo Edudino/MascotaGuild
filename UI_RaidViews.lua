@@ -85,6 +85,11 @@ local function switchFilter(all)
 end
 function UI.PrepOverview(S,out,cls,spec,role,names)
   local groups={{},{},{},{}}
+  local shop={}
+  local seen={}
+  local function needItem(id,text)
+    if not seen[id] then seen[id]=true; shop[#shop+1]=text end
+  end
   local pending,bag=0,false
   local function line(g,slot,what,status,action,item,ench,note)
     local need=action~=nil and g~=4
@@ -111,6 +116,9 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     end
     local action
     if not ok and not r.opt then action=inBag and tr("Activar","Use") or tr("Conseguir","Get") end
+    if not ok and not r.opt and not inBag and st.id then
+      needItem(st.id,"1 × "..(ns.ItemName(st.id) or "#"..st.id).." · "..L(r.label))
+    end
     line(r.opt and 4 or 1,L(r.label),ns.ItemText(st.id),status,action,st.id)
   end
   if showAll then
@@ -135,6 +143,9 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     local status=ok and c("green",L("encantado")) or mismatch and c("accent",tr("Otro","Different")) or c("red",tr("Sin encantar","Missing"))
     local action
     if not ok then action=mismatch and tr("Revisar","Check") or tr("Encantar","Enchant") end
+    if not ok and en and not (info and info.item and ns.BagHas(info.item)) then
+      needItem("e"..slot,L(ns.SLOT_NAMES[slot] or "?").." · "..(info and info.name or type(en)=="string" and en or tr("Encantamiento","Enchant")))
+    end
     line(2,L(ns.SLOT_NAMES[slot] or "?"),what,status,action,info and info.item,info and info.ench,
       info and info.note and L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites."))
   end
@@ -158,6 +169,11 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
   btn(width-170,52,65,tr("Todo","All"),function() switchFilter(true) end,showAll)
   btn(width-101,52,101,L("Actualizar"),function() UI.RefreshWindow() end)
   UI.raidTop=84
+  UI.prepShopping=shop
+  if #shop>0 then
+    out[#out+1]={text=c("accent",tr("Lista de compra","Shopping list").." ("..#shop..")"),btn=L("Copiar"),
+      fn=function() UI.ShowCopy(tr("Lista de compra","Shopping list"),table.concat(shop,"\n")) end,kind="ghost"}
+  end
   local titles={L("Consumibles"),L("Encantamientos"),tr("Durabilidad","Durability"),tr("Opcionales y extras","Optional and extra")}
   for i,list in ipairs(groups) do
     if #list>0 then

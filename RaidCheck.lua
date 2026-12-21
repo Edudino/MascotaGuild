@@ -5,7 +5,7 @@
 --    frasco / comida / aceite: 1 puesto, b en la mochila sin poner, 0 no tiene, - no le toca
 --    elixires: cuantos lleva puestos / cuantos le tocan; pociones: cuantas lleva en la mochila
 --    sin_encantar: huecos sin encantamiento de los que su lista recomienda encantar; durabilidad: la mas baja en %
---  La ventanita (movible; ns.db.ui.rcPos) lista a todo el grupo; quien no contesta sale "sin addon".
+--  La ventanita (movible; ns.db.ui.rcPos) lista a todo el grupo; quien no contesta sale "sin respuesta".
 --  "Avisar en banda" escribe en el chat de banda lo que falta. Solo en grupos de la guild. No es registro: no se guarda
 --  ni toca la simulacion. Prueba 158.
 local ADDON, ns = ...
@@ -43,9 +43,11 @@ function ns.RCMyStatus()
   local cls = ns.MyClassLevel and ns.MyClassLevel() or nil
   -- la spec elegida en Guild > Preparacion (como alli) o la que llevas
   local spec = tonumber(ns.cdb and ns.cdb.prepSpec) or (ns.MySpec and ns.MySpec()) or 1
-  local rows = ns.PrepRows and ns.PrepRows(cls, spec) or {}
+  local me = ns.S and ns.S.roster and ns.S.roster[ns.Me()]
+  local role = ns.PrepRole(cls, spec, spec == ns.MySpec() and me and me.role or nil)
+  local rows = ns.PrepRowsFor(cls, spec, role, true)
   local res = ns.PrepScan and ns.PrepScan(rows) or {}
-  local st = { flask = "-", food = "-", oil = "-", el = 0, elNeed = 0, pots = 0 }
+  local st = { flask = "-", food = "-", oil = "-", el = 0, elNeed = 0, elBag = 0, pots = 0 }
   local function mark(key, s)
     local v = (s == "active" and "1") or (s == "other" and "o") or (s == "bag" and "b") or "0"
     local rank = { ["-"] = 0, ["0"] = 1, b = 2, o = 3, ["1"] = 4 }
@@ -58,18 +60,23 @@ function ns.RCMyStatus()
     elseif r.kind == "oil" then mark("oil", s)
     elseif r.kind == "elixir" then
       if not r.opt then st.elNeed = st.elNeed + 1 end
-      if s == "active" or s == "other" then st.el = st.el + 1 end
+      if not r.opt then
+        if s == "active" or s == "other" then st.el = st.el + 1
+        elseif s=="bag" then st.elBag=st.elBag+1 end
+      end
     elseif r.kind == "potion" then
       st.pots = st.pots + ((res[i] and res[i].count) or 0)
     end
   end
   -- huecos sin encantar de los que tu lista recomienda encantar
-  local rec = ns.PrepEnchBase and ns.PrepEnchBase(cls, spec) or nil
+  local rec = ns.PrepEnchFor(cls, spec)
   local noEnch = 0
   if rec and ns.PREP_ENCH_SLOT and ns.PrepSlotEnchanted then
     for key in pairs(rec) do -- orden indiferente: solo se cuenta
       local slot = ns.PREP_ENCH_SLOT[key]
-      if slot and ns.PrepSlotEnchanted(slot) == false then noEnch = noEnch + 1 end
+      local have = slot and ns.PrepSlotEnchantId(slot)
+      local want = type(rec[key]) == "table" and rec[key].enchant
+      if have and (have == 0 or (want and want ~= have)) then noEnch = noEnch + 1 end
     end
   end
   st.noEnch = noEnch
@@ -79,20 +86,21 @@ function ns.RCMyStatus()
   st.others = table.concat(oth, ",")
   local _, lowest = nil, nil
   if ns.PrepGear then _, lowest = ns.PrepGear() end
-  st.dur = tonumber(lowest) or 100
+  st.dur = tonumber(lowest) or -1
   return st
 end
 
 function ns.RCAnswerPayload(token)
   local s = ns.RCMyStatus()
-  return table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "" }, ";")
+  return table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "", s.elBag or 0 }, ";")
 end
 
 ---------------------------------------------------------------------------
 -- Mensajes
 ---------------------------------------------------------------------------
 ns.RC = ns.RC or { token = nil, answers = {}, at = nil }
-local seenQ = {}
+local seenQ, recentQ, repaint = {}, {}, false
+local function tr(a,b) return ns.lang == "en" and b or a end
 
 local function send(msg)
   local chan = groupChan()
@@ -107,7 +115,10 @@ function ns.OnCheckMsg(sender, f)
   if f[2] == "q" then
     local token = tonumber(f[3])
     if not token or seenQ[tostring(sender) .. ":" .. token] then return end
-    seenQ[tostring(sender) .. ":" .. token] = true
+    local key = tostring(sender) .. ":" .. token
+    seenQ[key] = true
+    recentQ[#recentQ+1] = key
+    if #recentQ > 128 then seenQ[table.remove(recentQ,1)] = nil end
     if not ns.IsGuildGroup or not ns.IsGuildGroup() then return end
     send(ns.RCAnswerPayload(token))
   elseif f[2] == "a" then
@@ -118,9 +129,14 @@ function ns.OnCheckMsg(sender, f)
     for id in string.gmatch(f[13] or "", "%d+") do if #others < 6 then others[#others + 1] = tonumber(id) end end
     ns.RC.answers[guid] = {
       flask = flag(f[5]), food = flag(f[6]), el = tonumber(f[7]) or 0, elNeed = tonumber(f[8]) or 0, oil = flag(f[9]),
-      pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or 100, others = others,
+      pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or -1, others = others, elBag = tonumber(f[14]) or 0,
     }
-    if ns.RCPaint then pcall(ns.RCPaint) end
+    if C_Timer and C_Timer.After then
+      if not repaint then
+        repaint = true
+        C_Timer.After(0.15, function() repaint=false; pcall(ns.RCPaint) end)
+      end
+    else pcall(ns.RCPaint) end
   end
 end
 
@@ -157,9 +173,9 @@ function ns.RCRows()
         if a.el < a.elNeed then bad[#bad + 1] = L("elixires") end
         if a.oil == "0" or a.oil == "b" then bad[#bad + 1] = L("aceite/piedra") end
         if a.noEnch > 0 then bad[#bad + 1] = L("encantamientos") end
-        if a.dur < 30 then bad[#bad + 1] = L("durabilidad") end
+        if a.dur < 0 then bad[#bad+1] = L("Sin datos") elseif a.dur < 50 then bad[#bad + 1] = L("durabilidad") end
       end
-      out[#out + 1] = { name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
+      out[#out + 1] = { full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
     end
   end
   table.sort(out, function(x, y)
@@ -184,10 +200,10 @@ function ns.RCAnnounceText()
     end
   end
   local parts = {}
-  for _, key in ipairs({ L("frasco"), L("comida"), L("elixires"), L("aceite/piedra"), L("encantamientos"), L("durabilidad") }) do
-    if miss[key] then parts[#parts + 1] = L("Falta ") .. key .. ": " .. table.concat(miss[key], ", ") end
+  for _, key in ipairs({ L("frasco"), L("comida"), L("elixires"), L("aceite/piedra"), L("encantamientos"), L("durabilidad"), L("Sin datos") }) do
+    if miss[key] then parts[#parts + 1] = (key == L("Sin datos") and "" or L("Falta ")) .. key .. ": " .. table.concat(miss[key], ", ") end
   end
-  if #noAddon > 0 then parts[#parts + 1] = L("Sin addon: ") .. table.concat(noAddon, ", ") end
+  if #noAddon > 0 then parts[#parts + 1] = (ns.lang == "en" and "No reply: " or "Sin respuesta: ") .. table.concat(noAddon, ", ") end
   if #parts == 0 then return L("Repaso: todos listos.") end
   return L("Repaso") .. " - " .. table.concat(parts, " | ")
 end
@@ -195,8 +211,63 @@ end
 ---------------------------------------------------------------------------
 -- Ventanita
 ---------------------------------------------------------------------------
+-- Dividir por nombres completos, sin cortar caracteres UTF-8.
+function ns.RCChatLines()
+  local lines, line = {}, ""
+  for part in ns.RCAnnounceText():gmatch("[^|]+") do
+    part = part:match("^%s*(.-)%s*$")
+    local head, names = part:match("^(.-: )(.*)$")
+    if not head then return {part} end
+    local prefix = head
+    for name in names:gmatch("[^,]+") do
+      name = name:match("^%s*(.-)%s*$")
+      local nextPart = line .. (line == "" and "" or (prefix and " | " or ", ")) .. (prefix or "") .. name
+      if #nextPart > 240 then
+        lines[#lines+1], line = line, head .. name
+      else line = nextPart end
+      prefix = nil
+    end
+  end
+  if line ~= "" then lines[#lines+1] = line end
+  return lines
+end
+
+local sending
+local function announce()
+  local chan, token = groupChan(), ns.RC.token
+  if not chan or not SendChatMessage or sending then return end
+  local lines, i = ns.RCChatLines(), 1
+  local function nextLine()
+    if groupChan() ~= chan or ns.RC.token ~= token or not ns.AmOfficer() or not ns.IsGuildGroup() then sending = nil; return end
+    local ok = pcall(SendChatMessage, lines[i], chan)
+    i = i+1
+    if ok and lines[i] then C_Timer.After(1, nextLine) else sending = nil end
+  end
+  sending = true
+  nextLine()
+end
 local P
-local ROWS, ROW_H, WIDTH = 40, 16, 640
+local labels = { {"Todos","All"}, {"Listos","Ready"}, {"Mochila","In bags"}, {"Faltas","Missing"},
+  {"Reparar","Repair"}, {"Sin resp.","Waiting"}, {"Sin datos","Unknown"} }
+function ns.RCFlags(r)
+  local a=r.a
+  if not a then return {[1]=true,[6]=true} end
+  return {true, #r.bad==0, a.flask=="b" or a.food=="b" or a.oil=="b" or (a.elBag or 0)>0,
+    a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or a.noEnch>0,
+    a.dur>=0 and a.dur<50, false, a.dur<0}
+end
+function ns.RCWhisper(guid)
+  if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() or not ChatFrame_OpenChat then return end
+  for _, r in ipairs(ns.RCRows()) do
+    if r.guid==guid and r.guid~=ns.Me() and r.full~="?" then
+      local text = r.a and (#r.bad>0 and (tr("Revisa ","Please check ")..table.concat(r.bad,", ")) or nil)
+      if not r.a then text=tr("¿Tienes todo listo para la banda?","Ready for the raid?") end
+      if text then ChatFrame_OpenChat("/w "..r.full.." "..text) end
+      return
+    end
+  end
+end
+local ROWS, ROW_H, WIDTH = 40, 16, 708
 local COLS = { { "name", 12, 130 }, { "flask", 145, 50 }, { "food", 195, 50 }, { "el", 245, 50 }, { "oil", 295, 50 },
   { "pots", 345, 40 }, { "ench", 385, 40 }, { "dur", 425, 40 }, { "others", 470, 160 } }
 
@@ -233,11 +304,37 @@ local function build()
   P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() P:Hide() end)
+  P.tabs, P.filter = {}, 1
+  for i=1,#labels do
+    local b=ns.LootControl(P,"",function() P.filter=i; ns.RCPaint() end)
+    b:SetSize(95,21); b:SetPoint("TOPLEFT",P,"TOPLEFT",12+(i-1)*98,-29)
+    P.tabs[i]=b
+  end
+  P.auto=ns.LootControl(P,"",function()
+    ns.db.ui=ns.db.ui or {}
+    ns.db.ui.rcManual=not ns.db.ui.rcManual
+    ns.RCPaint()
+  end)
+  P.auto:SetSize(132,24); P.auto:SetPoint("BOTTOMRIGHT",P,"BOTTOMRIGHT",-12,10)
+  P.elapsed=0
+  P:SetScript("OnUpdate",function(self,dt)
+    self.elapsed=(self.elapsed or 0)+dt
+    if self.elapsed<1 then return end
+    self.elapsed=0
+    if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() then self:Hide(); return end
+    if not (ns.db.ui and ns.db.ui.rcManual) and not sending and not safe(InCombatLockdown)
+       and GetTime()-(ns.RC.at or 0)>=30 then ns.RCStart() end
+  end)
+  P:RegisterEvent("GROUP_ROSTER_UPDATE")
+  P:SetScript("OnEvent",function(self)
+    if not self:IsShown() then return end
+    if not groupChan() then self:Hide() else ns.RCPaint() end
+  end)
   P.head = {}
   local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), L("Otros consumibles") }
   for i, col in ipairs(COLS) do
     local h = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -30); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
+    h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
     h:SetText(heads[i]); h:SetTextColor(0.85, 0.75, 0.45)
     P.head[i] = h
   end
@@ -246,10 +343,12 @@ local function build()
     local row = {}
     for i, col in ipairs(COLS) do
       local fs = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      fs:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -30 - r * ROW_H); fs:SetWidth(col[3]); fs:SetJustifyH("LEFT")
+      fs:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58 - r * ROW_H); fs:SetWidth(col[3]); fs:SetJustifyH("LEFT")
       if fs.SetWordWrap then fs:SetWordWrap(false) end
       row[i] = fs
     end
+    row.tell=ns.LootControl(P,tr("Avisar","Whisper"),function() ns.RCWhisper(row.guid) end)
+    row.tell:SetSize(64,15); row.tell:SetPoint("TOPRIGHT",P,"TOPRIGHT",-10,-56-r*ROW_H)
     P.rows[r] = row
   end
   local function fb(text, r, g, b, fn)
@@ -258,10 +357,7 @@ local function build()
     return bt
   end
   P.again = fb(L("Repasar otra vez"), 0.4, 0.75, 1, function() local ok, e = ns.RCStart(); if not ok then ns.Print(e) end end)
-  P.say = fb(L("Avisar en banda"), 1, 0.82, 0.25, function()
-    local chan = groupChan()
-    if chan and SendChatMessage then pcall(SendChatMessage, ns.RCAnnounceText(), chan) end
-  end)
+  P.say = fb(L("Avisar en banda"), 1, 0.82, 0.25, announce)
   local p = ns.db and ns.db.ui and ns.db.ui.rcPos
   local ok = type(p) == "table" and p[1] and pcall(P.SetPoint, P, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then P:ClearAllPoints(); P:SetPoint("CENTER", UIParent, "CENTER", 0, 80) end
@@ -273,9 +369,22 @@ function ns.RCPaint()
   local rows = ns.RCRows()
   local got = 0
   for _, r in ipairs(rows) do if r.a then got = got + 1 end end
-  P.count:SetText("|cffaaaaaa" .. got .. "/" .. #rows .. " " .. L("con el addon") .. "|r")
+  P.count:SetText("|cffaaaaaa" .. got .. "/" .. #rows .. " " .. (ns.lang == "en" and "replies" or "respuestas") .. "|r")
+  local filtered, counts={}, {}
+  for _,r in ipairs(rows) do
+    local flags=ns.RCFlags(r)
+    for i=1,#labels do if flags[i] then counts[i]=(counts[i] or 0)+1 end end
+    if flags[P.filter] then filtered[#filtered+1]=r end
+  end
+  for i,b in ipairs(P.tabs) do
+    b.tx:SetText((P.filter==i and "|cffffd180" or "|cffdddddd")..tr(labels[i][1],labels[i][2]).." "..(counts[i] or 0).."|r")
+  end
+  P.auto.tx:SetText(ns.db.ui and ns.db.ui.rcManual and "Manual" or "Auto · 30 s")
+  rows=filtered
   for i = 1, ROWS do
     local row, r = P.rows[i], rows[i]
+    row.guid=r and r.guid
+    if r and r.guid~=ns.Me() and (not r.a or #r.bad>0) then row.tell:Show() else row.tell:Hide() end
     for _, fs in ipairs(row) do fs:SetText("") end
     if r then
       local cc = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
@@ -284,7 +393,7 @@ function ns.RCPaint()
       row[1]:SetText(nm)
       local a = r.a
       if not a then
-        row[2]:SetText("|cff808080" .. L("sin addon") .. "|r")
+        row[2]:SetText("|cff808080" .. (ns.lang == "en" and "Waiting" or "Sin resp.") .. "|r")
       else
         row[2]:SetText(cell(a.flask)); row[3]:SetText(cell(a.food))
         row[4]:SetText((a.elNeed > 0 and a.el < a.elNeed and "|cffff4040" or "|cff40ff40") .. a.el .. "/" .. a.elNeed .. "|r")
@@ -294,12 +403,16 @@ function ns.RCPaint()
         local on = {}
         for _, id in ipairs(a.others or {}) do on[#on + 1] = (ns.ItemName and ns.ItemName(id)) or ("#" .. id) end
         row[9]:SetText("|cff9fff60" .. table.concat(on, ", ") .. "|r")
-        row[8]:SetText((a.dur < 30 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
+        row[8]:SetText(a.dur < 0 and "-" or (a.dur < 50 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
       end
     end
   end
-  local h = 30 + (math.max(1, #rows) + 1) * ROW_H + 40
+  local h = 58 + (math.max(1, #rows) + 1) * ROW_H + 40
   P:SetHeight(h)
+  if P.SetScale and UIParent and UIParent.GetHeight then
+    local height=UIParent:GetHeight()
+    if height and height>0 then P:SetScale(math.min(1,(height-24)/h)) end
+  end
   P.again:ClearAllPoints(); P.again:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 10)
   P.say:ClearAllPoints(); P.say:SetPoint("LEFT", P.again, "RIGHT", 8, 0)
 end

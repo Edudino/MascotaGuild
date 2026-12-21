@@ -95,6 +95,43 @@ end
 
 -- manda profesiones y equipo si han cambiado desde la ultima vez (lo compartido)
 local profGearResent = false
+-- Una ventana de habilidades cerrada o plegada no demuestra un abandono.
+-- Solo se confirma con dos lecturas completas de la API de profesiones.
+local missingProf
+local function confirmLoss(S,me,profs)
+  local cur=S.prof and S.prof[me]
+  if not cur or not GetProfessions or not GetProfessionInfo then missingProf=nil; return end
+  local known={}
+  for _,p in ipairs(profs) do known[p.name]=true end
+  local lost={}
+  for _,p in ipairs(ns.ParseProf(cur.s)) do
+    if not known[p.name] then lost[#lost+1]=p.name end
+  end
+  if #lost==0 then missingProf=nil; return end
+  local values=pack(pcall(GetProfessions))
+  if not values[1] or values.n<6 then missingProf=nil; return end
+  local count=0
+  for i=2,values.n do
+    if not notSecret(values[i]) then missingProf=nil; return true end
+    if values[i] then count=count+1 end
+  end
+  if count~=#profs then missingProf=nil; return true end
+  local key=me..":"..table.concat(lost,",")
+  if not missingProf or missingProf.key~=key then
+    missingProf={key=key,t=GetTime()}
+    ns.QueueProfGear(5)
+    return true
+  end
+  if GetTime()-missingProf.t<4 then ns.QueueProfGear(5); return true end
+  missingProf=nil
+  for _,name in ipairs(lost) do
+    local code=ns.RecipeProfCode(name)
+    local old=code and S.rcp and S.rcp[me] and S.rcp[me][code]
+    if old and old.s~="" then ns.AddOwn("RC;"..ns.Num(GetServerTime())..";"..code..";1;1;") end
+    if ns.cdb and ns.cdb.recipes then ns.cdb.recipes[name]=nil end
+  end
+  if #profs==0 then ns.AddOwn("PF;"..ns.Num(GetServerTime())..";") end
+end
 function ns.SendProfGear()
   if not ns.ready or not ns.S then return end
   local S, me = ns.S, ns.Me()
@@ -112,7 +149,7 @@ function ns.SendProfGear()
     for _, e in pairs(last) do ns.Comm.BroadcastRecord(e.id, e.pl, true) end
   end
   local profs = ns.ReadProfessions()
-  if #profs > 0 then
+  if not confirmLoss(S,me,profs) and #profs > 0 then
     local p, canon = {}, {}
     for i, e in ipairs(profs) do
       p[i] = ns.Esc(e.name) .. ":" .. e.lv .. ":" .. e.mx
@@ -191,7 +228,7 @@ function ns.MySpec()
 end
 
 -- Lista de BiS en uso: "t1" (banda, BisT1.lua; de serie si existe) o "pre" (pre-raid, BiS.lua). Ajuste local
--- (ns.db.ui.bisPhase), se cambia en Guild > BiS. Las elecciones propias de cada hueco (BL) valen para las dos.
+-- (ns.db.ui.bisPhase), se cambia en Guild > BiS. BL sigue publicando la última elección compatible con clientes antiguos.
 function ns.BisPhase()
   local p = ns.db and ns.db.ui and ns.db.ui.bisPhase
   if p == "pre" or not (ns.BIS_T1 and next(ns.BIS_T1)) then return "pre" end
@@ -213,9 +250,42 @@ function ns.BisAltOf(cls, spec)
 end
 
 -- objeto de BiS de un hueco: el elegido por el jugador y, si no, el de la lista base. Devuelve id y "mine"/"base"
+-- Conserva el valor anterior en ambas listas al separar el hueco por primera vez.
+local function localPick(spec,slot,phase)
+  local t=ns.cdb and ns.cdb.bisPhases
+  local p=t and t[spec..":"..slot]
+  return p and p[phase]
+end
+function ns.PhaseItem(cls,spec,slot,phase)
+  local chosen=localPick(spec,slot,phase)
+  if chosen==nil then
+    local mine=ns.S and ns.S.bis and ns.S.bis[ns.Me()]
+    local sp=mine and mine[tostring(spec)]
+    chosen=sp and sp["s"..slot]
+  end
+  if chosen and chosen>0 then return chosen end
+  local defaults=phase=="t1" and ns.BIS_T1 or ns.BIS_BASE
+  local t=defaults and defaults[cls] and defaults[cls][spec]
+  return t and t[slot]
+end
+local bisPending = {}
+local function pendingItem(char, spec, slot, saved)
+  if not char or char ~= ns.Me() then return saved end
+  local key = tostring(spec) .. ":" .. tostring(slot)
+  local pick=localPick(spec,slot,ns.BisPhase())
+  if pick~=nil then if pick>0 then return pick end; return nil end
+  local p = bisPending[key]
+  if p and p.char == char and p.guild == ns.G() and GetTime() < p.untilTime and (saved or 0) ~= p.id then
+    if p.id > 0 then return p.id end
+    return nil
+  end
+  bisPending[key] = nil
+  return saved
+end
 function ns.BisItem(S, char, cls, spec, slot)
   local mine = S and S.bis and S.bis[char] and S.bis[char][tostring(spec)]
   local id = mine and mine["s" .. slot]
+  if S and S == ns.S then id = pendingItem(char, spec, slot, id) end
   if id then return id, "mine" end
   local base = ns.BisBaseOf(cls, spec)
   if base and base[slot] then return base[slot], "base" end
@@ -229,8 +299,20 @@ function ns.SetBis(spec, slot, item)
   for _, sl in ipairs(ns.GEAR_SLOTS) do if sl == slot then okSlot = true end end
   if not spec or spec < 1 or spec > 4 or not okSlot or not item or item < 0 then return false, L("hueco u objeto no válido") end
   local cur = ns.S.bis and ns.S.bis[ns.Me()] and ns.S.bis[ns.Me()][tostring(spec)]
-  if (cur and cur["s" .. slot] or 0) == item then return true end
-  ns.AddOwn("BL;" .. ns.Num(GetServerTime()) .. ";" .. spec .. ";" .. slot .. ";" .. item)
+  if spec%1~=0 or item%1~=0 or item>9999999 then return false,L("hueco u objeto no válido") end
+  local old=pendingItem(ns.Me(),spec,slot,cur and cur["s"..slot]) or 0
+  if old==item then return true end
+  if not ns.AddOwn("BL;" .. ns.Num(GetServerTime()) .. ";" .. spec .. ";" .. slot .. ";" .. item) then
+    return false, ns.lang == "en" and "Could not save your BiS." or "No se ha podido guardar tu BiS."
+  end
+  if ns.cdb then
+    ns.cdb.bisPhases=ns.cdb.bisPhases or {}
+    local k=spec..":"..slot
+    local p=ns.cdb.bisPhases[k] or {pre=old,t1=old}
+    p[ns.BisPhase()]=item
+    ns.cdb.bisPhases[k]=p
+  end
+  bisPending[spec .. ":" .. slot] = {id=item, char=ns.Me(), guild=ns.G(), untilTime=GetTime()+15}
   return true
 end
 
@@ -559,4 +641,34 @@ function ns.BisDrop(link)
     if ns.Sfx then ns.Sfx("jackpot") end
   end
   return true
+end
+
+-- Lectura local de bolsas. Se reutiliza una sola exploración por fotograma.
+do
+  local at,counts
+  function ns.BagHas(id)
+    if not id then return false end
+    local slots=C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+    local item=C_Container and C_Container.GetContainerItemID or GetContainerItemID
+    if slots and item then
+      if at~=GetTime() then
+        at,counts=GetTime(),{}
+        for b=0,(NUM_BAG_SLOTS or 4) do
+          for i=1,tonumber((call(slots,b))) or 0 do
+            local v=call(item,b,i)
+            if v and not (issecretvalue and issecretvalue(v)) then counts[v]=true end
+          end
+        end
+      end
+      return counts[id] or false
+    end
+    local n=call(C_Item and C_Item.GetItemCount or GetItemCount,id,false)
+    if not n or (issecretvalue and issecretvalue(n)) then return false end
+    if n>0 then
+      for _,sl in ipairs(ns.GEAR_SLOTS) do
+        if call(GetInventoryItemID,"player",sl)==id then n=n-1 end
+      end
+    end
+    return n>0
+  end
 end

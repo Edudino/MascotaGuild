@@ -64,7 +64,7 @@ function ns.TodoSet(key, on, period)
   local exp, approx
   if period == "w" then exp, approx = ns.TodoWeeklyExpire() else exp = ns.TodoDailyExpire() end
   t.done[key] = exp
-  t.wkApprox = approx or nil
+  if period == "w" then t.wkApprox = approx or nil end
 end
 
 function ns.TodoToggle(key, period)

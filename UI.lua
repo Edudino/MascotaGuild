@@ -3688,6 +3688,10 @@ do
       if self.ritem then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.ritem) end
     end
     if GameTooltip.NumLines and GameTooltip:NumLines() == 0 then GameTooltip:SetText(self.rname or "?") end
+    if GameTooltip.AddLine then
+      for _,line in ipairs(ns.RecipeMaterials(self.rid)) do GameTooltip:AddLine(line,0.8,0.9,1) end
+      GameTooltip:AddLine(ns.lang=="en" and "Click to toggle favorite" or "Clic para marcar o quitar de favoritas",1,0.8,0.4)
+    end
     GameTooltip:Show()
   end
 
@@ -3709,6 +3713,7 @@ do
     b:SetScript("OnClick", function(self)
       if self.rid and IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then
         pcall(ChatEdit_InsertLink, recipeLink(self.rid, self.rname or "?"))
+      elseif self.rid then UI.RecipeStar(self.rid,true); UI.RefreshWindow()
       end
     end)
     rpanel.slots[i] = b
@@ -3716,6 +3721,12 @@ do
   end
 
   -- devuelve el alto del panel
+  function UI.RecipeStar(id,toggle)
+    if not ns.cdb then return false end
+    local stars=ns.cdb.recipeStars or {}
+    if toggle then stars[id]=not stars[id] or nil; ns.cdb.recipeStars=stars end
+    return stars[id]
+  end
   function UI.ShowRecipes(top, rv)
     local S = ns.S
     local e = S and S.rcp and S.rcp[rv.c] and S.rcp[rv.c][rv.code]
@@ -3790,7 +3801,7 @@ do
       local ico = d and d.icon
       if isPlaceholder(ico) then ico = spellIcon(it.id, true) or ico end
       b.icon:SetTexture(ico or spellIcon(it.id))
-      b.label:SetText(it.name)
+      b.label:SetText((UI.RecipeStar(it.id) and "|cffffd180* |r" or "")..it.name)
       b:Show()
     end
     for i = #list + 1, #rpanel.slots do rpanel.slots[i].rid = nil; rpanel.slots[i]:Hide() end
@@ -5423,7 +5434,7 @@ function UI.RefreshWindow()
       end
       r.text:Hide()
       -- Reserve the recipe button column even if an artisan has not shared data.
-      local available=listWidth-20-(def.prof and 94 or nb*(btnW+6))
+      local available=listWidth-20-(def.prof and 188 or nb*(btnW+6))
       local left,right=def.prof and (available-205) or 94,def.prof and 108 or 88
       if def.raidWidths then left,right=def.raidWidths[1],def.raidWidths[2] end
       local widths = {left,available-left-right,right}
@@ -6149,13 +6160,39 @@ end
 function UI.PetFrameForTests() return pet end -- (para las pruebas)
 function UI.MiniFrameForTests() return mini end
 
-function UI.RefreshPet() local ok, err = pcall(refreshPet); if not ok then reportErr(err) end end
-
-function UI.Refresh()
-  local ok, err = pcall(refreshPet)
-  if not ok then reportErr(err) end
-  ok, err = pcall(UI.RefreshWindow)
-  if not ok then reportErr(err) end
+do
+  local pending,petPending,fullPending
+  function ns.LightRaid()
+    return not (ns.db and ns.db.ui and ns.db.ui.fullRaid) and IsInRaid and IsInRaid()
+      and GetNumGroupMembers and GetNumGroupMembers()>=20
+  end
+  local function paint(pet,full)
+    local ok,err
+    if pet then ok,err=pcall(refreshPet); if not ok then reportErr(err) end end
+    if full then ok,err=pcall(UI.RefreshWindow); if not ok then reportErr(err) end end
+  end
+  local function flush()
+    local pet,full=petPending,fullPending
+    pending,petPending,fullPending=nil,nil,nil
+    paint(pet,full)
+  end
+  local function queue(full)
+    if not ns.LightRaid() or not (C_Timer and C_Timer.After) then
+      full=full or fullPending
+      fullPending,petPending=nil,nil
+      paint(true,full); return
+    end
+    petPending=true
+    if full and (currentTab=="botin" or currentTab=="prep") then
+      fullPending=nil; paint(false,true)
+    elseif full then fullPending=true end
+    if not pending then
+      pending=true
+      C_Timer.After(InCombatLockdown and InCombatLockdown() and 1.5 or 0.25,flush)
+    end
+  end
+  function UI.RefreshPet() queue(false) end
+  function UI.Refresh() queue(true) end
 end
 
 -- tablas de textos de este archivo: se traducen una vez, al saber el idioma

@@ -350,7 +350,7 @@ local _ = (function()
     end
   end
   for _, r in ipairs(eva.ns.UI._rows) do
-    if not recBtn and r._shown and (r.text._text or ""):find("Caro", 1, true) and r.btn and r.btn.fn and r.btn:IsShown() then recBtn = r.btn end
+    if not recBtn and r._shown and (r.text._text or ""):find("Caro", 1, true) and r.btn and r.btn.fn and r.btn:IsShown() and r.btn.label:GetText()=="Recetas" then recBtn = r.btn end
   end
   check(recBtn, "Profesiones: cada persona con recetas tiene su boton Recetas")
   if recBtn then

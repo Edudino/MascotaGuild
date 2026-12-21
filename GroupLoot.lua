@@ -92,7 +92,7 @@ end
 ---------------------------------------------------------------------------
 -- Tarjetas
 ---------------------------------------------------------------------------
-local W, H_OPEN, H_MIN, GAP = 300, 102, 26, 4
+local W, H_OPEN, H_MIN, GAP = 300, 120, 26, 4
 local cards = {}   -- en orden de llegada: { id = rollID, open = bool, frame = Frame }
 local pool = {}
 local anchor
@@ -178,6 +178,10 @@ local function newFrame()
   f.name:SetJustifyH("LEFT"); f.name:SetWordWrap(false)
   f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.sub:SetJustifyH("LEFT")
+  f.hint=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+  f.hint:SetPoint("TOPLEFT",f.iconBtn,"BOTTOMLEFT",0,-4)
+  f.hint:SetWidth(W-62); f.hint:SetJustifyH("LEFT")
+  if f.hint.SetWordWrap then f.hint:SetWordWrap(false) end
   f.time = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.barBg = f:CreateTexture(nil, "ARTWORK"); f.barBg:SetColorTexture(0.15, 0.15, 0.18, 1)
   f.bar = f:CreateTexture(nil, "OVERLAY"); f.bar:SetTexture(WHITE)
@@ -211,6 +215,41 @@ local function newFrame()
   return f
 end
 
+function ns.LootHint(id,inst)
+  if not id or not ns.S or not ns.ready then return "" end
+  local cls=ns.MyClassLevel()
+  local sp=tonumber(ns.cdb and ns.cdb.bisSpec) or ns.MySpec() or 1
+  local t1,pre,alt,eq=false,false,false,false
+  for _,slot in ipairs(ns.GEAR_SLOTS) do
+    t1=t1 or ns.PhaseItem(cls,sp,slot,"t1")==id
+    pre=pre or ns.PhaseItem(cls,sp,slot,"pre")==id
+    eq=eq or safe(GetInventoryItemID,"player",slot)==id
+    for _,tbl in ipairs({ns.BIS_T1_ALT or {}, ns.BIS_ALT or {}}) do
+      local a=tbl[cls] and tbl[cls][sp]
+      for _,it in ipairs(a and a[slot] or {}) do if it==id then alt=true;break end end
+    end
+    for _,it in ipairs(ns.SimBisAlts(sp,slot)) do if it==id then alt=true;break end end
+  end
+  local en=ns.lang=="en"
+  local parts={}
+  local label=t1 and "BiS" or pre and "Pre-BiS" or alt and (en and "Alternative" or "Alternativa")
+  if label then parts[1]="|cffffd180"..label.."|r" end
+  local mine,n=0,0
+  inst=inst or ns.LootCurrentRaid()
+  if inst then
+    for _,e in ipairs(ns.ReservedBy(id,inst)) do
+      if e.ch==ns.Me() then mine=e.n end
+      n=n+e.n
+    end
+    if n>0 then parts[#parts+1]=(mine>0 and ("|cff83ddb9"..(en and "You" or "Tú").." ×"..mine.."|r · ") or "")..n.." SR" end
+  end
+  if not GetInventoryItemID then
+    for _,slot in ipairs(ns.GEAR_SLOTS) do if ns.EquippedIn(ns.S,ns.Me(),slot)==id then eq=true;break end end
+  end
+  if eq then parts[#parts+1]=en and "Equipped" or "Equipado"
+  elseif ns.BagHas(id) then parts[#parts+1]=en and "In bags" or "Mochila" end
+  return table.concat(parts," · ")
+end
 local function paint(c)
   local f = c.frame
   local col = QCOL[c.quality or 1] or QCOL[1]
@@ -230,15 +269,17 @@ local function paint(c)
     f.sub:ClearAllPoints(); f.sub:SetPoint("BOTTOMLEFT", f.iconBtn, "BOTTOMRIGHT", 8, 2)
     f.sub:SetText(c.bop and ("|cffff8040" .. L("Se liga al recogerlo") .. "|r") or ("|cffaaaaaa" .. L("Tirada de grupo") .. "|r"))
     f.sub:Show()
-    f.barBg:SetPoint("TOPLEFT", f.iconBtn, "BOTTOMLEFT", 0, -7); f.barBg:SetPoint("RIGHT", f, "RIGHT", -12, 0); f.barBg:SetHeight(4)
+    local ok,hint=pcall(function() return ns.LootHint(ns.ParseItemId(c.link)) end)
+    f.hint:SetText(ok and hint or ""); f.hint:Show()
+    f.barBg:SetPoint("TOPLEFT", f.iconBtn, "BOTTOMLEFT", 0, -25); f.barBg:SetPoint("RIGHT", f, "RIGHT", -12, 0); f.barBg:SetHeight(4)
     f.time:SetPoint("BOTTOMRIGHT", f.barBg, "TOPRIGHT", 0, 3)
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0); f.bar:SetHeight(4)
     f.barW = W - 24
     f.bNeed:ClearAllPoints(); f.bNeed:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 9)
     f.bGreed:ClearAllPoints(); f.bGreed:SetPoint("LEFT", f.bNeed, "RIGHT", 4, 0)
     f.bPass:ClearAllPoints(); f.bPass:SetPoint("LEFT", f.bGreed, "RIGHT", 4, 0)
-    f.bNeed:SetUsable(c.canNeed ~= false, L("No puedes pedir Necesidad de este objeto"))
-    f.bGreed:SetUsable(c.canGreed ~= false, L("No puedes pedir Codicia de este objeto"))
+    f.bNeed:SetUsable(c.canNeed == true or c.canNeed == 1, L("No puedes pedir Necesidad de este objeto"))
+    f.bGreed:SetUsable(c.canGreed == true or c.canGreed == 1, L("No puedes pedir Codicia de este objeto"))
     f.bPass:SetUsable(true)
     f.bNeed:Show(); f.bGreed:Show(); f.bPass:Show()
   else
@@ -247,7 +288,7 @@ local function paint(c)
     f.iconBtn:SetSize(18, 18); f.iconBtn:SetPoint("LEFT", f, "LEFT", 8, 0)
     f.name:SetPoint("LEFT", f.iconBtn, "RIGHT", 6, 0); f.name:SetPoint("RIGHT", f.time, "LEFT", -6, 0)
     f.time:SetPoint("RIGHT", f.toggle, "LEFT", -6, 0)
-    f.sub:Hide()
+    f.sub:Hide(); f.hint:Hide()
     f.barBg:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 2); f.barBg:SetPoint("RIGHT", f, "RIGHT", -4, 0); f.barBg:SetHeight(2)
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0); f.bar:SetHeight(2)
     f.barW = W - 8
@@ -281,6 +322,20 @@ function ns.GLState()
   return out
 end
 
+local function loadCard(c, tries)
+  if cardOf(c.id) ~= c then return end
+  local tex, name, count, quality, bop, need, greed = safe(GetLootRollItemInfo, c.id)
+  c.link = safe(GetLootRollItemLink, c.id) or c.link
+  if name then
+    c.icon, c.name, c.count, c.quality = tex, name, tonumber(count) or 1, tonumber(quality) or 1
+    c.bop, c.canNeed, c.canGreed = bop, need, greed
+    paint(c)
+  end
+  if tries < 10 and (not name or not c.link or need == nil or greed == nil) then
+    C_Timer.After(0.5, function() loadCard(c, tries+1) end)
+  end
+end
+
 function ns.GLAdd(id, secs)
   if not id or cardOf(id) then return end
   buildAnchor()
@@ -297,6 +352,9 @@ function ns.GLAdd(id, secs)
   c.frame.card = c
   c.frame.acc = 0
   cards[#cards + 1] = c
+  if not name or not c.link or canNeed == nil or canGreed == nil then
+    if C_Timer and C_Timer.After then C_Timer.After(0.5, function() loadCard(c, 1) end) end
+  end
   relayout()
 end
 
@@ -342,8 +400,54 @@ function ns.GLStale(c, now)
   return false
 end
 
-function ns.GLDismiss(id) removeCard(id, true) end
-function ns.GLEnd(id) removeCard(id) end
+local dismissed, restore={},nil
+local function pruneClosed()
+  for i=#dismissed,1,-1 do
+    local d=dismissed[i]
+    local ms=tonumber((safe(GetLootRollTimeLeft,d.id)))
+    if d.expires<=GetTime() or (ms and ms<=0) or cardOf(d.id) then table.remove(dismissed,i) end
+  end
+  if restore then
+    if #dismissed==0 then restore:Hide()
+    else
+      restore.tx:SetText((ns.lang=="en" and "Reopen roll" or "Recuperar tirada").." ("..#dismissed..")")
+      restore:Show()
+    end
+  end
+end
+function ns.GLRecover()
+  pruneClosed()
+  local d=dismissed[#dismissed]
+  if not d then return false end
+  local ms=(d.expires-GetTime())*1000
+  ms=math.min(ms,tonumber((safe(GetLootRollTimeLeft,d.id))) or ms)
+  if ms<=0 then return false end
+  ns.GLAdd(d.id,ms)
+  pruneClosed()
+  return cardOf(d.id)~=nil
+end
+function ns.GLDismiss(id)
+  local c=cardOf(id)
+  if not c then return end
+  if not restore then
+    restore=ns.LootControl(anchor,"",ns.GLRecover)
+    restore:SetSize(174,24); restore:SetPoint("TOP",anchor,"BOTTOM",0,0)
+    restore:SetClampedToScreen(true)
+    restore.age=0
+    restore:SetScript("OnUpdate",function(self,dt)
+      self.age=(self.age or 0)+dt
+      if self.age>=0.25 then self.age=0; pruneClosed() end
+    end)
+  end
+  dismissed[#dismissed+1]={id=id,expires=c.expires or (c.t0+300)}
+  removeCard(id,true)
+  pruneClosed()
+end
+function ns.GLEnd(id)
+  for i=#dismissed,1,-1 do if dismissed[i].id==id then table.remove(dismissed,i) end end
+  removeCard(id)
+  pruneClosed()
+end
 
 function ns.GLToggle(id)
   local c = cardOf(id)
@@ -356,6 +460,27 @@ end
 -- El contenedor comparte la pila inferior con la barra de lanzamiento.
 -- Hide() sobre la tarjeta sola deja un hueco en rollFrames.
 local hooked = {}
+-- No dejar al jugador sin opción de tirar al desactivar la sustitución.
+function ns.SetGroupLoot(on)
+  if not on then
+    for i=#dismissed,1,-1 do if not ns.GLRecover() then break end end
+  end
+  ns.db.ui.groupLoot = on
+  if on then return end
+  for i = #cards,1,-1 do
+    local c = cards[i]
+    if not confirmingRoll(c.id) and GroupLootFrame_OpenNewFrame then
+      local ms = safe(GetLootRollTimeLeft, c.id) or (c.expires and (c.expires-GetTime())*1000)
+      if ms and ms > 0 then
+        pcall(GroupLootFrame_OpenNewFrame, c.id, ms)
+        for j=1,4 do
+          local frame=_G["GroupLootFrame"..j]
+          if frame and frame:IsShown() and frame.rollID==c.id then removeCard(c.id,true);break end
+        end
+      end
+    end
+  end
+end
 local function replaced(f)
   local id = f.rollID
   return notSecret(id) and id and cardOf(id) ~= nil

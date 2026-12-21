@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local W, H = 330, 118
+local W, H = 330, 136
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local P, cur
 
@@ -75,7 +75,22 @@ local function build()
   P.stripe:SetPoint("TOPLEFT", P, "TOPLEFT", 1, -1); P.stripe:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 1, 1); P.stripe:SetWidth(3)
   P.head = P:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   P.head:SetPoint("TOPLEFT", P, "TOPLEFT", 12, -7)
-  P.close = ns.LootControl(P, "x", function() cur = nil; P:Hide() end)
+  P.restore=ns.LootControl(UIParent,ns.lang=="en" and "Reopen dice" or "Recuperar dados",function()
+    P.restore:Hide()
+    if cur and not cur.done and cur.ends>GetTime() and ns.RollPopupOn() then
+      cur.hidden=nil;cur.mini=nil;ns.RollPopupPaint()
+    end
+  end)
+  P.restore:SetSize(174,24);P.restore:SetPoint("TOP",P,"TOP",0,0)
+  P.restore:SetClampedToScreen(true)
+  P.restore:SetScript("OnUpdate",function(self)
+    if not cur or cur.done or cur.ends<=GetTime() then self:Hide() end
+  end)
+  P.restore:Hide()
+  P.close = ns.LootControl(P, "x", function()
+    P:Hide()
+    if cur and not cur.done and cur.ends>GetTime() then cur.hidden=true; P.restore:Show() else cur=nil end
+  end)
   P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", -4, -3)
   P.toggle = ns.LootControl(P, "-", function()
     if cur then cur.mini = not cur.mini; ns.RollPopupPaint() end
@@ -94,6 +109,10 @@ local function build()
   P.sub = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   P.sub:SetPoint("BOTTOMLEFT", P.iconBtn, "BOTTOMRIGHT", 8, 1); P.sub:SetPoint("RIGHT", P, "RIGHT", -10, 0)
   P.sub:SetJustifyH("LEFT")
+  P.hint=P:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+  P.hint:SetPoint("TOPLEFT",P.iconBtn,"BOTTOMLEFT",0,-4)
+  P.hint:SetWidth(W-26); P.hint:SetJustifyH("LEFT")
+  if P.hint.SetWordWrap then P.hint:SetWordWrap(false) end
   local function tip(self)
     if not cur or not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -109,14 +128,17 @@ local function build()
   P:SetScript("OnMouseUp",share)
   -- barra de tiempo
   P.barBg = P:CreateTexture(nil, "BACKGROUND", nil, 1); P.barBg:SetTexture(WHITE); P.barBg:SetVertexColor(0.15, 0.15, 0.18, 1)
-  P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -8); P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0); P.barBg:SetHeight(4)
+  P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -26); P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0); P.barBg:SetHeight(4)
   P.bar = P:CreateTexture(nil, "ARTWORK"); P.bar:SetTexture(WHITE)
   P.bar:SetPoint("TOPLEFT", P.barBg, "TOPLEFT", 0, 0); P.bar:SetHeight(4)
   -- botones
   local function roll(hi, label) -- (la barra dura lo que diga quien reparte: ns.LOOT_ROLL_SECS)
     return function()
-      if not cur then return end
-      ns.DoRoll(hi)
+      if not cur or cur.done or GetTime() >= cur.ends then return end
+      if not ns.DoRoll(hi) then
+        ns.Print(ns.lang == "en" and "Roll failed. Try again." or "No se pudo tirar. Vuelve a intentarlo.")
+        return
+      end
       cur.done = label
       ns.RollPopupPaint()
     end
@@ -146,7 +168,7 @@ end
 function ns.RollPopupShown() return P ~= nil and P:IsShown() end
 
 function ns.RollPopupPaint()
-  if not cur then return end
+  if not cur or cur.hidden then return end
   build()
   local name, link, icon, r, g, b = itemInfo(cur.id)
   cur.link = link
@@ -170,6 +192,10 @@ function ns.RollPopupPaint()
   else
     P.sub:SetText("|cff9d9d9d" .. L("Sin reservas") .. "|r")
   end
+  local ok,hint=pcall(ns.LootHint,cur.id,cur.inst)
+  P.hint:SetText(ok and hint or "")
+  if cur.mini then P.hint:Hide() else P.hint:Show() end
+  P.restore:Hide()
   local done = cur.done
   P.bMain:SetShown(not done); P.bOff:SetShown(not done); P.bPass:SetShown(not done)
   if done == "ms" then P.doneTxt:SetText("|cff40ff40" .. L("Has tirado Principal") .. "|r"); P.doneTxt:Show()
@@ -186,7 +212,7 @@ function ns.RollPopupPaint()
     P.barBg:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 7)
   else
     P.head:SetTextColor(0.78,0.83,0.9)
-    P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -8)
+    P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -26)
   end
   P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0)
   P:Show()
@@ -204,6 +230,6 @@ end
 function ns.RollPopupEnd(token, sender)
   if cur and (not sender or cur.from == sender) and (token == nil or cur.token == token) then
     cur = nil
-    if P then P:Hide() end
+    if P then P:Hide(); P.restore:Hide() end
   end
 end

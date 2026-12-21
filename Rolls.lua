@@ -249,6 +249,15 @@ local function refresh()
   end
 end
 
+function ns.SetRollsOn(on)
+  ns.db.rollsOn = on
+  if not on then
+    for i = #rolls, 1, -1 do table.remove(rolls, i) end
+    dirty, history, roster = nil, nil, nil
+  end
+  if ns.UI and ns.UI.RollsPaint then ns.UI.RollsPaint(rolls) end
+end
+
 local function prune()
   local t = GetTime()
   for i = #rolls, 1, -1 do
@@ -257,7 +266,8 @@ local function prune()
   end
 end
 
-function ns.RollsStart(rollID, rollTime, tries)
+function ns.RollsStart(rollID, rollTime, tries, started)
+  started = started or GetTime()
   if not ns.RollsOn() then return end
   for _, o in ipairs(rolls) do if o.id == rollID and not o.done then return end end
   if GetLootRollItemInfo then pcall(GetLootRollItemInfo, rollID) end -- (pide el objeto al juego si no lo tiene)
@@ -265,13 +275,13 @@ function ns.RollsStart(rollID, rollTime, tries)
   if type(link) ~= "string" or not notSecret(link) or not string.find(link, "item:", 1, true) then
     -- objeto aun sin cargar (pasa con llaves, recetas, cosas que no has visto nunca): se reintenta un poco
     if (tries or 0) < 10 and C_Timer then
-      C_Timer.After(0.5, function() pcall(ns.RollsStart, rollID, rollTime, (tries or 0) + 1) end)
+      C_Timer.After(0.5, function() pcall(ns.RollsStart, rollID, rollTime, (tries or 0) + 1, started) end)
     end
     return
   end
   prune()
-  local r = { id = rollID, link = link, item = itemId(link), t0 = GetTime(), players = {}, order = {},
-    ends = GetTime() + (tonumber(rollTime) or 60000) / 1000 }
+  local r = { id = rollID, link = link, item = itemId(link), t0 = started, players = {}, order = {},
+    ends = started + (tonumber(rollTime) or 60000) / 1000 }
   -- si vuelve a salir el mismo objeto, las tiradas terminadas de antes de ese objeto se quitan de la ventana
   for i = #rolls, 1, -1 do
     local o = rolls[i]
@@ -280,7 +290,20 @@ function ns.RollsStart(rollID, rollTime, tries)
   -- lo que ya habia en el historial de botin de este mismo objeto es de tiradas de antes: no es de esta
   r.oldDrops = ns.RollsHistoryKeys and ns.RollsHistoryKeys(r.item) or {}
   rolls[#rolls + 1] = r
-  while #rolls > 6 do table.remove(rolls, 1) end
+  -- Solo retirar resultados terminados, nunca una tirada que siga viva.
+  for i = #rolls - 1, 1, -1 do
+    if #rolls <= 6 then break end
+    if rolls[i].done then table.remove(rolls,i) end
+  end
+  local visible = 0
+  for _, prev in ipairs(rolls) do
+    if prev ~= r and not prev.uiHidden and not prev.uiMini then visible = visible + 1 end
+  end
+  if visible >= 3 then
+    for _, prev in ipairs(rolls) do
+      if prev ~= r and not prev.uiHidden and not prev.uiMini then prev.uiMini = true; break end
+    end
+  end
   -- por si el juego no avisa del final (desconexion, tirada que no llega a cerrarse): se da por terminada al rato
   if C_Timer then
     C_Timer.After((r.ends - GetTime()) + 10, function() if not r.done then pcall(ns.RollsCancel, r.id) end end)
@@ -484,7 +507,11 @@ f:RegisterEvent("START_LOOT_ROLL")
 pcall(f.RegisterEvent, f, "CANCEL_LOOT_ROLL")
 f:RegisterEvent("CHAT_MSG_LOOT")
 f:SetScript("OnEvent", function(_, ev, a1, a2)
-  if ev == "GROUP_ROSTER_UPDATE" then roster = nil; return end
+  if ev == "GROUP_ROSTER_UPDATE" then
+    roster = nil
+    if #rolls == 0 then return end
+    dirty = true
+  end
   local parsed
   if ev == "CHAT_MSG_LOOT" then
     local ok, m = pcall(ns.ParseLootRollMsg, a1)
@@ -501,7 +528,7 @@ f:SetScript("OnEvent", function(_, ev, a1, a2)
     if parsed and #rolls > 0 then roster = snapshot() end
     pcall(ns.RollsOnLoot, a1, parsed)
     if #rolls > 0 then history = true end
-  elseif #rolls > 0 then
+  elseif ev ~= "GROUP_ROSTER_UPDATE" and #rolls > 0 then
     history = true
   end
   batching = nil

@@ -215,18 +215,13 @@ local function tabBotin(S,out,inp,view)
             end
           end
         end
-        -- Una persona por objeto aunque repita reserva o aparezca en dos alias.
-        local seen = {}
-        for _, key in ipairs(ns.LootSameRaidKeys(ns.S.sr, inst, ns.LootWeek())) do
-          for ch, ids in pairs(ns.S.sr[key]) do
-            if ns.CharInGuild(ch) then
-              local counted = seen[ch] or {}
-              seen[ch] = counted
-              for _, id in ipairs(ids) do
-                if not counted[id] then
-                  counts[id] = (counts[id] or 0) + 1
-                  counted[id] = true
-                end
+        for ch, ids in pairs(ns.ReservesFor(inst)) do
+          if ns.CharInGuild(ch) then
+            local counted = {}
+            for _, id in ipairs(ids) do
+              if not counted[id] then
+                counts[id] = (counts[id] or 0) + 1
+                counted[id] = true
               end
             end
           end
@@ -383,13 +378,26 @@ local function tabBotin(S,out,inp,view)
     if ns.CharInGuild(a.who) then
       shown = shown + 1
       if shown > 25 then break end
+      local log=ns.AwardDetails(a)
+      local reason=log and log[1] and log[1].guid==a.who and ns.PriorityReason(log[1],log[2]) or log and "Manual"
+      local detail=UI.awardOpen==a.id
       out[#out + 1] = {
-        text = "   " .. c("muted", date("%d/%m", a.t) .. "  ") .. ns.ItemText(a.item) .. "  " .. nameOf(S, a.who) ..
-          c("muted", "  " .. kindTxt(a.kind)),
+        text = "   " .. c("muted", date("%d/%m %H:%M", a.t) .. "  ") .. ns.ItemText(a.item) .. "  " .. nameOf(S, a.who) ..
+          c("muted", "  " .. kindTxt(a.kind).." · "..shortLabel("por ","by ")..nameOf(S,a.by)..(reason and " · "..reason or "")),
+        wrap=true,
+        btn2=log and #log>0 and (detail and L("Cerrar") or shortLabel("Tiradas","Rolls")) or nil,
+        fn2=function() UI.awardOpen=not detail and a.id or nil; UI.RefreshWindow() end,
         item = a.item,
         btn = officer and L("Deshacer") or nil, fn = function()
           local ok, e = ns.UndoAward(a.id); if not ok then ns.Print(e) end
         end, kind = "ghost" }
+      if detail and log then
+        for j,r in ipairs(log) do
+          local result=tostring(r.roll)
+          for _,score in ipairs(r.scores) do result=result.." > "..score end
+          add(out,c(r.guid==a.who and "accent" or "muted",j..". "..r.name.." · "..kindTxt(r.kind).." · +1: "..r.plus.." · "..result))
+        end
+      end
     end
   end
   end

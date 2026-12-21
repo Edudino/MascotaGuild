@@ -529,6 +529,7 @@ function ns.AddOwn(payload)
     end
     -- las jugadas salen en el acto: el resultado no se ve antes de que el mensaje haya salido
     if kind and PUMP_KINDS[kind] then ns.Comm.Pump() end
+    if kind=="LA" then return true,id end
     return true
   end
   return false
@@ -1843,6 +1844,9 @@ function ns.ReadRecipes()
       local _, typ = call(GetTradeSkillInfo, i)
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetTradeSkillRecipeLink, i)
+        if link and ns.CacheReagents then
+          ns.CacheReagents(link,i,GetTradeSkillNumReagents,GetTradeSkillReagentInfo)
+        end
         addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetTradeSkillItemLink, i))
       end
     end
@@ -1854,6 +1858,9 @@ function ns.ReadRecipes()
       local _, _, typ = call(GetCraftInfo, i)
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetCraftRecipeLink, i)
+        if link and ns.CacheReagents then
+          ns.CacheReagents(link,i,GetCraftNumReagents,GetCraftReagentInfo)
+        end
         addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetCraftItemLink, i))
       end
     end
@@ -2494,3 +2501,35 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     ns.Flush()
   end
 end)
+
+-- Las cantidades son locales. No se envían suposiciones a la hermandad.
+function ns.CacheReagents(link,index,num,info)
+  if not ns.db or not num or not info then return end
+  local id=tonumber(link:match("enchant:(%d+)") or link:match("spell:(%d+)") or "")
+  if not id then return end
+  local list={}
+  for i=1,call(num,index) or 0 do
+    local name,_,n=call(info,index,i)
+    if not name or not tonumber(n) then return end
+    list[i]=n.." × "..name
+  end
+  if #list>0 then
+    ns.db.reagents=ns.db.reagents or {}
+    ns.db.reagents[id]=list
+  end
+end
+function ns.RecipeMaterials(id)
+  local sch=call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic,id,false)
+  local list={}
+  for _,slot in ipairs(sch and sch.reagentSlotSchematics or {}) do
+    local opts={}
+    for _,r in ipairs(slot.reagents or {}) do
+      if r.itemID then opts[#opts+1]=ns.ItemName(r.itemID) or ("#"..r.itemID) end
+    end
+    if #opts>0 and slot.quantityRequired and slot.quantityRequired>0 then
+      list[#list+1]=slot.quantityRequired.." × "..table.concat(opts," / ")
+    end
+  end
+  if #list>0 then return list end
+  return ns.db and ns.db.reagents and ns.db.reagents[id] or {}
+end

@@ -306,9 +306,9 @@ function ns.TodoLoginReminder()
   if #w > 0 then lines[#lines + 1] = L("Semanal pendiente:") .. " " .. table.concat(w, ", ") end
   if #lines == 0 then return false end
   for _, txt in ipairs(lines) do
-    if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
-    if ns.NotifOn("tareas", "screen") then
-      pcall(ns.BigAlert, txt)
+    if not ns.UI.DeferAlert("tareas",txt) then
+      if ns.NotifOn("tareas", "chat") then ns.Print("|cffffc247" .. txt .. "|r") end
+      if ns.NotifOn("tareas", "screen") then pcall(ns.BigAlert, txt) end
     end
   end
   return true

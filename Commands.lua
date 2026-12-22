@@ -241,6 +241,8 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
   if cmd == "" then
     ns.UI.Toggle()
+  elseif cmd == "resumen" or cmd == "summary" then
+    ns.UI.ShowActivity()
   elseif cmd == "perf" then
     rest = string.lower(rest)
     if rest == "on" then startPerf(); ns.Print("Raid ON · 30 min · /mascota perf off"); return end

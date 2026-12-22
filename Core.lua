@@ -315,7 +315,7 @@ function ns.LightCombat()
 end
 local frameAt,spent=nil,0
 local sliceClock = debugprofilestop or function() return os.clock() * 1000 end
-function ns.RunSliced(fn, onDone, budget, onYield)
+function ns.RunSliced(fn, onDone, budget, onYield, background)
   local h = { done = false }
   local n, t0, limit = 0, 0, 25
   local co
@@ -328,6 +328,7 @@ function ns.RunSliced(fn, onDone, budget, onYield)
   end
   local function step()
     if h.cancelled or h.done then return end
+    if background and ns.Comm.Paused() then C_Timer.After(0.5, step); return end
     local light=not ns.SliceSync and ns.LightCombat()
     local frame=GetTime()
     if frame~=frameAt then frameAt,spent=frame,0 end

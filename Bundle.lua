@@ -45,7 +45,7 @@ end
 function Comm.SendRecordBundles(ids, target, src)
   local g = ns.G()
   if not g or #ids == 0 then return end
-  ns.RunSliced(function(tick)
+  Comm.Job(function(tick)
     local items, size = {}, 0
     local function flush()
       if #items == 0 or ns.G() ~= g then return end
@@ -73,7 +73,7 @@ end
 -- copia compactada (ya serializada) por susurro, comprimida
 function Comm.SendSnapBundle(str, day, hash, target)
   local epoch = ns.guildEpoch
-  ns.RunSliced(function(tick)
+  Comm.Job(function(tick)
     local parts = {}
     for i = 1, #str, PIECE do
       local z = zip(string.sub(str, i, i + PIECE - 1))
@@ -125,7 +125,7 @@ local function onComplete(sender, id, data)
     hash = tonumber(hash)
     if not hash then return end
     local epoch = ns.guildEpoch
-    ns.RunSliced(function(tick)
+    Comm.Job(function(tick)
       local out = {}
       for _, z in ipairs(pieces) do
         local raw = unzip(z)

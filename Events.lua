@@ -711,7 +711,7 @@ function ns.CheckAlerts()
   table.sort(list, function(a, b) if a.low ~= b.low then return a.low < b.low end return a.i < b.i end)
   for n, it in ipairs(list) do
     if ns.UI then
-      if n <= 4 then ns.UI.Alert(it.e) else ns.Print(it.e.x) end
+      ns.UI.Alert(it.e, n > 4)
     end
   end
   if first then latest = max(latest, S.t) end
@@ -2207,7 +2207,7 @@ function ns.CheckCasino()
       if not first and won then
         ns.UI.Notify(L("¡HAS GANADO LA SEMANA DEL CASINO con ") .. se.chips .. L(" fichas!") ..
           (se.prize and (L(" Premio: ") .. se.prize .. L(". Pídeselo a un oficial.")) or ""))
-        pcall(PlaySound, 888)
+        if not ns.UI.Quiet() and ns.Notif().sound and ns.NotifOn("personal","screen") then pcall(PlaySound, 888) end
       end
     end
   end
@@ -2353,6 +2353,7 @@ local function changeGuild()
   gemGame, gemPending, gemLastMove, gemPendingPts = nil, {}, 0, 0
   ns.S, ns.ready, ns.names, ns.parseCache = nil, false, {}, {}
   cancelRecompute(); ns.DropSortCache()
+  if ns.UI then ns.UI.ClearActivity() end
   ns.Comm.ChangeGuild()
   ns.UpdateRoster()
   ns.ResetLootGuild()

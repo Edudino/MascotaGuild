@@ -605,13 +605,109 @@ end
 
 end
 
+-- Avisos locales. No se escriben en la base de datos ni se envían a la hermandad.
+do
+  local pending, recent, toast, epoch = nil, nil, nil, 0
+  local function title()
+    return ns.lang == "en" and "Guild activity" or "Actividad de la hermandad"
+  end
+  function UI.ClearActivity()
+    epoch = epoch + 1
+    pending, recent = nil, nil
+    if toast then toast:Hide() end
+  end
+  function UI.ShowActivity()
+    if not recent then
+      ns.Print(ns.lang == "en" and "No combat summary yet." or "Todavía no hay un resumen de combate.")
+      return
+    end
+    if toast then toast:Hide() end
+    UI.ShowCopy(title(), recent)
+  end
+  local function show(text)
+    if not toast then
+      toast = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+      toast:SetSize(430, 58)
+      toast:SetPoint("TOP", UIParent, "TOP", 0, -105)
+      toast:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+      toast:SetBackdropColor(0.06, 0.1, 0.15, 0.96)
+      toast:SetBackdropBorderColor(0.32, 0.35, 0.38, 1)
+      local head = toast:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      head:SetPoint("TOPLEFT", 12, -9)
+      head:SetText(title())
+      toast.line = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      toast.line:SetPoint("TOPLEFT", 12, -32)
+      local btn = button(toast, 105, 26, ns.lang == "en" and "View details" or "Ver detalles", "ghost", UI.ShowActivity)
+      btn:SetPoint("RIGHT", -10, 0)
+    end
+    toast.line:SetText(text)
+    toast:Show()
+    local token = epoch
+    C_Timer.After(10, function() if epoch == token then toast:Hide() end end)
+  end
+  local function summary(counts)
+    local en = ns.lang == "en"
+    local parts = {}
+    local function part(n, one, many)
+      if n > 0 then parts[#parts+1] = n .. " " .. (n == 1 and one or many) end
+    end
+    part(counts[1], en and "achievement" or "logro", en and "achievements" or "logros")
+    part(counts[2], en and "adventure" or "aventura", en and "adventures" or "aventuras")
+    part(counts[3], en and "update" or "novedad", en and "updates" or "novedades")
+    return table.concat(parts, " · ")
+  end
+  local function flush()
+    if not pending or InCombatLockdown() then return end
+    local screen, chat = {0,0,0}, {0,0,0}
+    local lines = {}
+    for _, m in ipairs(pending) do
+      local s = m.screen and ns.NotifOn(m.cat, "screen")
+      local c = m.chat and ns.NotifOn(m.cat, "chat")
+      local i = m.cat == "logros" and 1 or m.cat == "aventuras" and 2 or 3
+      if s then screen[i] = screen[i]+1 end
+      if c then chat[i] = chat[i]+1 end
+      if s or c then lines[#lines+1] = m.text end
+    end
+    pending = nil
+    if #lines == 0 then return end
+    recent = table.concat(lines, "\n")
+    local a, b = summary(screen), summary(chat)
+    if a ~= "" then show(a) end
+    if b ~= "" then ns.Print(title() .. " · " .. b .. "   /mascota resumen") end
+  end
+  function UI.CombatActivity(v)
+    epoch = epoch + 1
+    if toast then toast:Hide() end
+    if v then
+      pending = pending or {}
+    elseif pending then
+      local token = epoch
+      C_Timer.After(3, function() if token == epoch then flush() end end)
+    end
+  end
+  function UI.DeferAlert(cat, text)
+    if not pending and not InCombatLockdown() then return false end
+    pending = pending or {}
+    local s, c = ns.NotifOn(cat,"screen"), ns.NotifOn(cat,"chat")
+    if s or c then
+      if #pending >= 200 then table.remove(pending, 1) end
+      pending[#pending+1] = {cat=cat, text=ns.TS(text), screen=s, chat=c}
+    end
+    return true
+  end
+  function UI.Quiet()
+    return pending ~= nil or InCombatLockdown()
+  end
+end
+
 function UI.Bounce()
+  if InCombatLockdown() then return end
   if pet and pet.bounce then pet.bounce:Stop(); pet.bounce:Play() end
 end
 
 local bubbleToken = 0
 function UI.Say(text)
-  if not bubble or not text then return end
+  if not bubble or not text or InCombatLockdown() then return end
   text = ns.TS(text)
   if not ns.Notif().bubble then return end
   bubbleToken = bubbleToken + 1
@@ -622,6 +718,8 @@ function UI.Say(text)
 end
 
 function UI.SetCombat(v)
+  UI.CombatActivity(v)
+  if v and bubble then bubble:Hide() end
   inCombat = v
   if pet then
     pet:SetAlpha(v and 0.25 or 1)
@@ -5571,6 +5669,7 @@ function UI.InocentadaTick()
 end
 
 function UI.Notify(text, big)
+  if UI.DeferAlert("personal", text) then return end
   if ns.NotifOn("personal", "chat") then ns.Print("|cfff5c985" .. text .. "|r") end
   if not ns.NotifOn("personal", "screen") then
     if win and win:IsShown() then UI.RefreshWindow() end
@@ -5585,9 +5684,14 @@ function UI.Notify(text, big)
 end
 
 function UI.GameResult(r)
-  if r.rejected then ns.Print(L("Apuesta rechazada: no tenías fichas suficientes.")) return end
-  if UI.StageResult(r) then return end -- lo enseña la animacion del casino
+  if r.rejected then
+    local reason = L("Apuesta rechazada: no tenías fichas suficientes.")
+    if not UI.DeferAlert("casino", reason) then ns.Print(reason) end
+    return
+  end
   local txt = r.roll .. "   ·   " .. ((r.win > r.bet) and (L("¡ganas ") .. r.win .. L(" fichas!")) or (r.win == r.bet) and L("recuperas la apuesta") or (L("pierdes ") .. r.bet))
+  if UI.DeferAlert("casino", txt) then return end
+  if UI.StageResult(r) then return end -- lo enseña la animación del casino
   ns.Print(((r.game == "dados") and L("Dados: ") or L("Tragaperras: ")) .. txt)
   UI.Say(txt)
   if r.win > r.bet then sfx("win"); UI.Bounce() else sfx("lose") end
@@ -5635,8 +5739,13 @@ local function showFuneral()
 end
 
 
-function UI.Alert(e)
+function UI.Alert(e, chatOnly)
   local cat = ns.NOTIF_KIND[e.k] or "otros"
+  if UI.DeferAlert(cat, e.x) then return end
+  if chatOnly then
+    if ns.NotifOn(cat, "chat") then ns.Print(ns.TS(e.x)) end
+    return
+  end
   local chatOn, screenOn = ns.NotifOn(cat, "chat"), ns.NotifOn(cat, "screen")
   e = { k = e.k, t = e.t, x = ns.TS(e.x) } -- en el idioma elegido
   if chatOn then ns.Print(e.x) end

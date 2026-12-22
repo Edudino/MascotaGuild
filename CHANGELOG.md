@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.90.0
+- En combate se aplaza la sincronización masiva. Al salir, los envíos se reanudan de forma escalonada y la copia continúa con el mismo ayudante mientras responda.
+- Los avisos de actividad se agrupan al terminar el combate. Pulsa «Ver detalles» o usa /mascota resumen para consultar el último resumen. Se respetan los ajustes de pantalla y chat incluso con muchos logros a la vez.
+- Combat pauses bulk guild transfers. Staggered recovery and private progress updates reduce duplicate replies. Use View details or /mascota summary for the latest activity recap. Muted alerts stay muted.
+
 ## 1.89.0
 - Repaso de banda con consumibles concretos por jugador, composición, cobertura de beneficios y sugerencias de grupos sin cambios automáticos.
 - Comparación de botín con el objeto nuevo a la izquierda cuando cabe. Menos trabajo al actualizar muchas tiradas a la vez.

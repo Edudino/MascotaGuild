@@ -178,6 +178,28 @@ do
   end
 end
 
+-- El tráfico de fondo puede esperar. Los registros vivos, el botín y el repaso siguen su ruta normal.
+local background = { S=true, D=true, K=true, Q=true, N=true, P=true, Z=true, B=true, X=true }
+local inbox, firstIn, lastIn = {}, 1, 0
+local resumeAt, stopped, pendingFull, pendingDigest, pendingSnap
+local offerAt, coveredAt, coveredVersion
+function Comm.Paused()
+  return InCombatLockdown() or stopped or (resumeAt and now() < resumeAt)
+end
+function Comm.Job(fn, done, budget, onYield)
+  return ns.RunSliced(fn, done, budget, onYield, true)
+end
+local receive
+local function drain(t)
+  for _ = 1, 6 do
+    if firstIn > lastIn then break end
+    local m = inbox[firstIn]
+    inbox[firstIn], firstIn = nil, firstIn + 1
+    -- El solicitante ya habrá cambiado de ayudante si su petición es antigua.
+    if not m.expires or m.expires > t then receive(m.text, m.channel, m.sender) end
+  end
+  if firstIn > lastIn and lastIn > 0 then inbox, firstIn, lastIn = {}, 1, 0 end
+end
 local function sendWhispers()
   local sent = 0
   while wTokens >= 1 and sent < 6 and #whisperQ > 0 do
@@ -197,19 +219,39 @@ end
 
 function Comm.Pump()
   local t = now()
+  if InCombatLockdown() then stopped = true; return end
+  if stopped then
+    stopped = nil
+    resumeAt = t + 1 + math.random() * 4
+    if catchup then catchup.last = resumeAt end
+    if offerAt then offerAt = max(offerAt, resumeAt + math.random() * 12) end
+    tokens, wTokens, lastRefill = 1, 1, t
+  end
   local dt = t - lastRefill
   tokens = min(8, tokens + dt * 1.0)
   wTokens = min(10, wTokens + dt * 5.0)
   lastRefill = t
-  sendWhispers()
-  Comm.ProcessPushes(t)
-  Comm.DripTick(t)
-  if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
-  if helloDue and t >= helloDue then
-    helloDue = nil
-    if not summaryDue then Comm.SendDigest() end
+  if not resumeAt or t >= resumeAt then
+    resumeAt = nil
+    drain(t)
+    if pendingFull or (offerAt and t >= offerAt) then
+      pendingFull, summaryDue = nil, nil
+      Comm.SendSummary()
+    elseif pendingDigest then
+      pendingDigest = nil
+      Comm.SendDigest()
+    end
+    if pendingSnap and lastIn == 0 then pendingSnap = nil; Comm.MaybeCreateSnapshot() end
+    sendWhispers()
+    Comm.ProcessPushes(t)
+    Comm.DripTick(t)
+    if summaryDue and t >= summaryDue then summaryDue = nil; Comm.SendSummary() end
+    if helloDue and t >= helloDue then
+      helloDue = nil
+      if not summaryDue then Comm.SendDigest() end
+    end
+    if catchup and (not lastCatchupTick or t - lastCatchupTick >= 5) then lastCatchupTick = t; Comm.CatchupTick() end
   end
-  if catchup and (not lastCatchupTick or t - lastCatchupTick >= 5) then lastCatchupTick = t; Comm.CatchupTick() end
   local sent = 0
   while tokens >= 1 and sent < 4 do
     local q = (#highQ > 0) and highQ or lowQ
@@ -218,6 +260,7 @@ function Comm.Pump()
     -- los juegos decian "espera un momento" porque Comm.Idle() exige un token para mandar la partida al instante
     if q == lowQ and tokens < 2 then return end
     local m = q[1]
+    if resumeAt and (q == lowQ or background[m.text:sub(1,1)]) then return end
     if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
     elseif m.ids and m.channel == "GUILD" and allHeardSince(m.ids, m.qt) then
       -- empuje que otro ya ha hecho mientras esperaba: no gasta envio
@@ -435,7 +478,7 @@ function Comm.MyPrint()
   if printJob then printJob.cancelled=true; if printJob.h then printJob.h.cancelled=true end end
   local j={g=g,snap=snap,cut=G}
   printJob=j
-  j.h = ns.RunSliced(function(tick)
+  j.h = Comm.Job(function(tick)
     local list = ns.SortedRecords(g,snapDay)
     local lo,hi=0,#list
     while lo<hi do
@@ -524,13 +567,17 @@ function Comm.QueueTypes()
 end
 
 local lastFull = -1000
-function Comm.SendSummary()
+function Comm.SendSummary(target)
+  if Comm.Paused() then pendingFull = true; return end
   local g = ns.G()
   if not g then return end
-  dropQueuedSummaries()
-  helloDue = nil
-  lastSummary = now()
-  lastFull = lastSummary
+  if not target then
+    pendingDigest, offerAt = nil, nil
+    dropQueuedSummaries()
+    helloDue = nil
+    lastSummary = now()
+    lastFull = lastSummary
+  end
   local snap = g.snap
   local head = table.concat({ "S", ns.Num(ns.PROTO), ns.VERSION,
     ns.Num(snap and snap.day or 0), ns.Num(snap and snap.count or 0), ns.Num(snap and snap.hash or 0),
@@ -552,12 +599,17 @@ function Comm.SendSummary()
     curLen = curLen + #item + 1
   end
   chunks[#chunks + 1] = cur
+  -- El primer fragmento indica que ya se está enviando el resumen completo.
+  -- Los 11 bytes opcionales caben en el margen de 15. Los lectores antiguos
+  -- siguen leyendo los mismos rangos y no comparan huellas de otra versión.
+  local prefix = print_
+  if not target and #chunks > 1 then prefix = print_ .. "~" .. ns.Num(Comm.ContigDigest(true)) end
   for i, ch in ipairs(chunks) do
     local lo = (i == 1) and "" or ch[1].a
     local hi = (i < #chunks) and chunks[i + 1][1].a or ""
     local items = {}
     for _, it in ipairs(ch) do items[#items + 1] = it.item end
-    Comm.Send(head .. lo .. ";" .. hi .. ";" .. print_ .. ";" .. table.concat(items, ","), "GUILD")
+    Comm.Send(head .. lo .. ";" .. hi .. ";" .. (i == 1 and prefix or print_) .. ";" .. table.concat(items, ","), target and "WHISPER" or "GUILD", target)
   end
 end
 
@@ -579,6 +631,7 @@ function Comm.ContigDigest(fresh)
 end
 
 function Comm.SendDigest()
+  if Comm.Paused() then pendingDigest = true; return end
   local g = ns.G()
   if not g then return end
   local snap = g.snap
@@ -659,13 +712,33 @@ local function greet(proto, ver)
   end
 end
 
-local function onSummary(sender, f)
+-- Solo se cancela una oferta redundante, nunca una petición propia ni el resumen periódico.
+local function offer(delay, gap)
+  if not ns.LightRaid() then Comm.ScheduleSummary(delay, gap); return end
+  local t = now()
+  if coveredAt and t - coveredAt < 25 and coveredVersion == ns.RecordsVersion() then return end
+  local due = max(lastSummary + (gap or 12), t + delay + math.random() * 12)
+  if not offerAt or due < offerAt then offerAt = due end
+end
+local function checkCoverage(g, ps)
+  for a, c in pairs(g.contig) do if c > (ps[a] or 0) then return end end
+  coveredAt, coveredVersion, offerAt = now(), ns.RecordsVersion(), nil
+end
+local function onSummary(sender, f, private)
   local guid, name = f[7], ns.Unesc(f[8] or "")
   if guid == nil or guid == "" or guid == ns.Me() then return end
   -- alguien a quien no veia (acaba de entrar, o entro yo): le contesto con mi resumen para que me vea ya
+  -- Progreso privado antes de la siguiente tanda. No dispara ofertas ni otra sincronización.
+  if private and f[3] == ns.VERSION and tonumber(f[2]) == ns.PROTO then
+    if Comm.peerName[guid] ~= sender then return end
+    local ps = Comm.peerSeq[guid] or {}
+    for a, n in string.gmatch(f[12] or "", "([^,=]+)=(%d+)") do ps[a] = tonumber(n) end
+    Comm.peerSeq[guid] = ps
+    return
+  end
   local wasSeen = ns.seen[guid] and GetTime() - ns.seen[guid] < C.SUMMARY_EVERY * 2
   ns.seen[guid] = GetTime()
-  if not wasSeen then greet(tonumber(f[2]), f[3]) end
+  if not wasSeen then coveredAt = nil; greet(tonumber(f[2]), f[3]) end
   Comm.peerName[guid] = sender -- tambien los de otra version (para avisarles por susurro, MinVer.lua)
   if name ~= "" then ns.names[guid] = name end
   local proto = tonumber(f[2])
@@ -690,6 +763,8 @@ local function onSummary(sender, f)
   Comm.gotSummary = true
   local day, count, hash = tonumber(f[4]) or 0, tonumber(f[5]) or 0, tonumber(f[6]) or 0
   local lo, hi, print_, list = f[9] or "", f[10] or "", f[11] or "", f[12] or ""
+  local incoming = tonumber(string.match(print_, "~(%d+)$"))
+  if incoming then print_ = string.gsub(print_, "~%d+$", "") end
   local pG, pN, pH = string.match(print_, "^(%d+):(%d+):(%d+)$")
   Comm.peers[guid] = { ver = f[3], proto = proto, t = now(), at = tonumber(pG), recs = tonumber(pN), pet = pH }
   -- mismos datos (en numero) pero otra mascota: se cruzan las versiones de los registros
@@ -700,7 +775,7 @@ local function onSummary(sender, f)
 
   local cmp = Comm.CompareSnap(day, count, hash, g.snap)
   if cmp > 0 then Comm.RequestSnapshot(sender, day, guid)
-  elseif cmp < 0 then Comm.ScheduleSummary(2 + math.random() * 3) end
+  elseif cmp < 0 then offer(2 + math.random() * 3) end
 
   local theirs = {}
   for item in string.gmatch(list, "[^,]+") do
@@ -741,7 +816,14 @@ local function onSummary(sender, f)
   if behind >= C.CATCHUP_MIN then Comm.StartCatchup(sender, guid) end
   local pushed = false
   -- si a el le falta mucho, no lo inundo por la guild: le mando mi resumen para que me pida una puesta al dia
-  if deficit >= C.CATCHUP_MIN then Comm.ScheduleSummary(1 + math.random() * 4) end
+  if cmp == 0 and f[3] == ns.VERSION and ns.LightRaid() then
+    if lo == "" and incoming and incoming == Comm.ContigDigest() then
+      coveredAt, coveredVersion, offerAt = now(), ns.RecordsVersion(), nil
+    elseif hi == "" then
+      checkCoverage(g, ps)
+    end
+  end
+  if deficit >= C.CATCHUP_MIN then offer(1 + math.random() * 4) end
   if deficit < C.CATCHUP_MIN then
     for a, c in pairs(g.contig) do
       if inRange(a, lo, hi) then
@@ -753,7 +835,7 @@ local function onSummary(sender, f)
   if needMine then Comm.ScheduleSummary(2 + math.random() * 4, 45) end
   -- si le estoy enviando cosas, al rato le mando mi resumen: asi, si aun le falta
   -- algo (los envios van por tandas), lo vuelve a pedir sin esperar 10 minutos
-  if pushed then Comm.ScheduleSummary(25 + math.random() * 10, 45) end
+  if pushed then offer(25 + math.random() * 10, 45) end
 end
 
 function onDigest(sender, f)
@@ -799,7 +881,7 @@ function onDigest(sender, f)
   local key = tostring(dig) .. ":" .. mine .. ":" .. cmp
   if mismatchKey[guid] ~= key then
     mismatchKey[guid] = key
-    Comm.ScheduleSummary(2 + math.random() * 4, 20)
+    offer(2 + math.random() * 4, 20)
   end
 end
 
@@ -951,7 +1033,7 @@ function Comm.BestHelper(exclude)
   local best, bs, bver, bguid
   for guid, name in pairs(Comm.peerName) do
     local p, ps = Comm.peers[guid], Comm.peerSeq[guid]
-    if guid ~= exclude and p and ps and p.proto == ns.PROTO and t - p.t < C.SUMMARY_EVERY * 2 + 60 then
+    if guid ~= exclude and not isGone(name) and p and ps and p.proto == ns.PROTO and t - p.t < C.SUMMARY_EVERY * 2 + 60 then
       local score = 0
       for a, n in pairs(ps) do
         local c = max(g.contig[a] or 0, (g.snap and g.snap.seqAt and g.snap.seqAt[a]) or 0)
@@ -973,8 +1055,17 @@ function Comm.StartCatchup(sender, guid)
   local miss = Comm.SyncMissing()
   local c = catchup
   if c then
-    if miss < c.miss then c.miss = miss; c.last = t end -- va avanzando
+    if miss < c.miss then c.miss, c.last = miss, t end
     if t - c.last < (c.guildMode and 30 or 15) then return end
+    -- Si ha contestado, actualizar solo a ese ayudante y continuar con él.
+    local peer = Comm.peers[c.guid]
+    if c.progress and not c.guildMode and peer and peer.ver == ns.VERSION and not isGone(c.from) then
+      c.last, c.fails, c.progress, c.miss = t, 0, nil, miss
+      Comm.SendSummary(c.from)
+      Comm.Send("K;" .. ns.Num(g.snap and g.snap.day or 0) .. ";;" .. ns.Me() .. (ns.CanZip() and ";z" or ";"), "WHISPER", c.from)
+      return
+    end
+    c.progress = nil
     -- 30 s sin avanzar: el que me ayudaba no llega; si van dos por susurro, paso al canal de la guild
     if not c.guildMode then
       c.fails = c.fails + 1
@@ -984,7 +1075,7 @@ function Comm.StartCatchup(sender, guid)
     if c.guid == guid then
       local bn, bg = Comm.BestHelper(c.guid)
       if bn then sender, guid = bn, bg
-      else for og, os in pairs(helpers) do if og ~= c.guid then guid, sender = og, os; break end end end
+      else for og, os in pairs(helpers) do if og ~= c.guid and not isGone(os) then guid, sender = og, os; break end end end
     end
   else
     c = { fails = 0 }
@@ -1029,7 +1120,9 @@ local function onCatchupRequest(sender, f, viaGuild)
   if not g then return end
   if viaGuild and f[3] ~= ns.Me() then return end
   local t = now()
-  if serving[sender] and t - serving[sender] < (viaGuild and 20 or 60) then return end
+  local peer = Comm.peers[f[4]]
+  local continuation = peer and peer.ver == ns.VERSION and Comm.peerName[f[4]] == sender
+  if serving[sender] and t - serving[sender] < (viaGuild and 20 or continuation and 15 or 60) then return end
   -- con la cola llena no se encola mas (antes, quien tenia una version vieja y pedia la puesta al dia cada 20 s
   -- mantenia mi cola de fondo siempre llena: no salian mis registros ni mis peticiones). Lo vuelve a pedir.
   -- la respuesta por susurro va por su propia cola (5 mensajes/s): solo se mira esa; la de la guild, la de fondo
@@ -1037,56 +1130,61 @@ local function onCatchupRequest(sender, f, viaGuild)
   elseif #whisperQ > 1500 then return end
   if not Comm.ServeOK(10) then return end
   serving[sender] = t
-  local theirDay = tonumber(f[2]) or 0
-  -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
-  local minT = max(theirDay, g.snap and g.snap.day or 0)
-  local list = ns.SortedRecords(g, minT)
-  -- los que tengo guardados sin entender tambien (al final): al otro le hacen falta para cuadrar
-  if g.unk or g.old then
-    local extra = {}
-    for _, store in ipairs({ g.unk or {}, g.old or {} }) do
-      for id in pairs(store) do -- (se ordena justo despues)
-        local a, s = string.match(id, "^(.+)#(%d+)$")
-        if a then extra[#extra + 1] = { id = id, a = a, s = tonumber(s) } end
+  local epoch = ns.guildEpoch
+  Comm.Job(function(tick)
+    local theirDay = tonumber(f[2]) or 0
+    -- (el snapshot lo pide el otro aparte, con Q, a una sola persona)
+    local minT = max(theirDay, g.snap and g.snap.day or 0)
+    local list = ns.SortedRecords(g, minT)
+    -- los que tengo guardados sin entender tambien (al final): al otro le hacen falta para cuadrar
+    if g.unk or g.old then
+      local extra = {}
+      for _, store in ipairs({ g.unk or {}, g.old or {} }) do
+        for id in pairs(store) do -- (se ordena justo despues)
+          local a, s = string.match(id, "^(.+)#(%d+)$")
+          if a then extra[#extra + 1] = { id = id, a = a, s = tonumber(s) } end
+        end
+      end
+      ns.SortList(extra, function(x, y) return x.id < y.id end)
+      if #extra > 0 then
+        local l2 = {}
+        for i = 1, #list do l2[i] = list[i]; tick() end
+        for _, e in ipairs(extra) do l2[#l2 + 1] = e end
+        list = l2
       end
     end
-    table.sort(extra, function(x, y) return x.id < y.id end)
-    if #extra > 0 then
-      local l2 = {}
-      for i = 1, #list do l2[i] = list[i] end
-      for _, e in ipairs(extra) do l2[#l2 + 1] = e end
-      list = l2
+    local ids, has = {}, {}
+    if viaGuild then
+      has = Comm.peerSeq[f[4] or ""] or {}
+    else
+      for guid, name in pairs(Comm.peerName) do
+        if name == sender and Comm.peerSeq[guid] then has = Comm.peerSeq[guid]; break end
+      end
     end
-  end
-  local ids = {}
-  if viaGuild then
-    -- solo lo que le falta (segun su ultimo resumen), en tandas de 600 registros
-    local has = Comm.peerSeq[f[4] or ""] or {}
     for _, r in ipairs(list) do
-      if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
+      if r.s > (has[r.a] or 0) then
+        ids[#ids + 1] = r.id
+        if #ids == 600 then break end
+      end
+      tick()
     end
-    Comm.curSrc = "K-guild"
-    Comm.SendPacked(ids, "GUILD", nil, true)
-    Comm.SendSkips(g, has, theirDay, "GUILD", nil)
+    if ns.G() ~= g or ns.guildEpoch ~= epoch or now() - t > 14 then return end
+    if viaGuild then
+      Comm.curSrc = "K-guild"
+      Comm.SendPacked(ids, "GUILD", nil, true)
+      Comm.SendSkips(g, has, theirDay, "GUILD", nil)
+      Comm.curSrc = nil
+      return
+    end
+    Comm.SendSkips(g, has, theirDay, "WHISPER", sender)
+    if f[5] == "z" and ns.CanZip() then
+      Comm.SendRecordBundles(ids, sender, "K-zip")
+      return
+    end
+    Comm.curSrc = "K-susurro"
+    Comm.SendPacked(ids, "WHISPER", sender, true)
     Comm.curSrc = nil
-    return
-  end
-  -- por susurro: solo lo que le falta segun su ultimo resumen (si lo tengo) y en tandas de 300 registros
-  local has = {}
-  for guid, name in pairs(Comm.peerName) do
-    if name == sender and Comm.peerSeq[guid] then has = Comm.peerSeq[guid]; break end
-  end
-  for _, r in ipairs(list) do
-    if r.s > (has[r.a] or 0) and #ids < 600 then ids[#ids + 1] = r.id end
-  end
-  Comm.SendSkips(g, has, theirDay, "WHISPER", sender)
-  if f[5] == "z" and ns.CanZip() then
-    Comm.SendRecordBundles(ids, sender, "K-zip")
-    return
-  end
-  Comm.curSrc = "K-susurro"
-  Comm.SendPacked(ids, "WHISPER", sender, true)
-  Comm.curSrc = nil
+  end, nil, 4)
 end
 
 -- "X;dia;autor;a-b,c,...": registros que cuento como recibidos pero de los que ya no tengo el texto. Solo pasa con
@@ -1226,6 +1324,7 @@ local snapReq = {}
 -- falta (N;autor;desde;hasta) a alguien que dice tenerlo.
 local gapAsked, gapServed = {}, {}
 function Comm.RequestGaps()
+  if Comm.Paused() or lastIn > 0 then return end
   local g = ns.G()
   if not g or not Comm.gotSummary then return end
   -- mira lo que falta de verdad (no Syncing: tras 8 min sin avanzar deja de marcar "Sincronizando", pero el hueco
@@ -1235,6 +1334,8 @@ function Comm.RequestGaps()
   local t = now()
   Comm.syncSince = Comm.syncSince or t
   if t - Comm.syncSince < 20 then return end
+  -- Evitar que se pidan las mismas filas a otros tres mientras avanza la copia masiva.
+  if catchup and miss >= C.CATCHUP_MIN and t - catchup.last < 30 and not catchup.guildMode then return end
   local asked = 0
   for _, d in ipairs(Comm.SyncDetail(6)) do
     if asked >= 3 then break end
@@ -1316,7 +1417,7 @@ function onQuery(sender, f, viaGuild)
   sendingSnap[key] = t
   local snap = g.snap
   -- serializar la copia es pesado: se reparte en fotogramas y luego se envia
-  ns.RunSliced(function(tick)
+  Comm.Job(function(tick)
     return snapPayload(snap)
   end, function(ok, str)
     if not ok or ns.G() ~= g or type(str) ~= "string" or g.snap ~= snap then return end
@@ -1347,7 +1448,7 @@ function Comm.AdoptSnapshot(str, hash, sender)
   if not g then return false end
   if adopting then return false end
   adopting = true
-  ns.RunSliced(function(tick)
+  Comm.Job(function(tick)
     return ns.Deserialize(str)
   end, function(ok, obj)
     adopting = false
@@ -1384,7 +1485,7 @@ local function onSnapPart(sender, f)
     local str = table.concat(b.parts)
     -- el hash de una copia grande tambien se reparte en fotogramas
     local epoch = ns.guildEpoch
-    ns.RunSliced(function(tick) return ns.HashSliced(str) end, function(ok, hv)
+    Comm.Job(function(tick) return ns.HashSliced(str) end, function(ok, hv)
       if epoch == ns.guildEpoch and ok and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
     end)
   end
@@ -1393,6 +1494,7 @@ end
 -- crea un snapshot propio de los datos de hace mas de SNAP_LAG_DAYS dias
 local creatingSnap = false
 function Comm.MaybeCreateSnapshot()
+  if Comm.Paused() or lastIn > 0 then pendingSnap = true; return end
   local g = ns.G()
   if not g then return end
   -- con datos a medias la copia saldria mal (y luego habria que pedir la buena)
@@ -1406,7 +1508,7 @@ function Comm.MaybeCreateSnapshot()
   if creatingSnap then return end
   creatingSnap = true
   -- todo el trabajo (ordenar, copiar, aplicar, serializar, hash, deserializar) se reparte en fotogramas
-  ns.RunSliced(function(tick)
+  Comm.Job(function(tick)
     local list = ns.SortedRecords(g, cur)
     local before = {}
     for _, r in ipairs(list) do
@@ -1462,11 +1564,26 @@ function Comm.OnMessage(text, channel, sender)
   if type(sender) ~= "string" or sender == "" then return end
   if ns.RaidPerf then ns.RaidPerf.rx = ns.RaidPerf.rx + 1 end
   local kind = string.sub(text, 1, 1)
+  if background[kind] and (Comm.Paused() or lastIn > 0) then
+    if InCombatLockdown() then stopped = true end
+    if lastIn - firstIn >= 2047 then pendingFull = true; return end
+    local request = kind == "K" or kind == "Q" or kind == "N"
+    lastIn = lastIn + 1
+    inbox[lastIn] = { text=text, channel=channel, sender=sender, expires=request and now()+14 or nil }
+    return
+  end
+  receive(text, channel, sender)
+end
+
+function receive(text, channel, sender)
+  local kind = string.sub(text, 1, 1)
+  local helper = catchup and catchup.from == sender and channel == "WHISPER" and (kind == "B" or kind == "Z")
+  local before = helper and ns.RecordsVersion()
   if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then
     onRecord(ns.Split(text, ";", 4), channel, sender)
   elseif kind == "S" then
-    onSummary(sender, ns.Split(text, ";", 12))
+    onSummary(sender, ns.Split(text, ";", 12), channel == "WHISPER")
   elseif kind == "Q" then
     onQuery(sender, ns.Split(text, ";"), channel == "GUILD")
   elseif kind == "P" then
@@ -1495,6 +1612,11 @@ function Comm.OnMessage(text, channel, sender)
     if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnLootMsg then
       ns.OnLootMsg(sender, ns.Split(text, ";"))
     end
+  end
+  -- La estimación de lo que falta puede crecer mientras llegan los fragmentos de S.
+  -- Medir el progreso real del ayudante, no el tamaño de esa estimación.
+  if helper and catchup and before ~= ns.RecordsVersion() then
+    catchup.progress, catchup.last, catchup.fails = true, now(), 0
   end
 end
 
@@ -1530,6 +1652,9 @@ function Comm.InvalidatePrint()
 end
 
 function Comm.ResetSync()
+  inbox, firstIn, lastIn = {}, 1, 0
+  resumeAt, stopped, pendingFull, pendingDigest, pendingSnap = nil, nil, nil, nil, nil
+  offerAt, coveredAt, coveredVersion = nil, nil, nil
   Comm.InvalidatePrint()
   catchup = nil
   for k in pairs(snapReq) do snapReq[k] = nil end

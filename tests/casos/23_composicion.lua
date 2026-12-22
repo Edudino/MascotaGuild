@@ -4,6 +4,9 @@ local a=h.Client("Uno Luz",0)
 a.class="SHAMAN";a.raid=true
 h.Login(a);h.Settle(45,.5)
 local n,e=a.ns,a.env
+local manifest=assert(io.open(arg[1].."/MascotaGuild.toc"))
+local toc=manifest:read("*a");manifest:close()
+check(toc:match("## Version:%s*([^%s]+)")==n.VERSION,"la versión publicada coincide con la versión interna")
 local rows={
  {kind="flask",ids={13512}}, {kind="food",ids={13933,13935}}, {kind="elixir",ids={13454}},
  {kind="potion",ids={13444},opt=true}, {kind="oil",ids={20749}}, {kind="other",ids={12345}},

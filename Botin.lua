@@ -987,6 +987,7 @@ function ns.LootConfirm(roll)
   return ns.LootGive(roll.delivery.guid, roll.delivery.kind, roll.delivery)
 end
 function ns.LootGive(guid, kind, confirmation)
+  ns.Comm.LootPriority()
   local r = ns.LootRoll
   if not r or r.watch then return false, L("no hay ninguna tirada") end
   if string.sub(guid, 1, 1) == "?" then return false, L("ese jugador no está en tu banda") end
@@ -1222,6 +1223,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
     end
   elseif event == "LOOT_SLOT_CLEARED" or event == "LOOT_SLOT_CHANGED" or event == "LOOT_READY" then
     if window then
+      ns.Comm.LootPriority()
       local r = ns.LootRoll
       if event == "LOOT_SLOT_CLEARED" and window.first and notSecret(a1) and window.first.slot == a1 then window.first = nil end
       if event == "LOOT_SLOT_CLEARED" and r and r.slot and notSecret(a1) and r.slot == a1 then

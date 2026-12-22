@@ -29,25 +29,32 @@ perfWrap(ns.UI, "Refresh", "UI.Refresh")
 local session
 local function sample(d)
   local a, b, c, w = ns.Comm.QueueSizes()
-  d.queue = math.max(d.queue, a + b + c + w)
+  d.queue = math.max(d.queue, a + b + c + w + ns.Comm.InboxSize())
   local api = C_AddOns or {}
   local update = api.UpdateAddOnMemoryUsage or UpdateAddOnMemoryUsage
   local get = api.GetAddOnMemoryUsage or GetAddOnMemoryUsage
-  if get and not (InCombatLockdown and InCombatLockdown()) then
-    if update then pcall(update) end
+  d.sampleAt = GetTime()
+  local combat = InCombatLockdown and InCombatLockdown()
+  if get then
+    -- En combate solo leer la última muestra disponible. Actualizar todos
+    -- los addons en pleno reparto alteraría la medición.
+    if update and not combat and not ns.Comm.LootBusy() then pcall(update) end
     local ok, kb = pcall(get, ADDON)
     if ok and type(kb) == "number" and not (issecretvalue and issecretvalue(kb)) then
-      d.memory = math.max(d.memory or 0, kb)
+      d.memoryStart, d.memoryLast = d.memoryStart or kb, kb
+      if not d.memory or kb > d.memory then
+        d.memory, d.memoryAt = kb, GetTime() - d.start
+      end
     end
   end
 end
 
 local function peak(d,key,ms)
-  if ms<4 then return end
+  if ms<2 then return end
   local log=d.spikes
   if #log==10 and ms<=log[10].ms then return end
   log[#log+1]={key=key,ms=ms,at=GetTime()-d.start,combat=InCombatLockdown and InCombatLockdown(),
-    size=GetNumGroupMembers and GetNumGroupMembers() or 0}
+    size=GetNumGroupMembers and GetNumGroupMembers() or 0, loot=ns.Comm.LootBusy()}
   table.sort(log,function(a,b) return a.ms>b.ms end)
   log[11]=nil
 end
@@ -58,6 +65,15 @@ function ns.PerfSpan(key,elapsed)
   stat.calls,stat.total,stat.peak=stat.calls+1,stat.total+elapsed,math.max(stat.peak,elapsed)
   d.stats[key]=stat
   peak(d,key,elapsed)
+end
+function ns.PerfAfterCombat()
+  local d = ns.RaidPerf
+  if not d or d.waiting then return end
+  d.waiting = true
+  C_Timer.After(6, function()
+    d.waiting = nil
+    if ns.RaidPerf == d and GetTime() - (d.sampleAt or d.start) >= 5 then sample(d) end
+  end)
 end
 local function instrument(d, tbl, key)
   local original = tbl[key]
@@ -116,6 +132,11 @@ local function reportPerf()
     d.stop and "OFF" or "ON", (d.stop or GetTime()) - d.start, d.tx, d.rx, L("Fallos de envío"), d.failed,
     L("Cola máx."), d.queue, L("Memoria máx."), d.memory and string.format("%.0f KB", d.memory) or "N/D"))
   local keys = {}
+  if d.memory then
+    local fmt = ns.lang=="en" and "Memory samples (KB) · start %.0f · peak %.0f (+%.1fs) · last %.0f" or
+      "Muestras de RAM (KB) · inicio %.0f · máximo %.0f (+%.1fs) · última %.0f"
+    ns.Print(string.format(fmt, d.memoryStart, d.memory, d.memoryAt, d.memoryLast))
+  end
   for k, s in pairs(d.stats) do if s.calls > 0 then keys[#keys + 1] = k end end
   table.sort(keys, function(a,b) return d.stats[a].peak > d.stats[b].peak end)
   for _, k in ipairs(keys) do
@@ -125,7 +146,8 @@ local function reportPerf()
   for _, line in ipairs(d.loot) do ns.Print(line) end
   for _,p in ipairs(d.spikes) do
     ns.Print(string.format("+%.1fs  %s  %.2f ms  (%d%s)",p.at,p.key,p.ms,p.size,
-      p.combat and (ns.lang=="en" and ", combat" or ", combate") or ""))
+      (p.combat and (ns.lang=="en" and ", combat" or ", combate") or "") ..
+      (p.loot and (ns.lang=="en" and ", loot" or ", botín") or "")))
   end
 end
 

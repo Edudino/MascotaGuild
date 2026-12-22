@@ -7,7 +7,7 @@ local CASES = {
   "00_base", "01_mascota", "02_red_y_bloqueos", "03_juegos", "04_cuentas_y_juegos", "05_calendario_y_guild",
   "06_juegos_y_huida", "07_versiones_y_oficiales", "08_bis_y_rendimiento", "09_sincronizacion",
   "10_trinkets_bis_y_limpieza", "11_transiciones", "12_estabilidad", "13_relevo", "14_listas", "15_botin40", "16_banda", "17_odyn", "18_espacio_tiradas",
-  "19_confirmacion_botin", "20_reservas", "21_banda", "22_rendimiento", "23_composicion", "24_combate", "99_final",
+  "19_confirmacion_botin", "20_reservas", "21_banda", "22_rendimiento", "23_composicion", "24_combate", "25_presupuesto", "99_final",
 }
 local env = setmetatable({}, { __index = _G })
 for _, name in ipairs(CASES) do

@@ -294,7 +294,7 @@ end
 -- Trabajo repartido en fotogramas. WoW corta con "script ran too long" cualquier trozo de codigo que tarde
 -- demasiado de golpe. ns.RunSliced(fn, onDone) ejecuta fn(tick) en una corrutina: las funciones que lo saben
 -- (DeepCopy, Serialize, Deserialize, SortedRecords...) llaman a ns.activeTick y la corrutina cede el turno
--- cuando se pasa del presupuesto (25 ms); sigue en el fotograma siguiente. Si todo cabe en un solo trozo, termina
+-- cuando se pasa del presupuesto. Sigue en el fotograma siguiente. Si todo cabe en un solo trozo, termina
 -- antes de devolver el control (h.done). onDone(ok, ...) recibe lo que devuelva fn (o el error).
 -- tick(true) fuerza la comprobacion del reloj (para llamar una vez por lote). ns.SliceBudget (pruebas) lo cambia.
 ---------------------------------------------------------------------------
@@ -313,36 +313,52 @@ end
 function ns.LightCombat()
   return InCombatLockdown and InCombatLockdown() and ns.LightRaid()
 end
-local frameAt,spent=nil,0
-local sliceClock = debugprofilestop or function() return os.clock() * 1000 end
-function ns.RunSliced(fn, onDone, budget, onYield, background)
+-- GetTime permanece fijo durante el fotograma. Compartir el presupuesto entre
+-- trabajos evita que cada corrutina se gaste otros 2 ms al reanudarse.
+local frameAt, spent = nil, 0
+local FRAME_MS = 2
+local sliceClock = debugprofilestop or function() return (GetTimePreciseSec or os.clock)() * 1000 end
+function ns.SyncRemaining()
+  local frame = GetTime()
+  if frame ~= frameAt then frameAt, spent = frame, 0 end
+  return FRAME_MS - spent
+end
+-- Incluir el tiempo de recepción sin cobrar dos veces las tareas que haya iniciado.
+function ns.SyncStart()
+  return sliceClock(), FRAME_MS - ns.SyncRemaining()
+end
+function ns.SyncEnd(started, previous)
+  local elapsed = math.max(0, sliceClock() - started)
+  spent = math.max(spent, previous + elapsed)
+  return elapsed
+end
+function ns.RunSliced(fn, onDone, budget, onYield, background, label)
   local h = { done = false }
   local n, t0, limit = 0, 0, 25
   local co
-  local function tick(force)
+  local function tick(force, reserve)
     n = n + 1
     if force or n >= 64 then
       n = 0
-      if sliceClock() - t0 > limit then coroutine.yield() end
+      if sliceClock() - t0 + (reserve or 0) >= limit then coroutine.yield() end
     end
   end
   local function step()
     if h.cancelled or h.done then return end
-    if background and ns.Comm.Paused() then C_Timer.After(0.5, step); return end
-    local light=not ns.SliceSync and ns.LightCombat()
-    local frame=GetTime()
-    if frame~=frameAt then frameAt,spent=frame,0 end
-    if light and spent>=4 then C_Timer.After(0.02,step); return end
+    if background and ns.Comm.Paused() then C_Timer.After(0.25, step); return end
+    local shared = not ns.SliceSync and (background or ns.LightRaid())
+    local remaining = shared and ns.SyncRemaining()
+    if shared and (remaining <= 0 or ns.activeTick) then C_Timer.After(0.02,step); return end
     limit=ns.SliceBudget or budget or 25
-    if light then limit=math.min(limit,4-spent) end
+    if shared then limit=math.min(limit,remaining) end
     t0 = sliceClock()
     local prev = ns.activeTick
     ns.activeTick = tick
     local r = { coroutine.resume(co, tick) }
     ns.activeTick = prev
     local elapsed=math.max(0,sliceClock()-t0)
-    if light then spent=spent+elapsed end
-    if ns.RaidPerf and ns.PerfSpan then ns.PerfSpan("RunSliced",elapsed) end
+    if shared then spent=spent+elapsed end
+    if ns.RaidPerf and ns.PerfSpan then ns.PerfSpan(label or "RunSliced",elapsed) end
     if not r[1] then
       h.done, h.err = true, r[2]
       if ns.Debug then ns.Debug("Trabajo repartido con error: " .. tostring(r[2])) end

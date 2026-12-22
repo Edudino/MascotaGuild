@@ -574,6 +574,7 @@ f:SetScript("OnEvent", function(_, ev, a1, a2)
     if parsed and #rolls > 0 then roster = snapshot() end
     pcall(ns.RollsOnLoot, a1, parsed)
     if #rolls>0 and (parsed or (type(a1)=="string" and notSecret(a1) and a1:find("item:",1,true))) then
+      ns.Comm.LootPriority()
       history=true
     end
   elseif ev ~= "GROUP_ROSTER_UPDATE" and #rolls > 0 then

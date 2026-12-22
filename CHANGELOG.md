@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.90.1
+- La sincronización comparte un objetivo de 2 ms por fotograma y cede el turno al abrir botín, tirar o repartir objetos. Se comprimen y leen paquetes más pequeños.
+- Menos memoria para el historial. Se conservan hasta cuatro puntos de control y se reutilizan para comparar los datos de la hermandad.
+- /mascota perf on y /mascota perf off muestran las tareas con picos, las muestras de memoria y si coincidieron con combate o botín.
+- Background sync now shares a 2 ms frame budget and yields to loot. Smaller compression blocks, bounded history checkpoints and per-task performance diagnostics.
+
 ## 1.90.0
 - En combate se aplaza la sincronización masiva. Al salir, los envíos se reanudan de forma escalonada y la copia continúa con el mismo ayudante mientras responda.
 - Los avisos de actividad se agrupan al terminar el combate. Pulsa «Ver detalles» o usa /mascota resumen para consultar el último resumen. Se respetan los ajustes de pantalla y chat incluso con muchos logros a la vez.

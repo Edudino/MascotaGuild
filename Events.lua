@@ -20,7 +20,7 @@ local inc -- ultimo calculo, para el Recompute incremental: { g, snap, n, list, 
 -- hueco que se rellena), se sigue desde la copia anterior a el en vez de repasar todo desde la copia compactada.
 -- { g, snap, list, pts = { { n, state }, ... } } (pts ordenados por n)
 local cps
-local CP_EVERY = 400
+local CP_EVERY, CP_MAX = 400, 4
 local recJob
 local function cancelRecompute()
   if recJob and recJob.h then recJob.h.cancelled = true end
@@ -172,7 +172,7 @@ function ns.PruneBefore(g, day, after)
     if g.unk then
       for id, u in pairs(g.unk) do if (u.t or 0) < day then g.unk[id] = nil; g.unkN = (g.unkN or 1) - 1 end end
     end
-  end, function() dropSortCache(); if after then after() end end)
+  end, function() dropSortCache(); if after then after() end end, nil, nil, true, "Sync.Prune")
 end
 
 -- el texto de un registro, tanto si se usa como si se guardo sin entenderlo (para reenviarlo)
@@ -577,6 +577,24 @@ function ns.ResetIncremental() inc = nil; cps = nil end -- (para las pruebas) ob
 function ns.DropSortCache() dropSortCache() end -- (para las pruebas)
 function ns.IncBaseHash() return inc and inc.base and ns.Hash(ns.Serialize(inc.base)) or nil end -- (para las pruebas)
 function ns.CheckpointInfo() return cps and #cps.pts or 0, ns.lastRecompute end
+-- Un punto guarda el estado ANTES de Finish. La huella puede continuar desde
+-- su propia copia si el prefijo ordenado es idéntico, incluso tras añadir filas.
+function ns.CopyCheckpoint(g, snap, list, limit, tick)
+  local cache = cps
+  if not cache or cache.g ~= g or cache.snap ~= snap then return nil, 0 end
+  if cache.list ~= list then
+    limit = math.min(limit, #cache.list)
+    for i = 1, limit do
+      if cache.list[i] ~= list[i] then limit = i - 1; break end
+      if i % 256 == 0 then tick(true) end
+    end
+  end
+  for i = #cache.pts, 1, -1 do
+    local p = cache.pts[i]
+    if p.n <= limit then return ns.DeepCopy(p.state), p.n end
+  end
+  return nil, 0
+end
 -- El calculo completo (al entrar al juego, con mucho historial) se reparte en trozos de unos 25 ms en
 -- varios fotogramas: si no, WoW lo corta con "script ran too long". RunPart en varios trozos da lo mismo.
 -- avance (0-99) del calculo en curso, o nil
@@ -673,13 +691,16 @@ function ns.Recompute()
     local k = #fresh
     local pts = keep
     local lastCp = (#pts > 0) and pts[#pts].n or 0
+    -- Espaciar las copias al crecer el historial. No borrar registros.
+    local stride = math.max(ns.CpEvery or CP_EVERY, 25 * math.ceil(n / (25 * (CP_MAX + 1))))
     while j.i <= k do
       local batch, m = {}, 0
       while j.i <= k and m < 25 do m = m + 1; batch[m] = fresh[j.i]; j.i = j.i + 1 end
       ns.Sim.RunPart(base, batch)
       tick(true)
       local done = from + j.i - 1
-      if done - lastCp >= (ns.CpEvery or CP_EVERY) and done < n then
+      if done - lastCp >= stride and done < n then
+        if #pts == CP_MAX then table.remove(pts, 1) end
         pts[#pts + 1] = { n = done, state = ns.DeepCopy(base) }
         lastCp = done
       end
@@ -689,7 +710,7 @@ function ns.Recompute()
     ns.Sim.Finish(S, max(GetServerTime(), S.t))
     return base, S
   end, function(ok, base, S) recDone(j, ok, base, S) end, ns.RecomputeBudget,
-  function() if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end end)
+  function() if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end end, false, "History.Recompute")
 end
 
 local LOW_ALERT = { ach = true, cosmetic = true, diary = true, event = true }
@@ -2519,9 +2540,11 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
       ns.UI.Say(string.format(list[math.random(#list)], ns.MyName() or "?"))
     end
   elseif event == "LOOT_OPENED" then
+    ns.Comm.LootPriority()
     if IsFishingLoot and safe(IsFishingLoot) then ns.AddPending("fi", 1) end
     lootWindow()
   elseif event == "START_LOOT_ROLL" then
+    ns.Comm.LootPriority()
     if notSecret(a1) then lootRollItem(a1) end
   elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
     onZone()
@@ -2533,6 +2556,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if ns.UI then ns.UI.SetCombat(true) end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if ns.UI then ns.UI.SetCombat(false) end
+    if ns.RaidPerf then ns.PerfAfterCombat() end
   elseif event == "PLAYER_LOGOUT" then
     pcall(ns.GemFlush)
     ns.SetReady() -- no perder lo pendiente si se sale nada mas entrar

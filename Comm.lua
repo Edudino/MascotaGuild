@@ -110,6 +110,7 @@ local function trackSend(ok, res)
 end
 
 function Comm.SendNow(text, channel, target, prefix)
+  if text:sub(1,2) == "L;" then Comm.LootPriority() end
   if #text > 255 then return false end
   if canSend() then
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix or ns.PREFIX, text, channel, target)
@@ -181,22 +182,40 @@ end
 -- El tráfico de fondo puede esperar. Los registros vivos, el botín y el repaso siguen su ruta normal.
 local background = { S=true, D=true, K=true, Q=true, N=true, P=true, Z=true, B=true, X=true }
 local inbox, firstIn, lastIn = {}, 1, 0
+local queuedCost = 0
+function Comm.InboxSize() return lastIn - firstIn + 1 end
 local resumeAt, stopped, pendingFull, pendingDigest, pendingSnap
 local offerAt, coveredAt, coveredVersion
-function Comm.Paused()
-  return InCombatLockdown() or stopped or (resumeAt and now() < resumeAt)
+-- Ventana breve y renovable para abrir el botín, elegir y actualizar las tiradas.
+-- No esperar a que caduque la última tarjeta ni a que se cierre la ventana.
+local lootUntil = 0
+function Comm.LootPriority()
+  lootUntil = now() + 0.75
 end
-function Comm.Job(fn, done, budget, onYield)
-  return ns.RunSliced(fn, done, budget, onYield, true)
+function Comm.LootBusy()
+  return now() < lootUntil
+end
+function Comm.Paused()
+  return InCombatLockdown() or stopped or now() < lootUntil or (resumeAt and now() < resumeAt)
+end
+function Comm.Job(fn, done, budget, label)
+  return ns.RunSliced(fn, done, budget, nil, true, label or "Sync")
 end
 local receive
+local function process(text, channel, sender)
+  local started, previous = ns.SyncStart()
+  receive(text, channel, sender)
+  local elapsed = ns.SyncEnd(started, previous)
+  if ns.RaidPerf then ns.PerfSpan("Sync.Rx." .. text:sub(1,1), elapsed) end
+end
 local function drain(t)
   for _ = 1, 6 do
-    if firstIn > lastIn then break end
+    if firstIn > lastIn or (not ns.SliceSync and ns.SyncRemaining() <= 0) then break end
     local m = inbox[firstIn]
     inbox[firstIn], firstIn = nil, firstIn + 1
+    queuedCost = queuedCost - (m.cost or 0)
     -- El solicitante ya habrá cambiado de ayudante si su petición es antigua.
-    if not m.expires or m.expires > t then receive(m.text, m.channel, m.sender) end
+    if not m.expires or m.expires > t then process(m.text, m.channel, m.sender) end
   end
   if firstIn > lastIn and lastIn > 0 then inbox, firstIn, lastIn = {}, 1, 0 end
 end
@@ -231,7 +250,8 @@ function Comm.Pump()
   tokens = min(8, tokens + dt * 1.0)
   wTokens = min(10, wTokens + dt * 5.0)
   lastRefill = t
-  if not resumeAt or t >= resumeAt then
+  local hold = t < lootUntil or (resumeAt and t < resumeAt)
+  if not hold then
     resumeAt = nil
     drain(t)
     if pendingFull or (offerAt and t >= offerAt) then
@@ -260,7 +280,7 @@ function Comm.Pump()
     -- los juegos decian "espera un momento" porque Comm.Idle() exige un token para mandar la partida al instante
     if q == lowQ and tokens < 2 then return end
     local m = q[1]
-    if resumeAt and (q == lowQ or background[m.text:sub(1,1)]) then return end
+    if hold and (q == lowQ or background[m.text:sub(1,1)]) then return end
     if m.channel == "GUILD" and not IsInGuild() then table.remove(q, 1); if m.rid then queuedIds[m.rid] = nil end
     elseif m.ids and m.channel == "GUILD" and allHeardSince(m.ids, m.qt) then
       -- empuje que otro ya ha hecho mientras esperaba: no gasta envio
@@ -457,7 +477,6 @@ end
 -- Formato: instante:registros:huella. Solo se comparan huellas del mismo instante y con los mismos registros.
 local printCache = {}
 local printJob
-local PRINT_BUDGET = 25 -- ms por trozo: WoW corta ("script ran too long") lo que tarda de golpe
 
 -- La huella se calcula como un trabajo repartido en fotogramas (ns.RunSliced): ordenar los registros, copiar el estado,
 -- aplicarlos por lotes, avanzar y serializar + hash. El resultado es el mismo que de golpe. Mientras tanto se
@@ -489,14 +508,15 @@ function Comm.MyPrint()
     if printCache.g==g and printCache.snap==snap and printCache.cut==G and printCache.count==lo then
       return printCache.value
     end
-    local upto=list
-    local S
-    if snap then S = ns.DeepCopy(snap.state) elseif j.count > 0 then S = ns.Sim.NewState(upto[1].t) end
+    local S, done = ns.CopyCheckpoint(g, snap, list, j.count, tick)
+    if not S then
+      if snap then S = ns.DeepCopy(snap.state) elseif j.count > 0 then S = ns.Sim.NewState(list[1].t) end
+    end
     if not S or S.t > G then return G .. ":" .. j.count + (snap and snap.count or 0) .. ":0" end
-    local i = 1
+    local i = done + 1
     while i <= j.count do
       local batch, n = {}, 0
-      while i <= j.count and n < 25 do n = n + 1; batch[n] = upto[i]; i = i + 1 end
+      while i <= j.count and n < 25 do n = n + 1; batch[n] = list[i]; i = i + 1 end
       ns.Sim.RunPart(S, batch)
       tick(true)
     end
@@ -515,7 +535,7 @@ function Comm.MyPrint()
     if ok then
       printCache={g=g,snap=snap,cut=G,count=j.count,version=version,value=value}
     end
-  end, Comm.PrintBudget or PRINT_BUDGET)
+  end, Comm.PrintBudget, "Sync.Digest")
   return printCache.value or "0:0:0"
 end
 
@@ -1103,7 +1123,7 @@ end
 -- personajes (o un addon modificado) se podria pedir sin parar. Cubo de 40 puntos que se rellena a 1 por segundo:
 -- una puesta al dia (K) o una copia (Q) cuestan 10 y un hueco (N) 1. Si no llega, se ignora (el otro vuelve a pedir).
 local serveBudget, serveAt = 40, 0
-function Comm.ServeOK(cost)
+function Comm.ServeOK(cost, probe)
   local t = now()
   serveBudget = math.min(40, serveBudget + (t - serveAt))
   serveAt = t
@@ -1111,7 +1131,7 @@ function Comm.ServeOK(cost)
     Comm.servedRefused = (Comm.servedRefused or 0) + 1
     return false
   end
-  serveBudget = serveBudget - cost
+  if not probe then serveBudget = serveBudget - cost end
   return true
 end
 
@@ -1184,7 +1204,7 @@ local function onCatchupRequest(sender, f, viaGuild)
     Comm.curSrc = "K-susurro"
     Comm.SendPacked(ids, "WHISPER", sender, true)
     Comm.curSrc = nil
-  end, nil, 4)
+  end, nil, nil, "Sync.Catchup")
 end
 
 -- "X;dia;autor;a-b,c,...": registros que cuento como recibidos pero de los que ya no tengo el texto. Solo pasa con
@@ -1437,7 +1457,7 @@ function onQuery(sender, f, viaGuild)
         Comm.Send("P;" .. ns.Num(day) .. ";" .. i .. ";" .. n .. ";" .. ns.Num(snap.hash) .. ";" .. chunk, "WHISPER", sender, true)
       end
     end
-  end)
+  end, nil, "Sync.Serialize")
 end
 
 -- Adopta una copia compactada recibida (hash ya comprobado). Deserializar es pesado: se reparte en fotogramas.
@@ -1468,7 +1488,7 @@ function Comm.AdoptSnapshot(str, hash, sender)
     if sender then ns.Debug("Snapshot del día " .. obj.day .. " recibido de " .. (ns.StripRealm(sender) or "?")) end
     ns.MarkDirty()
     Comm.ScheduleSummary(3, 8)
-  end)
+  end, nil, "Sync.Adopt")
   return true
 end
 
@@ -1487,7 +1507,7 @@ local function onSnapPart(sender, f)
     local epoch = ns.guildEpoch
     Comm.Job(function(tick) return ns.HashSliced(str) end, function(ok, hv)
       if epoch == ns.guildEpoch and ok and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
-    end)
+    end, nil, "Sync.Hash")
   end
 end
 
@@ -1545,7 +1565,7 @@ function Comm.MaybeCreateSnapshot()
       ns.MarkDirty()
     end)
     ns.MarkDirty()
-  end)
+  end, nil, "Sync.Snapshot")
 end
 
 function Comm.CleanBuffers()
@@ -1564,21 +1584,33 @@ function Comm.OnMessage(text, channel, sender)
   if type(sender) ~= "string" or sender == "" then return end
   if ns.RaidPerf then ns.RaidPerf.rx = ns.RaidPerf.rx + 1 end
   local kind = string.sub(text, 1, 1)
-  if background[kind] and (Comm.Paused() or lastIn > 0) then
+  if background[kind] and (Comm.Paused() or lastIn > 0 or (not ns.SliceSync and ns.SyncRemaining() <= 0)) then
     if InCombatLockdown() then stopped = true end
     if lastIn - firstIn >= 2047 then pendingFull = true; return end
-    local request = kind == "K" or kind == "Q" or kind == "N"
+    local cost = kind == "N" and 1 or (kind == "K" or kind == "Q") and 10
+    if cost then
+      if kind == "N" and channel ~= "WHISPER" then return end
+      if channel == "GUILD" and ns.Split(text, ";", 4)[3] ~= ns.Me() then return end
+      -- Mantener el límite también si las solicitudes llegan en un mismo fotograma.
+      -- El coste real se descuenta al atenderlas, nunca al caducar.
+      if not Comm.ServeOK(queuedCost + cost, true) then return end
+      queuedCost = queuedCost + cost
+    end
     lastIn = lastIn + 1
-    inbox[lastIn] = { text=text, channel=channel, sender=sender, expires=request and now()+14 or nil }
+    inbox[lastIn] = { text=text, channel=channel, sender=sender, cost=cost, expires=cost and now()+14 or nil }
     return
   end
-  receive(text, channel, sender)
+  if background[kind] then process(text, channel, sender) else receive(text, channel, sender) end
 end
 
+-- Un paquete comprimido puede terminar de aplicarse varios fotogramas después.
+function Comm.NoteProgress(sender)
+  if catchup and catchup.from == sender then
+    catchup.progress, catchup.last, catchup.fails = true, now(), 0
+  end
+end
 function receive(text, channel, sender)
   local kind = string.sub(text, 1, 1)
-  local helper = catchup and catchup.from == sender and channel == "WHISPER" and (kind == "B" or kind == "Z")
-  local before = helper and ns.RecordsVersion()
   if channel == "WHISPER" then Comm.whisperOK = true end -- los susurros entre addons funcionan
   if kind == "R" then
     onRecord(ns.Split(text, ";", 4), channel, sender)
@@ -1599,7 +1631,9 @@ function receive(text, channel, sender)
   elseif kind == "N" then
     if channel == "WHISPER" then onGapRequest(sender, ns.Split(text, ";")) end
   elseif kind == "B" then
+    local before = ns.RecordsVersion()
     onBulk(sender, text, channel)
+    if channel == "WHISPER" and before ~= ns.RecordsVersion() then Comm.NoteProgress(sender) end
   elseif kind == "X" then
     if channel == "GUILD" or channel == "WHISPER" then onSkips(sender, ns.Split(text, ";", 4)) end
   elseif kind == "C" then
@@ -1610,13 +1644,9 @@ function receive(text, channel, sender)
   elseif kind == "L" then
     -- tirada de botin del maestro despojador (Botin.lua): ventanita con botones para tirar
     if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnLootMsg then
+      Comm.LootPriority()
       ns.OnLootMsg(sender, ns.Split(text, ";"))
     end
-  end
-  -- La estimación de lo que falta puede crecer mientras llegan los fragmentos de S.
-  -- Medir el progreso real del ayudante, no el tamaño de esa estimación.
-  if helper and catchup and before ~= ns.RecordsVersion() then
-    catchup.progress, catchup.last, catchup.fails = true, now(), 0
   end
 end
 
@@ -1652,6 +1682,7 @@ function Comm.InvalidatePrint()
 end
 
 function Comm.ResetSync()
+  lootUntil, queuedCost = 0, 0
   inbox, firstIn, lastIn = {}, 1, 0
   resumeAt, stopped, pendingFull, pendingDigest, pendingSnap = nil, nil, nil, nil, nil
   offerAt, coveredAt, coveredVersion = nil, nil, nil

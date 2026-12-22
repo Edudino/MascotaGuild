@@ -5764,11 +5764,12 @@ do
   -- raton encima de un objeto: su tooltip; mayus/ctrl + clic: enlazarlo en el chat o probarselo (lo normal del juego)
   local function itemTip(owner, link)
     if not (GameTooltip and type(link) == "string" and string.find(link, "item:", 1, true)) then return end
-    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, string.match(link, "|H(item:[^|]+)|h") or link)
     GameTooltip:Show()
+    ns.LootTipLeft(owner)
   end
-  local function tipHide() if GameTooltip then GameTooltip:Hide() end end
+  local function tipHide() ns.LootTipDone() end
   local function itemClick(link,mouse)
     if ns.ChatItemClick(nil,link,mouse) then return end
     if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then pcall(HandleModifiedItemClick, link) end
@@ -5789,10 +5790,7 @@ do
     rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
     rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx and UI.OnePx(rp) or 1 })
     rp:SetBackdropColor(0.05, 0.09, 0.13, 0.96); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
-    rp.txt = rp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    rp.txt:SetPoint("TOPLEFT", rp, "TOPLEFT", 8, -6); rp.txt:SetWidth(344)
-    rp.txt:SetJustifyH("LEFT"); rp.txt:SetJustifyV("TOP")
-    if rp.txt.SetSpacing then rp.txt:SetSpacing(2) end
+    rp.txt={GetText=function() return UI.RollSummary(rp.shownRolls or {}) end}
     -- se arrastra con el boton izquierdo y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio)
     rp:SetMovable(true); rp:EnableMouse(true)
     -- estilo clasico: la rueda sobre la ventana pasa por la gente de todas las tiradas (en el moderno, cada tarjeta la suya)
@@ -5800,7 +5798,7 @@ do
     rp:SetScript("OnMouseWheel", function(self, delta)
       if UI.RollsModern() or not self.blocks then return end
       for _, blk in ipairs(self.blocks) do
-        local n = #blk.cells
+        local n = blk.total or #blk.cells
         blk.r.uiScroll = math.max(0, math.min(math.max(0, n - PER_COL), (blk.r.uiScroll or 0) - delta))
       end
       if ns.RollsActive then UI.RollsPaint(ns.RollsActive()) end
@@ -5834,7 +5832,7 @@ do
     else rp:SetPoint("TOP", UIParent, "TOP", 0, -180) end
   end
   -- cada fila es su propio texto: asi en banda los jugadores van en columnas de 5 (no ocupa tanto hacia abajo).
-  -- rp.txt (oculto) guarda todo seguido, para las pruebas y para /mascota tiradas.
+  -- El resumen de texto se genera únicamente al consultarlo.
   local pool = {}
   local function cell(i)
     local fs = pool[i]
@@ -5979,7 +5977,7 @@ do
     local live = {}
     for bi, blk in ipairs(blocks) do
       local r = blk.r
-      local n = #blk.rows
+      local n = blk.total or #blk.rows
       local first, last = viewRange(r, n)
       ns.PaintLootControl(rp, bi, y - 3, r)
       if r.uiMini then last = first - 1 end
@@ -5997,8 +5995,7 @@ do
       if r.winner then st = "|cffffd040" .. L("gana ") .. r.winner .. "|r"
       elseif r.allpass then st = "|cff909090" .. L("todos pasan") .. "|r"
       else
-        local chosen = 0
-        for _, row in ipairs(blk.rows) do if not row.pending then chosen = chosen + 1 end end
+        local chosen = #r.order
         st = "|cffb0b0b0" .. chosen .. "/" .. n .. " " .. L("han elegido") .. "|r"
       end
       c.status:SetWidth(W - ((not r.uiMini and n > PER_COL) and 173 or 72))
@@ -6062,6 +6059,73 @@ do
   end
   function UI.RollsCardsForTests() return cards, mrows end
   UI.RollsItemTipForTests = itemTip
+  function UI.RollBlocks(rolls,modern,full)
+    local data = ns.RollsSnapshot()
+    local group = ns.RollsGroup(data)
+    local blocks = {}
+    local keys={}
+    local function key(name)
+      if not keys[name] then keys[name]=string.gsub(string.lower(name), "[%s%-'`]", "") end
+      return keys[name]
+    end
+    for _, r in ipairs(rolls) do
+      local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
+        (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
+      local blk = { head = head, cells = {}, rows = {}, r = r }
+      blocks[#blocks + 1] = blk
+      -- una fila por persona; con numero, de mayor a menor (el que gana arriba)
+      local names, seen = {}, {}
+      for i,name in ipairs(r.order) do
+        if full or not r.uiMini then names[i]=name end
+        seen[key(name)]=true
+      end
+      if not full and r.uiMini then
+        local count=#r.order
+        if not r.done then
+          for _,name in ipairs(group) do if not seen[key(name)] then count=count+1 end end
+        end
+        blk.total=count
+      else
+        local rank = { need = 1, greed = 2, de = 2, tmog = 3, pass = 4 }
+        table.sort(names, function(x, y)
+          local px, py = r.players[x], r.players[y]
+          local rx, ry = rank[px.c or ""] or 5, rank[py.c or ""] or 5
+          if rx ~= ry then return rx < ry end
+          if (px.n or -1) ~= (py.n or -1) then return (px.n or -1) > (py.n or -1) end
+          return x < y
+        end)
+        for _,name in ipairs(names) do
+          local p=r.players[name]
+          local win=r.winner==name
+          if modern then
+            blk.rows[#blk.rows+1]={name=name,c=p.c,n=p.n,win=win}
+          else
+            local col=ns.ROLL_COLOR[p.c or ""] or "ffffffff"
+            blk.cells[#blk.cells+1]=(win and "|cffffd040"..name.."|r" or name).."  |c"..col..ns.RollChoiceText(p.c).."|r"..
+              (p.n and ("  |cffffffff"..p.n.."|r") or "")..(win and ("  |cffffd040<< "..L("gana").."|r") or "")
+          end
+        end
+        if not r.done then
+          for _, name in ipairs(group) do
+            if not seen[key(name)] then
+              if modern then blk.rows[#blk.rows+1]={name=name,pending=true}
+              else blk.cells[#blk.cells+1]=name.."  |cff606060...|r" end
+            end
+          end
+        end
+        if not modern and #blk.cells==0 then blk.cells[1]="|cff606060"..L("nadie ha elegido aún").."|r" end
+      end
+    end
+    return blocks,data
+  end
+  function UI.RollSummary(rolls)
+    local lines={}
+    for _,blk in ipairs((UI.RollBlocks(rolls,false,true))) do
+      lines[#lines+1]=blk.head
+      for _,t in ipairs(blk.cells) do lines[#lines+1]="   "..t end
+    end
+    return table.concat(lines,"\n")
+  end
   function UI.RollsPaint(rolls)
     build()
     for _, pair in ipairs(rp.controls) do
@@ -6072,47 +6136,11 @@ do
     local shown = {}
     for _, r in ipairs(rolls) do if not r.uiHidden then shown[#shown + 1] = r end end -- (las cerradas con la X no)
     rolls = shown
+    rp.shownRolls=shown
     if not ns.RollsOn() or #rolls == 0 then rp:Hide(); return end
-    local data = ns.RollsSnapshot()
-    local group = ns.RollsGroup(data)
-    local lines, blocks = {}, {}
-    for _, r in ipairs(rolls) do
-      local head = r.link .. (r.allpass and ("  |cff909090" .. L("todos pasan") .. "|r") or "") ..
-        (r.winner and ("  |cffffd040" .. L("gana ") .. r.winner .. "|r") or "")
-      lines[#lines + 1] = head
-      local blk = { head = head, cells = {}, rows = {}, r = r }
-      blocks[#blocks + 1] = blk
-      -- una fila por persona; con numero, de mayor a menor (el que gana arriba)
-      local names, seen = {}, {}
-      local key = function(x) return (string.gsub(string.lower(x), "[%s%-'`]", "")) end
-      for i, name in ipairs(r.order) do names[i] = name; seen[key(name)] = true end
-      local rank = { need = 1, greed = 2, de = 2, tmog = 3, pass = 4 }
-      table.sort(names, function(x, y)
-        local px, py = r.players[x], r.players[y]
-        local rx, ry = rank[px.c or ""] or 5, rank[py.c or ""] or 5
-        if rx ~= ry then return rx < ry end
-        if (px.n or -1) ~= (py.n or -1) then return (px.n or -1) > (py.n or -1) end
-        return x < y
-      end)
-      local function add(t) blk.cells[#blk.cells + 1] = t; lines[#lines + 1] = "   " .. t end
-      for _, name in ipairs(names) do
-        local p = r.players[name]
-        local col = ns.ROLL_COLOR[p.c or ""] or "ffffffff"
-        local win = (r.winner == name)
-        add((win and "|cffffd040" .. name .. "|r" or name) .. "  |c" .. col .. ns.RollChoiceText(p.c) .. "|r" ..
-          (p.n and ("  |cffffffff" .. p.n .. "|r") or "") .. (win and ("  |cffffd040<< " .. L("gana") .. "|r") or ""))
-        blk.rows[#blk.rows + 1] = { name = name, c = p.c, n = p.n, win = win }
-      end
-      if not r.done then
-        for _, name in ipairs(group) do
-          if not seen[key(name)] then add(name .. "  |cff606060...|r"); blk.rows[#blk.rows + 1] = { name = name, pending = true } end
-        end
-      end
-      if #blk.cells == 0 then add("|cff606060" .. L("nadie ha elegido aún") .. "|r") end
-    end
-    rp.txt:SetText(table.concat(lines, "\n"))
-    rp.txt:Hide()
-    if UI.RollsModern() then
+    local modern=UI.RollsModern()
+    local blocks,data=UI.RollBlocks(rolls,modern)
+    if modern then
       for i = 1, #pool do pool[i]:Hide() end
       rp:SetBackdropColor(0.035, 0.064, 0.095, 0.96); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
       paintModern(blocks, data)

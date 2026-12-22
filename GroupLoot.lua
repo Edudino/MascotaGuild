@@ -163,9 +163,10 @@ local function newFrame()
         pcall(GameTooltip.SetHyperlink, GameTooltip, f.card.link)
       end
       GameTooltip:Show()
+      ns.LootTipLeft(self)
     end
   end)
-  f.iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  f.iconBtn:SetScript("OnLeave", function() ns.LootTipDone() end)
   f.iconBtn:SetScript("OnClick", function(_,mouse)
     if not f.card then return end
     local link=f.card.link or safe(GetLootRollItemLink,f.card.id)
@@ -629,3 +630,66 @@ end
     pair.close:Show()
     pair.toggle:Show()
   end
+
+
+-- Orden de las comparaciones exclusivamente en nuestros controles de botín.
+-- Mantener las fichas del cliente (también sus líneas de otros addons).
+do
+  local current
+  local function align(owner)
+    local main=GameTooltip
+    if not owner or current~=owner or not main or not main:IsShown() then return end
+    if not main.IsOwned or not main:IsOwned(owner) then return end
+    local tips=main.shoppingTooltips or {ShoppingTooltip1,ShoppingTooltip2}
+    local shown={}
+    local scale=main:GetEffectiveScale()
+    if not scale or scale<=0 then return end
+    local width=main:GetWidth()*scale
+    for i=1,3 do
+      local tip=tips[i]
+      if tip and tip~=main and tip:IsShown() then
+        local w=tip:GetWidth()*tip:GetEffectiveScale()
+        if w<=0 then return end
+        width=width+w+6
+        shown[#shown+1]=tip
+      end
+    end
+    if #shown==0 then return end
+    local screen=UIParent:GetWidth()*UIParent:GetEffectiveScale()
+    if width>screen-16 then return end
+    local right=owner:GetRight()*owner:GetEffectiveScale()+10
+    local left=owner:GetLeft()*owner:GetEffectiveScale()-10-width
+    local x=right+width<=screen-8 and right or (left>=8 and left or screen-8-width)
+    local top=main:GetTop()*scale
+    if main.SetAnchorType then main:SetAnchorType("ANCHOR_NONE") end
+    main:ClearAllPoints()
+    main:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",x/scale,top/scale)
+    local prev=main
+    for _,tip in ipairs(shown) do
+      tip:ClearAllPoints()
+      tip:SetPoint("TOPLEFT",prev,"TOPRIGHT",6/tip:GetEffectiveScale(),0)
+      prev=tip
+    end
+    return true
+  end
+  local function later(owner)
+    if C_Timer and C_Timer.After then
+      C_Timer.After(0,function() pcall(align,owner) end)
+      C_Timer.After(0.12,function() pcall(align,owner) end)
+    end
+  end
+  function ns.LootTipLeft(owner)
+    current=owner
+    pcall(align,owner)
+    later(owner)
+  end
+  function ns.LootTipDone()
+    current=nil
+    if GameTooltip then GameTooltip:Hide() end
+  end
+  local f=CreateFrame("Frame")
+  f:RegisterEvent("MODIFIER_STATE_CHANGED")
+  f:SetScript("OnEvent",function(_,_,key)
+    if current and (key=="LSHIFT" or key=="RSHIFT") then later(current) end
+  end)
+end

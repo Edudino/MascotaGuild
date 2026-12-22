@@ -34,6 +34,7 @@ local function tip(owner, id, link)
   if link and string.find(link, "item:", 1, true) then pcall(GameTooltip.SetHyperlink, GameTooltip, link)
   else pcall(GameTooltip.SetItemByID, GameTooltip, id) end
   GameTooltip:Show()
+  ns.LootTipLeft(owner)
 end
 
 local function savePos()
@@ -81,7 +82,7 @@ local function row(i)
       GameTooltip:AddLine(ns.lang=="en" and "Fewer +1, then higher roll" or "Menos +1 y después mayor tirada")
       GameTooltip:Show()
     end end)
-  r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  r:SetScript("OnLeave", function() ns.LootTipDone() end)
   rows[i] = r
   return r
 end
@@ -142,7 +143,7 @@ local function build()
     if self.itemId then ns.ChatItemClick(self.itemId,self.link,mouse) end
   end)
   P.card:SetScript("OnEnter", function(self) if self.itemId then tip(self, self.itemId, self.link) end end)
-  P.card:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  P.card:SetScript("OnLeave", function() ns.LootTipDone() end)
   P.card:RegisterForDrag("LeftButton")
   P.card:SetScript("OnDragStart", function() P:StartMoving() end)
   P.card:SetScript("OnDragStop", function() P:StopMovingOrSizing(); savePos() end)

@@ -198,7 +198,7 @@ local function prep(S,out,inp)
     btn(width-256,-49,137,L("Repasar la banda"),function()
       local ok,e=ns.RCStart()
       if not ok then ns.Print(e) end
-    end)
+    end,false,tr("Consumibles por jugador, composición y grupos","Player supplies, composition and parties"))
   end
   UI.TabPrep(S,out,inp,not editing)
 end

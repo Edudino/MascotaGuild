@@ -44,6 +44,7 @@ UI_TabsBotin.lua
 UI_RaidViews.lua
 UI_LootPanel.lua
 GroupLoot.lua
+RaidPlan.lua
 RaidCheck.lua
 UI_RollPopup.lua
 BossTrinkets.lua

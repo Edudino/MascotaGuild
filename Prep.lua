@@ -1,5 +1,5 @@
 -- Guild Helper - preparacion de raid: que consumibles, encantamientos y durabilidad hay que llevar segun el rol.
--- Todo es local a tu personaje (nada de esto se comparte ni entra en la simulacion de la mascota).
+-- La lista es local. RaidCheck comparte el resultado al repasar el grupo de la guild.
 -- Origen de los datos (WoW Forever, contrastados entre fuentes): Method.gg (ids de objeto de Wowhead Forever y comida por rol)
 -- y RankedBoost (que lleva cada rol en raid). Los ids no se han podido probar dentro del juego: si un objeto sale
 -- como "#numero" tras cargar, el id puede ser erroneo (/mascota prepids los lista).
@@ -375,7 +375,8 @@ local function bagCount(id)
   local n
   if C_Item and C_Item.GetItemCount then local ok, v = pcall(C_Item.GetItemCount, id); if ok then n = v end end
   if n == nil and type(GetItemCount) == "function" then local ok, v = pcall(GetItemCount, id); if ok then n = v end end
-  return tonumber(n) or 0
+  if issecretvalue and issecretvalue(n) then return 0,false end
+  return tonumber(n) or 0,tonumber(n)~=nil
 end
 
 local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
@@ -383,22 +384,26 @@ local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
 -- nombres de los buffs que tienes puestos (y si alguno es de "bien alimentado")
 local function playerAuras()
   local names = {}
+  local readable=true
   for i = 1, 40 do
     local nm
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
       local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-      if ok and d and notSecret(d.name) then nm = d.name end
+      if ok and d and notSecret(d.name) then nm = d.name
+      elseif not ok or d then readable=false end
       if ok and not d then break end
     elseif type(UnitBuff) == "function" then
       local ok, n = pcall(UnitBuff, "player", i)
-      if ok and n and notSecret(n) then nm = n end
+      if ok and n and notSecret(n) then nm = n
+      elseif not ok or n then readable=false end
       if ok and not n then break end
     else
+      readable=false
       break
     end
     if nm then names[nm] = true end
   end
-  return names
+  return names,readable
 end
 
 local function useSpellName(id)
@@ -428,14 +433,16 @@ end
 -- estado de cada fila: "active" (puesto), "bag" (lo tienes en las bolsas), "missing". Devuelve lista paralela a rows con
 -- { status, id, count } (id = el que tienes en bolsas o el primero de la lista para mostrarlo)
 function ns.PrepScan(rows)
-  local auras = playerAuras()
+  local auras,readable = playerAuras()
   local fed = wellFedNames()
   local oiled = weaponOiled()
   local res = {}
   for i, r in ipairs(rows) do
     local status, showId, count = "missing", r.ids[1] or 0, 0
+    local bagsKnown=true
     for _, id in ipairs(r.ids) do
-      local c = bagCount(id)
+      local c,ok = bagCount(id)
+      if not ok then bagsKnown=false end
       if c > 0 and count == 0 then showId, count = id, c end
     end
     if r.kind == "food" then
@@ -449,7 +456,9 @@ function ns.PrepScan(rows)
       end
     end
     if status ~= "active" and count > 0 then status = "bag" end
-    res[i] = { status = status, id = showId, count = count }
+    local unknown=(not bagsKnown and count==0) or (r.kind=="oil" and oiled==nil)
+      or (r.kind~="oil" and r.kind~="potion" and not readable)
+    res[i] = { status = status, id = showId, count = count, unchecked=unknown and status~="active" }
   end
   -- consumibles puestos que no son los de tu lista (otro frasco u otro elixir): cuentan para el hueco de su tipo
   -- que te falte, con estado "other"
@@ -462,6 +471,7 @@ function ns.PrepScan(rows)
       end
     end
   end
+  res.auras,res.readable=auras,readable
   res.others = others
   return res
 end

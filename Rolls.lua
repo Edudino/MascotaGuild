@@ -199,13 +199,19 @@ local function groupName(raw)
   if found then return found end
   return nil
 end
-local function short(name)
+local function resolveName(name)
   local raw = rawName(name)
   local l = lower(raw)
   if l == lower(_G.YOU) or l == "you" or l == "tú" or l == "tu" then raw = ns.UnitFullName("player") or raw end
   local g = groupName(raw)
   if g then return (string.gsub(g, "%s+", " ")) end
   return (string.gsub(cleanName(raw), "%s+", " "))
+end
+local function short(name)
+  if not roster or type(name)~="string" then return resolveName(name) end
+  roster.aliases=roster.aliases or {}
+  if not roster.aliases[name] then roster.aliases[name]=resolveName(name) end
+  return roster.aliases[name]
 end
 ns.RollsCanonName = short
 local function playerIn(r, name)
@@ -416,13 +422,16 @@ local function fill(r, name, choice, num, isWinner)
 end
 
 -- historial moderno: cada objeto que cae es un "drop" (encuentro + lista); cada drop es de una sola tirada nuestra
-local function eachModernDrop(fn)
+local function eachModernDrop(fn,filter)
   local H = C_LootHistory
   if not (H and H.GetAllEncounterInfos and H.GetSortedDropsForEncounter) then return false end
   for _, e in ipairs(H.GetAllEncounterInfos() or {}) do
     for _, d in ipairs(H.GetSortedDropsForEncounter(e.encounterID) or {}) do
       if type(d.itemHyperlink) == "string" and notSecret(d.itemHyperlink) then
-        fn(tostring(e.encounterID) .. ":" .. tostring(d.lootListID or d.itemHyperlink), d)
+        local id=itemId(d.itemHyperlink)
+        if id and (not filter or filter[id]) then
+          fn(tostring(e.encounterID) .. ":" .. tostring(d.lootListID or d.itemHyperlink), d,id)
+        end
       end
     end
   end
@@ -434,9 +443,8 @@ function ns.RollsHistoryKeys(item)
   local frame=GetTime()
   if not batching or not previousDrops or previousDrops.frame~=frame or previousDrops.source~=C_LootHistory then
     local map={}
-    local ok=pcall(eachModernDrop,function(key,d)
+    local ok=pcall(eachModernDrop,function(key,d,id)
       if d.winner or d.allPassed then
-        local id=itemId(d.itemHyperlink)
         if id then map[id]=map[id] or {}; map[id][key]=true end
       end
     end)
@@ -458,8 +466,7 @@ function ns.RollsFromHistory()
       active[r.item]=t
     end
   end
-  local modern = eachModernDrop(function(key, d)
-    local id = itemId(d.itemHyperlink)
+  local modern = eachModernDrop(function(key, d,id)
     local r = claimed[key]
     -- ¿hay otra tirada abierta o reciente del mismo objeto? (dos iguales a la vez: el chat no siempre sabe de cual es)
     local matching=active[id]
@@ -503,7 +510,7 @@ function ns.RollsFromHistory()
       r.allpass = d.allPassed and true or nil
       if r.winner or r.allpass then finish(r) end
     end
-  end)
+  end,active)
   if not modern and H.GetNumItems and H.GetItem and H.GetPlayerInfo then
     -- historial antiguo: cada objeto lleva el rollID de START_LOOT_ROLL, asi que se casa exacto
     for i = 1, H.GetNumItems() or 0 do

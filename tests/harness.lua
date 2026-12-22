@@ -1,7 +1,7 @@
 -- Simulador de la API de WoW con varios clientes conectados a la misma guild.
 -- Uso: texlua harness.lua <carpeta del addon>
 local ROOT = arg[1] or "../MascotaGuild"
-local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "libs/LibDeflate/LibDeflate.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisT1.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "MinVer.lua", "Bundle.lua", "Events.lua", "Equipo.lua", "Prep.lua", "PrepEnch.lua", "Tareas.lua", "Trinkets.lua", "BisHere.lua", "Rolls.lua", "BotinData.lua", "Botin.lua", "libs/WowSimsTalents/WowSimsTalents.lua", "SimExport.lua", "SimImport.lua", "UI.lua", "UI_TabsMascota.lua", "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "UI_TabsBotin.lua", "UI_RaidViews.lua", "UI_LootPanel.lua", "GroupLoot.lua", "RaidCheck.lua", "UI_RollPopup.lua", "BossTrinkets.lua", "RaidHelp.lua", "Commands.lua" }
+local FILES = { "Data.lua", "Locale.lua", "Locale_data_en.lua", "Locale_en.lua", "Locale_sim_en.lua", "libs/LibDeflate/LibDeflate.lua", "Core.lua", "Sim.lua", "BiS.lua", "BisT1.lua", "BisAlt.lua", "Grindr.lua", "ClueWoW.lua", "Comm.lua", "MinVer.lua", "Bundle.lua", "Events.lua", "Equipo.lua", "Prep.lua", "PrepEnch.lua", "Tareas.lua", "Trinkets.lua", "BisHere.lua", "Rolls.lua", "BotinData.lua", "Botin.lua", "libs/WowSimsTalents/WowSimsTalents.lua", "SimExport.lua", "SimImport.lua", "UI.lua", "UI_TabsMascota.lua", "UI_TabsJuegos.lua", "UI_TabsGuild.lua", "UI_TabsTu.lua", "UI_TabsBotin.lua", "UI_RaidViews.lua", "UI_LootPanel.lua", "GroupLoot.lua", "RaidPlan.lua", "RaidCheck.lua", "UI_RollPopup.lua", "BossTrinkets.lua", "RaidHelp.lua", "Commands.lua" }
 
 local H = {}
 local world = { rng = 20261117, server = 1795305600 + 10 * 3600, gt = 1000, bus = {}, clients = {}, roster = {}, msgCount = 0, maxLen = 0 }
@@ -265,7 +265,8 @@ local function runTimers(cl)
     if t.every then t.due = world.gt + t.every
     else for i, x in ipairs(cl.timers) do if x == t then table.remove(cl.timers, i) break end end end
   end
-  for _, t in ipairs(due) do t.fn() end
+  if world.timeTimers and #due>0 then world.timeTimers(cl,due)
+  else for _, t in ipairs(due) do t.fn() end end
 end
 
 function H.Advance(dt)

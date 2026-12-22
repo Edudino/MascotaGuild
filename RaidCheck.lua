@@ -55,17 +55,17 @@ function ns.RCMyStatus()
   end
   for i, r in ipairs(rows) do
     local s = res[i] and res[i].status or "missing"
-    if r.kind == "flask" then mark("flask", s)
-    elseif r.kind == "food" then mark("food", s)
-    elseif r.kind == "oil" then mark("oil", s)
-    elseif r.kind == "elixir" then
-      if not r.opt then st.elNeed = st.elNeed + 1 end
-      if not r.opt then
+    if r.kind=="potion" then
+      st.pots=st.pots+((res[i] and res[i].count) or 0)
+    elseif not r.opt and res[i] and not res[i].unchecked then
+      if r.kind == "flask" then mark("flask", s)
+      elseif r.kind == "food" then mark("food", s)
+      elseif r.kind == "oil" then mark("oil", s)
+      elseif r.kind == "elixir" then
+        st.elNeed=st.elNeed+1
         if s == "active" or s == "other" then st.el = st.el + 1
         elseif s=="bag" then st.elBag=st.elBag+1 end
       end
-    elseif r.kind == "potion" then
-      st.pots = st.pots + ((res[i] and res[i].count) or 0)
     end
   end
   -- huecos sin encantar de los que tu lista recomienda encantar
@@ -82,17 +82,25 @@ function ns.RCMyStatus()
   st.noEnch = noEnch
   -- consumibles puestos que no son los de su lista (otro frasco u otro elixir)
   local oth = {}
-  for _, o in ipairs(res.others or {}) do oth[#oth + 1] = tostring(o.id) end
+  for _, o in ipairs(res.others or {}) do
+    if #oth>=6 then break end
+    oth[#oth+1]=tostring(o.id)
+  end
   st.others = table.concat(oth, ",")
   local _, lowest = nil, nil
   if ns.PrepGear then _, lowest = ns.PrepGear() end
   st.dur = tonumber(lowest) or -1
+  st.profile=ns.RCProfile(cls,res.auras)
+  st.readable=res.readable
+  st.rows,st.scan=rows,res
   return st
 end
 
 function ns.RCAnswerPayload(token)
   local s = ns.RCMyStatus()
-  return table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "", s.elBag or 0 }, ";")
+  local base=table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "", s.elBag or 0 }, ";")
+  local head=base..";"..s.profile..";"..(s.readable and "1" or "0")..";"
+  return head..ns.RCDetails(s.rows,s.scan,240-#head)
 end
 
 ---------------------------------------------------------------------------
@@ -136,6 +144,9 @@ function ns.OnCheckMsg(sender, f)
       flask = flag(f[5]), food = flag(f[6]), el = tonumber(f[7]) or 0, elNeed = tonumber(f[8]) or 0, oil = flag(f[9]),
       pots = tonumber(f[10]) or 0, noEnch = tonumber(f[11]) or 0, dur = tonumber(f[12]) or -1, others = others, elBag = tonumber(f[14]) or 0,
     }
+    local a=ns.RC.answers[guid]
+    ns.RCDecode(a,f[15],f[17])
+    a.scanned=f[16]=="1"
     queuePaint()
   end
 end
@@ -179,7 +190,14 @@ function ns.RCRows()
         if a.noEnch > 0 then bad[#bad + 1] = L("encantamientos") end
         if a.dur < 0 then bad[#bad+1] = L("Sin datos") elseif a.dur < 50 then bad[#bad + 1] = L("durabilidad") end
       end
-      out[#out + 1] = { full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
+      if a and a.details then
+        local custom=a.missing or a.inBag
+        if custom and a.flask~="0" and a.flask~="b" and a.food~="0" and a.food~="b" and a.oil~="0" and a.oil~="b" and a.el>=a.elNeed then
+          bad[#bad+1]=tr("consumibles","consumables")
+        end
+        if (a.unknown or a.partial) and a.dur>=0 then bad[#bad+1]=L("Sin datos") end
+      end
+      out[#out + 1] = { unit=u, full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
     end
   end
   table.sort(out, function(x, y)
@@ -204,7 +222,7 @@ function ns.RCAnnounceText()
     end
   end
   local parts = {}
-  for _, key in ipairs({ L("frasco"), L("comida"), L("elixires"), L("aceite/piedra"), L("encantamientos"), L("durabilidad"), L("Sin datos") }) do
+  for _, key in ipairs({ L("frasco"), L("comida"), L("elixires"), L("aceite/piedra"), tr("consumibles","consumables"), L("encantamientos"), L("durabilidad"), L("Sin datos") }) do
     if miss[key] then parts[#parts + 1] = (key == L("Sin datos") and "" or L("Falta ")) .. key .. ": " .. table.concat(miss[key], ", ") end
   end
   if #noAddon > 0 then parts[#parts + 1] = (ns.lang == "en" and "No reply: " or "Sin respuesta: ") .. table.concat(noAddon, ", ") end
@@ -256,24 +274,32 @@ local labels = { {"Todos","All"}, {"Listos","Ready"}, {"Mochila","In bags"}, {"F
 function ns.RCFlags(r)
   local a=r.a
   if not a then return {[1]=true,[6]=true} end
-  return {true, #r.bad==0, a.flask=="b" or a.food=="b" or a.oil=="b" or (a.elBag or 0)>0,
-    a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or a.noEnch>0,
-    a.dur>=0 and a.dur<50, false, a.dur<0}
+  return {true, #r.bad==0, a.inBag or a.flask=="b" or a.food=="b" or a.oil=="b" or (a.elBag or 0)>0,
+    a.missing or a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or a.noEnch>0,
+    a.dur>=0 and a.dur<50, false, a.dur<0 or a.unknown or a.partial}
 end
 function ns.RCWhisper(guid)
   if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() or not ChatFrame_OpenChat then return end
   for _, r in ipairs(ns.RCRows()) do
     if r.guid==guid and r.guid~=ns.Me() and r.full~="?" then
       local text = r.a and (#r.bad>0 and (tr("Revisa ","Please check ")..table.concat(r.bad,", ")) or nil)
+      if r.a and r.a.details and text then
+        local precise=ns.RCDetailText(r.a,true)
+        if precise~="" then
+          if r.a.noEnch>0 then precise=precise..", "..L("encantamientos") end
+          if r.a.dur>=0 and r.a.dur<50 then precise=precise..", "..L("durabilidad") end
+          text=ns.Utf8Trunc(precise,200)
+        end
+      end
       if not r.a then text=tr("¿Tienes todo listo para la banda?","Ready for the raid?") end
       if text then ChatFrame_OpenChat("/w "..r.full.." "..text) end
       return
     end
   end
 end
-local ROWS, ROW_H, WIDTH = 40, 16, 708
+local ROWS, ROW_H, WIDTH = 40, 17, 812
 local COLS = { { "name", 12, 130 }, { "flask", 145, 50 }, { "food", 195, 50 }, { "el", 245, 50 }, { "oil", 295, 50 },
-  { "pots", 345, 40 }, { "ench", 385, 40 }, { "dur", 425, 40 }, { "others", 470, 160 } }
+  { "pots", 345, 40 }, { "ench", 385, 40 }, { "dur", 425, 40 }, { "others", 470, 257 } }
 
 local function cell(v)
   if v == "1" then return "|cff40ff40" .. L("Sí") .. "|r" end
@@ -309,9 +335,15 @@ local function build()
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() P:Hide() end)
   P.tabs, P.filter = {}, 1
+  P.mode=ns.LootControl(P,tr("Composición","Composition"),function()
+    P.planning=not P.planning
+    ns.RCPaint()
+  end)
+  P.mode:SetSize(150,21);P.mode:SetPoint("TOPRIGHT",P,"TOPRIGHT",-32,-5)
+  P.planning=false
   for i=1,#labels do
     local b=ns.LootControl(P,"",function() P.filter=i; ns.RCPaint() end)
-    b:SetSize(95,21); b:SetPoint("TOPLEFT",P,"TOPLEFT",12+(i-1)*98,-29)
+    b:SetSize(109,21); b:SetPoint("TOPLEFT",P,"TOPLEFT",12+(i-1)*113,-31)
     P.tabs[i]=b
   end
   P.auto=ns.LootControl(P,"",function()
@@ -338,7 +370,7 @@ local function build()
     if not groupChan() then self:Hide() else queuePaint() end
   end)
   P.head = {}
-  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), L("Otros consumibles") }
+  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), tr("Consumibles · ver detalle","Consumables · details") }
   for i, col in ipairs(COLS) do
     local h = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
@@ -356,6 +388,16 @@ local function build()
     end
     row.tell=ns.LootControl(P,tr("Avisar","Whisper"),function() ns.RCWhisper(row.guid) end)
     row.tell:SetSize(64,15); row.tell:SetPoint("TOPRIGHT",P,"TOPRIGHT",-10,-56-r*ROW_H)
+    row.hit=CreateFrame("Button",nil,P)
+    row.hit:SetSize(721,ROW_H);row.hit:SetPoint("TOPLEFT",P,"TOPLEFT",10,-56-r*ROW_H)
+    row.hit:SetScript("OnEnter",function(self)
+      if not row.data or not GameTooltip then return end
+      ns.RCDetailTip(self,row.data)
+    end)
+    row.hit:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+    row.hit:SetScript("OnClick",function()
+      if row.data then ns.RCDetailPanel(P,row.data) end
+    end)
     P.rows[r] = row
   end
   local function fb(text, r, g, b, fn)
@@ -377,6 +419,21 @@ function ns.RCPaint()
   local got = 0
   for _, r in ipairs(rows) do if r.a then got = got + 1 end end
   P.count:SetText("|cffaaaaaa" .. got .. "/" .. #rows .. " " .. (ns.lang == "en" and "replies" or "respuestas") .. "|r")
+  if type(P.detail)=="table" and P.detail:IsShown() then
+    local found
+    for _,r in ipairs(rows) do if r.guid==P.detail.guid then found=r end end
+    if found and not P.planning and found.a then ns.RCDetailPanel(P,found) else P.detail:Hide() end
+  end
+  P.mode.tx:SetText(P.planning and tr("Consumibles","Consumables") or tr("Composición","Composition"))
+  for _,b in ipairs(P.tabs) do b:SetShown(not P.planning) end
+  for _,t in ipairs(P.head) do t:SetShown(not P.planning) end
+  if P.planning then
+    for _,row in ipairs(P.rows) do
+      row.tell:Hide();row.hit:Hide()
+      for _,t in ipairs(row) do t:Hide() end
+    end
+    ns.ShowRaidPlan(P,rows)
+  elseif type(P.plan)=="table" then P.plan:Hide() end
   local filtered, counts={}, {}
   for _,r in ipairs(rows) do
     local flags=ns.RCFlags(r)
@@ -387,12 +444,14 @@ function ns.RCPaint()
     b.tx:SetText((P.filter==i and "|cffffd180" or "|cffdddddd")..tr(labels[i][1],labels[i][2]).." "..(counts[i] or 0).."|r")
   end
   P.auto.tx:SetText(ns.db.ui and ns.db.ui.rcManual and "Manual" or "Auto · 30 s")
-  rows=filtered
+  rows=P.planning and {} or filtered
   for i = 1, ROWS do
     local row, r = P.rows[i], rows[i]
     row.guid=r and r.guid
+    row.data=r
+    if r then row.hit:Show() else row.hit:Hide() end
     if r and r.guid~=ns.Me() and (not r.a or #r.bad>0) then row.tell:Show() else row.tell:Hide() end
-    for _, fs in ipairs(row) do fs:SetText("") end
+    for _, fs in ipairs(row) do fs:SetText(""); if r then fs:Show() end end
     if r then
       local cc = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
       local nm = r.name
@@ -407,18 +466,18 @@ function ns.RCPaint()
         row[5]:SetText(cell(a.oil))
         row[6]:SetText((a.pots > 0 and "|cffffffff" or "|cffff4040") .. a.pots .. "|r")
         row[7]:SetText(a.noEnch > 0 and ("|cffff4040" .. a.noEnch .. "|r") or "|cff40ff40ok|r")
-        local on = {}
-        for _, id in ipairs(a.others or {}) do on[#on + 1] = (ns.ItemName and ns.ItemName(id)) or ("#" .. id) end
-        row[9]:SetText("|cff9fff60" .. table.concat(on, ", ") .. "|r")
+        row[9]:SetText(ns.RCPreview(a))
         row[8]:SetText(a.dur < 0 and "-" or (a.dur < 50 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
       end
     end
   end
   local h = 58 + (math.max(1, #rows) + 1) * ROW_H + 40
+  if P.planning then h=548 end
   P:SetHeight(h)
   if P.SetScale and UIParent and UIParent.GetHeight then
     local height=UIParent:GetHeight()
-    if height and height>0 then P:SetScale(math.min(1,(height-24)/h)) end
+    local width=UIParent:GetWidth()
+    if height and height>0 then P:SetScale(math.min(1,(height-24)/h,width and (width-24)/WIDTH or 1)) end
   end
   P.again:ClearAllPoints(); P.again:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 10)
   P.say:ClearAllPoints(); P.say:SetPoint("LEFT", P.again, "RIGHT", 8, 0)

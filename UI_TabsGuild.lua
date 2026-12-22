@@ -378,7 +378,7 @@ function UI.TabPrep(S, out, inp, overview)
     UI.PrepOverview(S,out,cls,spec,role,names)
     return
   end
-  add(out, c("muted", L("Comprueba tus buffs, la mochila, los encantamientos y la durabilidad. Solo lo ves tú: no se comparte con nadie.")))
+  add(out, c("muted", tr("El repaso de la guild comparte preparación, beneficios y consumibles pendientes con el grupo.","Guild checks share readiness, buffs and pending consumables with the group.")))
   if ns.AmOfficer() and ns.RCStart then
     add(out, c("muted", L("Oficiales: ver de toda la banda quién no lleva frasco, comida, elixires, encantamientos o durabilidad (contestan los que tienen el addon).")),
       L("Repasar la banda"), function() local ok, e2 = ns.RCStart(); if not ok then ns.Print(e2) end end, "primary")
@@ -399,7 +399,7 @@ function UI.TabPrep(S, out, inp, overview)
     fn = function(o) UI.prepChar = (o.value ~= me) and o.value or nil; UI.prepViewSpec = nil; UI.prepSel = nil; UI.RefreshWindow() end }
   header(out, mine and L("Preparación de raid") or (L("Preparación de ") .. charName(S, ch) .. (cls and ("  -  " .. className(cls)) or "")))
   if not mine then
-    add(out, c("muted", L("Lista recomendada de su clase y spec. Lo que lleva cada uno no se comparte.")), L("Volver a la mía"), function()
+    add(out, c("muted", tr("Lista recomendada de su clase y especialización.","Recommended class and spec list.")), L("Volver a la mía"), function()
       UI.prepChar = nil; UI.prepViewSpec = nil; UI.RefreshWindow()
     end, "ghost")
   end

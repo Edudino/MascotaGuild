@@ -118,9 +118,10 @@ local function build()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if cur.link then pcall(GameTooltip.SetHyperlink, GameTooltip, cur.link) else pcall(GameTooltip.SetItemByID, GameTooltip, cur.id) end
     GameTooltip:Show()
+    ns.LootTipLeft(self)
   end
   P.iconBtn:SetScript("OnEnter", tip)
-  P.iconBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  P.iconBtn:SetScript("OnLeave", function() ns.LootTipDone() end)
   local function share(_,mouse)
     if cur then ns.ChatItemClick(cur.id,cur.link,mouse) end
   end

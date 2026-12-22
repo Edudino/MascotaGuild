@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.89.0
+- Repaso de banda con consumibles concretos por jugador, composición, cobertura de beneficios y sugerencias de grupos sin cambios automáticos.
+- Comparación de botín con el objeto nuevo a la izquierda cuando cabe. Menos trabajo al actualizar muchas tiradas a la vez.
+- Raid check now lists missing consumables, raid coverage and suggested group swaps. Loot comparisons prefer the new item on the left. Reduced work for simultaneous rolls.
+
 ## 1.88.1
 - Menos trabajo repetido al tirar por varios objetos, consultar BiS, buscar botín y abrir profesiones. Actualizaciones agrupadas del roster y del historial.
 - Bajo consumo en grupos y bandas de todos los tamaños. El repaso manual conserva las respuestas si el envío está bloqueado. Más detalle con /mascota perf on.

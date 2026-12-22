@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.90.2
+- Sincronización más rápida entre jugadores actualizados. Se confirma cada bloque completo y se recuperan los pendientes al jugar con las versiones 1.90.0 y 1.90.1.
+- El progreso indica si se está esperando a un compañero, en combate, con botín o recibiendo datos. Se mantienen los límites de tráfico y CPU.
+- Tras el combate solo aparece un resumen en el chat local si hay avisos de chat activos. /mascota resumen muestra el detalle en el chat, de diez en diez. Sin ventana central ni selección para copiar.
+- Faster guild sync, clearer progress and improved mixed-version recovery. Post-combat activity is now chat only. Use /mascota summary for details.
+
 ## 1.90.1
 - La sincronización comparte un objetivo de 2 ms por fotograma y cede el turno al abrir botín, tirar o repartir objetos. Se comprimen y leen paquetes más pequeños.
 - Menos memoria para el historial. Se conservan hasta cuatro puntos de control y se reutilizan para comparar los datos de la hermandad.

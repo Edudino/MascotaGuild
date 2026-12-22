@@ -607,43 +607,26 @@ end
 
 -- Avisos locales. No se escriben en la base de datos ni se envían a la hermandad.
 do
-  local pending, recent, toast, epoch = nil, nil, nil, 0
+  local pending, recent, epoch = nil, nil, 0
   local function title()
     return ns.lang == "en" and "Guild activity" or "Actividad de la hermandad"
   end
   function UI.ClearActivity()
     epoch = epoch + 1
     pending, recent = nil, nil
-    if toast then toast:Hide() end
   end
-  function UI.ShowActivity()
+  function UI.ShowActivity(page)
     if not recent then
       ns.Print(ns.lang == "en" and "No combat summary yet." or "Todavía no hay un resumen de combate.")
       return
     end
-    if toast then toast:Hide() end
-    UI.ShowCopy(title(), recent)
-  end
-  local function show(text)
-    if not toast then
-      toast = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-      toast:SetSize(430, 58)
-      toast:SetPoint("TOP", UIParent, "TOP", 0, -105)
-      toast:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-      toast:SetBackdropColor(0.06, 0.1, 0.15, 0.96)
-      toast:SetBackdropBorderColor(0.32, 0.35, 0.38, 1)
-      local head = toast:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-      head:SetPoint("TOPLEFT", 12, -9)
-      head:SetText(title())
-      toast.line = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      toast.line:SetPoint("TOPLEFT", 12, -32)
-      local btn = button(toast, 105, 26, ns.lang == "en" and "View details" or "Ver detalles", "ghost", UI.ShowActivity)
-      btn:SetPoint("RIGHT", -10, 0)
+    -- Solo a petición, en el chat local. Limitar cada página incluso tras una banda larga.
+    local pages = math.ceil(#recent / 10)
+    local current = math.max(1, math.min(pages, math.floor(tonumber(page) or 1)))
+    for i = (current-1)*10+1, math.min(current*10, #recent) do ns.Print(recent[i]) end
+    if current < pages then
+      ns.Print(current .. "/" .. pages .. "  ·  /mascota resumen " .. (current+1))
     end
-    toast.line:SetText(text)
-    toast:Show()
-    local token = epoch
-    C_Timer.After(10, function() if epoch == token then toast:Hide() end end)
   end
   local function summary(counts)
     local en = ns.lang == "en"
@@ -658,26 +641,23 @@ do
   end
   local function flush()
     if not pending or InCombatLockdown() then return end
-    local screen, chat = {0,0,0}, {0,0,0}
+    local chat = {0,0,0}
     local lines = {}
     for _, m in ipairs(pending) do
       local s = m.screen and ns.NotifOn(m.cat, "screen")
       local c = m.chat and ns.NotifOn(m.cat, "chat")
       local i = m.cat == "logros" and 1 or m.cat == "aventuras" and 2 or 3
-      if s then screen[i] = screen[i]+1 end
       if c then chat[i] = chat[i]+1 end
       if s or c then lines[#lines+1] = m.text end
     end
     pending = nil
     if #lines == 0 then return end
-    recent = table.concat(lines, "\n")
-    local a, b = summary(screen), summary(chat)
-    if a ~= "" then show(a) end
+    recent = lines
+    local b = summary(chat)
     if b ~= "" then ns.Print(title() .. " · " .. b .. "   /mascota resumen") end
   end
   function UI.CombatActivity(v)
     epoch = epoch + 1
-    if toast then toast:Hide() end
     if v then
       pending = pending or {}
     elseif pending then
@@ -814,7 +794,7 @@ local function refreshPet()
   if not pet then return end
   local S = ns.S
   refreshMini(S)
-  local syncing, smiss, _, sunk = ns.Comm.Syncing()
+  local syncing, smiss, stotal, sunk = ns.Comm.Syncing()
   -- con pocos registros pendientes la mascota se ve (el estado es determinista: al llegar lo que falta se corrige
   -- solo); se tapa solo si aun no se sabe que tienen los demas o falta mucho (vuelves tras dias sin jugar)
   local softSync = syncing and not sunk and (smiss or 0) < C.CATCHUP_MIN
@@ -826,14 +806,13 @@ local function refreshPet()
     pet.icon:SetDesaturated(false); pet.icon:SetAlpha(1)
     -- en el cuadro compacto el nombre lleva el avance (el subtitulo no se ve)
     local calc = ns.RecomputePct and ns.RecomputePct()
-    local pc0 = syncing and ns.Comm.SyncPct()
-    if UI.PetCompact() and syncing then pet.name:SetText(L("Sincronizando") .. " " .. (pc0 and (pc0 .. "%") or "..."))
+    local label, pct = ns.Comm.SyncText(smiss, stotal, sunk, true)
+    if UI.PetCompact() and syncing then pet.name:SetText(label)
     elseif UI.PetCompact() and calc then pet.name:SetText(L("Calculando") .. " " .. calc .. "%")
     else pet.name:SetText("Guild Helper") end
     if syncing then
-      local pc = ns.Comm.SyncPct()
-      pet.sub:SetText(L("Sincronizando con la guild...") .. (pc and (" " .. pc .. "%") or ""))
-      pet.pillText:SetText(pc and (pc .. "%") or "...")
+      pet.sub:SetText(label)
+      pet.pillText:SetText(pct or "...")
     else
       pet.sub:SetText(IsInGuild() and L("Esperando a la guild...") or L("No estás en una guild"))
     end
@@ -867,8 +846,8 @@ local function refreshPet()
     pet.sub:SetText(stageText(S) .. "  ·  gen. " .. S.gen)
   end
   if softSync then
-    local pc = ns.Comm.SyncPct()
-    pet.sub:SetText(L("Sincronizando") .. (pc and (" " .. pc .. "%") or "...") .. "  ·  gen. " .. S.gen)
+    local label = ns.Comm.SyncText(smiss, stotal, sunk, true)
+    pet.sub:SetText(label)
   end
   pet.pillText:SetText(STATUS_TXT[st] or st)
   pet.pillText:SetTextColor(col[1], col[2], col[3])
@@ -1449,6 +1428,19 @@ function UI.CreateWindow()
     UI.RefreshWindow()
   end)
   win:SetScript("OnHide", function() closePopup() end)
+  -- Solo cambia el subtítulo mientras la ventana está a la vista. No
+  -- reconstruir listas de banda cada vez que avanza un bloque.
+  C_Timer.NewTicker(1, function()
+    if not win.syncActive or not win:IsShown() then return end
+    local syncing, miss, total, unknown = ns.Comm.Syncing()
+    if syncing then
+      local text = ns.Comm.SyncText(miss, total, unknown)
+      win.subtitle:SetText(text)
+    elseif not ns.LightCombat() then
+      win.syncActive = nil
+      UI.QueueWindow()
+    end
+  end)
   C_Timer.NewTicker(2, UI.CheckRaid)
   C_Timer.NewTicker(0.5, UI.UvasTick)
   C_Timer.NewTicker(60, UI.InocentadaTick)
@@ -5152,7 +5144,9 @@ function UI.RefreshWindow()
   local me = ns.MyKey()
   local need = {} -- pestanas con algo pendiente (punto rojo)
   local out, inp = {}, {}
-  local syncing = ns.Comm.Syncing()
+  local syncing, miss, total, unknown = ns.Comm.Syncing()
+  local status = syncing and ns.Comm.SyncText(miss, total, unknown)
+  win.syncActive = syncing
   if ns.ReadOnly() then
     header(out, c("red", L("Tu versión del addon es antigua")))
     add(out, c("red", L("La guild pide como mínimo la ") .. tostring(ns.MinVerActive()) .. L(" y tú tienes la ") .. ns.VERSION ..
@@ -5160,25 +5154,23 @@ function UI.RefreshWindow()
     gap(out)
   end
   if syncing and S then
-    local pc = ns.Comm.SyncPct()
-    header(out, L("Sincronizando con la guild") .. (pc and (": " .. pc .. "%") or "..."))
-    add(out, c("muted", L("Hasta que termine, lo que ves aquí puede no estar al día (nombre, fase, fichas...). Suele tardar uno o dos minutos.")))
+    header(out, L("Sincronizando con la guild"))
     gap(out)
   end
   if not S then
     win.title:SetText("Guild Helper")
-    win.subtitle:SetText(IsInGuild() and L("Esperando datos de la guild...") or L("Tienes que estar en una guild"))
+    win.subtitle:SetText(IsInGuild() and (status or L("Esperando datos de la guild...")) or L("Tienes que estar en una guild"))
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     if syncing then
       header(out, L("Sincronizando con la guild..."))
-      add(out, c("muted", L("Recibiendo los datos de la mascota. Suele tardar uno o dos minutos.")))
+      add(out, c("muted", ns.lang == "en" and "Pet data will appear here." or "Aquí aparecerán los datos de la mascota."))
     else
       add(out, c("muted", L("Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo.")))
     end
   else
     win.title:SetText(syncing and "Guild Helper" or petName(S))
-    win.subtitle:SetText(syncing and L("Sincronizando con la guild...") or (stageText(S) .. L("  ·  generación ") .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
+    win.subtitle:SetText(status or (stageText(S) .. L("  ·  generación ") .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. L(" fichas"))
     UI.ApplyLook(win.hIcon, S, displayStatus(S))
     -- puntos rojos: cosas que requieren tu atencion

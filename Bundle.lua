@@ -47,7 +47,7 @@ local function sendChunks(id, data, target, src, tick, epoch)
 end
 
 -- registros por susurro, comprimidos: un paquete por pieza (si se pierde un mensaje, solo se pierde esa pieza)
-function Comm.SendRecordBundles(ids, target, src)
+function Comm.SendRecordBundles(ids, target, src, done)
   local g, epoch = ns.G(), ns.guildEpoch
   if not g or #ids == 0 then return end
   Comm.Job(function(tick)
@@ -73,7 +73,7 @@ function Comm.SendRecordBundles(ids, target, src)
       end
     end
     flush()
-  end, nil, nil, "Sync.CompressRecords")
+  end, done, nil, "Sync.CompressRecords")
 end
 
 -- copia compactada (ya serializada) por susurro, comprimida

@@ -128,8 +128,8 @@ local function tabPerfil(S, out, inp)
   gap(out); header(out, L("Sincronización con la guild"))
   local myAt, myRecs, myPet = string.match(ns.Comm.MyPrint(), "^(%d+):(%d+):(%d+)$")
   myAt, myRecs = tonumber(myAt), tonumber(myRecs)
-  local syncing = ns.Comm.Syncing()
-  add(out, c("muted", L("Tú: versión ") .. ns.VERSION .. " · " .. ns.Comm.RecCount() .. L(" registros") .. (syncing and L(" · sincronizando...") or "")))
+  local syncing, missing, total, unknown = ns.Comm.Syncing()
+  add(out, c("muted", L("Tú: versión ") .. ns.VERSION .. " · " .. ns.Comm.RecCount() .. L(" registros") .. (syncing and (" · " .. ns.Comm.SyncText(missing, total, unknown)) or "")))
   local rows = {}
   local now = GetTime()
   for guid, p in pairs(ns.Comm.peers) do

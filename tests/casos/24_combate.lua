@@ -39,10 +39,29 @@ combat(false);h.Settle(1,.25);combat(true)
 h.Settle(4,.25)
 check(count("/mascota resumen")==0,"otro pull aplaza el resumen")
 n.UI.Alert({k="exp_back",x="AVENTURA"})
+local created=0
+local create=e.CreateFrame
+e.CreateFrame=function(kind,name,parent,...)
+  if parent==e.UIParent and kind=="Frame" then created=created+1 end
+  return create(kind,name,parent,...)
+end
 combat(false);h.Settle(4,.25)
+e.CreateFrame=create
+check(created==0,"la actividad no crea ventanas centrales al salir del combate")
 check(count("/mascota resumen")==1 and count("8 logros")==1 and sound==0,"un único resumen silencioso tras dos combates")
 h.Slash(a,"resumen")
-check(detail and detail:find("LOGRO8") and detail:find("AVENTURA") and detail:find("TORNEO") and not detail:find("MUTED"),"detalle consultable con el comando")
+check(not detail and count("LOGRO8")==1 and count("AVENTURA")==1 and count("TORNEO")==1 and count("MUTED")==0,"detalle en el chat local sin abrir la ventana de copia")
+combat(true)
+for i=1,12 do n.UI.DeferAlert("logros","PAGINA-"..i) end
+combat(false);h.Settle(4,.25)
+h.Slash(a,"resumen")
+check(count("PAGINA-")==10 and count("/mascota resumen 2")==1,"el detalle largo se pagina sin saturar el chat")
+h.Slash(a,"resumen 2")
+check(count("PAGINA-")==12 and count("PAGINA-12")==1,"última página de actividad")
+pref.chat.logros=false
+combat(true);n.UI.DeferAlert("logros","SOLO PANTALLA");combat(false);h.Settle(4,.25)
+check(count("SOLO PANTALLA")==0 and count("/mascota resumen")==3,"chat desactivado sin resumen automático")
+pref.chat.logros=true
 local job,roll,rc=0,0,0
 n.OnLootMsg=function()roll=roll+1 end
 n.OnCheckMsg=function()rc=rc+1 end

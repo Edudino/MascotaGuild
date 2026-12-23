@@ -32,7 +32,7 @@ for _,cl in ipairs({a,b}) do check(cl.ns.PlusOf(a.guid)==1,"el +1 coincide en am
 assert(b.ns.SetReserves(inst,0,0));h.Settle(20)
 check(#b.ns.MyReserves(inst)==0,"vaciar la lista respeta ambos identificadores")
 assert(b.ns.SetReserves(inst,x,x));h.Settle(8)
-check(n.ReservedBy(x,inst)[1].n==2,"la reserva doble vigente sigue dando prioridad")
+check(n.ReservedBy(x,inst)[1].n==2,"la reserva doble vigente conserva sus dos dados")
 local custom=n.PrepCustomEnsure("PALADIN",1)
 n.cdb.prepSpec=1
 custom.cons={{label="Poción",kind="potion",ids={999999}}}

@@ -43,7 +43,7 @@ local function tabBotin(S,out,inp,view)
   local officer=ns.AmOfficer()
   local page=view and view.page
   if not page then
-  intro(out, L("Reservas (2 por banda y semana; se puede reservar dos veces lo mismo), +1 y reparto del botín. ") ..
+  intro(out, shortLabel("2 SR por banda. Si repites objeto, cuenta el mayor de dos dados. ","2 SR per raid. Reserve twice for the best of two rolls. ") ..
     c("muted", L("Las reservas se borran con el reinicio del miércoles.")))
   end
   if not page or page=="roll" then
@@ -54,15 +54,18 @@ local function tabBotin(S,out,inp,view)
     out[#out + 1] = { text = "   " .. roll.link, item = roll.id, itemLink=roll.link,
       btn = L("Cancelar"), fn = function() ns.LootCancelRoll(); UI.RefreshWindow() end, kind = "ghost",
       btn2 = L("Anunciar otra vez"), fn2 = function() ns.LootAnnounce() end, kind2 = "ghost" }
-    local res = ns.ReservedBy(roll.id, roll.inst)
+    local res = roll.reserves or ns.ReservedBy(roll.id, roll.inst)
     if #res > 0 then
       local names = {}
       for _, e in ipairs(res) do names[#names + 1] = nameOf(S, e.ch) .. (e.n > 1 and c("accent", " x2") or "") end
       add(out, c("muted", L("Reservado por: ")) .. table.concat(names, ", "))
     end
     local rolls = ns.LootSortedRolls()
-    local blocked = not roll.delivery and (ns.LootTieWaiting(roll) or #ns.LootTied(rolls) > 1)
-    if blocked then
+    local waiting = ns.LootAwaitingSecond(roll)
+    local blocked = not roll.delivery and (waiting or ns.LootTieWaiting(roll) or #ns.LootTied(rolls) > 1)
+    if waiting then
+      add(out, shortLabel("Esperando el segundo dado…","Waiting for the second roll…"))
+    elseif blocked then
       add(out, L("Resuelve el empate antes de entregar."), not ns.LootTieWaiting(roll) and L("Desempate") or nil,
         function() ns.LootTieRound(roll) end, "primary")
     end
@@ -77,10 +80,10 @@ local function tabBotin(S,out,inp,view)
         UI.RefreshWindow()
       end
       out[#out + 1] = {
-        cells = {c("accent", tostring(r.roll)), (i == 1 and not blocked and c("green", r.name) or r.name) ..
+        cells = {c("accent", ns.LootDice(r)), (i == 1 and not blocked and c("green", r.name) or r.name) ..
           (r.again and c("red", L("   (tiró otra vez)")) or ""), kindTxt(r.kind) .. c("muted", "   +" .. r.plus)},
-        raidWidths = {52,124},
-        text = "   " .. (i == 1 and not blocked and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", tostring(r.roll)) ..
+        raidWidths = {96,124},
+        text = "   " .. (i == 1 and not blocked and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", ns.LootDice(r)) ..
           c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
         btn = (not blocked and not delivery and (not roll.tie or i == 1) and L("Dar")) or (delivery and delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (not blocked and i == 1) and "primary" or "ghost",
       }
@@ -410,7 +413,7 @@ local function tabBotin(S,out,inp,view)
         end, kind = "ghost" }
       if detail and log then
         for j,r in ipairs(log) do
-          local result=tostring(r.roll)
+          local result=ns.LootDice(r)
           for _,score in ipairs(r.scores) do result=result.." > "..score end
           add(out,c(r.guid==a.who and "accent" or "muted",j..". "..r.name.." · "..kindTxt(r.kind).." · +1: "..r.plus.." · "..result))
         end

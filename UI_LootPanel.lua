@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local W, ROW, MAXROWS = 376, 23, 10
+local W, ROW, MAXROWS = 416, 23, 10
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local P, rows, closedKey
 
@@ -78,7 +78,12 @@ local function row(i)
     elseif self.reason and GameTooltip then
       GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
       GameTooltip:SetText(self.reason)
-      GameTooltip:AddLine(ns.lang=="en" and "2 SR > SR > Main > Off" or "2 SR > SR > Principal > Secundaria")
+      if ns.LootRoll and ns.LootRoll.legacy then
+        GameTooltip:AddLine(ns.lang=="en" and "Legacy · 2 SR > SR > Main > Off" or "Anterior · 2 SR > SR > Principal > Secundaria")
+      else
+        GameTooltip:AddLine(ns.lang=="en" and "SR > Main > Off" or "SR > Principal > Secundaria")
+        GameTooltip:AddLine(ns.lang=="en" and "Double SR · Best of two" or "Doble SR · Cuenta el mayor de dos dados")
+      end
       GameTooltip:AddLine(ns.lang=="en" and "Fewer +1, then higher roll" or "Menos +1 y después mayor tirada")
       GameTooltip:Show()
     end end)
@@ -219,7 +224,7 @@ function ns.LootPanelPaint()
     P.card.stripe:SetVertexColor(cr, cg, cb, 1)
     P.card:SetBackdropBorderColor(cr * 0.6, cg * 0.6, cb * 0.6, 1)
     P.card.name:SetText(name); P.card.name:SetTextColor(cr, cg, cb)
-    local res = ns.ReservedBy(roll.id, roll.inst)
+    local res = roll.reserves or ns.ReservedBy(roll.id, roll.inst)
     local names = {}
     for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
     P.card.sr:SetText(#names > 0 and ("SR: " .. table.concat(names, ", ")) or L("Sin reservas: principal /roll, secundaria /roll 99"))
@@ -239,10 +244,11 @@ function ns.LootPanelPaint()
       y = y - 24
     end
     local list = ns.LootSortedRolls()
-    local blocked = not roll.delivery and (ns.LootTieWaiting(roll) or #ns.LootTied(list) > 1)
+    local waiting = ns.LootAwaitingSecond(roll)
+    local blocked = not roll.delivery and (waiting or ns.LootTieWaiting(roll) or #ns.LootTied(list) > 1)
     if not watch then
       if roll.delivery or roll.tie or (roll.deadline and GetTime() >= roll.deadline) then P.announce:Hide() end
-      if blocked and not ns.LootTieWaiting(roll) then P.tie:Show() end
+      if blocked and not waiting and not ns.LootTieWaiting(roll) then P.tie:Show() end
       if roll.delivery then P.title:SetText(L("Pendiente de confirmar")) end
     end
     if #list == 0 then
@@ -264,13 +270,14 @@ function ns.LootPanelPaint()
       r.itemId = nil; r.icon:Hide()
       r.txt:ClearAllPoints(); r.txt:SetPoint("LEFT", r, "LEFT", 0, 0); r.txt:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
       local col = (i == 1 and not blocked) and "|cff40ff40" or "|cffffffff"
-      local result = e.roll
+      local result = ns.LootDice(e)
       if roll.tie and e.scores then
         local latest = e.scores[roll.tie.round]
         if latest or roll.tie.waiting[e.guid] then result = result .. ">" .. (latest or "-") end
       end
       r.reason=e.name.." · "..ns.PriorityReason(e,list[2])
       if i>1 then r.reason=(ns.lang=="en" and "Behind " or "Por detrás de ")..list[i-1].name.." · "..ns.PriorityReason(list[i-1],e) end
+      if e.first then r.reason=r.reason.." · "..result end
       r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. result .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
       local delivery = roll.delivery

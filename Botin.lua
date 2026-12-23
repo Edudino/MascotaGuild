@@ -1,10 +1,10 @@
 -- Guild Helper - botin de banda con reservas (SR) y +1
 --
 -- Reglas de la guild (Sons of Odyn):
---   * 2 reservas por banda y semana; se puede reservar el mismo objeto dos veces (reserva doble, mas prioridad).
+--   * 2 reservas por banda y semana; se puede reservar el mismo objeto dos veces (reserva doble, cuenta el mejor de dos dados).
 --   * Las reservas se borran solas con el reinicio de bandas de Europa (miercoles 04:00 UTC: Sim.LootWeek).
 --   * Un oficial bloquea las reservas al empezar la banda: las que lleguen despues no cuentan.
---   * Orden en cada tirada: reserva doble > reserva > principal (/roll) > secundaria (/roll 99); dentro de cada grupo,
+--   * Orden en cada tirada: reserva > principal (/roll) > secundaria (/roll 99); dentro de cada grupo,
 --     menos +1 primero y luego el dado.
 --   * +1: solo los objetos ganados en principal sin reserva. Se ponen a cero cuando lo decide un oficial.
 --
@@ -355,7 +355,7 @@ local function remember(ref,r,guid)
   local rows=ns.LootSortedRolls()
   local data={ref=ref,item=r.id,who=guid,rolls={}}
   for i,e in ipairs(rows) do
-    local copy={name=e.name,roll=e.roll,kind=e.kind,plus=e.plus,rank=e.rank,guid=e.guid,scores={}}
+    local copy={name=e.name,roll=e.roll,first=e.first,second=e.second,kind=e.kind,plus=e.plus,rank=e.rank,guid=e.guid,scores={}}
     for j,v in pairs(e.scores or {}) do copy.scores[j]=v end
     data.rolls[i]=copy
   end
@@ -658,10 +658,48 @@ local function repeatLoot(msg, chan, roll, closing)
   C_Timer.After(2.5, retry)
 end
 
+-- Congelar las reservas al abrir. El maestro adjunta un dígito por GUID
+-- ordenado, solo interpretable si la lista de jugadores sigue coincidiendo.
+local function rosterKey()
+  local ids = {}
+  for _, member in ipairs(groupMembers()) do ids[#ids+1] = member.guid end
+  table.sort(ids)
+  return ids, tostring(ns.Hash(table.concat(ids, ",")))
+end
+
+local function reserveMap(list)
+  local counts = {}
+  for _, e in ipairs(list) do counts[e.ch] = e.n end
+  return counts
+end
+
+local function reservePacket(list)
+  local ids, key = rosterKey()
+  local counts, digits = reserveMap(list), {}
+  for i, guid in ipairs(ids) do digits[i] = tostring(counts[guid] or 0) end
+  return ";2;" .. key .. ";" .. table.concat(digits)
+end
+
+local function receivedReserves(f, id, inst)
+  if f[8] == "2" and f[10] and f[10]:match("^[012]+$") then
+    local ids, key = rosterKey()
+    if key == f[9] and #ids == #f[10] then
+      local list = {}
+      for i, guid in ipairs(ids) do
+        local n = tonumber(f[10]:sub(i,i))
+        if n > 0 then list[#list+1] = { ch=guid, n=n } end
+      end
+      return list
+    end
+  end
+  return ns.ReservedBy(id, inst)
+end
+
 function ns.LootStartRoll(inst, id, link, slot)
   if ns.LootRoll and ns.LootRoll.delivery then return false end
   local token = math.random(100000, 999999)
   ns.LootRoll = { inst = inst, id = id, link = link or ns.ItemText(id), slot = slot, rolls = {}, order = {}, t = GetTime(), token = token }
+  ns.LootRoll.reserves = ns.ReservedBy(id, inst)
   ns.LootRoll.deadline = GetTime() + ns.LOOT_ROLL_SECS
   if slot and window then
     ns.LootRoll.window = window
@@ -673,7 +711,7 @@ function ns.LootStartRoll(inst, id, link, slot)
   if chan and ns.Comm then
     local started = GetServerTime()
     ns.LootRoll.transferKey = ns.Me() .. ":" .. started .. ":" .. token
-    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. started
+    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. started .. reservePacket(ns.LootRoll.reserves)
     -- por su propio prefijo, al momento (el limite de envio del juego va por prefijo: la sincronizacion no lo gasta);
     -- y por el de siempre para las versiones de antes de la 1.79.7 (les llega cuando pueda; las nuevas no lo repiten)
     ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
@@ -693,7 +731,7 @@ local function endRollMsg(r)
   end
 end
 
--- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora  /  L;e;token (se acabo)
+-- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora[;2;grupo;reservas]  /  L;e;token (se acabo)
 local rollSeen
 function ns.ResetLootGuild()
   window = nil
@@ -725,12 +763,16 @@ function ns.OnLootMsg(sender, f)
     if secs < 5 then trace(L("Tirada caducada"), id); return end
     do
       if ns.RollPopupOn and not ns.RollPopupOn() then trace(L("Aviso desactivado"), id) end
-      if ns.RollPopupShow then ns.RollPopupShow({ id = id, secs = secs, token = token, inst = inst, from = sender }) end
+      if inst == 0 then inst = nil end
+      local reserves = receivedReserves(f, id, inst)
+      local legacy = f[8] ~= "2"
+      if ns.RollPopupShow then ns.RollPopupShow({ id=id, secs=secs, token=token, inst=inst,
+        from=sender, reserves=reserves, legacy=legacy }) end
       -- la ventana de tiradas es publica: cada uno apunta las /roll de la banda (salen en el chat de todos) y la ve
       -- ordenada con reservas y +1 (que estan en el estado compartido), sin los botones de quien reparte
       if not (ns.LootRoll and not ns.LootRoll.watch) then
         ns.LootRoll = { watch = true, inst = inst, id = id, link = ns.ItemText and ns.ItemText(id), rolls = {}, order = {},
-          t = GetTime(), deadline = GetTime() + secs, token = token, from = sender, started = t0 }
+          t = GetTime(), deadline = GetTime() + secs, token = token, from = sender, started = t0, reserves=reserves, legacy=legacy }
         local watched = ns.LootRoll
         if C_Timer and C_Timer.After then
           local function expire()
@@ -798,12 +840,19 @@ function ns.LootAnnounce()
   local r = ns.LootRoll
   if not r or r.watch or r.delivery or not ns.AmOfficer() then return false end
   if r.tie or (r.deadline and GetTime() >= r.deadline) then return false end
-  local res = ns.ReservedBy(r.id, r.inst)
+  local res = r.reserves or ns.ReservedBy(r.id, r.inst)
+  local suffix = " - /roll"
+  for _, e in ipairs(res) do
+    if e.n > 1 then
+      suffix = ns.lang=="en" and " - /roll (x2 = best of two)" or " - /roll (x2 = mejor de dos)"
+      break
+    end
+  end
   local txt
   if #res > 0 then
     local names = {}
     for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " (x2)" or "") end
-    txt = r.link .. " SR: " .. table.concat(names, ", ") .. " - /roll"
+    txt = r.link .. " SR: " .. table.concat(names, ", ") .. suffix
   else
     txt = r.link .. " - " .. L("Principal /roll, secundaria /roll 99")
   end
@@ -812,17 +861,17 @@ function ns.LootAnnounce()
   if not chan then ns.Print(txt); return true end
   if #txt > 255 then
     local prefix = r.link .. " SR: "
-    if #prefix > 170 then prefix = "#" .. r.id .. " SR: " end
+    if #prefix + #suffix > 180 then prefix = "#" .. r.id .. " SR: " end
     local line = prefix
     for _, entry in ipairs(res) do
       local name = ns.Short(entry.ch) .. (entry.n > 1 and " (x2)" or "")
-      if #line + #name + 10 > 255 then
-        if not pcall(SendChatMessage, line .. " - /roll", chan) then return false end
+      if #line + #name + 2 + #suffix > 255 then
+        if not pcall(SendChatMessage, line .. suffix, chan) then return false end
         line = prefix
       end
       line = line .. (line == prefix and "" or ", ") .. name
     end
-    txt = line .. " - /roll"
+    txt = line .. suffix
   end
   return pcall(SendChatMessage, txt, chan) and true or false
 end
@@ -843,6 +892,28 @@ local function rollBurst(r)
     end)
   end
   return b
+end
+
+-- Una sola alarma por objeto, incluso si toda la banda tira a la vez.
+local function checkSeconds(r)
+  if ns.LootRoll ~= r or r.ended or r.delivery or r.pending or r.tie then return end
+  local t, nextAt, refresh = GetTime()
+  for _, guid in ipairs(r.order) do
+    local e = r.rolls[guid]
+    if e.untilAt and not e.second then
+      if t < e.untilAt then
+        nextAt = math.min(nextAt or e.untilAt, e.untilAt)
+      else
+        e.untilAt, refresh = nil, true
+        if guid == ns.Me() and (not r.deadline or t < r.deadline) then
+          ns.Print(ns.lang=="en" and "Double SR · Only one roll received. Use /roll once more." or "Doble SR · Solo ha llegado un dado. Usa /roll una vez más.")
+        end
+      end
+    end
+  end
+  if nextAt then C_Timer.After(nextAt-t+0.05, function() checkSeconds(r) end)
+  else r.checkingSeconds = nil end
+  if refresh and not nextAt then ns.LootRefresh() end
 end
 
 function ns.LootOnSystem(msg)
@@ -866,8 +937,31 @@ function ns.LootOnSystem(msg)
     return true
   end
   if ambiguous then who = who .. " (?)" end
-  if r.rolls[guid] then r.rolls[guid].again = true; return true end -- solo cuenta la primera
-  r.rolls[guid] = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
+  local e = r.rolls[guid]
+  if e then
+    -- Solo los dos primeros /roll 1-100 válidos. Un /roll 99 nunca cambia la elección.
+    if e.first and not e.second and hi == 100 then
+      e.second, e.roll = roll, math.max(e.first, roll)
+    else
+      e.again = true
+    end
+    if not burst then ns.LootRefresh() end
+    return true
+  end
+  e = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
+  r.rolls[guid] = e
+  if hi == 100 and not r.legacy then
+    r.counts = r.counts or reserveMap(r.reserves or ns.ReservedBy(r.id, r.inst))
+    if r.counts[guid] == 2 then
+      e.first = roll
+      -- Evita entregar o iniciar un desempate entre los dos mensajes del juego.
+      e.untilAt = math.min(GetTime()+2, r.deadline or math.huge)
+      if not r.checkingSeconds then
+        r.checkingSeconds = true
+        C_Timer.After(e.untilAt-GetTime()+0.05, function() checkSeconds(r) end)
+      end
+    end
+  end
   r.order[#r.order + 1] = guid
   if not burst then ns.LootRefresh() end
   return true
@@ -878,16 +972,15 @@ function ns.LootSortedRolls()
   local r = ns.LootRoll
   if not r then return {} end
   if r.final then return r.final end
-  local res = {}
-  for _, e in ipairs(ns.ReservedBy(r.id, r.inst)) do res[e.ch] = e.n end
-  local rank = { sr2 = 1, sr = 2, ms = 3, os = 4 }
+  local res = r.counts or reserveMap(r.reserves or ns.ReservedBy(r.id, r.inst))
+  local rank = { sr2 = r.legacy and 1 or 2, sr = 2, ms = 3, os = 4 }
   local out = {}
   for _, g in ipairs(r.order) do
     local e = r.rolls[g]
     local kind = (e.hi == 99) and "os" or "ms"
     if e.hi == 100 and res[g] then kind = (res[g] > 1) and "sr2" or "sr" end
     out[#out + 1] = { guid = g, name = e.name, roll = e.roll, kind = kind, plus = ns.PlusOf(g),
-      scores = e.scores, again = e.again, rank = rank[kind] }
+      first = e.first, second = e.second, scores = e.scores, again = e.again, rank = rank[kind] }
   end
   table.sort(out, function(a, b)
     if a.rank ~= b.rank then return a.rank < b.rank end
@@ -900,6 +993,24 @@ function ns.LootSortedRolls()
     return a.name < b.name
   end)
   return out
+end
+
+function ns.LootDice(e)
+  if e.second then
+    return e.first .. "/" .. e.second .. " = " .. e.roll
+  end
+  if e.first then return e.first .. "/–" end
+  return tostring(e.roll)
+end
+
+function ns.LootAwaitingSecond(r)
+  if not r or not r.checkingSeconds or r.tie or r.ended or r.delivery or r.pending then return false end
+  local t = GetTime()
+  for _, guid in ipairs(r.order) do
+    local e = r.rolls[guid]
+    if e.untilAt and not e.second and t < e.untilAt then return true end
+  end
+  return false
 end
 
 -- Los desempates conservan prioridad, +1 y todas las rondas anteriores.
@@ -922,7 +1033,7 @@ function ns.LootTieWaiting(r)
 end
 
 function ns.LootTieRound(r, hi, seconds)
-  if not r or ns.LootRoll ~= r or r.delivery or r.pending or r.ended or ns.LootTieWaiting(r) then return false end
+  if not r or ns.LootRoll ~= r or r.delivery or r.pending or r.ended or ns.LootTieWaiting(r) or ns.LootAwaitingSecond(r) then return false end
   if not r.watch and (not ns.AmOfficer() or not ns.IsGuildGroup() or (r.slot and
       (not ns.AmMasterLooter() or r.invalidSlot or itemIdOf(safe(GetLootSlotLink, r.slot)) ~= r.id))) then return false end
   local tied = ns.LootTied(ns.LootSortedRolls())
@@ -992,6 +1103,9 @@ function ns.LootGive(guid, kind, confirmation)
   if not r or r.watch then return false, L("no hay ninguna tirada") end
   if string.sub(guid, 1, 1) == "?" then return false, L("ese jugador no está en tu banda") end
   if not r.delivery then
+    if ns.LootAwaitingSecond(r) then
+      return false, ns.lang=="en" and "Waiting for the second roll." or "Esperando el segundo dado."
+    end
     local list = ns.LootSortedRolls()
     if ns.LootTieWaiting(r) or #ns.LootTied(list) > 1 then
       return false, L("Resuelve el empate antes de entregar.")

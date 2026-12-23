@@ -227,7 +227,8 @@ end
 local function reserves(view)
   local mine,locked,inst=view.mine,view.locked,view.inst
   local count=(mine[1] and 1 or 0)+(mine[2] and 1 or 0)
-  label(0,0,120,c("accent",tr("Mis reservas","My reserves").."  "..count.."/2"))
+  local double=mine[1] and mine[1]==mine[2]
+  label(0,0,120,c("accent",double and tr("SR · mejor de 2","SR · best of 2") or (tr("Mis reservas","My reserves").."  "..count.."/2")))
   local w=floor((width-246)/2)
   for i=1,2 do
     local x=120+(i-1)*w

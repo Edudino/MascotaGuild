@@ -59,6 +59,7 @@ function ns.FancyButton(parent, w, h, icon, text, r, g, b, fn)
   bt.tx:SetPoint("LEFT", bt.ic, "RIGHT", 5, 0); bt.tx:SetPoint("RIGHT", bt, "RIGHT", -4, 0)
   bt.tx:SetJustifyH("LEFT"); bt.tx:SetText(text); bt.tx:SetTextColor(r, g, b)
   bt.label = bt.tx
+  bt.off = false
   bt.col = { r, g, b }
   bt:SetScript("OnEnter", function(self)
     if self.off then return end
@@ -255,7 +256,7 @@ local function lootData(inst)
   display=d
   return d
 end
-function ns.LootHint(id,inst)
+function ns.LootHint(id,inst,reserves)
   if not id or not ns.S or not ns.ready then return "" end
   local d=lootData(inst or ns.LootCurrentRaid())
   local t1,pre,alt,eq=d.t1[id],d.pre[id],d.alt[id],d.eq[id]
@@ -264,6 +265,13 @@ function ns.LootHint(id,inst)
   local label=t1 and "BiS" or pre and "Pre-BiS" or alt and (en and "Alternative" or "Alternativa")
   if label then parts[1]="|cffffd180"..label.."|r" end
   local mine,n=d.mine[id] or 0,d.sr[id] or 0
+  if reserves then
+    mine,n=0,0
+    for _,e in ipairs(reserves) do
+      if e.ch==ns.Me() then mine=e.n end
+      n=n+e.n
+    end
+  end
   if n>0 then parts[#parts+1]=(mine>0 and ("|cff83ddb9"..(en and "You" or "Tú").." ×"..mine.."|r · ") or "")..n.." SR" end
   if not eq and d.bags[id]==nil then d.bags[id]=ns.BagHas(id) end
   if eq then parts[#parts+1]=en and "Equipped" or "Equipado"

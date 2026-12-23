@@ -136,11 +136,30 @@ local function build()
   local function roll(hi, label) -- (la barra dura lo que diga quien reparte: ns.LOOT_ROLL_SECS)
     return function()
       if not cur or cur.done or GetTime() >= cur.ends then return end
-      if not ns.DoRoll(hi) then
-        ns.Print(ns.lang == "en" and "Roll failed. Try again." or "No se pudo tirar. Vuelve a intentarlo.")
-        return
+      local card, r = cur, ns.LootRoll
+      if r and (r.token ~= card.token or r.id ~= card.id or r.ended or r.pending or r.delivery or r.tie
+          or (r.watch and r.from ~= card.from) or (r.deadline and GetTime() >= r.deadline)) then return end
+      local previous = r and r.rolls[ns.Me()]
+      local double = hi == 100 and card.double
+      -- Si ya llegó un /roll manual, solo completar el dado que falta.
+      local remaining = double and 2 or 1
+      if previous then
+        remaining = double and previous.first and not previous.second and 1 or 0
+        label = previous.hi == 99 and "os" or "ms"
       end
-      cur.done = label
+      card.done = label
+      for i=1,remaining do
+        if cur ~= card or ns.LootRoll ~= r or GetTime() >= card.ends or (r and (r.tie or r.ended or r.pending or r.delivery)) then return end
+        if not ns.DoRoll(hi) then
+          if i == 1 then
+            card.done = nil
+            ns.Print(ns.lang == "en" and "Roll failed. Try again." or "No se pudo tirar. Vuelve a intentarlo.")
+            return
+          end
+          card.partial = true
+          break
+        end
+      end
       ns.RollPopupPaint()
     end
   end
@@ -180,26 +199,33 @@ function ns.RollPopupPaint()
   P.name:SetText(name); P.name:SetTextColor(r, g, b)
   P.head:SetText(L("Tirada de ") .. (ns.StripRealm(cur.from) or "?"))
   -- tu reserva, o quien la tiene
-  local res = ns.ReservedBy(cur.id, cur.inst and cur.inst > 0 and cur.inst or nil)
+  local res = cur.reserves or ns.ReservedBy(cur.id, cur.inst and cur.inst > 0 and cur.inst or nil)
   local mine, names = nil, {}
   for _, e in ipairs(res) do
     if e.ch == ns.Me() then mine = e.n end
     names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "")
   end
-  if mine then
+  cur.double = mine == 2 and not cur.legacy
+  if cur.double then
+    P.sub:SetText(ns.lang=="en" and "|cff40ff40Double SR · Main rolls twice, best counts|r" or "|cff40ff40Doble SR · Principal tira dos dados|r")
+  elseif mine then
     P.sub:SetText("|cff40ff40" .. (mine > 1 and L("Tienes reserva doble: tira Principal") or L("Tienes reserva: tira Principal")) .. "|r")
   elseif #names > 0 then
     P.sub:SetText("|cff9d9d9dSR: " .. table.concat(names, ", ") .. "|r")
   else
     P.sub:SetText("|cff9d9d9d" .. L("Sin reservas") .. "|r")
   end
-  local ok,hint=pcall(ns.LootHint,cur.id,cur.inst)
+  local ok,hint=pcall(ns.LootHint,cur.id,cur.inst,res)
   P.hint:SetText(ok and hint or "")
   if cur.mini then P.hint:Hide() else P.hint:Show() end
   P.restore:Hide()
   local done = cur.done
   P.bMain:SetShown(not done); P.bOff:SetShown(not done); P.bPass:SetShown(not done)
-  if done == "ms" then P.doneTxt:SetText("|cff40ff40" .. L("Has tirado Principal") .. "|r"); P.doneTxt:Show()
+  if done == "ms" and cur.double then
+    local text=ns.lang=="en" and "Main ×2 · Best roll counts" or "Principal ×2 · Cuenta el mayor"
+    if cur.partial then text=ns.lang=="en" and "Second roll failed · Use /roll" or "Falta el segundo dado · Usa /roll" end
+    P.doneTxt:SetText("|cff40ff40"..text.."|r"); P.doneTxt:Show()
+  elseif done == "ms" then P.doneTxt:SetText("|cff40ff40" .. L("Has tirado Principal") .. "|r"); P.doneTxt:Show()
   elseif done == "os" then P.doneTxt:SetText("|cffffd100" .. L("Has tirado Secundaria") .. "|r"); P.doneTxt:Show()
   else P.doneTxt:Hide() end
   if P.name.SetWordWrap then P.name:SetWordWrap(false); P.sub:SetWordWrap(false) end

@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 1.91.0
+- Doble SR y SR simple compiten juntos. Con doble SR, pulsa Principal una vez para tirar dos dados de 1 a 100. Cuenta el mayor. Se sigue comparando el +1 antes del dado.
+- El reparto y el historial local muestran ambos resultados. Secundaria y cada desempate siguen usando un solo dado.
+- Actualizad al maestro y a los jugadores. Si el maestro sigue en la versión anterior, se mantiene su regla. Con un maestro actualizado, quien use una versión antigua puede completar el doble SR con otro /roll.
+- Double SR now rolls twice with one Main click. Best roll counts in the same tier as single SR. Fewer +1 wins first. Update the loot master and raiders for automatic rolls.
+
 ## 1.90.3
 - BiS lists updated to OneForAll - Forever 6.20.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.20.0 (Guild > BiS y el aviso de BiS al caer).

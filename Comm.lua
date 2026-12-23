@@ -986,7 +986,7 @@ Comm.peerSeq = {}    -- lo que tiene cada uno segun su ultimo resumen
 local serving, tickets = {}, {}
 local requestId = 0
 local function compatible(p)
-  return p.proto == ns.PROTO and (p.ver == ns.VERSION or p.ver == "1.90.1" or p.ver == "1.90.0")
+  return p.proto == ns.PROTO and (p.ver == ns.VERSION or p.ver == "1.90.3" or p.ver == "1.90.2" or p.ver == "1.90.1" or p.ver == "1.90.0")
 end
 
 -- Lo que dicen tener los demas, por autor. Estricto: el maximo que haya dicho cualquiera alguna vez. No estricto

@@ -2591,10 +2591,7 @@ local function className(cls)
   local d = ns.CLASSES[cls or ""]
   return d and d.name or L("Clase desconocida")
 end
-local function classColor(cls, txt)
-  local d = ns.CLASSES[cls or ""]
-  return d and ("|c" .. d.color .. txt .. "|r") or txt
-end
+local classColor = ns.ClassText
 
 local fichaChar, profFilter -- ficha abierta y filtro de profesiones (solo en esta pantalla)
 UI.FICHA_H = 132
@@ -3689,7 +3686,7 @@ function UI.ShowFicha(top, c)
   fpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
   local e = S.roster and S.roster[c]
   local inf = ns.rosterInfo and ns.rosterInfo[c]
-  local cls = (e and e.class) or (inf and inf.class)
+  local cls = ns.DisplayClass(S, c)
   local lvl = (e and e.lvl) or (inf and inf.level)
   fpanel.title:SetText(classColor(cls, charName(S, c)))
   local gs = gearOf(S, c)
@@ -3860,7 +3857,7 @@ do
     table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
     rpanel.list = {}
     for i, it in ipairs(list) do rpanel.list[i] = it.name end
-    rpanel.title:SetText(c("white", charName(S, rv.c)))
+    rpanel.title:SetText(ns.CharacterText(S, rv.c, charName(S, rv.c)))
     rpanel.sub:SetText(L(ns.RECIPE_PROFS[rv.code]) .. "  ·  " .. #list .. L(" recetas") ..
       (profFilter and L("  (filtradas por la búsqueda)") or "") .. L("  ·  pasa el ratón por una receta"))
     local w = (win.content.GetWidth and win.content:GetWidth()) or 540
@@ -6066,10 +6063,13 @@ do
     if rp then rp:SetScript("OnUpdate", nil) end
   end
   local function classRGB(name, data)
-    local cls = ns.RollsClassOf and ns.RollsClassOf(name, data)
+    local cls = ns.RollsClassOf(name, data)
     local cc = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
     if cc then return cc.r, cc.g, cc.b end
-    return 0.9, 0.9, 0.9
+    local def = ns.CLASSES[cls]
+    if not def then return 170/255, 170/255, 170/255 end
+    local hex = def.color
+    return tonumber(hex:sub(3,4),16)/255, tonumber(hex:sub(5,6),16)/255, tonumber(hex:sub(7,8),16)/255
   end
   paintModern = function(blocks, data)
     local W = math.max(336, 12 + MCOLW)

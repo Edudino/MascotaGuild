@@ -453,10 +453,7 @@ function ns.RCPaint()
     if r and r.guid~=ns.Me() and (not r.a or #r.bad>0) then row.tell:Show() else row.tell:Hide() end
     for _, fs in ipairs(row) do fs:SetText(""); if r then fs:Show() end end
     if r then
-      local cc = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
-      local nm = r.name
-      if cc then nm = string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255), nm) end
-      row[1]:SetText(nm)
+      row[1]:SetText(ns.CharacterText(ns.S, r.guid, r.name, r.class))
       local a = r.a
       if not a then
         row[2]:SetText("|cff808080" .. (ns.lang == "en" and "Waiting" or "Sin resp.") .. "|r")

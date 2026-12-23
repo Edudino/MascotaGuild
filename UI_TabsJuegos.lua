@@ -321,7 +321,7 @@ local function tabRanking(S, out)
     local list = {}
     for ch, e in pairs(S.gear or {}) do
       local avg = tonumber(ns.GearAvg(e.s))
-      if avg and avg > 0 then list[#list + 1] = { ch = ch, v = avg, name = classColor(S.roster and S.roster[ch] and S.roster[ch].class, charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
+      if avg and avg > 0 then list[#list + 1] = { ch = ch, v = avg, name = classColor(ns.DisplayClass(S, ch), charName(S, ch)), sort = charName(S, ch), me = ch == ns.Me() } end
     end
     table.sort(list, function(x, y) if x.v ~= y.v then return x.v > y.v end return x.sort < y.sort end)
     rankList(out, list, L("de nivel medio"), me)

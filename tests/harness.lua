@@ -77,9 +77,11 @@ local function makeEnv(cl)
   env.GetNumGuildMembers = function() return #world.roster end
   env.GetGuildRosterInfo = function(i)
     local m = world.roster[i]
-    local on = false
-    for _, c2 in pairs(world.clients) do if c2.guid == m.guid and c2.online then on = true end end
-    return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", on, 0, "WARRIOR", 0, 0, false, false, 0, m.guid
+    local on, cls = false, "WARRIOR"
+    for _, c2 in pairs(world.clients) do
+      if c2.guid == m.guid then on, cls = c2.online, c2.class or cls; break end
+    end
+    return m.name, "r", m.rank, 10, "Guerrero", "Zona", "", "", on, 0, cls, 0, 0, false, false, 0, m.guid
   end
   env.GuildControlGetNumRanks = function() return 5 end
   env.GuildControlGetRankName = function(i) return ({ "Jefe", "Oficial", "Veterano", "Raider", "Miembro" })[i] end

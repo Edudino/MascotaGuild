@@ -226,13 +226,13 @@ function ns.LootPanelPaint()
     P.card.name:SetText(name); P.card.name:SetTextColor(cr, cg, cb)
     local res = roll.reserves or ns.ReservedBy(roll.id, roll.inst)
     local names = {}
-    for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
+    for _, e in ipairs(res) do names[#names + 1] = ns.CharacterText(ns.S, e.ch, ns.Short(e.ch)) .. (e.n > 1 and " x2" or "") end
     P.card.sr:SetText(#names > 0 and ("SR: " .. table.concat(names, ", ")) or L("Sin reservas: principal /roll, secundaria /roll 99"))
     y = -72
     if watch then
       P.announce:Hide(); P.cancel:Hide()
       if ns.CanRecoverLoot(roll) then
-        P.card.sr:SetText(L("Verificar entrega a ") .. roll.pending.name .. " (" .. roll.pending.kind .. ")")
+        P.card.sr:SetText(L("Verificar entrega a ") .. ns.CharacterText(ns.S, roll.pending.guid, roll.pending.name) .. " (" .. roll.pending.kind .. ")")
         P.recover.roll = roll
         P.recover:SetLabel(roll.armed and L("Confirmar") or L("Revisar entrega"))
         P.recover:ClearAllPoints(); P.recover:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y); P.recover:Show()
@@ -278,7 +278,7 @@ function ns.LootPanelPaint()
       r.reason=e.name.." · "..ns.PriorityReason(e,list[2])
       if i>1 then r.reason=(ns.lang=="en" and "Behind " or "Por detrás de ")..list[i-1].name.." · "..ns.PriorityReason(list[i-1],e) end
       if e.first then r.reason=r.reason.." · "..result end
-      r.txt:SetText(col .. i .. ". " .. e.name .. "|r  |cffffd100" .. result .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
+      r.txt:SetText(col .. i .. ". |r" .. ns.CharacterText(ns.S, e.guid, e.name, e.class) .. "  |cffffd100" .. result .. "|r  |cff9d9d9d" .. L(KIND[e.kind] or e.kind) ..
         "  |cff66ccff+1: " .. e.plus .. "|r" .. (e.again and ("|r  |cffff4040" .. L("(otra vez)")) or "") .. "|r")
       local delivery = roll.delivery
       if watch or blocked or (roll.tie and not delivery and i ~= 1) or (delivery and delivery.guid ~= e.guid) then r.btn:Hide()

@@ -203,7 +203,7 @@ function ns.RollPopupPaint()
   local mine, names = nil, {}
   for _, e in ipairs(res) do
     if e.ch == ns.Me() then mine = e.n end
-    names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "")
+    names[#names + 1] = ns.CharacterText(ns.S, e.ch, ns.Short(e.ch)) .. (e.n > 1 and " x2" or "")
   end
   cur.double = mine == 2 and not cur.legacy
   if cur.double then
@@ -211,7 +211,7 @@ function ns.RollPopupPaint()
   elseif mine then
     P.sub:SetText("|cff40ff40" .. (mine > 1 and L("Tienes reserva doble: tira Principal") or L("Tienes reserva: tira Principal")) .. "|r")
   elseif #names > 0 then
-    P.sub:SetText("|cff9d9d9dSR: " .. table.concat(names, ", ") .. "|r")
+    P.sub:SetText("|cff9d9d9dSR: |r" .. table.concat(names, ", "))
   else
     P.sub:SetText("|cff9d9d9d" .. L("Sin reservas") .. "|r")
   end

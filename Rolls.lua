@@ -168,7 +168,11 @@ local function snapshot()
       data.units[u] = nm
       if UnitClass then
         local ok, _, cls = pcall(UnitClass, u)
-        if ok and type(cls) == "string" and notSecret(cls) then data.classes[key] = cls end
+        if ok and type(cls) == "string" and notSecret(cls) and ns.CLASSES[cls] then data.classes[key] = cls end
+      end
+      if not data.classes[key] and UnitGUID then
+        local ok, guid = pcall(UnitGUID, u)
+        if ok and type(guid) == "string" and notSecret(guid) then data.classes[key] = ns.DisplayClass(ns.S, guid) end
       end
     end
   end
@@ -384,7 +388,7 @@ end
 
 -- clase (MAGE, PRIEST...) de alguien del grupo por su nombre, para pintarlo con su color
 function ns.RollsClassOf(name, data)
-  if not UnitClass or type(name) ~= "string" then return nil end
+  if type(name) ~= "string" then return nil end
   return (data or snapshot()).classes[norm(name)]
 end
 

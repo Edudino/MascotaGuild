@@ -591,6 +591,25 @@ function ns.Short(a)
   return ns.StripRealm(a) or a
 end
 
+-- Solo presentación. La lista local de WoW incluye a los desconectados.
+-- Nunca se modifica el estado compartido ni se busca por nombre o por cuenta.
+function ns.DisplayClass(S, guid, unitClass)
+  if ns.CLASSES[unitClass] then return unitClass end
+  local info = ns.rosterInfo and ns.rosterInfo[guid]
+  if info and ns.CLASSES[info.class] then return info.class end
+  local saved = S and S.roster and S.roster[guid]
+  if saved and ns.CLASSES[saved.class] then return saved.class end
+end
+
+function ns.ClassText(cls, text)
+  local def = ns.CLASSES[cls]
+  return "|c" .. (def and def.color or "ffaaaaaa") .. text .. "|r"
+end
+
+function ns.CharacterText(S, guid, text, unitClass)
+  return ns.ClassText(ns.DisplayClass(S, guid, unitClass), text)
+end
+
 function ns.SamePlayer(a, b)
   return a ~= nil and a == b
 end

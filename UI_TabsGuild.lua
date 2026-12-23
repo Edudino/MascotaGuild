@@ -16,6 +16,7 @@ local function tabRoster(S, out, inp)
   local me = ns.Me()
   local mine = roster[me]
   local cls, lvl = ns.MyClassLevel()
+  cls = ns.DisplayClass(S, me, cls) or "?"
   if ns.AmOfficer() then
     add(out,L("Oficiales"),UI.rosterTools and "-" or "+",function() UI.rosterTools=not UI.rosterTools;UI.RefreshWindow() end)
     out[#out].fold=true
@@ -59,7 +60,7 @@ local function tabRoster(S, out, inp)
           local nextRole = e.role
           for i, r in ipairs(roles) do if r == e.role then nextRole = roles[(i % #roles) + 1] end end
           out[#out + 1] = {
-            text = "   " .. classColor(e.class, charName(S, k)) .. c("muted", " " .. (e.lvl or 0)) ..
+            text = "   " .. ns.CharacterText(S, k, charName(S, k)) .. c("muted", " " .. (e.lvl or 0)) ..
               (gone(k) and c("red", L("  ya no está en la guild")) or ""),
             btn = L("Quitar"), fn = act(k, nil), kind = gone(k) and "danger" or "ghost",
             btn2 = e.main and "Main" or L("Alter"), fn2 = act(k, e.role, not e.main), kind2 = "ghost",
@@ -153,13 +154,13 @@ local function tabRoster(S, out, inp)
   for _, c2 in ipairs((function() local t = {} for k in pairs(roster) do if ns.CharInGuild(k) then t[#t + 1] = k end end table.sort(t) return t end)()) do
     local e = roster[c2]
     local online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me
-    if (not UI.onlineOnly or online) and (not sel or sel==e.role) then list[#list+1]={c=c2,e=e,name=charName(S,c2),online=online} end
+    if (not UI.onlineOnly or online) and (not sel or sel==e.role) then list[#list+1]={c=c2,e=e,name=charName(S,c2),online=online,class=ns.DisplayClass(S,c2) or "?"} end
   end
   local byRole, mainsByRole, byClass = {}, {}, {}
   for _, it in ipairs(list) do
     byRole[it.e.role] = (byRole[it.e.role] or 0) + 1
     if it.e.main then mainsByRole[it.e.role] = (mainsByRole[it.e.role] or 0) + 1 end
-    byClass[it.e.class] = (byClass[it.e.class] or 0) + 1
+    byClass[it.class] = (byClass[it.class] or 0) + 1
   end
   gap(out); header(out, L("Resumen de la guild (") .. plural(#list, L("personaje apuntado"), L("personajes apuntados")) .. ")")
   if #list == 0 then
@@ -188,10 +189,10 @@ local function tabRoster(S, out, inp)
       local order = {}
       for _, k in ipairs(ns.CLASS_ORDER) do order[#order + 1] = k end
       local extra = {}
-      for _, it in ipairs(list) do if not ns.CLASSES[it.e.class] and not extra[it.e.class] then extra[it.e.class] = true; order[#order + 1] = it.e.class end end
+      for _, it in ipairs(list) do if not ns.CLASSES[it.class] and not extra[it.class] then extra[it.class] = true; order[#order + 1] = it.class end end
       for _, k in ipairs(order) do
         local here = {}
-        for _, it in ipairs(list) do if it.e.role == r and it.e.class == k then here[#here + 1] = it end end
+        for _, it in ipairs(list) do if it.e.role == r and it.class == k then here[#here + 1] = it end end
         if #here > 0 then
           table.sort(here, function(x, y)
             if x.e.main ~= y.e.main then return x.e.main end
@@ -200,7 +201,7 @@ local function tabRoster(S, out, inp)
           end)
           local names = {}
           for _, it in ipairs(here) do
-            names[#names + 1] = (it.online and dotOn or dotOff) .. c("white", it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or L(" (alter)")))
+            names[#names + 1] = (it.online and dotOn or dotOff) .. classColor(it.class, it.name) .. c("muted", " " .. it.e.lvl .. ilvlTxt(S, it.c) .. (it.e.main and "" or L(" (alter)")))
           end
           para(out, classColor(k, className(k)) .. c("muted", " (" .. #here .. "):  ") .. table.concat(names, c("muted", ",  ")))
         end
@@ -366,8 +367,7 @@ function UI.TabPrep(S, out, inp, overview)
   if ch ~= me and not ((S.roster and S.roster[ch]) or (ns.rosterInfo and ns.rosterInfo[ch])) then ch = me; UI.prepChar = nil end
   local mine = (ch == me)
   local e = S and S.roster and S.roster[ch]
-  local inf = ns.rosterInfo and ns.rosterInfo[ch]
-  local cls = mine and ns.MyClassLevel() or ((e and e.class) or (inf and inf.class))
+  local cls = ns.DisplayClass(S, ch, mine and ns.MyClassLevel())
   -- spec: la ultima elegida se guarda en tu personaje (ns.cdb.prepSpec); la de otro, solo mientras la miras
   local cdb = ns.cdb or {}
   local names = ns.SPEC_NAMES[cls or ""] or {}
@@ -641,7 +641,7 @@ local function tabPersonajes(S, out)
   local me = ns.Me()
   if US.fichaChar and not ns.CharInGuild(US.fichaChar) then US.fichaChar=nil end
   if US.fichaChar and S.gear and S.gear[US.fichaChar] then
-    add(out, L("Ficha de ") .. c("white", charName(S, US.fichaChar)) .. c("muted", L("  (pasa el ratón por los objetos para verlos)")),
+    add(out, L("Ficha de ") .. ns.CharacterText(S, US.fichaChar, charName(S, US.fichaChar)) .. c("muted", L("  (pasa el ratón por los objetos para verlos)")),
       L("Cerrar ficha"), function() US.fichaChar = nil; UI.RefreshWindow() end, "ghost")
     gap(out)
   end
@@ -653,7 +653,7 @@ local function tabPersonajes(S, out)
     local inf = ns.rosterInfo and ns.rosterInfo[c2]
     list[#list + 1] = {
       c = c2, e = e, name = charName(S, c2),
-      class = (e and e.class) or (inf and inf.class), lvl = (e and e.lvl) or (inf and inf.level),
+      class = ns.DisplayClass(S, c2), lvl = (e and e.lvl) or (inf and inf.level),
       online = (ns.rosterOnline and ns.rosterOnline[c2]) or c2 == me,
     }
   end
@@ -715,7 +715,8 @@ end
 
 -- Reutilizar el indice al cambiar de pagina. Comprobar tambien cambios en
 -- el mismo estado, como recetas recibidas o personajes que salen de la guild.
-local function artisanName(guid,name,pad)
+local function artisanName(S,guid,name,pad)
+  name=ns.CharacterText(S,guid,name)
   if guid==ns.Me() or (ns.rosterOnline and ns.rosterOnline[guid]) then return dotOn..name end
   return (pad and dotOff or "")..name
 end
@@ -818,7 +819,7 @@ local function showCatalog(S,out)
       h.sorted=true
     end
     local authors={}
-    for j,src in ipairs(h.who) do authors[j]=artisanName(src.guid,src.name,false) end
+    for j,src in ipairs(h.who) do authors[j]=artisanName(S,src.guid,src.name,false) end
     para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(authors, c("muted", ",  ")))
     local row=out[#out]
     row.item=h.item
@@ -859,7 +860,7 @@ local function tabProfesiones(S, out, inp)
   if rv then
     gap(out)
     local updated=S.rcp[rv.c][rv.code].t
-    add(out, L("Recetas de ")..c("white",charName(S,rv.c))..c("muted",updated and (" · "..date("%d/%m %H:%M",updated)) or ""),
+    add(out, L("Recetas de ")..ns.CharacterText(S,rv.c,charName(S,rv.c))..c("muted",updated and (" · "..date("%d/%m %H:%M",updated)) or ""),
       L("Cerrar"),function() UI.recipeView=nil; UI.RefreshWindow() end,"ghost",
       rv.c~=me and tr("Susurrar","Whisper") or nil,function() contact(rv.c) end,"ghost")
     gap(out)
@@ -928,7 +929,7 @@ local function tabProfesiones(S, out, inp)
           UI.RefreshWindow()
         end
         out[#out+1]={text=it.name.."   "..level.."   "..count,prof=true,wrap=false,
-          cells={c("white",artisanName(it.c,it.name,true)),level,c(it.n<0 and "muted" or "white",count)},
+          cells={artisanName(S,it.c,it.name,true),level,c(it.n<0 and "muted" or "white",count)},
           btn=canOpen and (on and L("Cerrar") or L("Recetas")) or nil,
           fn=canOpen and details or nil,kind=on and "primary" or "ghost",
           btn2=it.c~=me and tr("Susurrar","Whisper") or nil,fn2=function() contact(it.c) end,kind2="ghost"}
@@ -962,9 +963,7 @@ do
     if not mineChar then UI.bisSlot=nil end
     local editing=UI.bisSlot
     local first=#out+1
-    local e, inf = S.roster[ch], ns.rosterInfo and ns.rosterInfo[ch]
-    local cls = (e and e.class) or (inf and inf.class)
-    if mineChar then cls = ns.MyClassLevel() or cls end
+    local cls = ns.DisplayClass(S, ch, mineChar and ns.MyClassLevel())
     local names = ns.SPEC_NAMES[cls or ""] or {}
     local spec = UI.bisSpec or (mineChar and (tonumber(ns.cdb and ns.cdb.bisSpec) or ns.MySpec()) or 1)
     if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = 1 end

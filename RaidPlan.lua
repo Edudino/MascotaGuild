@@ -412,7 +412,7 @@ local function populate(f,plan)
       for _,m in ipairs(g) do
         local spec=(ns.SPEC_NAMES[m.cls] or {})[m.sp]
         local role=({T=tr("Tanque","Tank"),H=tr("Sanador","Healer"),D="DPS"})[m.role] or "?"
-        people[#people+1]=m.name.." · "..(m.online and role or tr("Desconectado","Offline"))..(spec and " · "..ns.L(spec) or "")
+        people[#people+1]=ns.CharacterText(ns.S,m.guid,m.name,m.cls).." · "..(m.online and role or tr("Desconectado","Offline"))..(spec and " · "..ns.L(spec) or "")
       end
       b.tx:SetText(gold.."G"..i.."|r  "..grey..#g.."/5|r   "..(g.summary~="" and g.summary or "—"))
       b.tip=heading(i,g.summary,table.concat(people,"\n"))..(g.detail~="" and "\n\n"..g.detail or "")
@@ -424,7 +424,7 @@ local function populate(f,plan)
     if s then
       local left=s.left~="" and s.left or "—"
       local right=s.right~="" and s.right or "—"
-      b.tx:SetText(gold.."G"..s.i.."  "..s.a.name.."  ↔  G"..s.j.."  "..s.b.name.."|r     "..grey.."G"..s.i.." "..left.."   /   G"..s.j.." "..right.."|r")
+      b.tx:SetText(gold.."G"..s.i.."  |r"..ns.CharacterText(ns.S,s.a.guid,s.a.name,s.a.cls)..gold.."  ↔  G"..s.j.."  |r"..ns.CharacterText(ns.S,s.b.guid,s.b.name,s.b.cls).."     "..grey.."G"..s.i.." "..left.."   /   G"..s.j.." "..right.."|r")
       b.tip=tr("Tras el intercambio","After swapping").."\n"..heading(s.i,s.left,s.whyLeft).."\n"..heading(s.j,s.right,s.whyRight)
     end
   end
@@ -493,7 +493,7 @@ local function details(r)
     text=text.."\n"..green..tr("Otros activos · ","Other active · ")..table.concat(active,", ").."|r"
   end
   if text=="" then text=green..tr("Consumibles al día","Consumables ready").."|r" end
-  return gold..r.name.."|r\n"..text
+  return ns.CharacterText(ns.S,r.guid,r.name,r.class).."\n"..text
 end
 function ns.RCDetailTip(owner,r)
   GameTooltip:SetOwner(owner,"ANCHOR_RIGHT")

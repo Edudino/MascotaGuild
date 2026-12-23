@@ -326,6 +326,7 @@ do
   H.Settle(30)
   caro.class = "PRIEST"
   eva.class = "PALADIN"
+  eva.ns.UpdateRoster() -- las clases del escenario cambian tras el login
   local ok1 = beto.ns.SetRoster("tank")
   local ok2 = caro.ns.SetRoster("heal")
   local ok3 = eva.ns.SetRoster("dps")

@@ -355,7 +355,7 @@ local function remember(ref,r,guid)
   local rows=ns.LootSortedRolls()
   local data={ref=ref,item=r.id,who=guid,rolls={}}
   for i,e in ipairs(rows) do
-    local copy={name=e.name,roll=e.roll,first=e.first,second=e.second,kind=e.kind,plus=e.plus,rank=e.rank,guid=e.guid,scores={}}
+    local copy={name=e.name,class=e.class,roll=e.roll,first=e.first,second=e.second,kind=e.kind,plus=e.plus,rank=e.rank,guid=e.guid,scores={}}
     for j,v in pairs(e.scores or {}) do copy.scores[j]=v end
     data.rolls[i]=copy
   end
@@ -949,6 +949,11 @@ function ns.LootOnSystem(msg)
     return true
   end
   e = { guid = guid, name = m and m.name or who, roll = roll, hi = hi }
+  -- Una lectura al registrar al participante, nunca por repintado ni por dado.
+  if m then
+    local _, cls = safe(UnitClass, m.unit)
+    if type(cls) == "string" and notSecret(cls) and ns.CLASSES[cls] then e.class = cls end
+  end
   r.rolls[guid] = e
   if hi == 100 and not r.legacy then
     r.counts = r.counts or reserveMap(r.reserves or ns.ReservedBy(r.id, r.inst))
@@ -979,7 +984,7 @@ function ns.LootSortedRolls()
     local e = r.rolls[g]
     local kind = (e.hi == 99) and "os" or "ms"
     if e.hi == 100 and res[g] then kind = (res[g] > 1) and "sr2" or "sr" end
-    out[#out + 1] = { guid = g, name = e.name, roll = e.roll, kind = kind, plus = ns.PlusOf(g),
+    out[#out + 1] = { guid = g, name = e.name, class = e.class, roll = e.roll, kind = kind, plus = ns.PlusOf(g),
       first = e.first, second = e.second, scores = e.scores, again = e.again, rank = rank[kind] }
   end
   table.sort(out, function(a, b)

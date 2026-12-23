@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.91.1
+- Los nombres en las reservas, tiradas, reparto, historial, roster, profesiones, equipo y comprobación de banda usan la clase que indica WoW, aunque el personaje esté desconectado o sin apuntar. Si falta, se usa la clase guardada. Gris indica clase desconocida y blanco sigue siendo sacerdote.
+- Character colors now use WoW's class information first, then the saved roster. Unknown classes appear grey and priests stay white.
+
 ## 1.91.0
 - Doble SR y SR simple compiten juntos. Con doble SR, pulsa Principal una vez para tirar dos dados de 1 a 100. Cuenta el mayor. Se sigue comparando el +1 antes del dado.
 - El reparto y el historial local muestran ambos resultados. Secundaria y cada desempate siguen usando un solo dado.

@@ -11,8 +11,7 @@ local function shortLabel(es,en) return ns.lang=="en" and en or es end
 local function kindTxt(k) return L(KIND_TXT[k] or k) end
 
 local function nameOf(S, ch)
-  local e = S.roster and S.roster[ch]
-  return classColor(e and e.class, charName(S, ch))
+  return classColor(ns.DisplayClass(S, ch), charName(S, ch))
 end
 
 local searchPage,searchKey=1,nil
@@ -72,6 +71,7 @@ local function tabBotin(S,out,inp,view)
     if #rolls == 0 then add(out, c("muted", shortLabel("Principal  /roll     ·     Secundaria  /roll 99","Main  /roll     ·     Off  /roll 99"))) end
     for i, r in ipairs(rolls) do
       local delivery = roll.delivery
+      local player = ns.CharacterText(S, r.guid, r.name, r.class)
       local give = function()
         if ns.LootRoll ~= roll then return end
         local ok, a
@@ -80,10 +80,10 @@ local function tabBotin(S,out,inp,view)
         UI.RefreshWindow()
       end
       out[#out + 1] = {
-        cells = {c("accent", ns.LootDice(r)), (i == 1 and not blocked and c("green", r.name) or r.name) ..
+        cells = {c(i == 1 and not blocked and "green" or "accent", ns.LootDice(r)), player ..
           (r.again and c("red", L("   (tiró otra vez)")) or ""), kindTxt(r.kind) .. c("muted", "   +" .. r.plus)},
         raidWidths = {96,124},
-        text = "   " .. (i == 1 and not blocked and c("green", "1. ") or (i .. ". ")) .. c("white", r.name) .. "   " .. c("accent", ns.LootDice(r)) ..
+        text = "   " .. (i == 1 and not blocked and c("green", "1. ") or (i .. ". ")) .. player .. "   " .. c("accent", ns.LootDice(r)) ..
           c("muted", "   " .. kindTxt(r.kind) .. "   +" .. r.plus) .. (r.again and c("red", L("   (tiró otra vez)")) or ""),
         btn = (not blocked and not delivery and (not roll.tie or i == 1) and L("Dar")) or (delivery and delivery.guid == r.guid and L("Confirmar") or nil), fn = give, kind = (not blocked and i == 1) and "primary" or "ghost",
       }
@@ -98,8 +98,8 @@ local function tabBotin(S,out,inp,view)
     for _, it in ipairs(ns.LootWindowItems()) do
       local res = ns.ReservedBy(it.id, inst)
       local names = {}
-      for _, e in ipairs(res) do names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") end
-      out[#out + 1] = { text = "   " .. ns.ItemText(it.id) .. (#names > 0 and c("muted", "   SR: " .. table.concat(names, ", ")) or ""),
+      for _, e in ipairs(res) do names[#names + 1] = nameOf(S, e.ch) .. (e.n > 1 and " x2" or "") end
+      out[#out + 1] = { text = "   " .. ns.ItemText(it.id) .. (#names > 0 and c("muted", "   SR: ") .. table.concat(names, ", ") or ""),
         item = it.id, itemLink=it.link,
         btn = L("Tirar"), fn = function() ns.LootStartItem(inst, it) end,
         kind = "primary" }
@@ -403,7 +403,7 @@ local function tabBotin(S,out,inp,view)
       local detail=UI.awardOpen==a.id
       out[#out + 1] = {
         text = "   " .. c("muted", date("%d/%m %H:%M", a.t) .. "  ") .. ns.ItemText(a.item) .. "  " .. nameOf(S, a.who) ..
-          c("muted", "  " .. kindTxt(a.kind).." · "..shortLabel("por ","by ")..nameOf(S,a.by)..(reason and " · "..reason or "")),
+          c("muted", "  " .. kindTxt(a.kind).." · "..shortLabel("por ","by "))..nameOf(S,a.by)..(reason and c("muted"," · "..reason) or ""),
         wrap=true,
         btn2=log and #log>0 and (detail and L("Cerrar") or shortLabel("Tiradas","Rolls")) or nil,
         fn2=function() UI.awardOpen=not detail and a.id or nil; UI.RefreshWindow() end,
@@ -415,7 +415,8 @@ local function tabBotin(S,out,inp,view)
         for j,r in ipairs(log) do
           local result=ns.LootDice(r)
           for _,score in ipairs(r.scores) do result=result.." > "..score end
-          add(out,c(r.guid==a.who and "accent" or "muted",j..". "..r.name.." · "..kindTxt(r.kind).." · +1: "..r.plus.." · "..result))
+          local tone=r.guid==a.who and "accent" or "muted"
+          add(out,c(tone,j..". ")..ns.CharacterText(S,r.guid,r.name,r.class)..c(tone," · "..kindTxt(r.kind).." · +1: "..r.plus.." · "..result))
         end
       end
     end

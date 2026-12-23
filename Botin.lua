@@ -651,7 +651,6 @@ local function repeatLoot(msg, chan, roll, closing)
     if not closing and (ns.LootRoll ~= roll or roll.ended or not ns.AmOfficer()) then return end
     if not closing and string.sub(msg, 1, 4) == "L;t;" and
         (roll.delivery or not ns.AmMasterLooter() or not roll.tie or roll.tie.hi ~= tonumber(string.match(msg, "^L;t;%d+;(%d+)"))) then return end
-    if not closing and string.sub(msg, 1, 4) == "L;r;" and (roll.tie or roll.delivery or (roll.slot and not ns.AmMasterLooter())) then return end
     ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
   end
   C_Timer.After(1, retry)
@@ -695,6 +694,61 @@ local function receivedReserves(f, id, inst)
   return ns.ReservedBy(id, inst)
 end
 
+local rollSeen
+local function seenKey(sender, token)
+  return ns.NameKey(sender) .. ":" .. tostring(token)
+end
+
+-- Una excepción al dibujar no debe impedir el anuncio de chat ni perder los dados.
+local function showCard(r, info)
+  if not ns.RollPopupShow then return end
+  if pcall(ns.RollPopupShow, info) then return end
+  trace("RollPopup", info.id)
+  C_Timer.After(0.15, function()
+    if ns.LootRoll ~= r or r.tie or r.ended or r.pending or r.delivery or r.rolls[ns.Me()] then return end
+    info.secs = r.deadline - GetTime()
+    if info.secs > 0 and not pcall(ns.RollPopupShow, info) then
+      ns.Print(ns.lang=="en" and "Roll window unavailable. Use /roll or /roll 99." or
+        "No se pudo abrir la tirada. Usa /roll o /roll 99.")
+    end
+  end)
+end
+
+-- El paquete es inmutable: misma hora, mismo token y mismas SR incluso al reanunciar.
+-- Los temporizadores de un anuncio anterior quedan invalidados al pulsar Anunciar.
+local function sendStart(r)
+  local msg, chan = r.startMsg, r.startChan
+  if not msg or not ns.Comm or chan ~= groupChan() or r.epoch ~= ns.guildEpoch then return end
+  r.attempt = (r.attempt or 0) + 1
+  local attempt = r.attempt
+  local function send(both)
+    local ok = ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
+    if both or not ok then
+      local compat = ns.Comm.SendNow(msg, chan)
+      ok = ok or compat
+    end
+    return ok
+  end
+  local sent = send(true)
+  local function retry(first)
+    if ns.LootRoll ~= r or r.attempt ~= attempt or r.epoch ~= ns.guildEpoch or r.ended or r.tie
+        or r.pending or r.delivery or r.invalidSlot or r.deadline - GetTime() < 5
+        or groupChan() ~= chan or not ns.AmOfficer() or (r.slot and not ns.AmMasterLooter())
+        or not ns.IsGuildGroup() then return end
+    local ok = send(false)
+    if first or not sent then
+      C_Timer.After(first and sent and 2.3 or 1, function() retry(false) end)
+    end
+    sent = sent or ok
+    if not sent and not r.warned then
+      r.warned = true
+      ns.Print(ns.lang=="en" and "Roll notification blocked. Retrying. Players can use /roll." or
+        "Aviso de tirada bloqueado. Reintentando. Se puede tirar con /roll.")
+    end
+  end
+  C_Timer.After(0.2,function() retry(true) end)
+end
+
 function ns.LootStartRoll(inst, id, link, slot)
   if ns.LootRoll and ns.LootRoll.delivery then return false end
   local token = math.random(100000, 999999)
@@ -710,19 +764,22 @@ function ns.LootStartRoll(inst, id, link, slot)
   local chan = ns.IsGuildGroup() and groupChan()
   if chan and ns.Comm then
     local started = GetServerTime()
-    ns.LootRoll.transferKey = ns.Me() .. ":" .. started .. ":" .. token
-    local msg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. started .. reservePacket(ns.LootRoll.reserves)
-    -- por su propio prefijo, al momento (el limite de envio del juego va por prefijo: la sincronizacion no lo gasta);
-    -- y por el de siempre para las versiones de antes de la 1.79.7 (les llega cuando pueda; las nuevas no lo repiten)
-    ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
-    ns.Comm.SendNow(msg, chan)
-    repeatLoot(msg, chan, ns.LootRoll)
+    local r, me = ns.LootRoll, ns.MyName()
+    r.transferKey = ns.Me() .. ":" .. started .. ":" .. token
+    r.startChan, r.epoch = chan, ns.guildEpoch
+    r.startMsg = "L;r;" .. id .. ";" .. ns.LOOT_ROLL_SECS .. ";" .. token .. ";" .. (inst or 0) .. ";" .. started .. reservePacket(r.reserves)
+    -- Algunos clientes no reciben sus propios mensajes de banda.
+    rollSeen = rollSeen or {}
+    rollSeen[seenKey(me,token)] = GetTime()
+    sendStart(r)
+    showCard(r,{id=id,secs=ns.LOOT_ROLL_SECS,token=token,inst=inst,from=me,reserves=r.reserves})
   end
   ns.LootRefresh()
   return ns.LootRoll
 end
 
 local function endRollMsg(r)
+  if r and ns.RollPopupEnd then ns.RollPopupEnd(r.token) end
   local chan = groupChan()
   if r and r.token and chan and ns.Comm then
     ns.Comm.SendNow("L;e;" .. r.token, chan, nil, ns.PREFIX_LOOT)
@@ -732,7 +789,6 @@ local function endRollMsg(r)
 end
 
 -- mensaje de tirada de quien reparte: L;r;objeto;segundos;token;banda;hora[;2;grupo;reservas]  /  L;e;token (se acabo)
-local rollSeen
 function ns.ResetLootGuild()
   window = nil
   pendingSR, rollSeen = {}, nil
@@ -749,7 +805,7 @@ function ns.OnLootMsg(sender, f)
   rollSeen = rollSeen or {}
   local now = GetTime()
   for k, at in pairs(rollSeen) do if now - at > 300 then rollSeen[k] = nil end end
-  local function key(token) return sender .. ":" .. tostring(token) end
+  local function key(token) return seenKey(sender, token) end
   if f[2] == "r" then
     local id, secs, token, inst, t0 = tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6]), tonumber(f[7])
     if not (id and id > 0 and token) or rollSeen[key(token)] then return end -- llega por los dos prefijos: una vez
@@ -766,8 +822,8 @@ function ns.OnLootMsg(sender, f)
       if inst == 0 then inst = nil end
       local reserves = receivedReserves(f, id, inst)
       local legacy = f[8] ~= "2"
-      if ns.RollPopupShow then ns.RollPopupShow({ id=id, secs=secs, token=token, inst=inst,
-        from=sender, reserves=reserves, legacy=legacy }) end
+      local card = { id=id, secs=secs, token=token, inst=inst,
+        from=sender, reserves=reserves, legacy=legacy }
       -- la ventana de tiradas es publica: cada uno apunta las /roll de la banda (salen en el chat de todos) y la ve
       -- ordenada con reservas y +1 (que estan en el estado compartido), sin los botones de quien reparte
       if not (ns.LootRoll and not ns.LootRoll.watch) then
@@ -783,6 +839,7 @@ function ns.OnLootMsg(sender, f)
           end
           C_Timer.After(secs + 30, expire)
         end
+        showCard(watched, card)
         ns.LootRefresh()
       end
     end
@@ -836,10 +893,11 @@ function ns.DoRoll(hi)
   return false
 end
 
-function ns.LootAnnounce()
+local function announce(resend)
   local r = ns.LootRoll
   if not r or r.watch or r.delivery or not ns.AmOfficer() then return false end
-  if r.tie or (r.deadline and GetTime() >= r.deadline) then return false end
+  if r.tie or r.ended or r.pending or (r.deadline and GetTime() >= r.deadline) then return false end
+  if resend and r.startMsg and ns.IsGuildGroup() and (not r.slot or ns.AmMasterLooter()) then sendStart(r) end
   local res = r.reserves or ns.ReservedBy(r.id, r.inst)
   local suffix = " - /roll"
   for _, e in ipairs(res) do
@@ -874,6 +932,10 @@ function ns.LootAnnounce()
     txt = line .. suffix
   end
   return pcall(SendChatMessage, txt, chan) and true or false
+end
+
+function ns.LootAnnounce()
+  return announce(true)
 end
 
 -- tirada del chat del sistema
@@ -1054,9 +1116,8 @@ function ns.LootTieRound(r, hi, seconds)
     names[#names + 1] = e.name
   end
   r.tie, r.deadline = t, GetTime() + (seconds or 30)
-  if r.watch then
-    if ns.RollPopupEnd then ns.RollPopupEnd(r.token, r.from) end
-  else
+  if ns.RollPopupEnd then ns.RollPopupEnd(r.token, r.from) end
+  if not r.watch then
     local chan = groupChan()
     local msg = "L;t;" .. r.token .. ";" .. limit .. ";" .. GetServerTime()
     ns.Comm.SendNow(msg, chan, nil, ns.PREFIX_LOOT)
@@ -1144,6 +1205,7 @@ function ns.LootGive(guid, kind, confirmation)
           return false, L("Entrega fallida. No se ha apuntado.")
         end
         r.delivery.busy = nil
+        if ns.RollPopupEnd then ns.RollPopupEnd(r.token) end
         trace(L("Pendiente de confirmar"), r.id)
         local chan = groupChan()
         if chan and r.transferKey then
@@ -1246,7 +1308,7 @@ function ns.LootStartItem(inst, it)
     return false
   end
   ns.LootStartRoll(inst, it.id, it.link, it.slot)
-  ns.LootAnnounce()
+  announce(false)
   return true
 end
 

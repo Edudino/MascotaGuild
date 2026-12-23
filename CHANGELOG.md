@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.91.3
+- El maestro ve su tirada al abrirla. Anunciar vuelve a enviar el aviso a la banda y recupera a quien se lo perdió, sin reiniciar el tiempo ni borrar los dados.
+- El primer reintento sale a los 0,2 s. Las tiradas no esperan a la sincronización y se reintentan si el juego bloquea los mensajes mientras la tirada siga activa.
+- The loot master sees the roll locally. Announce resends the original invitation, keeping the deadline and existing rolls. Faster retries during temporary message loss.
+
 ## 1.91.2
 - Botín muestra el retrato de cada jefe junto a su nombre solo al reservar objetos. Pasa el ratón para ver el nombre completo y la imagen ampliada. El número de objetos queda a la derecha. Si el cliente no puede mostrar una cara, se usa un icono de respaldo.
 - Boss portraits appear only in the loot reservation list. Hover for a larger portrait and the full name.

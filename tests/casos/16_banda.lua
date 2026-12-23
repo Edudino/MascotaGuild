@@ -50,7 +50,11 @@ h.world.raidFilter=function(x,m)
   return true
 end
 check(n.LootStartItem(16597,n.LootWindowItems()[1]),"inicia en banda de guild")
-h.Settle(4)
+h.Settle(.4,.05)
+local early=0
+for i=1,40 do if clients[i].pop==1 then early=early+1 end end
+check(early==40,"40 avisos antes de 400 ms simulados incluso con dos mensajes perdidos")
+h.Settle(3.6)
 local r=n.LootRoll
 local queue=n.LootQueue()
 check(#queue==2 and queue[1].slot==2 and n.LootPrioritize(r,queue[2]),"prioriza sin confundir copias")

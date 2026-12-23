@@ -65,8 +65,9 @@ local function isSecret(v)
   return issecretvalue ~= nil and issecretvalue(v)
 end
 
-local function canSend()
-  if InCombatLockdown() then return false end
+local function canSend(loot)
+  -- La pausa de sincronización es nuestra. WoW puede restringir el chat por separado.
+  if not loot and InCombatLockdown() then return false end
   if C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return false end
   return true
 end
@@ -100,9 +101,8 @@ function Comm.Send(text, channel, target, low, rid)
   if rid then queuedIds[rid] = true end
 end
 
--- urgente (tirada de botin): se intenta mandar ya mismo, sin esperar a la cola de la sincronizacion (que en banda
--- puede llevar decenas de mensajes por delante: la tirada llegaba cuando ya habia acabado); si no se puede, va la
--- primera de la cola
+-- Los avisos de botín se envían directamente. La apertura sólo se reintenta
+-- desde la tirada activa, nunca a través de la cola de sincronización.
 local function trackSend(ok, res)
   local d = ns.RaidPerf
   if not d then return end
@@ -111,9 +111,10 @@ local function trackSend(ok, res)
 end
 
 function Comm.SendNow(text, channel, target, prefix)
-  if text:sub(1,2) == "L;" then Comm.LootPriority() end
+  local loot = text:sub(1,2) == "L;" and (channel == "RAID" or channel == "PARTY")
+  if loot then Comm.LootPriority() end
   if #text > 255 then return false end
-  if canSend() then
+  if canSend(loot) then
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix or ns.PREFIX, text, channel, target)
     trackSend(ok, res)
     Comm.lastUrgent = { t = now(), ok = ok, res = res, channel = channel } -- para /mascota botin
@@ -121,7 +122,7 @@ function Comm.SendNow(text, channel, target, prefix)
   else
     Comm.lastUrgent = { t = now(), blocked = true, channel = channel }
   end
-  if not prefix then
+  if not prefix and text:sub(1,4) ~= "L;r;" then
     table.insert(highQ, 1, { text = text, channel = channel or "GUILD", target = target, src = "urgente", qt = now(), guild = ns.GuildKey() })
   end
   return false

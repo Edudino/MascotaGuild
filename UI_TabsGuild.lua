@@ -797,6 +797,52 @@ local function catalogHits(S,filter)
   index.lang,index.untilTime=ns.lang,now+(pending and 1 or 30)
   return hits
 end
+-- Cada material usa la misma fila de objeto que el botín (tooltip y Mayús+clic).
+local matRetry
+local function showMaterials(out,h,row,authors)
+  local _,materials,product=ns.RecipeMaterials(h.id)
+  local pending=false
+  local function itemLabel(id,name)
+    local text,waiting=ns.ItemText(id)
+    if waiting then
+      pending=true
+      if name and name:sub(1,1)~="#" then
+        text=text:gsub("#"..id,function() return name end)
+      end
+    end
+    return text
+  end
+  row.item=h.item or product
+  if row.item then
+    row.ench=nil
+    row.text=itemLabel(row.item,h.name)..c("muted",":  ")..authors
+  end
+  if #materials==0 then
+    para(out,c("muted",tr("Sin cantidades disponibles. Pasa el ratón por la receta.","No quantities available. Hover over the recipe.")))
+  end
+  for _,m in ipairs(materials) do
+    local qty=m.qty and c("accent",m.qty.." ×  ") or ""
+    local prefix=m.alt and c("muted",tr("       o  ","       or  ")) or "      "
+    local label=m.item and itemLabel(m.item,m.name) or c("muted",m.name)
+    out[#out+1]={text=prefix..qty..label,item=m.item,wrap=true}
+  end
+  -- Una única actualización pendiente para toda la receta, sólo mientras siga abierta.
+  if pending and C_Timer and C_Timer.After then
+    if not matRetry or matRetry.id~=h.id then matRetry={id=h.id,tries=0} end
+    local job=matRetry
+    if not job.waiting and job.tries<4 then
+      job.tries=job.tries+1
+      job.waiting=true
+      C_Timer.After(job.tries*.5,function()
+        job.waiting=nil
+        if matRetry==job and UI.matId==job.id and US.currentTab=="profesiones" and catalog and not UI.recipeView then
+          UI.RefreshWindow()
+        end
+      end)
+    end
+  else matRetry=nil end
+end
+
 local function showCatalog(S,out)
   local filter=US.profFilter
   local hits=catalogHits(S,filter)
@@ -820,20 +866,20 @@ local function showCatalog(S,out)
     end
     local authors={}
     for j,src in ipairs(h.who) do authors[j]=artisanName(S,src.guid,src.name,false) end
-    para(out, c("accent", h.name) .. c("muted", ":  ") .. table.concat(authors, c("muted", ",  ")))
+    local names=table.concat(authors,c("muted",",  "))
+    para(out, c("accent", h.name) .. c("muted", ":  ") .. names)
     local row=out[#out]
     row.item=h.item
+    if not h.item then row.ench=h.id end
     local star=UI.RecipeStar(h.id)
     row.btn,row.kind=star and tr("Guardada","Saved") or tr("Favorita","Favorite"),star and "primary" or "ghost"
     row.fn=function() UI.RecipeStar(h.id,true); UI.RefreshWindow() end
-    row.btn2=tr("Materiales","Materials")
+    row.btn2=UI.matId==h.id and tr("Ocultar","Hide") or tr("Materiales","Materials")
     row.fn2=function()
+      matRetry=nil
       UI.matId=UI.matId~=h.id and h.id or nil; UI.RefreshWindow()
     end
-    if UI.matId==h.id then
-      local mat=ns.RecipeMaterials(h.id)
-      para(out,c("muted",#mat>0 and table.concat(mat,"  ·  ") or tr("Sin cantidades disponibles. Consulta el icono de la receta.","No quantities available. Check the recipe tooltip.")))
-    end
+    if UI.matId==h.id then showMaterials(out,h,row,names) end
   end
   if pages > 1 then pager() end
   return #hits

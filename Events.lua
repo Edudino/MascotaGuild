@@ -1902,7 +1902,7 @@ function ns.ReadRecipes()
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetTradeSkillRecipeLink, i)
         if link and ns.CacheReagents then
-          ns.CacheReagents(link,i,GetTradeSkillNumReagents,GetTradeSkillReagentInfo)
+          ns.CacheReagents(link,i,GetTradeSkillNumReagents,GetTradeSkillReagentInfo,GetTradeSkillReagentItemLink)
         end
         addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetTradeSkillItemLink, i))
       end
@@ -1916,7 +1916,7 @@ function ns.ReadRecipes()
       if typ ~= "header" and typ ~= "subheader" then
         local link = call(GetCraftRecipeLink, i)
         if link and ns.CacheReagents then
-          ns.CacheReagents(link,i,GetCraftNumReagents,GetCraftReagentInfo)
+          ns.CacheReagents(link,i,GetCraftNumReagents,GetCraftReagentInfo,GetCraftReagentItemLink)
         end
         addId(string.match(link or "", "enchant:(%d+)") or string.match(link or "", "spell:(%d+)"), call(GetCraftItemLink, i))
       end
@@ -2565,33 +2565,81 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
 end)
 
 -- Las cantidades son locales. No se envían suposiciones a la hermandad.
-function ns.CacheReagents(link,index,num,info)
+local function reagentID(link)
+  if type(link)~="string" then return end
+  local id=tonumber(link:match("item:(%d+)") or "")
+  if id and id>0 then return id end
+end
+
+function ns.CacheReagents(link,index,num,info,getLink)
   if not ns.db or not num or not info then return end
   local id=tonumber(link:match("enchant:(%d+)") or link:match("spell:(%d+)") or "")
   if not id then return end
+  local old=ns.db.reagents and ns.db.reagents[id]
   local list={}
   for i=1,call(num,index) or 0 do
     local name,_,n=call(info,index,i)
     if not name or not tonumber(n) then return end
     list[i]=n.." × "..name
+    local item=reagentID(call(getLink,index,i))
+    if not item and old and old[i]==list[i] and old.items then item=old.items[i] end
+    if item then
+      list.items=list.items or {}
+      list.items[i]=item
+    end
   end
   if #list>0 then
     ns.db.reagents=ns.db.reagents or {}
     ns.db.reagents[id]=list
   end
 end
+
+-- En cachés antiguas sólo hay texto. Resolverlo al consultar esta receta,
+-- nunca recorriendo todas las profesiones ni asociando un objeto por aproximación.
+local function materialByName(name)
+  local found,link=call(C_Item and C_Item.GetItemInfo or GetItemInfo,name)
+  local item=found==name and reagentID(link)
+  if item then return item end
+  local instant=call(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant,name)
+  if type(instant)=="number" and instant>0 and ns.ItemInfoName(instant)==name then return instant end
+end
+
+-- Conservar las líneas para la ficha de receta y dar a cada ingrediente su
+-- propia fila interactiva. Las alternativas de un hueco no se suman.
 function ns.RecipeMaterials(id)
   local sch=call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic,id,false)
-  local list={}
+  local list,rows={},{}
+  local product=sch and tonumber(sch.outputItemID)
+  if product and product<=0 then product=nil end
   for _,slot in ipairs(sch and sch.reagentSlotSchematics or {}) do
-    local opts={}
-    for _,r in ipairs(slot.reagents or {}) do
-      if r.itemID then opts[#opts+1]=ns.ItemName(r.itemID) or ("#"..r.itemID) end
-    end
-    if #opts>0 and slot.quantityRequired and slot.quantityRequired>0 then
-      list[#list+1]=slot.quantityRequired.." × "..table.concat(opts," / ")
+    local n=tonumber(slot.quantityRequired)
+    if n and n>0 then
+      local opts={}
+      for _,r in ipairs(slot.reagents or {}) do
+        local item=tonumber(r.itemID)
+        if item and item>0 then
+          local name=ns.ItemName(item)
+          rows[#rows+1]={item=item,name=name,qty=n,alt=#opts>0}
+          opts[#opts+1]=name
+        end
+      end
+      if #opts>0 then list[#list+1]=n.." × "..table.concat(opts," / ") end
     end
   end
-  if #list>0 then return list end
-  return ns.db and ns.db.reagents and ns.db.reagents[id] or {}
+  if #list==0 then
+    list=ns.db and ns.db.reagents and ns.db.reagents[id] or {}
+    for i,line in ipairs(list) do
+      local qty,name=line:match("^(%d+) × (.+)$")
+      local item=list.items and list.items[i]
+      if not item and name then
+        item=materialByName(name)
+        if item then
+          list.items=list.items or {}
+          list.items[i]=item
+        end
+      end
+      rows[i]={item=item,name=name or line,qty=tonumber(qty)}
+    end
+  end
+  return list,rows,product
 end

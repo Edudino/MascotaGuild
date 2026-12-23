@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.91.4
+- Profesiones → Materiales. Cada ingrediente identificado tiene su propia fila con cantidad, icono, color de calidad y ficha al pasar el ratón. Mayús + clic enlaza ese material en el chat. Las alternativas se indican con «o».
+- Si una receta antigua sólo tiene nombres, vuelve a abrir el oficio para actualizar sus enlaces.
+- Profession materials now have individual item tooltips and Shift-click chat links. Reopen older tradeskills to refresh missing item IDs.
+
 ## 1.91.3
 - El maestro ve su tirada al abrirla. Anunciar vuelve a enviar el aviso a la banda y recupera a quien se lo perdió, sin reiniciar el tiempo ni borrar los dados.
 - El primer reintento sale a los 0,2 s. Las tiradas no esperan a la sincronización y se reintentan si el juego bloquea los mensajes mientras la tirada siga activa.

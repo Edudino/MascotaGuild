@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.90.3
+- BiS lists updated to OneForAll - Forever 6.20.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.20.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.90.2
 - Sincronización más rápida entre jugadores actualizados. Se confirma cada bloque completo y se recuperan los pendientes al jugar con las versiones 1.90.0 y 1.90.1.
 - El progreso indica si se está esperando a un compañero, en combate, con botín o recibiendo datos. Se mantienen los límites de tráfico y CPU.

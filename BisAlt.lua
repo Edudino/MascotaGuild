@@ -3,7 +3,7 @@
 --   Los anillos (11/12) y los abalorios (13/14) comparten lista (se usa la del 11 y la del 13).
 -- ns.BIS_SRC[id] = origen: D|mazmorra|jefe, Q|mision, P|oficio, J|JcJ|grupo, S|conjunto, W = drop de mundo (BoE).
 --   Los objetos sin entrada no tienen origen conocido.
--- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.19.1 (smoergi, GPL-3.0). Los nombres de
+-- Origen de los datos: wowtbc.gg (listas pre-raid) y el addon OneForAll - Forever 6.20.0 (smoergi, GPL-3.0). Los nombres de
 -- mazmorras, jefes y misiones van en ingles tal como vienen en esos datos.
 local ADDON, ns = ...
 ns.BIS_ALT = ns.BIS_ALT or {}
@@ -172,8 +172,8 @@ ns.BIS_SRC = {
   [18736]="W", [18737]="D|Stratholme: Undead|Maleki the Pallid", [18738]="D|Stratholme: Undead|Nerub'enkan", [18741]="W",
   [18742]="W", [18743]="W", [18744]="W", [18745]="W",
   [18754]="D|Dire Maul: West|Lord Hel'nurath", [18761]="D|Scholomance|Death Knight Darkreaver", [19044]="P|Peletería", [19047]="P|Costura",
-  [19049]="P|Peletería", [19050]="P|Costura", [19058]="P|Peletería", [19106]="Q|The Legend of Korrak",
-  [19107]="Q|The Legend of Korrak", [19108]="Q|The Legend of Korrak", [19120]="Q|Job Opening: Guard Captain of Revantusk Village", [19121]="Q|WANTED: Vile Priestess Hexx and Her Minions",
+  [19049]="P|Peletería", [19050]="P|Costura", [19058]="P|Peletería", [19106]="Q|Hero of the Stormpike",
+  [19107]="Q|Hero of the Stormpike", [19108]="Q|Hero of the Stormpike", [19120]="Q|Job Opening: Guard Captain of Revantusk Village", [19121]="Q|WANTED: Vile Priestess Hexx and Her Minions",
   [19288]="Q|Darkmoon Beast Deck", [19289]="Q|Darkmoon Elementals Deck", [19426]="Q|1200 Tickets - Orb of the Darkmoon", [19491]="Q|1200 Tickets - Amulet of the Darkmoon",
   [19984]="Q|The Azure Key", [20037]="Q|Destroy Morphaz", [20041]="J|Arathi Basin reputation", [20042]="J|Arathi Basin reputation",
   [20043]="J|Arathi Basin reputation", [20044]="J|Arathi Basin reputation", [20045]="J|Arathi Basin reputation", [20047]="J|Arathi Basin reputation",
@@ -278,15 +278,15 @@ ns.BIS_SRC = {
   [275612]="P|Peletería", [275618]="P|Peletería", [276072]="D|Scholomance|Vectus", [276073]="D|Scholomance|Vectus",
   [276396]="D|Stratholme: Living|Ezra Grimm", [276404]="D|Stratholme: Living|Crimson Hammersmith", [276419]="D|Stratholme: Living|Crimson Hammersmith", [276736]="D|Alcaz Prison|Tidemistress Ca'zass",
   [276737]="D|Alcaz Prison|Tidemistress Ca'zass", [276740]="D|Alcaz Prison|Katerina the Cleaner", [276744]="D|Alcaz Prison|Blazeroar", [276746]="D|Alcaz Prison|Blazeroar",
-  [276877]="D|Blackrock Depths|Plugger Spazzring", [276884]="D|Blackrock Depths|Warder Stilgiss", [278468]="J|Rank 14 weapons", [279833]="Q|Shaw Needs To Know",
-  [279892]="Q|The Twin Bears", [279905]="Q|Panic at the Digsite", [279906]="Q|Crystalline Elements", [279910]="Q|Mapping the Way Forward",
-  [280010]="D|Shaper's Terrace|Titanosaur", [280011]="D|Shaper's Terrace|Titanosaur", [280012]="D|Shaper's Terrace|Izha'Rel and Tor'Rel", [280015]="D|Shaper's Terrace|Venomridge",
-  [280016]="D|Shaper's Terrace|Venomridge", [280018]="D|Shaper's Terrace|Thunderhoof", [280019]="D|Shaper's Terrace|Thunderhoof", [280020]="D|Shaper's Terrace|Thunderhoof",
-  [280021]="D|Shaper's Terrace|Direhorn Matriarch", [280024]="D|Shaper's Terrace|Nanaya", [280025]="D|Shaper's Terrace|Nanaya", [280027]="D|Shaper's Terrace|Snowtalon",
-  [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt", [280032]="D|Shaper's Terrace|Bolt", [280045]="D|Shaper's Terrace|Direhorn Matriarch",
-  [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner", [280059]="D|Blackmaw Hold|Bonesnout the Unbroken", [280060]="D|Blackmaw Hold|Bonesnout the Unbroken",
-  [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw", [280065]="D|Blackmaw Hold|Blackmaw Behemoth", [280068]="D|Blackmaw Hold|Elder Shaman Bloodmane",
-  [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice", [280078]="D|Blackmaw Hold|Gortek the Apprentice",
-  [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [280086]="D|Blackmaw Hold|Tunnelweb Matriarch", [287019]="S|Alcaz Prison",
-  [287020]="S|Alcaz Prison",
+  [276877]="D|Blackrock Depths|Plugger Spazzring", [276884]="D|Blackrock Depths|Warder Stilgiss", [277202]="Q|Greater Friend of the Library", [278468]="J|Rank 14 weapons",
+  [279833]="Q|Shaw Needs To Know", [279892]="Q|The Twin Bears", [279905]="Q|Panic at the Digsite", [279906]="Q|Crystalline Elements",
+  [279910]="Q|Mapping the Way Forward", [280010]="D|Shaper's Terrace|Titanosaur", [280011]="D|Shaper's Terrace|Titanosaur", [280012]="D|Shaper's Terrace|Izha'Rel and Tor'Rel",
+  [280015]="D|Shaper's Terrace|Venomridge", [280016]="D|Shaper's Terrace|Venomridge", [280018]="D|Shaper's Terrace|Thunderhoof", [280019]="D|Shaper's Terrace|Thunderhoof",
+  [280020]="D|Shaper's Terrace|Thunderhoof", [280021]="D|Shaper's Terrace|Direhorn Matriarch", [280024]="D|Shaper's Terrace|Nanaya", [280025]="D|Shaper's Terrace|Nanaya",
+  [280027]="D|Shaper's Terrace|Snowtalon", [280028]="D|Shaper's Terrace|Cinder", [280031]="D|Shaper's Terrace|Bolt", [280032]="D|Shaper's Terrace|Bolt",
+  [280045]="D|Shaper's Terrace|Direhorn Matriarch", [280056]="D|Blackmaw Hold|Impaan the Imprisoner", [280057]="D|Blackmaw Hold|Impaan the Imprisoner", [280059]="D|Blackmaw Hold|Bonesnout the Unbroken",
+  [280060]="D|Blackmaw Hold|Bonesnout the Unbroken", [280061]="D|Blackmaw Hold|Bonesnout the Unbroken", [280063]="D|Blackmaw Hold|Withermaw", [280065]="D|Blackmaw Hold|Blackmaw Behemoth",
+  [280068]="D|Blackmaw Hold|Elder Shaman Bloodmane", [280072]="D|Blackmaw Hold|Unbound Spirit", [280074]="D|Blackmaw Hold|Varrox Bleakhoof", [280077]="D|Blackmaw Hold|Gortek the Apprentice",
+  [280078]="D|Blackmaw Hold|Gortek the Apprentice", [280083]="D|Blackmaw Hold|Sabella No-Eyes", [280084]="D|Blackmaw Hold|Sabella No-Eyes", [280086]="D|Blackmaw Hold|Tunnelweb Matriarch",
+  [287019]="S|Alcaz Prison", [287020]="S|Alcaz Prison",
 }

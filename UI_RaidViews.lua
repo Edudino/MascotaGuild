@@ -276,7 +276,7 @@ local short={
   ["Sylvestris Dusksong"]="Sylvestris", ["Del'lynar Songwood"]="Del'lynar",
   ["Ravus and Darlissa"]="Ravus / Darlissa", ["Time-Lost Battalion"]=tr("Batallón","Battalion"),
 }
-local preview, loading = nil, {}
+local preview, hovered, loading = nil, nil, {}
 local function paintFace(tex,key)
   local id=displays[key]
   if tex.faceKey==key and tex.faceID==id then return end
@@ -313,7 +313,7 @@ local function resolveFace(key)
     for _,b in pairs(pool) do
       if rawget(b,"bossKey")==key then paintFace(b.face,key) end
     end
-    if preview and preview.owner and preview.owner.bossKey==key then paintFace(preview.face,key) end
+    if preview and hovered and hovered.bossKey==key then paintFace(preview.face,key) end
   end
   pcall(m.SetScript,m,"OnModelLoaded",function() finish(false) end)
   local set=pcall(m.SetCreature,m,npc)
@@ -322,7 +322,7 @@ local function resolveFace(key)
 end
 
 local function hideFace(b)
-  if preview and preview.owner==b then preview.owner=nil;preview:Hide() end
+  if preview and hovered==b then hovered=nil;preview:Hide() end
 end
 local function showFace(b)
   if not preview then
@@ -337,7 +337,7 @@ local function showFace(b)
     preview.title=preview:CreateFontString(nil,"OVERLAY","GameFontNormal")
     preview.title:SetPoint("LEFT",62,0);preview.title:SetWidth(182);preview.title:SetJustifyH("LEFT")
   end
-  preview.owner=b
+  hovered=b
   preview:ClearAllPoints();preview:SetPoint("LEFT",b,"RIGHT",6,0)
   preview.title:SetText(b.tip);paintFace(preview.face,b.bossKey);preview:Show()
 end

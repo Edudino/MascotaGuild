@@ -20,7 +20,10 @@ local function acquire(kind,x,y,w,h)
   local id=kind..used
   local o=pool[id]
   if not o then
-    if kind=="button" then
+    if kind=="boss" then
+      o=K.button(UI.raidPanel,w,h,"","ghost")
+      o.label:SetWordWrap(false)
+    elseif kind=="button" then
       o=K.button(UI.raidPanel,w,h,"","ghost")
       o.label:SetWordWrap(false)
       o:SetScript("OnEnter",function(self)
@@ -249,6 +252,136 @@ local function reserves(view)
   label(width-124,-6,124,locked and c("red",tr("Bloqueadas","Locked")) or c("green",tr("Abiertas","Open")))
   label(width-124,9,124,c("muted",tr("Reinicio: miércoles","Reset: Wednesday")))
 end
+-- Sólo el selector de jefes de las reservas. IDs de CreatureDisplayInfo de
+-- Forever (OneForAll, datos de las tres bandas), no IDs de objeto o de NPC.
+local displays={
+  Chillhowl=141938, ["Khalith the Dreadspinner"]=144154, ["Elder Tangleclaw"]=145087,
+  ["Well of Sorrow"]=144287, Amethrax=144670, ["Del'lynar Songwood"]=142070,
+  ["Ravus and Darlissa"]=105317, ["Sonya Darkhallow"]=142071,
+  Bandalar=136071, ["Ancient of Decay"]=137771, ["Sylvestris Dusksong"]=140306,
+  ["Old Gloomlurker"]=140148, ["Gharalis the Abyssal"]=138177, ["Kathris the Haunted"]=136184,
+  ["Elder Minderel"]=138023, ["Anara Chillwind"]=136065, ["Tracker Stillwind"]=136167,
+  ["Council of Thorns"]=136168, ["The Wild King"]=136172, ["Nythus the Dreambound"]=137726,
+  Onyxia=8570,
+}
+-- Para el batallón usamos a Vaelorian, no al controlador invisible del encuentro.
+local creatures={Umbrinoth=259913, ["Time-Lost Battalion"]=250081}
+local icons={
+  Trash="Ability_DualWield", Unknown="INV_Misc_QuestionMark", ["?"]="INV_Misc_Bag_10",
+  ["Time-Lost Battalion"]="Spell_Holy_BorrowedTime", Umbrinoth="Spell_Shadow_Shadowform",
+}
+local short={
+  ["Khalith the Dreadspinner"]="Khalith", ["Nythus the Dreambound"]="Nythus",
+  ["Gharalis the Abyssal"]="Gharalis", ["Kathris the Haunted"]="Kathris",
+  ["Sylvestris Dusksong"]="Sylvestris", ["Del'lynar Songwood"]="Del'lynar",
+  ["Ravus and Darlissa"]="Ravus / Darlissa", ["Time-Lost Battalion"]=tr("Batallón","Battalion"),
+}
+local preview, loading = nil, {}
+local function paintFace(tex,key)
+  local id=displays[key]
+  if tex.faceKey==key and tex.faceID==id then return end
+  tex.faceKey,tex.faceID=key,id
+  tex:SetTexture(nil)
+  if id and SetPortraitTextureFromCreatureDisplayID then
+    local ok,result=pcall(SetPortraitTextureFromCreatureDisplayID,tex,id)
+    if ok and result~=false then return end
+  end
+  tex:SetTexture("Interface\\Icons\\"..(icons[key] or "Ability_Creature_Cursed_02"))
+end
+
+-- Sólo dos NPC sin display fijo. Se consulta una vez por sesión fuera de combate.
+-- El modelo invisible se vacía al terminar. Las filas sólo usan texturas estáticas.
+local function resolveFace(key)
+  local npc=creatures[key]
+  if not npc or displays[key] or loading[key] or not SetPortraitTextureFromCreatureDisplayID
+      or not C_Timer or not C_Timer.After or (InCombatLockdown and InCombatLockdown()) then return end
+  loading[key]=true
+  local ok,m=pcall(CreateFrame,"PlayerModel",nil,UIParent)
+  if not ok or not m then return end
+  m:SetSize(1,1);m:SetPoint("CENTER");m:SetAlpha(0)
+  local done=false
+  local function finish(timeout)
+    if done then return end
+    local read,id=pcall(m.GetDisplayInfo,m)
+    local valid=read and type(id)=="number" and id>0
+    if not valid and not timeout then return end
+    done=true
+    pcall(m.SetScript,m,"OnModelLoaded",nil)
+    m:Hide();pcall(m.ClearModel,m)
+    if not valid then return end
+    displays[key]=id
+    for _,b in pairs(pool) do
+      if rawget(b,"bossKey")==key then paintFace(b.face,key) end
+    end
+    if preview and preview.owner and preview.owner.bossKey==key then paintFace(preview.face,key) end
+  end
+  pcall(m.SetScript,m,"OnModelLoaded",function() finish(false) end)
+  local set=pcall(m.SetCreature,m,npc)
+  finish(not set)
+  if not done then C_Timer.After(4,function() finish(true) end) end
+end
+
+local function hideFace(b)
+  if preview and preview.owner==b then preview.owner=nil;preview:Hide() end
+end
+local function showFace(b)
+  if not preview then
+    preview=CreateFrame("Frame",nil,UI.raidPanel,"BackdropTemplate")
+    preview:SetFrameStrata("TOOLTIP");preview:SetClampedToScreen(true)
+    preview:SetSize(252,60)
+    local white="Interface\\Buttons\\WHITE8X8"
+    preview:SetBackdrop({bgFile=white,edgeFile=white,edgeSize=1})
+    preview:SetBackdropColor(.06,.09,.13,.98);preview:SetBackdropBorderColor(.65,.49,.25,1)
+    preview.face=preview:CreateTexture(nil,"ARTWORK")
+    preview.face:SetSize(48,48);preview.face:SetPoint("LEFT",6,0)
+    preview.title=preview:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    preview.title:SetPoint("LEFT",62,0);preview.title:SetWidth(182);preview.title:SetJustifyH("LEFT")
+  end
+  preview.owner=b
+  preview:ClearAllPoints();preview:SetPoint("LEFT",b,"RIGHT",6,0)
+  preview.title:SetText(b.tip);paintFace(preview.face,b.bossKey);preview:Show()
+end
+
+local function bossButton(g,y,w,selected)
+  local b=acquire("boss",0,y,w,24)
+  if not rawget(b,"face") then
+    b.rim=b:CreateTexture(nil,"BACKGROUND")
+    b.rim:SetSize(22,22);b.rim:SetPoint("LEFT",3,0)
+    b.face=b:CreateTexture(nil,"ARTWORK")
+    b.face:SetSize(20,20);b.face:SetPoint("LEFT",4,0)
+    b.label:ClearAllPoints();b.label:SetPoint("LEFT",29,0);b.label:SetJustifyH("LEFT")
+    b.amount=b:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    b.amount:SetWidth(24);b.amount:SetPoint("RIGHT",-5,0);b.amount:SetJustifyH("RIGHT")
+    b:SetScript("OnEnter",function(self)
+      local k=self.kind
+      self:SetBackdropColor(k.hover[1],k.hover[2],k.hover[3],1)
+      showFace(self)
+    end)
+    b:SetScript("OnLeave",function(self)
+      local k=self.kind
+      self:SetBackdropColor(k.bg[1],k.bg[2],k.bg[3],1)
+      hideFace(self)
+    end)
+    b:SetScript("OnHide",hideFace)
+  end
+  b.bossKey=g.key
+  b.tip=g.key=="Chillhowl" and "Deepscar Matriarch (Chillhowl)" or g.label
+  b:SetKind(selected and "primary" or "ghost")
+  b.label:SetWidth(max(1,w-60))
+  b:SetLabel(g.label)
+  if short[g.key] and (w<178 or (b.label.IsTruncated and b.label:IsTruncated())) then b:SetLabel(short[g.key]) end
+  b.amount:SetText(tostring(#g.ids))
+  if selected then
+    b.rim:SetColorTexture(1,.8,.31,1);b.amount:SetTextColor(.16,.10,.03)
+  else
+    b.rim:SetColorTexture(.08,.09,.12,1);b.amount:SetTextColor(.77,.8,.85)
+  end
+  paintFace(b.face,g.key);resolveFace(g.key)
+  b.fn=function() UI.lootBoss=g.key;redraw() end
+  b:EnableMouseWheel(false);b:SetScript("OnMouseWheel",nil)
+  return b
+end
+
 local function bossList(view)
   local groups=view.groups
   if not groups or #groups==0 then return end
@@ -275,12 +408,7 @@ local function bossList(view)
   end
   for i=1,min(count,#groups-offset) do
     local g=groups[i+offset]
-    local selected=view.selected==g
-    local title=g.label
-    if g.key=="Khalith the Dreadspinner" then title="Khalith" elseif g.key=="Nythus the Dreambound" then title="Nythus" end
-    local b=btn(0,y,inset-10,title.."  ("..#g.ids..")",function()
-      UI.lootBoss=g.key;redraw()
-    end,selected,g.label)
+    local b=bossButton(g,y,inset-10,view.selected==g)
     if overflow then
       b:EnableMouseWheel(true)
       b:SetScript("OnMouseWheel",function(_,d) move(-d) end)

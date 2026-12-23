@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.91.2
+- Botín muestra el retrato de cada jefe junto a su nombre solo al reservar objetos. Pasa el ratón para ver el nombre completo y la imagen ampliada. El número de objetos queda a la derecha. Si el cliente no puede mostrar una cara, se usa un icono de respaldo.
+- Boss portraits appear only in the loot reservation list. Hover for a larger portrait and the full name.
+
 ## 1.91.1
 - Los nombres en las reservas, tiradas, reparto, historial, roster, profesiones, equipo y comprobación de banda usan la clase que indica WoW, aunque el personaje esté desconectado o sin apuntar. Si falta, se usa la clase guardada. Gris indica clase desconocida y blanco sigue siendo sacerdote.
 - Character colors now use WoW's class information first, then the saved roster. Unknown classes appear grey and priests stay white.

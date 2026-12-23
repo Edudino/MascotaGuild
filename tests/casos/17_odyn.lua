@@ -27,26 +27,64 @@ local function rows(match)
   return count
 end
 local function objects(r) return r.itemId and r.btn:IsShown() end
+local lookups,models={},{}
+local originalFrame=a.env.CreateFrame
+a.env.CreateFrame=function(kind,...)
+  local f=originalFrame(kind,...)
+  if kind=="PlayerModel" then
+    f.SetCreature=function(self,id) models[id]=self end
+    f.GetDisplayInfo=function(self) return rawget(self,"resolved") end
+  end
+  return f
+end
+a.env.SetPortraitTextureFromCreatureDisplayID=function(tex,id)
+  lookups[id]=(lookups[id] or 0)+1
+  tex.portraitID=id
+end
+local function noBoss()
+  for _,btn in ipairs(controls) do if btn:IsShown() and rawget(btn,"bossKey") then return false end end
+  return true
+end
 u.OpenTab("botin")
 press("Barrow Deeps")
 check(rows(objects)==10 and u.raidInset>0,"primer jefe y columna lateral")
+local first=assert(get("Chillhowl"))
+check(first.face.portraitID==141938 and first.amount:GetText()=="10","retrato y cantidad independientes en el selector de reservas")
+local calls=lookups[141938]
+u.RefreshWindow()
+check(lookups[141938]==calls,"repintar no vuelve a pedir el mismo retrato")
+first:GetScript("OnEnter")(first)
+first:GetScript("OnLeave")(first)
+check(lookups[141938]==calls+1,"el retrato ampliado sólo se pide al pasar el ratón")
+local last=assert(get("Umbrinoth"))
+check(models[259913] and last.face.faceKey=="Umbrinoth","Umbrinoth pide su apariencia por NPC")
 press("Umbrinoth")
 check(rows(objects)==21,"ultimo jefe con todas las alternativas de botin")
 local w=u._inputs[1]
 w.def.onChange("chillhowl");u.RefreshWindow()
 check(rows(objects)==10,"busqueda en todos los jefes")
+local m=assert(models[259913])
+m.resolved=777777
+m:GetScript("OnModelLoaded")(m)
+check(get("Chillhowl").face.portraitID==141938,"una carga tardía no pisa el retrato filtrado")
 w.def.onChange("");u.RefreshWindow()
+check(get("Umbrinoth").face.portraitID==777777,"al limpiar el filtro se recupera el retrato resuelto")
 press("Reservas de la guild")
-check(u.raidInset==0 and not w.def,"reservas separadas del buscador")
+check(noBoss() and u.raidInset==0 and not w.def,"reservas separadas del buscador")
 press("Reparto y +1")
-check(w.def and w.def.kind=="picker","controles de oficial")
+check(noBoss() and w.def and w.def.kind=="picker","controles de oficial")
 press("Historial")
-check(not w.def and u.raidInset==0,"historial sin entradas de reparto")
+check(noBoss() and not w.def and u.raidInset==0,"historial sin entradas de reparto")
 press("Botín")
 press("Hyjal Summit")
 check(n.UIK.state.lootInst==16597 and rows(objects)>0,"cambio de banda")
+check(get("Bandalar").face.portraitID==136071 and models[250081],"cambio de banda renueva el retrato y pide a Vaelorian")
+a.env.SetPortraitTextureFromCreatureDisplayID=nil
+press("Onyxia")
+check(get("Onyxia's Lair") and not noBoss() and rows(objects)>0,"sin API de retratos el botón de Onyxia sigue funcionando")
+a.env.CreateFrame=originalFrame
 u.OpenTab("prep")
-check(u.raidInset==0 and get("Pendiente") and get("Repasar la banda") and not w.def,"preparacion compacta de oficial")
+check(noBoss() and u.raidInset==0 and get("Pendiente") and get("Repasar la banda") and not w.def,"preparacion compacta de oficial")
 local function cells(r) return rawget(r,"odynCols") and r.odynCols[1]:IsShown() end
 local short=rows(cells)
 press("Todo")

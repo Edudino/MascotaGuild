@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 1.91.5
+- BiS lists updated to OneForAll - Forever 6.21.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.21.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 1.91.4
 - Profesiones → Materiales. Cada ingrediente identificado tiene su propia fila con cantidad, icono, color de calidad y ficha al pasar el ratón. Mayús + clic enlaza ese material en el chat. Las alternativas se indican con «o».
 - Si una receta antigua sólo tiene nombres, vuelve a abrir el oficio para actualizar sus enlaces.

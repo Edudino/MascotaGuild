@@ -49,10 +49,11 @@ local function tabBotin(S,out,inp,view)
   -- reparto en curso (quien reparte)
   local roll = ns.LootRoll
   if roll and officer and not roll.watch then
+    local detached = ns.LootDetachedHint(roll)
     header(out, L("Tirada en curso"))
     out[#out + 1] = { text = "   " .. roll.link, item = roll.id, itemLink=roll.link,
       btn = L("Cancelar"), fn = function() ns.LootCancelRoll(); UI.RefreshWindow() end, kind = "ghost",
-      btn2 = L("Anunciar otra vez"), fn2 = function() ns.LootAnnounce() end, kind2 = "ghost" }
+      btn2 = not detached and L("Anunciar otra vez") or nil, fn2 = function() ns.LootAnnounce() end, kind2 = "ghost" }
     local res = roll.reserves or ns.ReservedBy(roll.id, roll.inst)
     if #res > 0 then
       local names = {}
@@ -61,8 +62,10 @@ local function tabBotin(S,out,inp,view)
     end
     local rolls = ns.LootSortedRolls()
     local waiting = ns.LootAwaitingSecond(roll)
-    local blocked = not roll.delivery and (waiting or ns.LootTieWaiting(roll) or #ns.LootTied(rolls) > 1)
-    if waiting then
+    local blocked = not roll.delivery and (detached or waiting or ns.LootTieWaiting(roll) or #ns.LootTied(rolls) > 1)
+    if detached then
+      add(out, c("accent", detached))
+    elseif waiting then
       add(out, shortLabel("Esperando el segundo dado…","Waiting for the second roll…"))
     elseif blocked then
       add(out, L("Resuelve el empate antes de entregar."), not ns.LootTieWaiting(roll) and L("Desempate") or nil,

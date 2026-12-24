@@ -433,6 +433,29 @@ local function itemIdOf(link) return type(link) == "string" and notSecret(link) 
 
 -- Identidad propia por apertura, incluso con dos copias del mismo objeto.
 local window
+-- Un número de hueco y un objeto pueden repetirse en otro cadáver.
+-- Sólo volver a asociarlos cuando WoW identifica un único origen.
+local function slotSource(slot)
+  local guid, _, extra = safe(GetLootSourceInfo, slot)
+  if notSecret(guid) and type(guid) == "string" and guid ~= "" and notSecret(extra) and not extra then
+    return guid
+  end
+end
+
+local function matchesSlot(r)
+  if r.invalidSlot or (r.window and r.window ~= window) then return false end
+  local link = safe(GetLootSlotLink, r.slot)
+  if itemIdOf(link) ~= r.id then return false end
+  return not r.source or (slotSource(r.slot) == r.source and link == r.link and r.inst == ns.LootCurrentRaid())
+end
+
+function ns.LootDetachedHint(r)
+  if not r or not r.detached or r.delivery then return end
+  if not r.source then
+    return ns.lang=="en" and "Unknown source. Cancel before redistributing." or "Origen sin verificar. Cancela antes de volver a repartir."
+  end
+  return ns.lang=="en" and "Reopen the original corpse to award loot." or "Reabre el cadáver original para entregar."
+end
 local function trace(reason, ids)
   local d = ns.RaidPerf
   if not d then return end
@@ -757,6 +780,7 @@ function ns.LootStartRoll(inst, id, link, slot)
   ns.LootRoll.deadline = GetTime() + ns.LOOT_ROLL_SECS
   if slot and window then
     ns.LootRoll.window = window
+    ns.LootRoll.source = slotSource(slot)
     if window.first and window.first.slot == slot then window.first = nil end
   end
   trace(L("Tirada"), id)
@@ -895,7 +919,7 @@ end
 
 local function announce(resend)
   local r = ns.LootRoll
-  if not r or r.watch or r.delivery or not ns.AmOfficer() then return false end
+  if not r or r.watch or r.delivery or r.detached or not ns.AmOfficer() then return false end
   if r.tie or r.ended or r.pending or (r.deadline and GetTime() >= r.deadline) then return false end
   if resend and r.startMsg and ns.IsGuildGroup() and (not r.slot or ns.AmMasterLooter()) then sendStart(r) end
   local res = r.reserves or ns.ReservedBy(r.id, r.inst)
@@ -1102,7 +1126,7 @@ end
 function ns.LootTieRound(r, hi, seconds)
   if not r or ns.LootRoll ~= r or r.delivery or r.pending or r.ended or ns.LootTieWaiting(r) or ns.LootAwaitingSecond(r) then return false end
   if not r.watch and (not ns.AmOfficer() or not ns.IsGuildGroup() or (r.slot and
-      (not ns.AmMasterLooter() or r.invalidSlot or itemIdOf(safe(GetLootSlotLink, r.slot)) ~= r.id))) then return false end
+      (not ns.AmMasterLooter() or not matchesSlot(r)))) then return false end
   local tied = ns.LootTied(ns.LootSortedRolls())
   if #tied < 2 then return false end
   local limit = r.tie and r.tie.hi - 1 or 98
@@ -1188,8 +1212,8 @@ function ns.LootGive(guid, kind, confirmation)
       return false, L("Confirma la entrega antes de apuntarla.")
     end
   elseif r.slot or r.invalidSlot then
-    if r.invalidSlot or not ns.lootWindowOpen or not ns.AmMasterLooter() or not ns.IsGuildGroup() or
-        itemIdOf(safe(GetLootSlotLink, r.slot)) ~= r.id then
+    if r.detached then return false, ns.LootDetachedHint(r) end
+    if not ns.lootWindowOpen or not ns.AmMasterLooter() or not ns.IsGuildGroup() or not matchesSlot(r) then
       return false, L("Ha cambiado el botín. Cancela y abre otra tirada.")
     end
     local members = groupMembers()
@@ -1312,10 +1336,22 @@ function ns.LootStartItem(inst, it)
   return true
 end
 
-local function retireSlot()
+local function retireSlot(closing)
   local r = ns.LootRoll
-  if not r or not r.slot then return end
+  if not r or not r.slot or r.detached then return end
   r.invalidSlot = true
+  -- Cerrar el cuerpo no elimina los dados ni cambia la fecha límite.
+  -- Un hueco saqueado de verdad sí termina el reparto.
+  if closing and not r.delivery and r.deadline and GetTime() < r.deadline + 30 then
+    r.window, r.detached = nil, {}
+    local ticket = r.detached
+    C_Timer.After(r.deadline + 30 - GetTime(), function()
+      if ns.LootRoll == r and r.detached == ticket and not r.delivery then
+        endRollMsg(r); ns.LootRoll = nil; ns.LootRefresh()
+      end
+    end)
+    return
+  end
   -- Una entrega ya enviada sigue esperando la confirmacion del oficial.
   if not r.delivery then endRollMsg(r); ns.LootRoll = nil end
 end
@@ -1340,6 +1376,18 @@ local function scan(w, force)
   elseif not ns.AmOfficer() then reason = L("Sin rango de oficial")
   elseif not ns.IsGuildGroup() then reason = L("Fuera de grupo de guild") end
   ns.lootWindowOpen = not reason and w or nil
+  local r = ns.LootRoll
+  if ns.lootWindowOpen and r and r.detached and r.source and not r.delivery
+      and r.inst == ns.LootCurrentRaid() and GetTime() < r.deadline + 30 then
+    for _, it in ipairs(items) do
+      if it.slot == r.slot and it.id == r.id and it.link == r.link and slotSource(it.slot) == r.source then
+        r.window, r.invalidSlot, r.detached = w, nil, nil
+        force = true
+        break
+      end
+    end
+    if r.detached then incomplete = true end
+  end
   if changed or w.reason ~= reason then trace(reason or L("Botín del cuerpo"), signature) end
   w.reason = reason
   if force or was ~= ns.lootWindowOpen or (changed and ns.lootWindowOpen) then ns.LootRefresh() end
@@ -1383,7 +1431,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
     pcall(ns.LootOnSystem, a1)
   elseif event == "LOOT_OPENED" then
     local previous = ns.lootWindowOpen or ns.LootRoll
-    retireSlot()
+    retireSlot(true)
     window, ns.lootWindowOpen = nil, nil
     if not ns.LootCurrentRaid() then
       trace(L("Fuera de banda"))
@@ -1416,7 +1464,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
   elseif event == "LOOT_CLOSED" then
     local previous = ns.lootWindowOpen or ns.LootRoll
     window, ns.lootWindowOpen = nil, nil
-    retireSlot()
+    retireSlot(true)
     if previous then ns.LootRefresh() end
   elseif event == "START_LOOT_ROLL" then
     if not notSecret(a1) then return end

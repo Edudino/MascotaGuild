@@ -135,6 +135,16 @@ end
 
 local function cardOf(id) for i, c in ipairs(cards) do if c.id == id then return c, i end end end
 local relayout
+-- Un cero durante el cambio de mapa no debe borrar el último plazo conocido.
+local loading, suspended = false, {}
+local RESYNC, CANCEL_WINDOW = 12, 2
+local function protected(c, now)
+  return loading or (c.guard and now < c.guard)
+end
+local function timeLeft(id)
+  local ms = safe(GetLootRollTimeLeft, id)
+  if notSecret(ms) then return tonumber(ms) end
+end
 
 local function newFrame()
   local f = table.remove(pool)
@@ -198,10 +208,11 @@ local function newFrame()
     local c = self.card
     if not c then return end
     local now = GetTime()
-    local left = tonumber(safe(GetLootRollTimeLeft, c.id))
-    if left and notSecret(left) then
-      c.left = left / 1000
-      c.expires = now + c.left
+    local left = timeLeft(c.id)
+    if left and (left > 0 or not protected(c, now)) then
+      local deadline = now + left / 1000
+      c.expires = math.min(c.limit or deadline, deadline)
+      c.left = math.max(0, c.expires - now)
       c.total = math.max(c.total or 0, c.left)
     elseif c.expires then
       c.left = math.max(0, c.expires - now)
@@ -394,6 +405,7 @@ function ns.GLAdd(id, secs)
   c.left = c.total
   c.t0 = GetTime()
   c.expires = c.left and (c.t0 + c.left)
+  c.limit = c.total and c.total > 0 and c.expires or nil
   c.open = countOpen() < ns.GL_MAX_OPEN
   c.frame = newFrame()
   c.frame.card = c
@@ -425,9 +437,11 @@ end
 
 function ns.GLRoll(id, kind)
   local c = cardOf(id)
-  if not c or confirmingRoll(id) then return end
+  if not c or (c.limit and GetTime() >= c.limit) or confirmingRoll(id) then return end
+  c.acted = true
   local ok, result = pcall(RollOnLoot, id, kind)
-  if not ok or result == false or cardOf(id) ~= c then return end
+  if not ok or result == false then c.acted = nil; return end
+  if cardOf(id) ~= c then return end
   -- En objetos ligados (o aún sin datos) el clic solo solicita la tirada.
   -- WoW cierra esta tarjeta con CANCEL_LOOT_ROLL al confirmar. Cancelar
   -- el aviso o pulsar Escape deja la tarjeta y su tiempo original intactos.
@@ -451,8 +465,8 @@ local dismissed, restore={},nil
 local function pruneClosed()
   for i=#dismissed,1,-1 do
     local d=dismissed[i]
-    local ms=tonumber((safe(GetLootRollTimeLeft,d.id)))
-    if d.expires<=GetTime() or (ms and ms<=0) or cardOf(d.id) then table.remove(dismissed,i) end
+    local ms=timeLeft(d.id)
+    if d.expires<=GetTime() or (ms and ms<=0 and not protected(d,GetTime())) or cardOf(d.id) then table.remove(dismissed,i) end
   end
   if restore then
     if #dismissed==0 then restore:Hide()
@@ -467,7 +481,7 @@ function ns.GLRecover()
   local d=dismissed[#dismissed]
   if not d then return false end
   local ms=(d.expires-GetTime())*1000
-  ms=math.min(ms,tonumber((safe(GetLootRollTimeLeft,d.id))) or ms)
+  ms=math.min(ms,timeLeft(d.id) or ms)
   if ms<=0 then return false end
   ns.GLAdd(d.id,ms)
   pruneClosed()
@@ -486,11 +500,12 @@ function ns.GLDismiss(id)
       if self.age>=0.25 then self.age=0; pruneClosed() end
     end)
   end
-  dismissed[#dismissed+1]={id=id,expires=c.expires or (c.t0+300)}
+  dismissed[#dismissed+1]={id=id,expires=c.expires or (c.t0+300),guard=c.guard}
   removeCard(id,true)
   pruneClosed()
 end
 function ns.GLEnd(id)
+  if id then suspended[id]=nil end
   for i=#dismissed,1,-1 do if dismissed[i].id==id then table.remove(dismissed,i) end end
   removeCard(id)
   pruneClosed()
@@ -510,6 +525,7 @@ local hooked = {}
 -- No dejar al jugador sin opción de tirar al desactivar la sustitución.
 function ns.SetGroupLoot(on)
   if not on then
+    suspended = {}
     for i=#dismissed,1,-1 do if not ns.GLRecover() then break end end
   end
   ns.db.ui.groupLoot = on
@@ -592,20 +608,101 @@ local function hideBlizzard()
 end
 ns.GLHideBlizzard = hideBlizzard
 
+-- Sólo reconstruir una tarjeta interrumpida si WoW vuelve a ofrecer la
+-- misma tirada con tiempo positivo. No enviar nunca una elección al recuperar.
+local function restoreState(id, d)
+  local c = cardOf(id)
+  if not c then return end
+  c.guard = d.guard
+  if d.manualMini and c.open then ns.GLToggle(id) end
+  c.manualMini = d.manualMini
+end
+
+local retryDue
+local function recheck()
+  if retryDue or loading or not next(suspended) or not C_Timer or not C_Timer.After then return end
+  retryDue = true
+  C_Timer.After(0.5, function()
+    retryDue = nil
+    if loading then return end
+    local now = GetTime()
+    for id, d in pairs(suspended) do
+      local ms = timeLeft(id)
+      local link = safe(GetLootRollItemLink, id)
+      if not ns.GroupLootOn() or cardOf(id) or now >= d.expires or now >= d.guard
+          or (notSecret(link) and link and link ~= d.link) then
+        suspended[id] = nil
+      elseif ms and ms > 0 and notSecret(link) and link == d.link then
+        suspended[id] = nil
+        if pcall(ns.GLAdd, id, math.min(ms, (d.expires - now) * 1000)) then
+          restoreState(id, d)
+          pcall(hideBlizzard)
+        end
+      end
+    end
+    recheck()
+  end)
+end
+
+local function transition(event)
+  if event == "PLAYER_LEAVING_WORLD" or event == "LOADING_SCREEN_ENABLED" then
+    loading = true
+  elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then
+    loading = false
+  end
+  local now = GetTime()
+  for i = #cards, 1, -1 do
+    local c = cards[i]
+    if c.limit and now >= c.limit then
+      ns.GLEnd(c.id)
+    else
+      c.guard, c.zeroAt = now + RESYNC, nil
+      c.recheckUntil = now + CANCEL_WINDOW
+      if c.limit and c.left == 0 then c.expires = c.limit end
+      if not loading and not c.frame:IsShown() then c.frame:Show() end
+    end
+  end
+  for _, d in ipairs(dismissed) do d.guard = now + RESYNC end
+  for _, d in pairs(suspended) do d.guard = now + RESYNC end
+  recheck()
+end
+
 local ev = CreateFrame and CreateFrame("Frame")
 if ev then
+  for _, event in ipairs({"PLAYER_DEAD","PLAYER_ALIVE","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD",
+      "LOADING_SCREEN_ENABLED","LOADING_SCREEN_DISABLED"}) do
+    pcall(ev.RegisterEvent, ev, event)
+  end
   pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
   pcall(ev.RegisterEvent, ev, "CANCEL_LOOT_ROLL")
   ev:SetScript("OnEvent", function(_, e, id, secs)
     if not ns.db then return end
+    if e ~= "START_LOOT_ROLL" and e ~= "CANCEL_LOOT_ROLL" then transition(e); return end
     if not notSecret(id) then return end
     if e == "START_LOOT_ROLL" then
       if not ns.GroupLootOn() then return end
+      local d = suspended[id]
+      if d then
+        suspended[id] = nil
+        local link = safe(GetLootRollItemLink, id)
+        if notSecret(link) and (not link or link == d.link) then
+          secs = math.min(tonumber(secs) or math.huge, (d.expires - GetTime()) * 1000)
+          if secs <= 0 then return end
+        else d = nil end
+      end
       if not pcall(ns.GLAdd, id, secs) or not cardOf(id) then return end
+      if d then restoreState(id, d) end
       pcall(hideBlizzard)
       if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(hideBlizzard) end) end
     else
+      local c, now = cardOf(id), GetTime()
+      local recover = c and not c.acted and notSecret(c.link) and c.link and c.expires and c.expires > now
+          and (loading or (c.recheckUntil and now < c.recheckUntil))
       pcall(ns.GLEnd, id)
+      if recover then
+        suspended[id] = {link=c.link, expires=c.expires, manualMini=c.manualMini, guard=now+RESYNC}
+        recheck()
+      end
     end
   end)
 end

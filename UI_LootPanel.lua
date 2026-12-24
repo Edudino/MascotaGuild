@@ -245,10 +245,15 @@ function ns.LootPanelPaint()
     end
     local list = ns.LootSortedRolls()
     local waiting = ns.LootAwaitingSecond(roll)
-    local blocked = not roll.delivery and (waiting or ns.LootTieWaiting(roll) or #ns.LootTied(list) > 1)
+    local detached = ns.LootDetachedHint(roll)
+    local blocked = not roll.delivery and (detached or waiting or ns.LootTieWaiting(roll) or #ns.LootTied(list) > 1)
     if not watch then
       if roll.delivery or roll.tie or (roll.deadline and GetTime() >= roll.deadline) then P.announce:Hide() end
-      if blocked and not waiting and not ns.LootTieWaiting(roll) then P.tie:Show() end
+      if detached then
+        P.announce:Hide()
+        P.card.sr:SetText("|cffffd100" .. detached .. "|r")
+        P.cancel:ClearAllPoints(); P.cancel:SetPoint("TOPLEFT", P, "TOPLEFT", 8, y+24)
+      elseif blocked and not waiting and not ns.LootTieWaiting(roll) then P.tie:Show() end
       if roll.delivery then P.title:SetText(L("Pendiente de confirmar")) end
     end
     if #list == 0 then

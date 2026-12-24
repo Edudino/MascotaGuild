@@ -1,5 +1,10 @@
 # Guild Helper
 
+## 1.91.6
+- Botín de grupo. Al liberar espíritu o cargar un mapa, las tiradas toleran un cero temporal y se recuperan si WoW confirma que siguen activas. Se conserva el plazo original.
+- Maestro despojador. Cerrar el cadáver mantiene los dados. Reabre el mismo cuerpo para entregar. Si el origen, el hueco o el objeto no se pueden verificar, la entrega queda bloqueada. Puedes cancelar o esperar hasta 30 segundos después de acabar la tirada.
+- Group loot survives temporary timer loss across loading screens. Master loot keeps rolls after closing the corpse and checks the original source, slot and item before resuming.
+
 ## 1.91.5
 - BiS lists updated to OneForAll - Forever 6.21.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.21.0 (Guild > BiS y el aviso de BiS al caer).

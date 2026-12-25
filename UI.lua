@@ -339,7 +339,31 @@ local currentTab = "inicio"
 local lastPhraseWindow
 
 function UI.Create()
-  if ns.GuildOnly() then currentTab="roster"; return end
+  if ns.GuildOnly() then
+    if UI.guildButton then return end
+    currentTab = "roster"
+    local b = CreateFrame("Button", "MascotaGuildLauncher", UIParent)
+    UI.guildButton = b
+    b:SetSize(44, 44)
+    draggable(b, "guildButtonPos")
+    restorePos(b, "guildButtonPos", "RIGHT", -260, 160)
+    b:SetNormalTexture(RART_HUB .. "SimsOfOdyn")
+    b:RegisterForClicks("RightButtonUp")
+    b:SetScript("OnClick", function()
+      if not ns.RaidLocked() then UI.Toggle() end
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Guild Helper")
+      GameTooltip:AddLine(ns.lang=="en" and "Right-click to open or close. Drag to move."
+        or "Clic derecho para abrir o cerrar. Arrastra para mover.")
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    UI.CheckRaid()
+    C_Timer.NewTicker(2, UI.CheckRaid)
+    return
+  end
   if pet then return end
   pet = CreateFrame("Frame", "MascotaGuildPetFrame", UIParent, "BackdropTemplate")
   pet:SetSize(250, 116)
@@ -1443,7 +1467,7 @@ function UI.CreateWindow()
       UI.QueueWindow()
     end
   end)
-  C_Timer.NewTicker(2, UI.CheckRaid)
+  if not UI.guildButton then C_Timer.NewTicker(2, UI.CheckRaid) end
   C_Timer.NewTicker(5, UI.RecruitTick)
   if ns.GuildOnly() then return end
   C_Timer.NewTicker(0.5, UI.UvasTick)
@@ -1507,6 +1531,10 @@ function UI.ResetLayout()
   ns.db.ui.winScale, ns.db.ui.petScale, ns.db.ui.winSize = nil, nil, nil
   ns.db.ui.win, ns.db.ui.pet, ns.db.ui.mini, ns.db.ui.miniPos = nil, nil, nil, nil
   if mini then mini:Hide(); ns.db.ui.mini = nil end
+  if UI.guildButton then
+    ns.db.ui.guildButtonPos = nil
+    restorePos(UI.guildButton, "guildButtonPos", "RIGHT", -260, 160)
+  end
   ns.db.ui.petCompact = nil
   UI.ApplyPetLayout()
   if pet then pet:SetScale(1); pet:Show(); restorePos(pet, "pet", "RIGHT", -220, 120) end
@@ -1526,8 +1554,10 @@ function UI.CheckRaid()
     if win and win:IsShown() then win:Hide() end
     if pet then pet:Hide() end
     if mini then mini:Hide() end
+    if UI.guildButton then UI.guildButton:Hide() end
   elseif not locked and raidHidden then
     raidHidden = false
+    if UI.guildButton then UI.guildButton:Show() end
     if pet and not ns.db.ui.hidden then UI.SetMini(ns.db.ui.mini) end
   end
 end

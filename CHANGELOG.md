@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.0.1
+- Guild only now shows the SimsOfOdyn icon. Right-click to open or close Guild Helper. Drag to move it. Its position is saved.
+- Solo Guild muestra el icono de SimsOfOdyn. Haz clic derecho para abrir o cerrar Guild Helper. Arrastra el icono para moverlo. Su posición se guarda.
+
 ## 2.0.0
 - Tú → Ajustes → General → Solo Guild. Conserva roster, profesiones, equipo, BiS, preparación, botín, tareas y utilidades. Se abre con /guildhelper. Cambiar de modo recarga la interfaz.
 - Las instalaciones existentes siguen en modo completo. Solo Guild aparta el historial social local y lo recupera al volver. El cambio está bloqueado durante el combate y las tiradas.

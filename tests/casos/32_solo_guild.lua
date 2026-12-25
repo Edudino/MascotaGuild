@@ -34,7 +34,20 @@ b.env.C_ChatInfo.SendAddonMessage=function(p,m,ch,to)
 end
 h.Settle(110,.1)
 local vg=v.G()
-check(v.GuildOnly() and v.S.guildView and not v.S.stage and not v.UI.MiniFrameForTests(),"no hay mascota ni ventana flotante")
+check(v.GuildOnly() and v.S.guildView and not v.S.stage and not v.UI.MiniFrameForTests() and not v.UI.PetFrameForTests(),"no hay mascota")
+local button=v.UI.guildButton
+check(button and button:IsShown() and not n.UI.guildButton,"acceso flotante exclusivo de Solo Guild")
+local click=button:GetScript("OnClick")
+click(button,"RightButton")
+check(v.UI.odyn.links.roster.mark:IsShown(),"clic derecho abre el roster")
+click(button,"RightButton")
+local locked=v.RaidLocked
+v.RaidLocked=function() return true end
+v.UI.CheckRaid()
+check(not button:IsShown(),"el bloqueo de banda oculta el acceso")
+v.RaidLocked=locked
+v.UI.CheckRaid()
+check(button:IsShown(),"el acceso vuelve al desbloquear")
 check(vg.toolsSnap and not vg.toolsSnap.state.games and not vg.toolsSnap.state.chips and v.PlusOf(a.guid)==1,"copia reducida conserva el +1")
 local complete=true
 for i=4,523 do if (vg.recs["Player-X#"..i]~=nil)~=(i%2==1) then complete=false;break end end

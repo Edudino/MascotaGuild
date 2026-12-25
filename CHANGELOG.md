@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.0.2
+- Guild only now suppresses social alerts and the pet combat summary. Task reminders queued in combat appear directly afterwards and respect your chat and screen settings.
+- Solo Guild silencia los avisos sociales y el resumen de combate de la mascota. Los recordatorios de tareas pendientes se muestran directamente tras el combate según tus ajustes de chat y pantalla.
+
 ## 2.0.1
 - Guild only now shows the SimsOfOdyn icon. Right-click to open or close Guild Helper. Drag to move it. Its position is saved.
 - Solo Guild muestra el icono de SimsOfOdyn. Haz clic derecho para abrir o cerrar Guild Helper. Arrastra el icono para moverlo. Su posición se guarda.

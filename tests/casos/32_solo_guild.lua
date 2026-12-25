@@ -97,3 +97,43 @@ check(not base.G().recs[id] and base.PlusOf(a.guid)==3,"pausa en banda conserva 
 a.raid=false;h.Settle(100,.25)
 check(base.G().recs[id] and base.PlusOf(a.guid)==3,"al salir recupera sólo lo pendiente sin duplicar la entrega")
 check(h.world.maxLen<=255,"todos los mensajes respetan el límite")
+
+-- Avisos en Solo Guild, incluso si todas las preferencias sociales siguen activadas.
+do
+  local sim=dofile("harness.lua")
+  local cl=sim.Client("Solo Avisos",3)
+  cl.saved={ui={onlyGuild=true}}
+  sim.Login(cl);sim.Settle(30,.25)
+  local ns=cl.ns
+  local chat,screen,sounds={},{},0
+  ns.Print=function(msg) chat[#chat+1]=msg end
+  ns.BigAlertHook=function(msg) screen[#screen+1]=msg end
+  cl.env.PlaySound=function() sounds=sounds+1 end
+  cl.env.PlaySoundFile=cl.env.PlaySound
+  local function social()
+    for kind in pairs(ns.NOTIF_KIND) do ns.UI.Alert({k=kind,x="social"}) end
+    ns.UI.Alert({k="desconocido",x="social"},true)
+    ns.UI.Notify("personal",true)
+    ns.UI.GameResult({rejected=true})
+    ns.UI.GameResult({roll="1",win=2,bet=1})
+  end
+  social()
+  sim.Slash(cl,"resumen");sim.Slash(cl,"summary")
+  check(#chat==0 and #screen==0 and sounds==0,"sin avisos sociales ni respuesta al antiguo resumen")
+  cl.combat=true;sim.Fire(cl,"PLAYER_REGEN_DISABLED")
+  social()
+  ns.TodoReadyList=function() return {"PRUEBA"} end
+  ns.TodoPendingList=function() return {} end
+  ns.TodoLoginReminder()
+  check(#chat==0 and #screen==0,"tareas en espera durante el combate")
+  cl.combat=false;sim.Fire(cl,"PLAYER_REGEN_ENABLED");sim.Settle(4,.25)
+  check(#chat==1 and chat[1]:find("PRUEBA") and #screen==1 and screen[1]:find("PRUEBA") and sounds==0,
+    "solo se entrega la tarea, sin resumen ni sonidos sociales")
+  check(ns.NotifOn("bis","chat") and not ns.NotifOn("otros","chat"),"BiS activo y categorías desconocidas silenciadas")
+  cl.combat=true;sim.Fire(cl,"PLAYER_REGEN_DISABLED")
+  ns.TodoLoginReminder()
+  ns.Notif().chat.tareas=false
+  ns.Notif().screenAll=false
+  cl.combat=false;sim.Fire(cl,"PLAYER_REGEN_ENABLED");sim.Settle(4,.25)
+  check(#chat==1 and #screen==1,"al salir se respetan los ajustes actuales de chat y pantalla")
+end

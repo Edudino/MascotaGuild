@@ -263,6 +263,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
   if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
   if cmd=="ajustes" or cmd=="settings" then ns.UI.OpenTab("ajustes");return end
   if ns.GuildOnly() then
+    if cmd=="resumen" or cmd=="summary" then return end
     if cmd=="ayuda" or cmd=="help" then ns.UI.OpenTab("ayuda");return end
     if cmd=="resincronizar" then cmd="sync" end
     local tools={perf=true,prepids=true,apodo=true,invitar=true,banda=true,reset=true,raton=true,mouse=true,repaso=true,

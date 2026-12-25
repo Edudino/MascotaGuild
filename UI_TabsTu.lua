@@ -97,7 +97,7 @@ local function tabAjustes(S, out)
   if not n.screenAll then add(out,c("accent",tr("Pantalla desactivada en General.","Screen alerts disabled in General."))) end
   out[#out+1]={text=tr("Solo para ti","Personal settings"),cells={tr("Solo para ti","Personal settings"),"",tr("Pantalla       Chat","Screen       Chat")},raidWidths={156,177}}
   for _,cat in ipairs(ns.NOTIF_CATS) do
-    if not ns.GuildOnly() or cat.key=="bis" or cat.key=="tareas" then
+    if ns.NotifAllowed(cat.key) then
     local key=cat.key
     local scr,cht=n.screen[key]~=false,n.chat[key]~=false
     add(out,cat.name,cht and "[x]" or "[  ]",function() n.chat[key]=not cht;UI.RefreshWindow() end,kind(cht),

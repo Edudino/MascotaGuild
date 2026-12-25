@@ -683,7 +683,11 @@ function ns.Notif()
   return n
 end
 -- ¿se avisa de este tipo por este medio? medio = "screen" (grande en pantalla) o "chat"
+function ns.NotifAllowed(cat)
+  return not ns.GuildOnly() or cat == "bis" or cat == "tareas"
+end
 function ns.NotifOn(cat, how)
+  if not ns.NotifAllowed(cat) then return false end
   local n = ns.Notif()
   if how == "screen" and not n.screenAll then return false end
   return n[how][cat or "otros"] ~= false

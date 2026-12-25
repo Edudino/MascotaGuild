@@ -641,6 +641,7 @@ do
     pending, recent = nil, nil
   end
   function UI.ShowActivity(page)
+    if ns.GuildOnly() then return end
     if not recent then
       ns.Print(ns.lang == "en" and "No combat summary yet." or "Todavía no hay un resumen de combate.")
       return
@@ -666,6 +667,16 @@ do
   end
   local function flush()
     if not pending or InCombatLockdown() then return end
+    -- Solo Guild no tiene /mascota resumen. Entregar los recordatorios directamente.
+    if ns.GuildOnly() then
+      local queue = pending
+      pending = nil
+      for _, m in ipairs(queue) do
+        if m.chat and ns.NotifOn(m.cat, "chat") then ns.Print("|cffffc247" .. m.text .. "|r") end
+        if m.screen and ns.NotifOn(m.cat, "screen") then pcall(ns.BigAlert, m.text) end
+      end
+      return
+    end
     local chat = {0,0,0}
     local lines = {}
     for _, m in ipairs(pending) do
@@ -691,6 +702,7 @@ do
     end
   end
   function UI.DeferAlert(cat, text)
+    if not ns.NotifAllowed(cat) then return true end
     if not pending and not InCombatLockdown() then return false end
     pending = pending or {}
     local s, c = ns.NotifOn(cat,"screen"), ns.NotifOn(cat,"chat")

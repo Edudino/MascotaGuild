@@ -339,6 +339,7 @@ local currentTab = "inicio"
 local lastPhraseWindow
 
 function UI.Create()
+  if ns.GuildOnly() then currentTab="roster"; return end
   if pet then return end
   pet = CreateFrame("Frame", "MascotaGuildPetFrame", UIParent, "BackdropTemplate")
   pet:SetSize(250, 116)
@@ -1188,6 +1189,7 @@ function UI.CreateWindow()
   local hIcon = roundIcon(head, 40)
   hIcon:SetPoint("LEFT", head, "LEFT", 14, 0)
   win.hIcon = hIcon
+  win.tabard = {}
   win.title = font(head, "GameFontNormalLarge", T.text)
   win.title:SetPoint("TOPLEFT", hIcon, "TOPRIGHT", 12, -2)
   win.subtitle = font(head, "GameFontHighlightSmall", T.muted)
@@ -1442,9 +1444,10 @@ function UI.CreateWindow()
     end
   end)
   C_Timer.NewTicker(2, UI.CheckRaid)
+  C_Timer.NewTicker(5, UI.RecruitTick)
+  if ns.GuildOnly() then return end
   C_Timer.NewTicker(0.5, UI.UvasTick)
   C_Timer.NewTicker(60, UI.InocentadaTick)
-  C_Timer.NewTicker(5, UI.RecruitTick)
   -- solo sirve para los contadores de tiempo (los datos nuevos ya repintan al rehacer la partida):
   -- cada 15 s basta
   C_Timer.NewTicker(15, function()
@@ -2174,6 +2177,7 @@ function UI.Toggle()
 end
 
 function UI.OpenTab(key)
+  if ns.GuildOnly() and key~="funciones" and not SEC_OF[key] then key="roster" end
   if key=="funciones" then key="ajustes"; UI.settingsPage="tools" end
   UI.resetRaidScroll=true
   UI.CreateWindow()
@@ -5129,13 +5133,59 @@ function UI.CloseAlternatives()
   win.scroll:SetVerticalScroll(min(pos,win.scroll:GetVerticalScrollRange() or pos))
 end
 
+function UI.SetGuildMode(only)
+  if only~=ns.GuildOnly() and (InCombatLockdown() or ns.LootRoll or #ns.GLState()>0 or ns.Comm.LootBusy() or ns.RollPopupShown() or ns.lootWindowOpen) then
+    ns.Print(ns.lang=="en" and "Finish combat and loot rolls before changing mode." or "Termina el combate y las tiradas antes de cambiar de modo.")
+    return false
+  end
+  ns.db.ui.chooseMode=nil
+  if only==ns.GuildOnly() then UI.RefreshWindow();return true end
+  ns.db.ui.onlyGuild=only
+  ns.Flush()
+  ns.Print(ns.lang=="en" and "Use /guildhelper to open the menu." or "Abre el menú con /guildhelper.")
+  ReloadUI()
+  return true
+end
+
+function UI.GuildHeader(status)
+  win.title:SetText((IsInGuild() and GetGuildInfo("player")) or "Guild Helper")
+  win.subtitle:SetText(status or (ns.lang=="en" and "Guild only" or "Solo Guild"))
+  win.chips:SetText("")
+  local files=GetGuildTabardFiles and IsInGuild() and {pcall(GetGuildTabardFiles)}
+  if not files or not files[1] or not files[2] or not files[5] then
+    for _,tex in ipairs(win.tabard) do tex:Hide() end
+    win.hIcon:SetTexture(RART_HUB.."sec_guild")
+    return
+  end
+  win.hIcon:SetTexture(nil)
+  for i=1,6 do
+    local tex=win.tabard[i]
+    if not tex then
+      tex=win:CreateTexture(nil,"OVERLAY",nil,floor((i-1)/2))
+      tex:SetSize(40,20)
+      tex:SetPoint(i%2==1 and "TOP" or "BOTTOM",win.hIcon,i%2==1 and "TOP" or "BOTTOM",0,0)
+      win.tabard[i]=tex
+    end
+    tex:SetTexture(files[i+1]);tex:Show()
+  end
+end
+
+function UI.ModeChoice(out)
+  if ns.db.ui.chooseMode then
+    add(out,ns.lang=="en" and "Choose mode · Changing mode reloads the UI" or "Elige modo · Cambiarlo recarga la interfaz",
+      ns.lang=="en" and "Full" or "Completo",function() UI.SetGuildMode(false) end,"primary",
+      ns.lang=="en" and "Guild only" or "Solo Guild",function() UI.SetGuildMode(true) end,"ghost")
+    add(out,c("muted",ns.lang=="en" and "Guild only keeps raid tools and hides games and the pet." or "Solo Guild conserva las herramientas de banda y desactiva mascota y juegos."))
+  end
+end
+
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
   -- aviso de version nueva (se quita solo cuando ya la tienes)
   if win.verLabel then
     local nv = ns.db and ns.db.newVer
     if nv and not ns.VersionNewer(nv, ns.VERSION) then ns.db.newVer = nil; nv = nil end
-    win.verLabel:SetText("v" .. ns.VERSION .. L("  ·  /mascota ayuda") .. (nv and ("\n|cffffaa33" .. L("Nueva versión: ") .. nv .. "|r") or ""))
+    win.verLabel:SetText("v" .. ns.VERSION .. (ns.GuildOnly() and "  ·  /guildhelper" or L("  ·  /mascota ayuda")) .. (nv and ("\n|cffffaa33" .. L("Nueva versión: ") .. nv .. "|r") or ""))
   end
   local S = ns.S
   local me = ns.MyKey()
@@ -5154,12 +5204,21 @@ function UI.RefreshWindow()
     header(out, L("Sincronizando con la guild"))
     gap(out)
   end
-  if not S then
+  if not S and currentTab=="inicio" then UI.ModeChoice(out) end
+  if ns.GuildOnly() then
+    UI.GuildHeader(status)
+    if not S then
+      if currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
+      elseif currentTab=="ayuda" then ns.UITabs.tabAyuda({},out,inp)
+      else add(out,c("muted",IsInGuild() and L("Esperando datos de la guild...") or L("Tienes que estar en una guild"))) end
+    end
+  elseif not S then
     win.title:SetText("Guild Helper")
     win.subtitle:SetText(IsInGuild() and (status or L("Esperando datos de la guild...")) or L("Tienes que estar en una guild"))
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
-    if syncing then
+    if currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
+    elseif syncing then
       header(out, L("Sincronizando con la guild..."))
       add(out, c("muted", ns.lang == "en" and "Pet data will appear here." or "Aquí aparecerán los datos de la mascota."))
     else
@@ -5388,7 +5447,7 @@ function UI.RefreshWindow()
   else
     UI.HideBoss()
   end
-  if currentTab == "ranking" and S then
+  if currentTab == "ranking" and S and #RANKS>1 then
     rankBar = rankBar or segBar(win.content, function(k) rankKind = k; UI.RefreshWindow() end)
     local opts2 = {}
     for _, rk in ipairs(RANKS) do opts2[#opts2 + 1] = { key = rk.key, label = rk.label } end
@@ -6333,13 +6392,27 @@ do
       C_Timer.After(InCombatLockdown and InCombatLockdown() and 1.5 or 0.25,flush)
     end
   end
-  function UI.RefreshPet() queue(false) end
+  function UI.RefreshPet() if not ns.GuildOnly() then queue(false) end end
   function UI.Refresh() queue(true) end
 end
 
 -- tablas de textos de este archivo: se traducen una vez, al saber el idioma
 local localized = false
 function UI.Localize()
+  if ns.GuildOnly() and SEC_OF.inicio then
+    for i=#SECTIONS,1,-1 do
+      local sec=SECTIONS[i]
+      if sec.key=="mascota" or sec.key=="juegos" then
+        for _,k in ipairs(sec.tabs) do SEC_OF[k]=nil end
+        table.remove(SECTIONS,i)
+      elseif sec.key=="tu" then
+        sec.tabs={"perfil","ajustes","ayuda"}
+        SEC_OF.logros=nil
+      end
+    end
+    rankKind,currentTab="equipo","roster"
+    for i=#RANKS,1,-1 do if RANKS[i].key~="equipo" then table.remove(RANKS,i) end end
+  end
   if ns.lang ~= "en" or localized then return end
   localized = true
   for k, v in pairs(STATUS_TXT) do STATUS_TXT[k] = L(v) end

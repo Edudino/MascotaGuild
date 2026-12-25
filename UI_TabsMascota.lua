@@ -90,6 +90,7 @@ local function tabEstado(S, out, inp)
     c("muted",stageText(S)..L(" · generación ")..S.gen).."\n"..L("Juegos diarios hechos: ")..done.."/3",
     (UI.todayOpen and "- " or "+ ")..L("Lo de hoy"),function() UI.todayOpen=not UI.todayOpen;UI.resetRaidScroll=true;UI.RefreshWindow() end,"ghost")
   out[#out].portrait=true
+  UI.ModeChoice(out)
   if S.padrino then add(out, L("Padrino/Madrina del nombre: ") .. nm(S.padrino)) end
   local _, hi = stageRange(S)
   add(out, L("Experiencia: ") .. c("purple", floor(S.xp)) .. (hi and c("muted", " / " .. hi .. L(" para la siguiente fase")) or ""))

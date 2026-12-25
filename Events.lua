@@ -60,6 +60,7 @@ local lastRecv = 0 -- ultima vez (GetTime) que llego un registro de otro: para n
 function ns.MarkDirty() dirty = true end
 
 local function parsed(id, payload)
+  if ns.GuildOnly() and not ns.GuildSync.Allowed(payload) then return end
   local r = ns.parseCache[id]
   if r == nil then
     r = ns.Sim.Parse(id, payload) or false
@@ -81,6 +82,7 @@ end
 local function dropSortCache()
   recVer = recVer + 1
   sortCache, sortAdded = nil, {}
+  ns.GuildSync.Changed()
   if ns.Comm and ns.Comm.InvalidatePrint then ns.Comm.InvalidatePrint() end
 end
 
@@ -230,6 +232,7 @@ local function noteReject(why, id, payload)
 end
 
 function ns.StoreRecord(id, payload, remote)
+  if (ns.GuildOnly() or (remote and ns.ToolsSync())) and not ns.GuildSync.Allowed(payload) then return false end
   local g = ns.G()
   if not g then return false end
   local old = g.recs[id]
@@ -313,6 +316,7 @@ function ns.StoreRecord(id, payload, remote)
   local base = g.snap and g.snap.seqAt and g.snap.seqAt[r.a] or 0
   if r.s <= base then return false end
   g.recs[id] = payload
+  if ns.GuildSync.Allowed(payload) then ns.GuildSync.Changed() end
   noteAdded(id)
   ns.parseCache[id] = r
   ns.UpdateContig(g, r.a)
@@ -500,6 +504,7 @@ end
 -- Borra los datos de la guild guardados en este PC (menos mis propios registros) y los vuelve a pedir
 -- a los demas. Para quien arrastra datos de una version antigua y no termina de cuadrar.
 function ns.Resync()
+  if ns.GuildOnly() then ns.GuildSync.Hello(); return true end
   local g = ns.G()
   if not g then return false, L("no estás en una guild") end
   local me = ns.Me()
@@ -541,6 +546,7 @@ end
 local PUMP_KINDS = { EV = true, GB = true, G = true, CR = true, CO = true, GM = true, BJ = true, BK = true, RN = true, L = true, H = true, J = true, O = true, WG = true, WD = true, GD = true, CL = true, CA = true, TE = true, TJ = true }
 local NONCE_KINDS = { EV = true, G = true, CR = true, GM = true, BJ = true, L = true, H = true, J = true, A = true, D = true, BS = true, TE = true }
 function ns.AddOwn(payload)
+  if ns.GuildOnly() and not ns.GuildSync.Allowed(payload) then return false end
   local kind = string.match(payload, "^(%a+);")
   if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
     payload = payload .. ";~" .. math.random(1, 2147483646)
@@ -607,7 +613,7 @@ end
 local function recDone(j, ok, base, S)
   if recJob ~= j then return end
   recJob = nil
-  if not ok or ns.G() ~= j.g or j.g.snap ~= j.snap then
+  if not ok or ns.G() ~= j.g or j.g.snap ~= j.snap or j.toolsSnap ~= j.g.toolsSnap then
     inc = nil -- el estado guardado pudo quedar a medias
     cps = nil
     dirty = true
@@ -621,14 +627,16 @@ local function recDone(j, ok, base, S)
   end
   -- cuanto ha tardado (de principio a fin, aunque se reparta en varios fotogramas) y cuantos registros
   ns.lastRecomputeMs = floor(((debugprofilestop and debugprofilestop()) or (GetTime() * 1000)) - (j.t0 or 0))
-  ns.lastRecomputeN = j.fresh and #j.fresh or 0
+  ns.lastRecomputeN = j.fresh and (#j.fresh - (ns.GuildOnly() and j.i-1 or 0)) or 0
   inc = { g = j.g, snap = j.snap, n = #j.list, list = j.list, base = base }
   cps = j.cps
   ns.S = S
   if ns.QueueLootHints then ns.QueueLootHints() end
-  ns.CheckAlerts()
-  ns.CheckCasino()
-  ns.CheckBossTour()
+  if not ns.GuildOnly() then
+    ns.CheckAlerts()
+    ns.CheckCasino()
+    ns.CheckBossTour()
+  end
   if ns.UI then ns.UI.Refresh() end
 end
 
@@ -640,7 +648,7 @@ function ns.Recompute()
   dirty = false
   local g = ns.G()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
-  local j = { g = g, snap = g.snap, i = 1, t0 = (debugprofilestop and debugprofilestop()) or (GetTime() * 1000) }
+  local j = { g = g, snap = g.snap, toolsSnap = g.toolsSnap, i = 1, t0 = (debugprofilestop and debugprofilestop()) or (GetTime() * 1000) }
   recJob = j
   j.h = ns.RunSliced(function(tick)
     local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
@@ -660,6 +668,13 @@ function ns.Recompute()
     end
     local from = 0
     ns.lastRecompute = base and "incremental" or "completo"
+    if ns.GuildOnly() then
+      local first=base and inc.n+1 or 1
+      j.i=first
+      j.fresh=list
+      local view=ns.GuildSync.Replay(g,list,GetServerTime(),tick,nil,base,first)
+      return view,view
+    end
     -- puntos de control validos: los de antes del primer registro que ha cambiado
     local keep = {}
     if cps and cps.g == g and cps.snap == g.snap then
@@ -708,6 +723,7 @@ function ns.Recompute()
     j.cps = { g = g, snap = g.snap, list = list, pts = pts }
     local S = ns.DeepCopy(base)
     ns.Sim.Finish(S, max(GetServerTime(), S.t))
+    ns.GuildSync.Replay(g,list,GetServerTime(),tick,S)
     return base, S
   end, function(ok, base, S) recDone(j, ok, base, S) end, ns.RecomputeBudget,
   function() if ns.UI and ns.UI.RefreshPet then ns.UI.RefreshPet() end end, false, "History.Recompute")
@@ -761,6 +777,7 @@ function ns.Flush()
 end
 
 function ns.AddPending(key, n)
+  if ns.GuildOnly() then return end
   if not ns.GuildKey() then return end
   pending[key] = (pending[key] or 0) + (n or 1)
 end
@@ -895,6 +912,7 @@ local lastPlay = 0
 -- sin bloqueo de mensajes ni cierre de un oficial en banda y con alguien mas conectado con el addon.
 -- (Dentro de mazmorras y bandas si se puede jugar.) Asi no sirve de nada cerrar el juego para borrar una mala tirada.
 function ns.CanPlay()
+  if ns.ToolsSync() then return false, ns.lang=="en" and "Games paused" or "Juegos en pausa" end
   if InCombatLockdown() then return false, L("no se puede jugar en combate") end
   if ns.RaidLocked() then return false, L("un oficial ha cerrado el addon durante la banda") end
   if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
@@ -1495,6 +1513,7 @@ function ns.AddonPlayers(includeMe)
   -- personajes conocidos -> jugador (cuenta); conectado si alguno de sus personajes lo esta
   local players = {}
   local function addChar(c)
+    if not ns.GuildOnly() and not ns.GuildSync.SocialPeer(c) then return end
     local p = ns.PlayerOf(c)
     local t = ns.seen[c]
     local e = players[p] or { online = false }
@@ -2398,13 +2417,15 @@ local function startup()
   onZone()
   ns.cdb.zonesInit = true
   ns.EnsureIdentity()
-  pcall(ns.RetryUnknown)
+  if not ns.GuildOnly() then pcall(ns.RetryUnknown) end
   ns.Recompute()
 
-  C_Timer.NewTicker(C.FLUSH_EVERY, ns.Flush)
-  C_Timer.NewTicker(60, groupTick)
+  if not ns.GuildOnly() then
+    C_Timer.NewTicker(C.FLUSH_EVERY, ns.Flush)
+    C_Timer.NewTicker(60, groupTick)
+  end
   C_Timer.NewTicker(30, function()
-    if dirty or not ns.S or (ns.S and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
+    if dirty or not ns.S or (not ns.GuildOnly() and GetServerTime() - ns.S.t > 60) then ns.Recompute() end
   end)
   -- rehacer la partida es caro (copia el estado y reprocesa 2 dias de registros). En vez de hacerlo
   -- cada 2 s en mitad de una sincronizacion o una rafaga de actividad, se espera a que se calme:
@@ -2421,6 +2442,7 @@ local function startup()
   C_Timer.NewTicker(30, function()
     if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
   end)
+  if not ns.GuildOnly() then
   C_Timer.NewTicker(1, function()
     ns.GemIdle()
     local S, now = ns.S, GetServerTime()
@@ -2436,6 +2458,7 @@ local function startup()
     local due = (b.state == "vote" and b.t + C.BOSS_VOTE) or (b.state == "prep" and b.start) or (b.start + b.turn * C.BOSS_TURN)
     if now >= due then ns.Recompute() end
   end)
+  end
   C_Timer.After(3 + math.random() * 3, function() ns.Comm.SendSummary() end)
   local epoch = ns.guildEpoch
   C_Timer.After(20, function() if epoch == ns.guildEpoch then ns.SetReady() end end) -- si nadie contesta, a los 20 s se empieza igual
@@ -2533,6 +2556,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     C_Timer.After(1, ns.Flush)
     if ns.UI then ns.UI.Say(string.format(ns.LEVEL_COMMENTS[1], ns.MyName() or "?", tonumber(a1) or 0)) end
   elseif event == "PLAYER_DEAD" then
+    if ns.GuildOnly() then return end
     local inInst = safe(IsInInstance)
     ns.AddOwn("D;" .. ns.Num(GetServerTime()) .. ";" .. (inInst and "1" or "0"))
     if ns.UI then
@@ -2558,7 +2582,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if ns.UI then ns.UI.SetCombat(false) end
     if ns.RaidPerf then ns.PerfAfterCombat() end
   elseif event == "PLAYER_LOGOUT" then
-    pcall(ns.GemFlush)
+    if not ns.GuildOnly() then pcall(ns.GemFlush) end
     ns.SetReady() -- no perder lo pendiente si se sale nada mas entrar
     ns.Flush()
   end

@@ -1,5 +1,12 @@
 # Guild Helper
 
+## 2.0.0
+- Tú → Ajustes → General → Solo Guild. Conserva roster, profesiones, equipo, BiS, preparación, botín, tareas y utilidades. Se abre con /guildhelper. Cambiar de modo recarga la interfaz.
+- Las instalaciones existentes siguen en modo completo. Solo Guild aparta el historial social local y lo recupera al volver. El cambio está bloqueado durante el combate y las tiradas.
+- Sincronización de herramientas con resúmenes, copias y recuperación por bloques propios. Para recuperar el historial filtrado hace falta otro cliente 2.0. Se mantienen los anuncios y registros en directo compatibles con 1.91.6.
+- El modo completo permite pausar la sincronización social en banda y reanudarla al salir.
+- Guild only is available in You → Settings → General. Open the menu with /guildhelper. Existing users keep full mode. Switching reloads the UI and preserves local progress. Filtered history requires a 2.0 peer.
+
 ## 1.91.6
 - Botín de grupo. Al liberar espíritu o cargar un mapa, las tiradas toleran un cero temporal y se recuperan si WoW confirma que siguen activas. Se conserva el plazo original.
 - Maestro despojador. Cerrar el cadáver mantiene los dados. Reabre el mismo cuerpo para entregar. Si el origen, el hueco o el objeto no se pueden verificar, la entrega queda bloqueada. Puedes cancelar o esperar hasta 30 segundos después de acabar la tirada.

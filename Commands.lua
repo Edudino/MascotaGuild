@@ -261,6 +261,18 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     rest = string.gsub(rest or "", "(%a+)", function(w) return ARG_EN[string.lower(w)] or w end)
   end
   if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
+  if cmd=="ajustes" or cmd=="settings" then ns.UI.OpenTab("ajustes");return end
+  if ns.GuildOnly() then
+    if cmd=="ayuda" or cmd=="help" then ns.UI.OpenTab("ayuda");return end
+    if cmd=="resincronizar" then cmd="sync" end
+    local tools={perf=true,prepids=true,apodo=true,invitar=true,banda=true,reset=true,raton=true,mouse=true,repaso=true,
+      check=true,botin=true,loot=true,sim=true,simulador=true,importar=true,import=true,tiradas=true,rolls=true,trinkets=true,
+      trinket=true,reclutar=true,sync=true,bis=true,minima=true,minversion=true,tamano=true,["tamaño"]=true,escala=true}
+    if cmd~="" and not tools[cmd] then
+      ns.Print(ns.lang=="en" and "Guild only · /guildhelper settings" or "Solo Guild · /guildhelper ajustes")
+      return
+    end
+  end
   if cmd == "" then
     ns.UI.Toggle()
   elseif cmd == "resumen" or cmd == "summary" then

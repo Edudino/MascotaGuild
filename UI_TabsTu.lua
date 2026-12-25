@@ -57,6 +57,20 @@ local function tabAjustes(S, out)
   end
   if page=="general" then
   -- idioma: cambia toda la interfaz (hace falta recargarla)
+  header(out,tr("Modo del addon","Addon mode"))
+  switches(out,tr("En esta cuenta","This account"),{{"full",tr("Completo","Full")},{"guild",tr("Solo Guild","Guild only")}},
+    ns.GuildOnly() and "guild" or "full",function(k) UI.SetGuildMode(k=="guild") end)
+  add(out,c("muted",tr("Solo Guild conserva las herramientas y desactiva mascota y juegos. Cambiar recarga la interfaz.","Guild only keeps tools and disables the pet and games. Switching reloads the UI.")))
+  add(out,c("accent",tr("Abre el menú con /guildhelper","Open the menu with /guildhelper")))
+  if not ns.GuildOnly() then
+    add(out,tr("Pausar la sincronización social en banda","Pause social sync in raids"),
+      yesno(ns.db.ui.pauseSocialRaid),function()
+        ns.db.ui.pauseSocialRaid=not ns.db.ui.pauseSocialRaid
+        ns.GuildSync.CheckMode()
+        refresh()
+      end,kind(ns.db.ui.pauseSocialRaid))
+  end
+  gap(out)
   header(out, "Idioma / Language")
   local function setLang(l)
     return function()
@@ -71,24 +85,26 @@ local function tabAjustes(S, out)
   add(out,c("muted",tr("El cambio de idioma recarga la interfaz.","Changing language reloads the interface.")))
   gap(out)
   header(out, "General")
-  add(out,L("Cuadro de la mascota compacto "),
-    yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact()))
+  if not ns.GuildOnly() then add(out,L("Cuadro de la mascota compacto "),
+    yesno(UI.PetCompact()), function() UI.SetPetCompact(not UI.PetCompact()); UI.RefreshWindow() end, kind(UI.PetCompact())) end
   add(out,L("Avisos grandes en pantalla "),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
-  add(out,L("Bocadillos de la mascota "),
-    yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble))
+  if not ns.GuildOnly() then add(out,L("Bocadillos de la mascota "),
+    yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble)) end
   return
   end
   if not n.screenAll then add(out,c("accent",tr("Pantalla desactivada en General.","Screen alerts disabled in General."))) end
   out[#out+1]={text=tr("Solo para ti","Personal settings"),cells={tr("Solo para ti","Personal settings"),"",tr("Pantalla       Chat","Screen       Chat")},raidWidths={156,177}}
   for _,cat in ipairs(ns.NOTIF_CATS) do
+    if not ns.GuildOnly() or cat.key=="bis" or cat.key=="tareas" then
     local key=cat.key
     local scr,cht=n.screen[key]~=false,n.chat[key]~=false
     add(out,cat.name,cht and "[x]" or "[  ]",function() n.chat[key]=not cht;UI.RefreshWindow() end,kind(cht),
       scr and "[x]" or "[  ]",function() n.screen[key]=not scr;UI.RefreshWindow() end,kind(scr and n.screenAll))
     out[#out].switch=true;out[#out].buttonWidth=77;out[#out].check=cht and 1 or 0;out[#out].check2=scr and 1 or 0
     out[#out].note=cat.desc
+    end
   end
   gap(out)
   add(out, c("muted", L("Volver a dejarlo todo activado")), L("Restablecer"), function()
@@ -101,7 +117,7 @@ local function tabPerfil(S, out, inp)
   local me = ns.MyKey()
   header(out, L("Cómo te ven los demás"))
   add(out,c("accent",nm(me)),UI.nickEdit and L("Cerrar") or tr("Cambiar apodo","Edit name"),function() UI.nickEdit=not UI.nickEdit;refresh() end,"ghost")
-  add(out,c("muted",tr("Fichas, votos y puesto compartidos por cuenta.","Chips, votes and rank are shared by your account.")))
+  if not ns.GuildOnly() then add(out,c("muted",tr("Fichas, votos y puesto compartidos por cuenta.","Chips, votes and rank are shared by your account."))) end
   local last = S.nickT[me]
   if last and GetServerTime() < last + C.DAY then
     add(out, c("muted", L("Podrás cambiar el apodo otra vez en ") .. ns.FmtTime(last + C.DAY - GetServerTime()) .. "."))
@@ -115,6 +131,13 @@ local function tabPerfil(S, out, inp)
   local chars = ns.MyChars()
   if #chars == 0 then add(out, c("muted", L("Entra con tus personajes de la guild y aparecerán aquí."))) end
   for _, ch in ipairs(chars) do add(out, ch.name .. (ch.isMe and c("green", L("   (el que usas ahora)")) or "")) end
+  if ns.GuildOnly() then
+    gap(out);header(out,L("Sincronización con la guild"))
+    local busy,missing,total,unknown=ns.Comm.Syncing()
+    add(out,busy and ns.Comm.SyncText(missing,total,unknown) or tr("Solo Guild · Datos de hermandad","Guild only · Guild data"),
+      tr("Sincronizar","Sync"),function() ns.GuildSync.Hello();refresh() end,"ghost")
+    return
+  end
   gap(out); header(out, L("Tus números"))
   local pos, n = ns.ChipRank()
   add(out, L("Fichas: ") .. c("accent", ns.Chips()) .. c("muted", L("   ·   puesto ") .. ns.Ord(pos) .. L(" de ") .. n .. L(" esta semana")))
@@ -262,7 +285,7 @@ function ns.UITabs.tabAyuda(S,out,inp)
   if inp then inp[1]={label=tr("Buscar tema o comando","Search topics or commands"),btn=L("Buscar"),guildSearch=query,fn=search,onChange=search} end
   local topics={"inicio","votos","aventuras","armario","diario","historia","roster","personajes","profesiones","ranking","reclutar","jugar","gemas","huida","torneo","fichas","wowdle","perfil","logros","ajustes"}
   local rows={}
-  helpRows(S,rows)
+  if not ns.GuildOnly() then helpRows(S,rows) end
   local i=0
   local function match(t) return string.find(string.lower(t),string.lower(query.text),1,true) end
   local function link(k,t)
@@ -273,6 +296,13 @@ function ns.UITabs.tabAyuda(S,out,inp)
   link("bis",tr("BiS · Equipo y alternativas","BiS · Gear and alternatives"))
   link("tareas",tr("Tareas · Diarias y semanales","Tasks · Daily and weekly"))
   link("funciones",tr("Herramientas · Tiradas, abalorios y simulador","Tools · Rolls, trinkets and simulator"))
+  if ns.GuildOnly() then
+    for _,k in ipairs({"roster","personajes","profesiones","ranking","reclutar","perfil","ajustes"}) do
+      link(k,L(({roster="Roster",personajes="Personajes",profesiones="Profesiones",ranking="Equipo",reclutar="Reclutar",perfil="Mi perfil",ajustes="Ajustes"})[k]))
+    end
+    add(out,c("muted",tr("/guildhelper · /guildhelper ajustes · /guildhelper sync","/guildhelper · /guildhelper settings · /guildhelper sync")))
+    return
+  end
   link("grindr",tr("Grindr · Perfiles del día","Grindr · Daily profiles"))
   link("cluewow",tr("ClueWoW · Pistas y sospechosos","ClueWoW · Clues and suspects"))
   for _,d in ipairs(rows) do

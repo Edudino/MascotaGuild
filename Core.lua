@@ -726,7 +726,13 @@ function ns.MigrateDB(db, cdb)
   end
 end
 
+function ns.GuildOnly() return ns.onlyGuild == true end
+function ns.ToolsSync()
+  return ns.onlyGuild or (ns.db and ns.db.ui.pauseSocialRaid and IsInRaid and IsInRaid()) or false
+end
+
 function ns.InitDB()
+  ns.firstInstall = MascotaGuildDB == nil
   -- Las migraciones no se repiten al cargar una base del esquema actual.
   -- Conservar los valores danados por separado antes de reparar su estructura.
   local function root(v)
@@ -763,6 +769,8 @@ function ns.InitDB()
       or not (sz[1] > 0 and sz[2] > 0) then ui.winSize = nil end
   ns.MigrateDB(db, MascotaGuildCharDB)
   ns.db, ns.cdb = db, MascotaGuildCharDB
+  ns.onlyGuild = ui.onlyGuild == true
+  if ns.firstInstall then ui.chooseMode=true end
   -- idioma: el elegido en Ajustes o, si no, el del cliente (español si el juego esta en español)
   ns.SetLangFromDB()
   ns.ApplyDataLocale()
@@ -783,6 +791,7 @@ function ns.G()
     ns._lastGuildKey = key
     ns.parseCache = {}
   end
+  ns.GuildSync.Attach(g)
   return g, key
 end
 

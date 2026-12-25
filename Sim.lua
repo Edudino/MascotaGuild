@@ -2498,7 +2498,7 @@ function Sim.Apply(S, r)
   end
   -- a partir de aqui r.a es el JUGADOR (cuenta) y r.char el personaje
   r = setmetatable({ a = P, char = char }, { __index = r })
-  wallet(S, r.a)
+  if not S.guildView then wallet(S, r.a) end
   if k == "C" then
     local used = S.pets[r.a] or 0
     local p = r.p
@@ -3024,6 +3024,7 @@ function Sim.Apply(S, r)
   elseif k == "RL" then
     if byOfficer(r) and (S.raidLock and true or false) ~= r.on then
       S.raidLock = r.on or nil
+      if S.guildView then return end
       feed(S, T, whoS(r.a) .. (r.on and " ha cerrado el addon para la banda: no se podrá abrir en banda (los oficiales sí)." or " ha vuelto a permitir abrir el addon en banda."), r.a)
     end
   elseif k == "U" then
@@ -3155,7 +3156,7 @@ function Sim.Apply(S, r)
       while #S.phrases > C.PHRASES_MAX do table.remove(S.phrases, 1) end
     end
   end
-  checkStage(S, T)
+  if not S.guildView then checkStage(S, T) end
 end
 
 ---------------------------------------------------------------------------

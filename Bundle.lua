@@ -41,13 +41,14 @@ local function sendChunks(id, data, target, src, tick, epoch)
     if i % 16 == 0 then tick(true) end
     if epoch ~= ns.guildEpoch then return end
     Comm.curSrc = src
-    Comm.Send("Z;" .. id .. ";" .. i .. ";" .. n .. ";" .. string.sub(data, (i - 1) * CHUNK + 1, i * CHUNK), "WHISPER", target, true)
+    Comm.Send("Z;" .. id .. ";" .. i .. ";" .. n .. ";" .. string.sub(data, (i - 1) * CHUNK + 1, i * CHUNK), "WHISPER", target, true, nil,
+      (id:sub(1,1)=="u" or id:sub(1,1)=="v") and ns.PREFIX_GUILD or nil)
     Comm.curSrc = nil
   end
 end
 
 -- registros por susurro, comprimidos: un paquete por pieza (si se pierde un mensaje, solo se pierde esa pieza)
-function Comm.SendRecordBundles(ids, target, src, done)
+function Comm.SendRecordBundles(ids, target, src, done, tools)
   local g, epoch = ns.G(), ns.guildEpoch
   if not g or #ids == 0 then return end
   Comm.Job(function(tick)
@@ -58,7 +59,7 @@ function Comm.SendRecordBundles(ids, target, src, done)
       if ns.guildEpoch ~= epoch or ns.G() ~= g then return end
       local piece = zip(table.concat(items))
       bundleN = bundleN + 1
-      sendChunks("r" .. bundleN, #piece .. ":" .. piece, target, src, tick, epoch)
+      sendChunks((tools and "u" or "r") .. bundleN, #piece .. ":" .. piece, target, src, tick, epoch)
       items, size = {}, 0
       tick(true)
     end
@@ -77,7 +78,7 @@ function Comm.SendRecordBundles(ids, target, src, done)
 end
 
 -- copia compactada (ya serializada) por susurro, comprimida
-function Comm.SendSnapBundle(str, day, hash, target)
+function Comm.SendSnapBundle(str, day, hash, target, tools)
   local epoch = ns.guildEpoch
   Comm.Job(function(tick)
     local parts = {}
@@ -90,7 +91,7 @@ function Comm.SendSnapBundle(str, day, hash, target)
     end
     bundleN = bundleN + 1
     if epoch ~= ns.guildEpoch then return end
-    sendChunks("s" .. bundleN .. "." .. ns.Num(day) .. "." .. ns.Num(hash), table.concat(parts), target, "Q-zip", tick, epoch)
+    sendChunks((tools and "v" or "s") .. bundleN .. "." .. ns.Num(day) .. "." .. ns.Num(hash), table.concat(parts), target, "Q-zip", tick, epoch)
   end, nil, nil, "Sync.CompressSnapshot")
 end
 
@@ -112,7 +113,7 @@ local function onComplete(sender, id, data)
   local pieces = splitLen(data)
   if not pieces then return end
   local kind = string.sub(id, 1, 1)
-  if kind == "r" then
+  if kind == "r" or kind == "u" then
     local epoch = ns.guildEpoch
     Comm.Job(function(tick)
       for _, z in ipairs(pieces) do
@@ -125,7 +126,7 @@ local function onComplete(sender, id, data)
             if i % 8 == 0 then tick(true) end
             if epoch ~= ns.guildEpoch then return end
             local rid, payload = string.match(it, "^([^=]+#%d+)=(.*)$")
-            if rid and payload ~= "" then
+            if rid and payload ~= "" and (kind ~= "u" or ns.GuildSync.Allowed(payload)) then
               Comm.ForgetPush(rid)
               if ns.StoreRecord(rid, payload, true) then Comm.NoteProgress(sender) end
             end
@@ -133,8 +134,8 @@ local function onComplete(sender, id, data)
         end
       end
     end, nil, nil, "Sync.DecompressRecords")
-  elseif kind == "s" then
-    local hash = select(2, string.match(id, "^s%d+%.(%d+)%.(%d+)$"))
+  elseif kind == "s" or kind == "v" then
+    local hash = select(2, string.match(id, "^[sv]%d+%.(%d+)%.(%d+)$"))
     hash = tonumber(hash)
     if not hash then return end
     local epoch = ns.guildEpoch
@@ -150,7 +151,10 @@ local function onComplete(sender, id, data)
       local str = table.concat(out)
       return str, ns.HashSliced(str)
     end, function(ok, str, hv)
-      if epoch == ns.guildEpoch and ok and str and hv == hash then Comm.AdoptSnapshot(str, hash, sender) end
+      if epoch == ns.guildEpoch and ok and str and hv == hash then
+        if kind == "v" then ns.GuildSync.Adopt(str,hash,sender)
+        else Comm.AdoptSnapshot(str, hash, sender) end
+      end
     end, nil, "Sync.DecompressSnapshot")
   end
 end

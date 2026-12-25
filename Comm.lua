@@ -76,7 +76,8 @@ end
 -- largo, nadie lo recibe y a los demas les faltaria para siempre
 Comm.oversize = { n = 0, last = {} }
 Comm.srcStat = {}   -- mensajes metidos en cola desde el inicio, por origen (diagnostico)
-function Comm.Send(text, channel, target, low, rid)
+function Comm.Send(text, channel, target, low, rid, prefix)
+  if ns.ToolsSync() and not prefix and not ns.GuildSync.Outgoing(text) then return end
   if #text > 255 then
     local ov = Comm.oversize
     ov.n = ov.n + 1
@@ -97,7 +98,7 @@ function Comm.Send(text, channel, target, low, rid)
   if q == highQ and k1 == "R" then
     while pos > 1 and string.sub(q[pos - 1].text, 1, 1) == "S" do pos = pos - 1 end
   end
-  table.insert(q, pos, { text = text, channel = channel or "GUILD", target = target, rid = rid, src = src, ids = Comm.curIds, qt = now(), guild = ns.GuildKey() })
+  table.insert(q, pos, { prefix = prefix, text = text, channel = channel or "GUILD", target = target, rid = rid, src = src, ids = Comm.curIds, qt = now(), guild = ns.GuildKey() })
   if rid then queuedIds[rid] = true end
 end
 
@@ -131,7 +132,8 @@ end
 -- devuelve "ok", "retry" (bloqueo/limite: reintentar sin descartar) o "fail"
 local function sendOne(m)
   if m.guild ~= ns.GuildKey() then return "fail" end
-  local ok, res = pcall(C_ChatInfo.SendAddonMessage, ns.PREFIX, m.text, m.channel, m.target)
+  if ns.ToolsSync() and not m.prefix and not ns.GuildSync.Outgoing(m.text) then return "ok" end
+  local ok, res = pcall(C_ChatInfo.SendAddonMessage, m.prefix or ns.PREFIX, m.text, m.channel, m.target)
   trackSend(ok, res)
   if not ok then return "fail" end
   Comm.lastRes = res
@@ -255,6 +257,7 @@ function Comm.Pump()
   local hold = t < lootUntil or (resumeAt and t < resumeAt)
   if not hold then
     resumeAt = nil
+    ns.GuildSync.CheckMode()
     drain(t)
     if pendingMatch and t >= pendingMatch.nextAt and lastIn == 0 then Comm.CheckPendingMatch(t) end
     if pendingFull or (offerAt and t >= offerAt) then
@@ -265,6 +268,7 @@ function Comm.Pump()
       Comm.SendDigest()
     end
     if pendingSnap and lastIn == 0 then pendingSnap = nil; Comm.MaybeCreateSnapshot() end
+    ns.GuildSync.Pump(t)
     sendWhispers()
     Comm.ProcessPushes(t)
     Comm.DripTick(t)
@@ -464,6 +468,11 @@ end
 
 -- huella: cuantos registros tengo y como veo la mascota (generacion, nombre, XP)
 function Comm.RecCount()
+  if ns.GuildOnly() then
+    local g,n=ns.G(),0
+    if g then for _ in pairs(g.recs) do n=n+1 end end
+    return n
+  end
   local g = ns.G()
   local n = 0
   if g then
@@ -488,6 +497,7 @@ local printJob
 -- aplicarlos por lotes, avanzar y serializar + hash. El resultado es el mismo que de golpe. Mientras tanto se
 -- devuelve la huella anterior (que nadie compara si no es del mismo instante).
 function Comm.MyPrint()
+  if ns.GuildOnly() then return "0:0:0" end
   local g = ns.G()
   if not g then return "0:0:0" end
   local G = floor(GetServerTime() / C.STEP) * C.STEP - C.STEP
@@ -594,6 +604,7 @@ end
 
 local lastFull = -1000
 function Comm.SendSummary(target, compact)
+  if ns.ToolsSync() then return ns.GuildSync.Hello() end
   if Comm.Paused() then pendingFull = true; return end
   local g = ns.G()
   if not g then return end
@@ -673,6 +684,7 @@ function Comm.ContigDigest(fresh)
 end
 
 function Comm.SendDigest()
+  if ns.ToolsSync() then return ns.GuildSync.Hello() end
   if Comm.Paused() then pendingDigest = true; return end
   local g = ns.G()
   if not g then return end
@@ -686,6 +698,7 @@ end
 -- cada 3 min: el resumen completo si hay alguien conectado con una version que no entiende D (o cada 15 min, para
 -- que nadie se quede con datos viejos de los demas); si no, solo la huella
 function Comm.PeriodicSummary()
+  if ns.ToolsSync() then return ns.GuildSync.Hello() end
   local t = now()
   local needFull = t - lastFull >= 900
   if not needFull then
@@ -1017,6 +1030,7 @@ end
 
 -- registros que me faltan segun lo que dicen los demas
 function Comm.SyncMissing(strict)
+  if ns.ToolsSync() then return 0,Comm.RecCount() end
   local g = ns.G()
   if not g then return 0, 0 end
   local miss, total = 0, 0
@@ -1049,6 +1063,7 @@ end
 -- sincronizando = todavia no se sabe que tienen los demas (primer minuto) o falta algo de verdad
 local lastContigSum, lastProgress = 0, nil
 function Comm.Syncing(strict)
+  if ns.ToolsSync() then return ns.GuildSync.Status() end
   local miss, total = Comm.SyncMissing(strict)
   local t = now()
   if not Comm.gotSummary and t - (Comm.startT or 0) < 60 then return true, miss, total, true end
@@ -1472,6 +1487,7 @@ local snapReq = {}
 -- falta (N;autor;desde;hasta) a alguien que dice tenerlo.
 local gapAsked, gapServed = {}, {}
 function Comm.RequestGaps()
+  if ns.ToolsSync() then return end
   if Comm.Paused() or lastIn > 0 then return end
   local g = ns.G()
   if not g or not Comm.gotSummary then return end
@@ -1642,6 +1658,7 @@ end
 -- crea un snapshot propio de los datos de hace mas de SNAP_LAG_DAYS dias
 local creatingSnap = false
 function Comm.MaybeCreateSnapshot()
+  if ns.ToolsSync() then return end
   if Comm.Paused() or lastIn > 0 then pendingSnap = true; return end
   local g = ns.G()
   if not g then return end
@@ -1712,6 +1729,11 @@ function Comm.OnMessage(text, channel, sender)
   if type(sender) ~= "string" or sender == "" then return end
   if ns.RaidPerf then ns.RaidPerf.rx = ns.RaidPerf.rx + 1 end
   local kind = string.sub(text, 1, 1)
+  if ns.ToolsSync() and not ns.GuildSync.Legacy(kind,text,channel,sender) then return end
+  if kind=="S" and not ns.ToolsSync() then
+    local guid=text:match("^S;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;([^;]+)")
+    if guid then ns.GuildSync.FullPeer(guid) end
+  end
   if background[kind] and (Comm.Paused() or lastIn > 0 or (not ns.SliceSync and ns.SyncRemaining() <= 0)) then
     if InCombatLockdown() then stopped = true end
     if lastIn - firstIn >= 2047 then pendingFull = true; return end
@@ -1787,12 +1809,17 @@ function Comm.Init()
   Comm.startT = now()
   if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
     C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX)
+    C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX_GUILD)
     if ns.PREFIX_LOOT then C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX_LOOT) end
   end
   local f = CreateFrame("Frame")
   f:RegisterEvent("CHAT_MSG_ADDON")
   f:SetScript("OnEvent", function(_, _, prefix, text, channel, sender)
     if isSecret(prefix) then return end
+    if prefix == ns.PREFIX_GUILD then
+      if not isSecret(text) and not isSecret(sender) and not isSecret(channel) then ns.GuildSync.Receive(text,channel,sender) end
+      return
+    end
     if prefix == ns.PREFIX_LOOT then
       -- canal propio de las tiradas de botin: solo mensajes L
       if not isSecret(text) and type(text) == "string" and (string.sub(text, 1, 2) == "L;" or string.sub(text, 1, 2) == "C;") then Comm.OnMessage(text, channel, sender) end
@@ -1815,6 +1842,7 @@ function Comm.InvalidatePrint()
 end
 
 function Comm.ResetSync()
+  ns.GuildSync.Reset()
   lootUntil, queuedCost = 0, 0
   inbox, firstIn, lastIn = {}, 1, 0
   resumeAt, stopped, pendingFull, pendingDigest, pendingSnap = nil, nil, nil, nil, nil

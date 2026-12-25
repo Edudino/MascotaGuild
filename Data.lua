@@ -1,7 +1,8 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "1.91.6"
+ns.VERSION = "2.0.0"
+ns.PREFIX_GUILD = "MGuildTools2"
 ns.PROTO = 58
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 ns.PREFIX_LOOT = "MascotaGuildL" -- solo tiradas de botin: el limite de envio del juego va por prefijo y la sincronizacion

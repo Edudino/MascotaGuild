@@ -72,10 +72,15 @@ n.RCShow()
 local panel=n.RCFrame()
 panel.tabs[6].fn()
 check(panel.tabs[6].tx:GetText():find("39",1,true) and panel.rows[1].guid~=a.guid,"filtro real de 39 sin respuesta en banda de 40")
-local msg
-e.ChatFrame_OpenChat=function(s)msg=s end
-panel.rows[1].tell.fn()
-check(msg and msg:sub(1,3)=="/w ","aviso individual como borrador")
+local msg,tells,draft
+tells=0
+local chatSend=e.SendChatMessage
+e.ChatFrame_OpenChat=function() draft=true end
+e.SendChatMessage=function(t,kind,_,to) msg={t,kind,to};tells=tells+1 end
+panel.rows[1].tell.fn();panel.rows[1].tell.fn()
+check(msg and msg[1]~="" and msg[2]=="WHISPER" and type(msg[3])=="string" and msg[3]~="" and not draft,"el aviso individual se susurra al pulsar, sin borrador en el chat")
+check(tells==1,"dos clics seguidos no susurran dos veces")
+e.SendChatMessage=chatSend
 local restart=n.RCStart
 local refreshed=0
 n.RCStart=function() refreshed=refreshed+1 end

@@ -353,8 +353,15 @@ function ns.RCFlags(r)
     a.missing or a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or a.noEnch>0,
     a.dur>=0 and a.dur<50, false, a.dur<0 or a.unknown or a.partial}
 end
+-- boton "Avisar" de cada fila: el susurro sale al pulsar (no deja el texto escrito en el chat). 5 s entre avisos a la misma persona.
+local told = {}
 function ns.RCWhisper(guid)
-  if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() or not ChatFrame_OpenChat then return end
+  if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() or not SendChatMessage then return end
+  if C_ChatInfo and safe(C_ChatInfo.InChatMessagingLockdown) then
+    ns.Print(tr("El juego no deja susurrar ahora. Prueba al acabar el combate.", "The game does not allow whispers right now. Try after the fight."))
+    return
+  end
+  if told[guid or ""] and GetTime() - told[guid] < 5 then return end
   for _, r in ipairs(ns.RCRows()) do
     if r.guid==guid and r.guid~=ns.Me() and r.full~="?" then
       local text = r.a and (#r.bad>0 and (tr("Revisa ","Please check ")..table.concat(r.bad,", ")) or nil)
@@ -367,7 +374,11 @@ function ns.RCWhisper(guid)
         end
       end
       if not r.a then text=tr("¿Tienes todo listo para la banda?","Ready for the raid?") end
-      if text then ChatFrame_OpenChat("/w "..r.full.." "..text) end
+      if text then
+        text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", "/")
+        if pcall(SendChatMessage, text, "WHISPER", nil, ns.TellName(r.full) or r.full) then told[guid] = GetTime()
+        else ns.Print(tr("No se ha podido enviar el susurro.", "The whisper could not be sent.")) end
+      end
       return
     end
   end

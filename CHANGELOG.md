@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.1.1
+- Raid check: the Whisper button on each player now sends the whisper right away instead of leaving it typed in the chat box.
+- Repaso de la banda: el botón Avisar de cada jugador manda el susurro al pulsarlo, en vez de dejarlo escrito en el chat.
+
 ## 2.1.0
 - Raid check window: new officer button 'Sound alert'. Players missing a consumable hear a voice alert, and everyone sees on screen what they still need. The sound can be turned off in You > Settings > General. Restart the game after updating to hear it.
 - Repaso de la banda: nuevo botón de oficial 'Avisar con sonido'. A quien le falte algún consumible le suena un aviso con voz, y a cada uno le sale en pantalla lo que le falta. El sonido se puede apagar en Tú > Ajustes > General. Hay que reiniciar el juego después de actualizar para oírlo.

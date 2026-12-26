@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.1.2
+- Updated the raid consumables alert with a shorter horn, a smoother transition and a warmer voice with softer S sounds.
+- El aviso de consumibles de banda tiene una bocina más breve, una transición más suave y una voz más cálida con menos silbido en las eses.
+
 ## 2.1.1
 - Raid check: the Whisper button on each player now sends the whisper right away instead of leaving it typed in the chat box.
 - Repaso de la banda: el botón Avisar de cada jugador manda el susurro al pulsarlo, en vez de dejarlo escrito en el chat.

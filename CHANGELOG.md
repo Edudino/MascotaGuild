@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.1.3
+- Raid check: Whisper now sends the consumables sound only to the selected player. The raid-wide announcement remains text only. Both players need 2.1.3 or later for individual audio.
+- Repaso de banda: el botón Avisar de cada fila envía el susurro y el aviso de consumibles solo al jugador elegido. Avisar en banda sigue siendo solo texto. El oficial y el destinatario necesitan la 2.1.3 o posterior para el sonido individual.
+
 ## 2.1.2
 - Updated the raid consumables alert with a shorter horn, a smoother transition and a warmer voice with softer S sounds.
 - El aviso de consumibles de banda tiene una bocina más breve, una transición más suave y una voz más cálida con menos silbido en las eses.

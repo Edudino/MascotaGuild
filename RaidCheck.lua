@@ -133,8 +133,8 @@ function ns.RCMyMissing()
   if st.dur >= 0 and st.dur < 50 then out[#out + 1] = L("durabilidad") end
   return out
 end
-ns.RC_WARN_EVERY = 15 -- segundos entre avisos
-local lastSent, lastGot
+ns.RC_WARN_EVERY = 5 -- segundos entre avisos a la misma persona
+local lastGot
 function ns.RCWarnShow(who)
   local miss = ns.RCMyMissing()
   local txt
@@ -144,25 +144,6 @@ function ns.RCWarnShow(who)
   if not miss or miss.supplies then ns.RCWarnSound() end -- (si no se puede saber lo que llevas, suena)
   if ns.Notif().screenAll then ns.BigAlert(txt) end
   ns.Print((who and (who .. ": ") or "") .. txt)
-end
--- boton "Avisar con sonido" de la ventana del repaso (oficiales)
-function ns.RCWarn()
-  if not ns.AmOfficer() then return false, tr("Solo los oficiales pueden avisar a la banda.", "Only officers can alert the raid.") end
-  if not groupChan() or not ns.IsGuildGroup or not ns.IsGuildGroup() then
-    return false, tr("Tienes que estar en un grupo o banda de la guild.", "You must be in a guild group or raid.")
-  end
-  if safe(InCombatLockdown) then return false, tr("En combate no se puede avisar.", "You cannot send it in combat.") end
-  local t = GetTime()
-  if lastSent and t - lastSent < ns.RC_WARN_EVERY then
-    return false, tr("Espera unos segundos para volver a avisar.", "Wait a few seconds before sending it again.")
-  end
-  if not ns.Comm.SendNow("C;w;" .. math.floor(t * 10), groupChan(), nil, ns.PREFIX_LOOT) then
-    return false, tr("El juego no ha dejado enviar el aviso. Prueba otra vez.", "The game blocked the message. Try again.")
-  end
-  lastSent = t
-  ns.RCWarnSound()
-  ns.Print(tr("Aviso enviado a la banda.", "Reminder sent to the raid."))
-  return true
 end
 -- solo vale si lo manda un oficial que esta en tu grupo
 local function warnFrom(sender)
@@ -189,7 +170,7 @@ local function queuePaint()
   repaint=true
   C_Timer.After(0.15,function() repaint=false; pcall(ns.RCPaint) end)
 end
-function ns.OnCheckMsg(sender, f)
+function ns.OnCheckMsg(sender, f, channel)
   if type(f) ~= "table" then return end
   if f[2] == "q" then
     local token = tonumber(f[3])
@@ -201,12 +182,12 @@ function ns.OnCheckMsg(sender, f)
     if not ns.IsGuildGroup or not ns.IsGuildGroup() then return end
     send(ns.RCAnswerPayload(token))
   elseif f[2] == "w" then
-    -- aviso sonoro de un oficial
+    if channel ~= "WHISPER" or not ns.Me() or f[4] ~= ns.Me() then return end
     if not tonumber(f[3]) or safe(InCombatLockdown) or not ns.IsGuildGroup or not ns.IsGuildGroup() then return end
     local who, guid = warnFrom(sender)
     if not who or guid == ns.Me() then return end
     local t = GetTime()
-    if lastGot and t - lastGot < ns.RC_WARN_EVERY - 5 then return end
+    if lastGot and t - lastGot < ns.RC_WARN_EVERY then return end
     lastGot = t
     ns.RCWarnShow(who)
   elseif f[2] == "a" then
@@ -361,7 +342,7 @@ function ns.RCWhisper(guid)
     ns.Print(tr("El juego no deja susurrar ahora. Prueba al acabar el combate.", "The game does not allow whispers right now. Try after the fight."))
     return
   end
-  if told[guid or ""] and GetTime() - told[guid] < 5 then return end
+  if told[guid or ""] and GetTime() - told[guid] < ns.RC_WARN_EVERY then return end
   for _, r in ipairs(ns.RCRows()) do
     if r.guid==guid and r.guid~=ns.Me() and r.full~="?" then
       local text = r.a and (#r.bad>0 and (tr("Revisa ","Please check ")..table.concat(r.bad,", ")) or nil)
@@ -376,7 +357,15 @@ function ns.RCWhisper(guid)
       if not r.a then text=tr("¿Tienes todo listo para la banda?","Ready for the raid?") end
       if text then
         text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", "/")
-        if pcall(SendChatMessage, text, "WHISPER", nil, ns.TellName(r.full) or r.full) then told[guid] = GetTime()
+        local target = ns.TellName(r.full) or r.full
+        local ok, sent = pcall(SendChatMessage, text, "WHISPER", nil, target)
+        if ok and sent ~= false then
+          told[guid] = GetTime()
+          if not safe(InCombatLockdown) then
+            local peer = ns.Comm.peerName[guid]
+            if peer and ns.NameKey(ns.StripRealm(peer)) == ns.NameKey(r.full) then target = peer end
+            ns.Comm.SendNow("C;w;" .. math.floor(GetTime()*10) .. ";" .. guid, "WHISPER", target, ns.PREFIX_LOOT)
+          end
         else ns.Print(tr("No se ha podido enviar el susurro.", "The whisper could not be sent.")) end
       end
       return
@@ -493,7 +482,6 @@ local function build()
   end
   P.again = fb(L("Repasar otra vez"), 0.4, 0.75, 1, function() local ok, e = ns.RCStart(); if not ok then ns.Print(e) end end)
   P.say = fb(L("Avisar en banda"), 1, 0.82, 0.25, announce)
-  P.warn = fb(tr("Avisar con sonido", "Sound alert"), 1, 0.45, 0.3, function() local ok, e = ns.RCWarn(); if not ok then ns.Print(e) end end)
   local p = ns.db and ns.db.ui and ns.db.ui.rcPos
   local ok = type(p) == "table" and p[1] and pcall(P.SetPoint, P, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then P:ClearAllPoints(); P:SetPoint("CENTER", UIParent, "CENTER", 0, 80) end
@@ -565,7 +553,6 @@ function ns.RCPaint()
   end
   P.again:ClearAllPoints(); P.again:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 10)
   P.say:ClearAllPoints(); P.say:SetPoint("LEFT", P.again, "RIGHT", 8, 0)
-  P.warn:ClearAllPoints(); P.warn:SetPoint("LEFT", P.say, "RIGHT", 8, 0)
 end
 
 function ns.RCShow()

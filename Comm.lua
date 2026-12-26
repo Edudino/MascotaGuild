@@ -1793,8 +1793,9 @@ function receive(text, channel, sender)
     if channel == "GUILD" or channel == "WHISPER" then onSkips(sender, ns.Split(text, ";", 4)) end
   elseif kind == "C" then
     -- repaso de la banda (RaidCheck.lua): pregunta del oficial y respuestas
-    if (channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnCheckMsg then
-      ns.OnCheckMsg(sender, ns.Split(text, ";"))
+    local private = channel == "WHISPER" and text:sub(1,4) == "C;w;"
+    if (private or channel == "RAID" or channel == "PARTY" or channel == "INSTANCE_CHAT") and ns.OnCheckMsg then
+      ns.OnCheckMsg(sender, ns.Split(text, ";"), channel)
     end
   elseif kind == "L" then
     -- tirada de botin del maestro despojador (Botin.lua): ventanita con botones para tirar

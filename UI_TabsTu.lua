@@ -90,6 +90,11 @@ local function tabAjustes(S, out)
   add(out,L("Avisos grandes en pantalla "),
     yesno(n.screenAll), function() n.screenAll = not n.screenAll; UI.RefreshWindow() end, kind(n.screenAll))
   add(out, L("Sonidos"), yesno(n.sound), function() n.sound = not n.sound; UI.RefreshWindow() end, kind(n.sound))
+  if n.sound then
+    local on = n.sndWarn ~= false
+    add(out, tr("Sonido del aviso de un oficial ", "Officer alert sound "), yesno(on), function() n.sndWarn = not on; UI.RefreshWindow() end, kind(on),
+      tr("Probar", "Test"), function() ns.RCWarnSound(true) end, "ghost")
+  end
   if not ns.GuildOnly() then add(out,L("Bocadillos de la mascota "),
     yesno(n.bubble), function() n.bubble = not n.bubble; UI.RefreshWindow() end, kind(n.bubble)) end
   return

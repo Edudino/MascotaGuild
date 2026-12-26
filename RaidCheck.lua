@@ -110,6 +110,72 @@ ns.RC = ns.RC or { token = nil, answers = {}, at = nil }
 local seenQ, recentQ, repaint = {}, {}, false
 local function tr(a,b) return ns.lang == "en" and b or a end
 
+---------------------------------------------------------------------------
+-- Aviso sonoro del oficial (sound/aviso.ogg, grabado para la guild)
+---------------------------------------------------------------------------
+-- va por el canal general para oirlo aunque los efectos esten bajos; se apaga con Sonidos o con su interruptor
+function ns.RCWarnSound(force)
+  local n = ns.Notif()
+  if not force and (not n.sound or n.sndWarn == false) then return false end
+  return (pcall(PlaySoundFile, "Interface\\AddOns\\MascotaGuild\\sound\\aviso.ogg", "Master"))
+end
+
+-- lo que me falta a mi, para el texto del aviso (nil = no se puede saber)
+function ns.RCMyMissing()
+  local ok, st = pcall(ns.RCMyStatus)
+  if not ok or type(st) ~= "table" or not st.readable then return nil end
+  local out = {}
+  -- out.supplies: falta algun consumible (solo entonces suena el aviso)
+  local function item(v, name) if v == "0" or v == "b" then out[#out + 1] = name; out.supplies = true end end
+  item(st.flask, L("frasco")); item(st.food, L("comida")); item(st.oil, L("aceite/piedra"))
+  if st.el < st.elNeed then out[#out + 1] = L("elixires"); out.supplies = true end
+  if st.noEnch > 0 then out[#out + 1] = L("encantamientos") end
+  if st.dur >= 0 and st.dur < 50 then out[#out + 1] = L("durabilidad") end
+  return out
+end
+ns.RC_WARN_EVERY = 15 -- segundos entre avisos
+local lastSent, lastGot
+function ns.RCWarnShow(who)
+  local miss = ns.RCMyMissing()
+  local txt
+  if miss and #miss > 0 then txt = tr("Prepárate para la banda. Te falta: ", "Get ready for the raid. You are missing: ") .. table.concat(miss, ", ")
+  elseif miss then txt = tr("Aviso de preparación: tú ya lo tienes todo.", "Raid prep reminder: you are all set.")
+  else txt = tr("Prepárate para la banda: consumibles y encantamientos.", "Get ready for the raid: consumables and enchants.") end
+  if not miss or miss.supplies then ns.RCWarnSound() end -- (si no se puede saber lo que llevas, suena)
+  if ns.Notif().screenAll then ns.BigAlert(txt) end
+  ns.Print((who and (who .. ": ") or "") .. txt)
+end
+-- boton "Avisar con sonido" de la ventana del repaso (oficiales)
+function ns.RCWarn()
+  if not ns.AmOfficer() then return false, tr("Solo los oficiales pueden avisar a la banda.", "Only officers can alert the raid.") end
+  if not groupChan() or not ns.IsGuildGroup or not ns.IsGuildGroup() then
+    return false, tr("Tienes que estar en un grupo o banda de la guild.", "You must be in a guild group or raid.")
+  end
+  if safe(InCombatLockdown) then return false, tr("En combate no se puede avisar.", "You cannot send it in combat.") end
+  local t = GetTime()
+  if lastSent and t - lastSent < ns.RC_WARN_EVERY then
+    return false, tr("Espera unos segundos para volver a avisar.", "Wait a few seconds before sending it again.")
+  end
+  if not ns.Comm.SendNow("C;w;" .. math.floor(t * 10), groupChan(), nil, ns.PREFIX_LOOT) then
+    return false, tr("El juego no ha dejado enviar el aviso. Prueba otra vez.", "The game blocked the message. Try again.")
+  end
+  lastSent = t
+  ns.RCWarnSound()
+  ns.Print(tr("Aviso enviado a la banda.", "Reminder sent to the raid."))
+  return true
+end
+-- solo vale si lo manda un oficial que esta en tu grupo
+local function warnFrom(sender)
+  local key = ns.NameKey(ns.StripRealm(tostring(sender)))
+  for _, u in ipairs(groupUnits()) do
+    local name, guid = ns.UnitFullName(u), safe(UnitGUID, u)
+    if name and ns.NameKey(name) == key then
+      if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) or not ns.IsOfficer(guid) then return nil end
+      return name, guid
+    end
+  end
+end
+
 local function send(msg)
   local chan = groupChan()
   if not chan or not ns.Comm or not ns.Comm.SendNow then return false end
@@ -134,6 +200,15 @@ function ns.OnCheckMsg(sender, f)
     if #recentQ > 128 then seenQ[table.remove(recentQ,1)] = nil end
     if not ns.IsGuildGroup or not ns.IsGuildGroup() then return end
     send(ns.RCAnswerPayload(token))
+  elseif f[2] == "w" then
+    -- aviso sonoro de un oficial
+    if not tonumber(f[3]) or safe(InCombatLockdown) or not ns.IsGuildGroup or not ns.IsGuildGroup() then return end
+    local who, guid = warnFrom(sender)
+    if not who or guid == ns.Me() then return end
+    local t = GetTime()
+    if lastGot and t - lastGot < ns.RC_WARN_EVERY - 5 then return end
+    lastGot = t
+    ns.RCWarnShow(who)
   elseif f[2] == "a" then
     local token, guid = tonumber(f[3]), f[4]
     if not token or token ~= ns.RC.token or type(guid) ~= "string" or not string.find(guid, "^Player%-[%w%-]+$") then return end
@@ -407,6 +482,7 @@ local function build()
   end
   P.again = fb(L("Repasar otra vez"), 0.4, 0.75, 1, function() local ok, e = ns.RCStart(); if not ok then ns.Print(e) end end)
   P.say = fb(L("Avisar en banda"), 1, 0.82, 0.25, announce)
+  P.warn = fb(tr("Avisar con sonido", "Sound alert"), 1, 0.45, 0.3, function() local ok, e = ns.RCWarn(); if not ok then ns.Print(e) end end)
   local p = ns.db and ns.db.ui and ns.db.ui.rcPos
   local ok = type(p) == "table" and p[1] and pcall(P.SetPoint, P, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then P:ClearAllPoints(); P:SetPoint("CENTER", UIParent, "CENTER", 0, 80) end
@@ -478,6 +554,7 @@ function ns.RCPaint()
   end
   P.again:ClearAllPoints(); P.again:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 10)
   P.say:ClearAllPoints(); P.say:SetPoint("LEFT", P.again, "RIGHT", 8, 0)
+  P.warn:ClearAllPoints(); P.warn:SetPoint("LEFT", P.say, "RIGHT", 8, 0)
 end
 
 function ns.RCShow()

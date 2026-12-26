@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.1.0
+- Raid check window: new officer button 'Sound alert'. Players missing a consumable hear a voice alert, and everyone sees on screen what they still need. The sound can be turned off in You > Settings > General. Restart the game after updating to hear it.
+- Repaso de la banda: nuevo botón de oficial 'Avisar con sonido'. A quien le falte algún consumible le suena un aviso con voz, y a cada uno le sale en pantalla lo que le falta. El sonido se puede apagar en Tú > Ajustes > General. Hay que reiniciar el juego después de actualizar para oírlo.
+
 ## 2.0.2
 - Guild only now suppresses social alerts and the pet combat summary. Task reminders queued in combat appear directly afterwards and respect your chat and screen settings.
 - Solo Guild silencia los avisos sociales y el resumen de combate de la mascota. Los recordatorios de tareas pendientes se muestran directamente tras el combate según tus ajustes de chat y pantalla.

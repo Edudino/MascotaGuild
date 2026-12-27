@@ -20,6 +20,7 @@ function ns.TodoData()
   local cdb = ns.cdb or {}
   cdb.todo = cdb.todo or {}
   local t = cdb.todo
+  t.tracked = t.tracked or {}
   t.done = t.done or {}   -- clave -> hora (servidor) en la que caduca la marca
   t.pcd = t.pcd or {}     -- cooldowns de profesion leidos: clave -> { prof, name, exp }
   return t
@@ -51,6 +52,17 @@ function ns.TodoAvailable(it)
   if not it.minLevel then return true end
   local lv = tonumber(call(UnitLevel, "player")) or 0
   return lv >= it.minLevel
+end
+
+-- Preferencias por personaje. No confundir "sin seguimiento" con "hecha".
+function ns.TodoTracked(key)
+  local value = ns.TodoData().tracked[key]
+  if value == nil then return key ~= "writ" end
+  return value == true
+end
+
+function ns.TodoToggleTracking(key)
+  ns.TodoData().tracked[key] = not ns.TodoTracked(key)
 end
 
 function ns.TodoDone(key)
@@ -250,7 +262,7 @@ function ns.TodoProfCooldowns(profs)
       o.left = math.max(o.left, left)
       return
     end
-    out[#out + 1] = { prof = prof, name = name, left = left }
+    out[#out + 1] = { prof = prof, name = name, left = left, key = "cd:" .. key }
     seen[key] = #out
   end
   for _, e in ipairs(ns.TodoKnownCooldowns()) do addE(e.prof, e.name, e.left) end
@@ -270,9 +282,9 @@ end
 function ns.TodoReadyList()
   local list = {}
   local ds = ns.TodoDedicatedStudy()
-  if ds and ds <= 0 then list[#list + 1] = L("Estudio dedicado") end
+  if ds and ds <= 0 and ns.TodoTracked("study") then list[#list + 1] = L("Estudio dedicado") end
   for _, e in ipairs(ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})) do
-    if e.left <= 0 then list[#list + 1] = e.name .. " (" .. L(e.prof) .. ")" end
+    if e.left <= 0 and ns.TodoTracked(e.key) then list[#list + 1] = e.name .. " (" .. L(e.prof) .. ")" end
   end
   return list
 end
@@ -281,7 +293,7 @@ end
 function ns.TodoPendingList(period)
   local list = {}
   for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == period and ns.TodoAvailable(it) and not ns.TodoDone(it.key) then list[#list + 1] = L(it.label) end
+    if it.period == period and ns.TodoTracked(it.key) and ns.TodoAvailable(it) and not ns.TodoDone(it.key) then list[#list + 1] = L(it.label) end
   end
   return list
 end

@@ -39,12 +39,12 @@ end
 ---------------------------------------------------------------------------
 -- Lo mio
 ---------------------------------------------------------------------------
-function ns.RCMyStatus()
+function ns.RCMyStatus(previewSpec)
   local cls = ns.MyClassLevel and ns.MyClassLevel() or nil
   -- la spec elegida en Guild > Preparacion (como alli) o la que llevas
-  local spec = tonumber(ns.cdb and ns.cdb.prepSpec) or (ns.MySpec and ns.MySpec()) or 1
+  local spec = previewSpec or tonumber(ns.cdb and ns.cdb.prepSpec) or (ns.MySpec and ns.MySpec()) or 1
   local me = ns.S and ns.S.roster and ns.S.roster[ns.Me()]
-  local role = ns.PrepRole(cls, spec, spec == ns.MySpec() and me and me.role or nil)
+  local role = ns.PrepRole(cls, spec, not previewSpec and spec == ns.MySpec() and me and me.role or nil)
   local rows = ns.PrepRowsFor(cls, spec, role, true)
   local res = ns.PrepScan and ns.PrepScan(rows) or {}
   local st = { flask = "-", food = "-", oil = "-", el = 0, elNeed = 0, elBag = 0, pots = 0 }

@@ -149,6 +149,11 @@ local function talents(classFile)
   return (string.gsub(table.concat(parts, "-"), "%-+$", "")), counts
 end
 
+function ns.ActiveTalentPoints(cls)
+  local _,counts=talents(cls)
+  return counts
+end
+
 local function race()
   local loc, eng = UnitRace("player")
   eng = eng or ""

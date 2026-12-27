@@ -159,6 +159,8 @@ local _ = (function()
   check(n.TodoLoginReminder() == true and #printed == 1 and #raid == 1, "al entrar avisa por chat y por aviso de raid si hay cooldowns listos")
   printed, raid = {}, {}
   n.TodoSet("writ", false); n.TodoSet("foh", false)
+  check(not n.TodoTracked("writ") and #n.TodoPendingList("d")==0,"la libranza empieza sin seguimiento")
+  n.TodoToggleTracking("writ")
   local oUL = env.UnitLevel; env.UnitLevel = function() return 60 end
   n.TodoLoginReminder()
   check(#printed == 3 and #raid == 3 and string.find(printed[2], "Diaria", 1, true) and string.find(printed[3], "Campo de honor", 1, true), "tambien avisa de la diaria y la semanal pendientes (" .. #printed .. ")")

@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 2.2.0
+- Summary is the first Guild tab in both modes. Track individual tasks per character. The daily artisan writ starts untracked.
+- See recommendations for your active specialization or preview another one, including missing pre-BiS and BiS gear and where to find it.
+- Blackjack prevents duplicate deals while results are pending.
+- Resumen es la primera opción de Guild en ambos modos. Elige qué tareas seguir por personaje. La libranza diaria del artesano empieza desactivada.
+- Consulta recomendaciones para tu especialización activa o elige otra para ver las piezas pre-BiS y BiS que te faltan y dónde conseguirlas.
+- El blackjack evita repartos duplicados mientras se procesa la mano.
+
 ## 2.1.3
 - Raid check: Whisper now sends the consumables sound only to the selected player. The raid-wide announcement remains text only. Both players need 2.1.3 or later for individual audio.
 - Repaso de banda: el botón Avisar de cada fila envía el susurro y el aviso de consumibles solo al jugador elegido. Avisar en banda sigue siendo solo texto. El oficial y el destinatario necesitan la 2.1.3 o posterior para el sonido individual.

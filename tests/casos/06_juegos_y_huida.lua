@@ -102,12 +102,24 @@ do
   end
   check(not outs.badDealer and (outs.win or 0) > 0 and (outs.lose or 0) > 0, "la banca pide hasta 17 y unas veces gana y otras no")
   -- mano completa entre clientes
-  if eva.ns.Chips() < 50 then st = S(eva); st.chips[K(eva)] = 500 end
+  H.Settle(5)
+  if eva.ns.Chips() < 50 then quests(eva,20); eva.ns.Flush(); H.Settle(5) end
+  local function waitDeal()
+    local n = eva.ns
+    local id = n.Me() .. "#" .. n.G().maxSeq[n.Me()]
+    n.Recompute()
+    for _ = 1, 100 do
+      local active, last = n.MyBJ(), n.LastBJ()
+      if active and active.id == id then return active end
+      if last and last.id == id and Sim.BJPlay(last.seed, "", false).done then return nil, last end
+      H.Settle(.25,.05)
+    end
+  end
   H.Advance(2)
   local okB, errB = eva.ns.BJStart(20)
-  eva.ns.Recompute()
-  local g = eva.ns.MyBJ()
-  check(okB, "se reparte una mano " .. tostring(errB or ""))
+  check(okB and eva.ns.BJPending() and not eva.ns.BJStart(20),"no se puede repartir dos veces seguidas")
+  local g, closed = waitDeal()
+  check(okB and not eva.ns.BJPending(), "se reparte una mano " .. tostring(errB or ""))
   if g then
     local guard = 0
     while eva.ns.MyBJ() and not eva.ns.BJSent(g.id) and guard < 10 do
@@ -118,7 +130,7 @@ do
     eva.ns.Flush(); H.Settle(5)
     check(eva.ns.MyBJ() == nil and eva.ns.LastBJ() and eva.ns.LastBJ().id == g.id, "al plantarse o pasarse, la mano se cierra")
   else
-    check(eva.ns.LastBJ() ~= nil, "la mano se cerró al repartir (blackjack)")
+    check(closed ~= nil, "la mano se cerró al repartir (blackjack)")
   end
   -- esperar a que el registro de la mano llegue a todos antes de comparar
   for _ = 1, 10 do if allEqual(H.Hashes({ ana, beto, caro, eva })) then break end H.Settle(30, 2) end
@@ -126,8 +138,8 @@ do
   -- si no juegas, a los 5 min te plantas solo
   H.Advance(2)
   local okB2 = eva.ns.BJStart(10)
-  eva.ns.Recompute()
-  local g2b = eva.ns.MyBJ()
+  local g2b, closed2 = waitDeal()
+  check(okB2 and (g2b or closed2) ~= nil, "se procesa el segundo reparto")
   if okB2 and g2b then
     H.Settle(C.BJ_IDLE + 5, 5)
     eva.ns.Recompute()

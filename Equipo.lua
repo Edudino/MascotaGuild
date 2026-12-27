@@ -216,21 +216,27 @@ end
 -- BiS: lista base por clase y spec (BiS.lua) + cambios de cada jugador (registro BL, por personaje)
 ---------------------------------------------------------------------------
 -- spec que lleva puesta este personaje (1 a 3)
-function ns.MySpec()
+function ns.ActiveSpec(cls)
   if type(GetSpecialization) == "function" then
-    local i = call(GetSpecialization)
-    if tonumber(i) and i >= 1 and i <= 3 then return i end
+    local i = tonumber((call(GetSpecialization)))
+    if i and i >= 1 and i <= 3 and i%1==0 then return i end
   end
-  if type(GetTalentTabInfo) == "function" then
-    local best, bi = -1, 1
-    for tab = 1, 3 do
-      local _, _, pts = call(GetTalentTabInfo, tab)
-      pts = tonumber(pts) or 0
-      if pts > best then best, bi = pts, tab end
+  local points = cls and call(ns.ActiveTalentPoints,cls)
+  local useTraits=points and (points[1]+points[2]+points[3]>0)
+  local best, bi = 0, nil
+  for tab = 1, 3 do
+    local pts=useTraits and points[tab] or 0
+    if not useTraits and GetTalentTabInfo then
+      local first, _, third, _, fifth = call(GetTalentTabInfo, tab)
+      pts = tonumber(type(first)=="number" and fifth or third) or 0
     end
-    return bi
+    if pts > best then best, bi = pts, tab
+    elseif pts == best and cls then bi=nil end
   end
-  return 1
+  return bi
+end
+function ns.MySpec()
+  return ns.ActiveSpec() or 1
 end
 
 -- Lista de BiS en uso: "t1" (banda, BisT1.lua; de serie si existe) o "pre" (pre-raid, BiS.lua). Ajuste local
@@ -283,6 +289,103 @@ function ns.PhaseItem(cls,spec,slot,phase)
   local defaults=phase=="t1" and ns.BIS_T1 or ns.BIS_BASE
   local t=defaults and defaults[cls] and defaults[cls][spec]
   return t and t[slot]
+end
+-- Resumen compara ambas fases sin cambiar la lista elegida en Guild > BiS.
+function ns.DayFarm(cls,spec,active)
+  local equipped,stock,used,groups={},{},{},{}
+  local saved=ns.S and ns.S.gear and ns.S.gear[ns.Me()]
+  if saved and not GetInventoryItemID and not GetInventoryItemLink then
+    for _,it in ipairs(ns.ParseGear(saved.s)) do equipped[it.slot]=it.id end
+  end
+  for _,slot in ipairs(ns.GEAR_SLOTS) do
+    local id=call(GetInventoryItemID,"player",slot)
+    if not id then
+      local link=call(GetInventoryItemLink,"player",slot)
+      if type(link)=="string" and notSecret(link) then id=tonumber(link:match("item:(%d+)")) end
+    end
+    if id and notSecret(id) then equipped[slot]=id end
+    id=equipped[slot]
+    if id then stock[id]=(stock[id] or 0)+1 end
+  end
+  local counts={}
+  local function available(id)
+    if not id then return false end
+    if not counts[id] then
+      local n=call(C_Item and C_Item.GetItemCount or GetItemCount,id,true)
+      if not notSecret(n) then n=nil end
+      counts[id]=math.max(stock[id] or 0,tonumber(n) or 0)
+      if not n and ns.BagHas(id) then counts[id]=counts[id]+1 end
+    end
+    return counts[id]>(used[id] or 0)
+  end
+  local function take(id)
+    if not available(id) then return false end
+    used[id]=(used[id] or 0)+1
+    return true
+  end
+  local function raid(id)
+    if ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id] then return true end
+    for _,r in pairs(ns.S and ns.S.raidLoot or {}) do
+      if r.items and (r.items[id] or r.items[tostring(id)]) then return true end
+    end
+    return false
+  end
+  local function alternatives(t,key)
+    return t and t[cls] and t[cls][spec] and t[cls][spec][key] or {}
+  end
+  local rows={}
+  for _,slot in ipairs(ns.GEAR_SLOTS) do
+    local key=slot==12 and 11 or slot==14 and 13 or slot
+    local pre=ns.PhaseItem(cls,spec,slot,"pre")
+    local bis=ns.PhaseItem(cls,spec,slot,"t1")
+    if pre or bis then
+      local row={slot=slot,key=key,pre=pre,bis=bis}
+      rows[#rows+1]=row
+      groups[key]=groups[key] or {}
+      groups[key][#groups[key]+1]=row
+    end
+  end
+  -- Primero se asignan las coincidencias exactas. Una copia cubre un solo hueco.
+  for _,row in ipairs(rows) do row.have=take(row.pre) end
+  for _,row in ipairs(rows) do
+    if not row.have and take(row.bis) then row.have=true end
+  end
+  local missing={}
+  for _,row in ipairs(rows) do
+    local key=row.key
+    if not row.have then
+      for _,other in ipairs(groups[key]) do
+        if other~=row and other.bis~=other.pre and not used[other.bis] and take(other.bis) then row.have=true;break end
+      end
+    end
+    if active and not row.have then
+      for _,other in ipairs(groups[key]) do
+        local id=equipped[other.slot]
+        if id and raid(id) and take(id) then row.have=true;break end
+      end
+    end
+    if not row.have then
+      for _,id in ipairs(alternatives(ns.BIS_T1_ALT,key)) do
+        if raid(id) and not used[id] and take(id) then row.have=true;break end
+      end
+    end
+    if not row.have then
+      row.options={}
+      local seen={}
+      if row.pre then seen[row.pre]=true end
+      if row.bis then seen[row.bis]=true end
+      for _,pool in ipairs({alternatives(ns.BIS_ALT,key),alternatives(ns.BIS_T1_ALT,key)}) do
+        for _,id in ipairs(pool) do
+          if not seen[id] and not used[id] and not available(id) then
+            row.options[#row.options+1]=id
+            seen[id]=true
+          end
+        end
+      end
+      missing[#missing+1]=row
+    end
+  end
+  return missing,#rows
 end
 local bisPending = {}
 local function pendingItem(char, spec, slot, saved)

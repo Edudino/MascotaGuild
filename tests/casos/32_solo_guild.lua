@@ -39,7 +39,7 @@ local button=v.UI.guildButton
 check(button and button:IsShown() and not n.UI.guildButton,"acceso flotante exclusivo de Solo Guild")
 local click=button:GetScript("OnClick")
 click(button,"RightButton")
-check(v.UI.odyn.links.roster.mark:IsShown(),"clic derecho abre el roster")
+check(v.UI.odyn.links.midia.mark:IsShown(),"clic derecho abre Resumen")
 click(button,"RightButton")
 local locked=v.RaidLocked
 v.RaidLocked=function() return true end

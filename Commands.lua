@@ -261,6 +261,7 @@ SlashCmdList["MASCOTAGUILD"] = function(msg)
     rest = string.gsub(rest or "", "(%a+)", function(w) return ARG_EN[string.lower(w)] or w end)
   end
   if not ns.started then ns.Print(L("El addon aún se está cargando.")) return end
+  if cmd=="dia" or cmd=="día" or cmd=="today" then ns.UI.OpenTab("midia");return end
   if cmd=="ajustes" or cmd=="settings" then ns.UI.OpenTab("ajustes");return end
   if ns.GuildOnly() then
     if cmd=="resumen" or cmd=="summary" then return end

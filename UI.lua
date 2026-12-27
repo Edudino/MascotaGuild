@@ -341,7 +341,7 @@ local lastPhraseWindow
 function UI.Create()
   if ns.GuildOnly() then
     if UI.guildButton then return end
-    currentTab = "roster"
+    currentTab = "midia"
     local b = CreateFrame("Button", "MascotaGuildLauncher", UIParent)
     UI.guildButton = b
     b:SetSize(44, 44)
@@ -924,11 +924,12 @@ end
 -- menu en dos niveles: secciones a la izquierda y sus pestanas en una barra arriba
 local SECTIONS = {
   { key = "mascota", label = "Mascota", tabs = { "inicio", "votos", "aventuras", "armario", "diario", "historia" } },
-  { key = "guild", label = "Guild", tabs = { "roster", "personajes", "profesiones", "bis", "prep", "botin", "tareas", "ranking", "reclutar" } },
+  { key = "guild", label = "Guild", tabs = { "midia", "roster", "personajes", "profesiones", "bis", "prep", "botin", "tareas", "ranking", "reclutar" } },
   { key = "juegos", label = "Juegos", tabs = { "hub", "jugar", "gemas", "huida", "torneo", "fichas", "wowdle", "grindr", "cluewow" } },
   { key = "tu", label = "Tú", tabs = { "perfil", "logros", "ajustes", "ayuda" } },
 }
 local TAB_LABEL = {
+  midia = "Resumen",
   inicio = "Inicio", votos = "Votaciones", aventuras = "Aventuras y jefes", armario = "Armario", diario = "Diario", historia = "Historia",
   roster = "Roster", personajes = "Personajes", profesiones = "Profesiones", bis = "BiS", prep = "Preparación", botin = "Botín", tareas = "Tareas", ranking = "Ranking", reclutar = "Reclutar",
   hub = "Todos los juegos", jugar = "Casino", gemas = "Gemas", huida = "La Huida", torneo = "Torneo", fichas = "Fichas y premio", wowdle = "Wowdle", grindr = "Grindr", cluewow = "ClueWoW",
@@ -1481,6 +1482,11 @@ function UI.CreateWindow()
   end)
   if not UI.guildButton then C_Timer.NewTicker(2, UI.CheckRaid) end
   C_Timer.NewTicker(5, UI.RecruitTick)
+  C_Timer.NewTicker(15, function()
+    if win:IsShown() and (currentTab=="midia" or currentTab=="tareas") and not InCombatLockdown() then
+      UI.QueueWindow()
+    end
+  end)
   if ns.GuildOnly() then return end
   C_Timer.NewTicker(0.5, UI.UvasTick)
   C_Timer.NewTicker(60, UI.InocentadaTick)
@@ -3219,7 +3225,10 @@ updateBJ = function(card)
       card.info:SetText(L("Llega a 21 sin pasarte. La banca se planta en 17. Blackjack paga 3 a 2."))
     end
   end
-  if playing then
+  if ns.BJPending() or (g and not playing) then
+    card.deal:Hide(); card.hit:Hide(); card.stand:Hide(); card.double:Hide()
+    if not g then card.info:SetText(ns.lang=="en" and "Dealing..." or "Repartiendo...") end
+  elseif playing then
     card.deal:Hide(); card.hit:Show(); card.stand:Show()
   else
     card.deal:Show(); card.hit:Hide(); card.stand:Hide(); card.double:Hide()
@@ -5223,6 +5232,7 @@ end
 
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
+  if currentTab~="prep" then UI.dayPrep=nil end
   -- aviso de version nueva (se quita solo cuando ya la tienes)
   if win.verLabel then
     local nv = ns.db and ns.db.newVer
@@ -5246,10 +5256,11 @@ function UI.RefreshWindow()
     header(out, L("Sincronizando con la guild"))
     gap(out)
   end
+  local personal = currentTab=="midia" or currentTab=="tareas"
   if not S and currentTab=="inicio" then UI.ModeChoice(out) end
   if ns.GuildOnly() then
     UI.GuildHeader(status)
-    if not S then
+    if not S and not personal then
       if currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
       elseif currentTab=="ayuda" then ns.UITabs.tabAyuda({},out,inp)
       else add(out,c("muted",IsInGuild() and L("Esperando datos de la guild...") or L("Tienes que estar en una guild"))) end
@@ -5259,11 +5270,11 @@ function UI.RefreshWindow()
     win.subtitle:SetText(IsInGuild() and (status or L("Esperando datos de la guild...")) or L("Tienes que estar en una guild"))
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
-    if currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
-    elseif syncing then
+    if not personal and currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
+    elseif not personal and syncing then
       header(out, L("Sincronizando con la guild..."))
       add(out, c("muted", ns.lang == "en" and "Pet data will appear here." or "Aquí aparecerán los datos de la mascota."))
-    else
+    elseif not personal then
       add(out, c("muted", L("Todavía no hay mascota. Haced misiones o pescad para que aparezca el huevo.")))
     end
   else
@@ -5345,7 +5356,9 @@ function UI.RefreshWindow()
   win.content:ClearAllPoints()
   win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
   win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
-  if S then
+  if currentTab == "midia" then UI.TabMyDay(S,out)
+  elseif currentTab == "tareas" then UI.TabTareas(S,out,inp)
+  elseif S then
     if currentTab == "inicio" then ns.UITabs.tabEstado(S, out, inp)
     elseif currentTab == "aventuras" then ns.UITabs.tabAventuras(S, out, inp)
     elseif currentTab == "armario" then ns.UITabs.tabCosmeticos(S, out)
@@ -5359,7 +5372,6 @@ function UI.RefreshWindow()
     elseif currentTab == "bis" then UI.TabBis(S, out, inp)
     elseif currentTab == "prep" then UI.RaidView("prep",S,out,inp,CONTENT_W)
     elseif currentTab == "botin" then UI.RaidView("botin",S,out,inp,CONTENT_W)
-    elseif currentTab == "tareas" then UI.TabTareas(S, out, inp)
     elseif currentTab == "reclutar" then ns.UITabs.tabReclutar(S, out, inp)
     elseif currentTab == "ajustes" then ns.UITabs.tabAjustes(S, out)
     elseif currentTab == "funciones" then ns.UITabs.tabFunciones(S, out)
@@ -6452,7 +6464,7 @@ function UI.Localize()
         SEC_OF.logros=nil
       end
     end
-    rankKind,currentTab="equipo","roster"
+    rankKind,currentTab="equipo","midia"
     for i=#RANKS,1,-1 do if RANKS[i].key~="equipo" then table.remove(RANKS,i) end end
   end
   if ns.lang ~= "en" or localized then return end

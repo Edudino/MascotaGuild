@@ -299,6 +299,7 @@ function ns.UITabs.tabAyuda(S,out,inp)
   link("botin",tr("Botín · Reservas, reparto, tiradas y +1","Loot · Reserves, rolls and +1"))
   link("prep",tr("Preparación · Consumibles y encantamientos","Readiness · Consumables and enchants"))
   link("bis",tr("BiS · Equipo y alternativas","BiS · Gear and alternatives"))
+  link("midia",tr("Resumen · /guildhelper dia","Summary · /guildhelper today"))
   link("tareas",tr("Tareas · Diarias y semanales","Tasks · Daily and weekly"))
   link("funciones",tr("Herramientas · Tiradas, abalorios y simulador","Tools · Rolls, trinkets and simulator"))
   if ns.GuildOnly() then

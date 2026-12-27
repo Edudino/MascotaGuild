@@ -303,59 +303,221 @@ local L, UI, add, c, charName, classColor = K.L, K.UI, K.add, K.c, K.charName, K
 local className, gap, gearOf, header, ilvlTxt, intro = K.className, K.gap, K.gearOf, K.header, K.ilvlTxt, K.intro
 local para = K.para
 
--- Guild > Tareas: diarias y semanales (todo local a tu personaje)
-function UI.TabTareas(S, out, inp)
-  local total,count=0,0
+-- Las marcas de progreso y la selección se guardan por separado en el personaje.
+local function taskProgress(out)
+  local total,done=0,0
   for _,it in ipairs(ns.TODO_ITEMS) do
-    if it.period=="d" or (it.period=="w" and ns.TodoAvailable(it)) then
+    if ns.TodoTracked(it.key) and ns.TodoAvailable(it) then
       total=total+1
-      if ns.TodoDone(it.key) then count=count+1 end
+      if ns.TodoDone(it.key) then done=done+1 end
     end
   end
-  out[#out+1]={text=tr("Solo para ti","Private").."   ·   "..count.."/"..total,meter=100*count/math.max(1,total)}
-  local function fmt(sec) return ns.FmtTime(sec) end
-  header(out, L("Diarias"))
-  for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == "d" then
-      local done = ns.TodoDone(it.key)
-      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
-      add(out, c("white", L(it.label)) .. "   " .. st, done and "[x]" or "[  ]", function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, done and "success" or "ghost")
-      out[#out].fold=true;out[#out].buttonWidth=44;out[#out].check=done and 1 or 0
+  local text=total>0 and (tr("Tareas seguidas","Tracked tasks").."   ·   "..done.."/"..total.." "..tr("hechas","done"))
+      or tr("Sin diarias ni semanales en seguimiento","No daily or weekly tasks tracked")
+  out[#out+1]={text=text,meter=total>0 and 100*done/total or nil}
+  return total,done
+end
+
+local function trackButton(out,key,label,it)
+  local tracked=ns.TodoTracked(key)
+  local done=it and ns.TodoDone(key)
+  local function toggle()
+    ns.TodoToggleTracking(key)
+    UI.RefreshWindow()
+  end
+  local function complete()
+    ns.TodoToggle(key,it.period)
+    UI.RefreshWindow()
+  end
+  add(out,label,tracked and tr("Dejar de seguir","Untrack") or tr("Seguir","Track"),toggle,tracked and "ghost" or "primary",
+    it and (done and tr("Desmarcar","Undo") or tr("Hecha","Done")),it and complete,done and "success" or "ghost")
+  out[#out].buttonWidth=104
+  out[#out].switch=true
+end
+
+function UI.TabTareas(S,out,inp)
+  taskProgress(out)
+  add(out,c("muted",tr("Solo las tareas que sigues aparecen en Resumen y en los avisos de inicio.",
+    "Only tracked tasks appear in Summary and login reminders.")),L("Resumen"),function() UI.OpenTab("midia") end,"ghost")
+  for _,period in ipairs({"d","w"}) do
+    gap(out);header(out,period=="d" and L("Diarias") or L("Semanales"))
+    local any=false
+    for _,it in ipairs(ns.TODO_ITEMS) do
+      if it.period==period and ns.TodoAvailable(it) then
+        any=true
+        local st=ns.TodoDone(it.key) and (c("green",L("hecha")).."  "..c("muted",L("se reinicia en").." "..ns.FmtTime(ns.TodoLeft(it.key))))
+          or (ns.TodoTracked(it.key) and c("accent",L("pendiente")) or c("muted",tr("sin seguimiento","not tracked")))
+        trackButton(out,it.key,L(it.label).."   ·   "..st,it)
+      end
     end
-  end
-  gap(out)
-  header(out, L("Semanales"))
-  local anyW = false
-  for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == "w" and ns.TodoAvailable(it) then
-      anyW = true
-      local done = ns.TodoDone(it.key)
-      local st = done and (c("green", L("hecha")) .. c("muted", "  (" .. L("se reinicia en") .. " " .. fmt(ns.TodoLeft(it.key)) .. ")")) or c("red", L("pendiente"))
-      add(out, c("white", L(it.label)) .. "   " .. st, done and "[x]" or "[  ]", function() ns.TodoToggle(it.key, it.period); UI.RefreshWindow() end, done and "success" or "ghost")
-      out[#out].fold=true;out[#out].buttonWidth=44;out[#out].check=done and 1 or 0
+    if period=="w" and not any then
+      add(out,c("muted",L("Las tareas semanales son para personajes de nivel 60.")))
+    elseif period=="w" and ns.TodoData().wkApprox then
+      add(out,c("muted",L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
     end
-  end
-  if not anyW then
-    add(out, c("muted", L("Las tareas semanales son para personajes de nivel 60.")))
-  end
-  if anyW and ns.TodoData().wkApprox then
-    add(out, c("muted", L("Tu cliente no da la hora del reset semanal: el aviso semanal es aproximado. Desmarca la tarea cuando se reinicie.")))
   end
   gap(out);header(out,tr("Profesiones · Automático","Professions · Automatic"))
-  local ds = ns.TodoDedicatedStudy()
-  if ds then
-    local st = (ds <= 0) and c("green", L("disponible")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(ds) .. ")"))
-    add(out, c("white", L("Estudio dedicado (Legacy)")) .. "   " .. st)
+  local function timer(key,name,left)
+    local st=left<=0 and c("green",L("disponible")) or c("muted",ns.FmtTime(left))
+    trackButton(out,key,name.."   ·   "..st)
   end
-  local pc = ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})
-  for _, e in ipairs(pc) do
-    local st = (e.left <= 0) and c("green", L("listo")) or (c("accent", L("en cooldown")) .. c("muted", "  (" .. fmt(e.left) .. ")"))
-    add(out, c("white", e.name) .. c("muted", "  [" .. L(e.prof) .. "]") .. "   " .. st)
-  end
-  if #pc == 0 then
-    add(out,c("muted",tr("Abre tu profesión para actualizar los tiempos.","Open your profession to update timers.")))
-  end
+  local ds=ns.TodoDedicatedStudy()
+  if ds then timer("study",L("Estudio dedicado (Legacy)"),ds) end
+  local pc=ns.TodoProfCooldowns(ns.ReadProfessions and ns.ReadProfessions() or {})
+  for _,e in ipairs(pc) do timer(e.key,e.name.."  ·  "..L(e.prof),e.left) end
+  if #pc==0 then add(out,c("muted",tr("Abre tu profesión para actualizar los tiempos.","Open your profession to update timers."))) end
+end
 
+-- Guild > Resumen. Los datos personales no necesitan sincronización con la guild.
+local function daySpec(out,cls)
+  local names=ns.SPEC_NAMES[cls] or {}
+  local active=ns.ActiveSpec(cls)
+  if cls=="DRUID" and active==2 and UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")=="TANK" then active=4 end
+  if not names[UI.daySpec] then UI.daySpec=nil end
+  local selected=UI.daySpec or active
+  if UI.dayShown~=selected then
+    UI.dayShown,UI.daySlot,UI.dayRetry=selected,nil,0
+  end
+  local function choose(i)
+    return function()
+      UI.daySpec,UI.daySlot=i,nil
+      UI.RefreshWindow()
+    end
+  end
+  local text=tr("Activa","Active").."   "..(names[active] and c("green",L(names[active])) or tr("Sin detectar","Unknown"))
+  if UI.daySpec then text=text.."   ·   "..tr("Viendo","Preview").."   "..c("accent",L(names[selected])) end
+  add(out,text,tr("Automática","Auto"),choose(nil),UI.daySpec and "ghost" or "primary")
+  local def={text="",switch=true}
+  for i,name in ipairs(names) do
+    local k=#names-i+1
+    local suffix=k==1 and "" or tostring(k)
+    def["btn"..suffix]=i==4 and cls=="HUNTER" and tr("Superv. CaC","Melee Survival") or L(name)
+    def["fn"..suffix]=choose(i)
+    def["kind"..suffix]=selected==i and "primary" or "ghost"
+  end
+  if #names>0 then out[#out+1]=def end
+  return selected,active
+end
+
+local function dayFarm(out,cls,spec,active)
+  local list,total=ns.DayFarm(cls,spec,active)
+  gap(out);header(out,tr("Equipo por conseguir","Gear to farm").."   ·   "..#list)
+  if total==0 then
+    add(out,c("muted",tr("No hay lista para esta especialización.","No list for this spec.")))
+    return
+  end
+  if #list==0 then
+    add(out,c("green",tr("Todos los huecos están cubiertos.","All slots covered.")))
+    return
+  end
+  local pending=false
+  local function item(id,label)
+    local _,source=ns.BisSource(id)
+    local name,loading=ns.ItemText(id)
+    pending=pending or loading
+    out[#out+1]={item=id,text=label.."   "..name.."   "..c("muted",source or tr("Origen desconocido","Source unknown"))}
+  end
+  for _,row in ipairs(list) do
+    local slot=row.slot
+    local open=UI.daySlot==slot
+    local more=#row.options>0
+    add(out,c("white",L(ns.SLOT_NAMES[slot])),more and (open and L("Cerrar") or tr("Alternativas","Alternatives")),
+      more and function() UI.daySlot=not open and slot or nil; UI.RefreshWindow() end,"ghost")
+    out[#out].fold=true
+    out[#out].buttonWidth=104
+    if row.pre then item(row.pre,c("accent",row.pre==row.bis and "Pre-BiS + BiS" or "Pre-BiS")) end
+    if row.bis and row.bis~=row.pre then item(row.bis,c("green","BiS")) end
+    if open then
+      for _,id in ipairs(row.options) do item(id,c("muted",tr("Opción","Option"))) end
+    end
+  end
+  if pending and (UI.dayRetry or 0)<4 and not UI.dayWaiting then
+    UI.dayRetry=(UI.dayRetry or 0)+1
+    UI.dayWaiting=true
+    C_Timer.After(0.7,function()
+      UI.dayWaiting=nil
+      if UI.odyn and UI.odyn.links.midia.mark:IsShown() then UI.QueueWindow() end
+    end)
+  elseif not pending then UI.dayRetry=0 end
+end
+
+function UI.TabMyDay(S,out)
+  local cls=ns.MyClassLevel()
+  local spec,active=daySpec(out,cls)
+  local function tasks() UI.OpenTab("tareas") end
+  local function prep()
+    UI.prepChar,UI.prepViewSpec,UI.prepSel=nil,nil,nil
+    UI.dayPrep=spec
+    UI.OpenTab("prep")
+  end
+  local function line(text,label,fn)
+    add(out,text,label,fn,"ghost")
+    out[#out].fold=true
+    out[#out].buttonWidth=104
+  end
+  local total,done=taskProgress(out)
+  local meter=out[#out]
+  meter.btn,meter.fn,meter.kind=L("Tareas"),tasks,"primary"
+  if total>0 and done==total then
+    add(out,c("green",tr("Has completado todas las tareas que sigues.","All tracked tasks complete.")))
+  end
+  for _,period in ipairs({"d","w"}) do
+    for _,label in ipairs(ns.TodoPendingList(period)) do
+      line(c("accent",period=="d" and tr("Hoy","Today") or tr("Esta semana","This week")).."   "..label,L("Tareas"),tasks)
+    end
+  end
+  local ready=ns.TodoReadyList()
+  if #ready>0 then
+    gap(out);header(out,tr("Profesiones disponibles","Profession cooldowns ready"))
+    for _,name in ipairs(ready) do line(c("green",name),L("Tareas"),tasks) end
+  end
+  gap(out);header(out,tr("Antes de la banda","Before the raid"))
+  local ok,st
+  if spec then ok,st=pcall(ns.RCMyStatus,spec) end
+  local function gear(text) line(text,S and tr("Preparación","Readiness"),S and prep) end
+  if not spec then
+    add(out,c("muted",tr("Elige una especialización para ver las recomendaciones.","Select a spec to see recommendations.")))
+  elseif ok and st then
+    local low=st.dur>=0 and st.dur<50
+    local dur=st.dur<0 and tr("Sin datos","Unknown") or st.dur.."%"
+    gear(tr("Durabilidad mínima","Lowest durability").."   "..c(low and "red" or "white",dur)
+      ..(low and tr("  ·  Repara","  ·  Repair") or ""))
+    gear(tr("Encantamientos por revisar","Enchants to check").."   "..c(st.noEnch>0 and "accent" or "green",tostring(st.noEnch)))
+    gear(tr("Pociones en bolsas","Potions in bags").."   "..st.pots)
+    if st.readable then
+      local missing,bag={},{}
+      for i,row in ipairs(st.rows) do
+        local state=st.scan[i]
+        if not row.opt and state and not state.unchecked then
+          if state.status=="bag" then bag[#bag+1]=L(row.label)
+          elseif state.status=="missing" then missing[#missing+1]=L(row.label) end
+        end
+      end
+      if #missing>0 then gear(c("red",tr("Por conseguir","To get").."   "..table.concat(missing,", "))) end
+      if #bag>0 then gear(c("accent",tr("En bolsas, sin usar","In bags, not active").."   "..table.concat(bag,", "))) end
+    else
+      gear(c("muted",tr("No se pudieron leer los beneficios activos.","Active buffs unavailable.")))
+    end
+  else
+    gear(c("muted",tr("Preparación sin datos.","Readiness unavailable.")))
+  end
+  if S then
+    local inst=ns.LootCurrentRaid() or US.lootInst
+    local function loot()
+      if inst then US.lootInst=inst end
+      UI.OpenTab("botin")
+    end
+    local text=tr("Elige una banda para consultar tus reservas.","Select a raid to view your reserves.")
+    if inst then
+      local locked=ns.ReservesLocked(inst)
+      text=ns.LootRaidName(inst).."   ·   "..#ns.MyReserves(inst).."/2 "..tr("reservas","reserves")
+        ..(locked and tr("  ·  Cerradas","  ·  Locked") or "")
+    end
+    line(text,tr("Botín","Loot"),loot)
+  end
+  if spec then dayFarm(out,cls,spec,spec==active) end
+  gap(out)
+  add(out,c("muted",tr("Datos de este personaje","Current character")),tr("Actualizar","Refresh"),function() UI.RefreshWindow() end,"ghost")
 end
 
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
@@ -371,9 +533,9 @@ function UI.TabPrep(S, out, inp, overview)
   -- spec: la ultima elegida se guarda en tu personaje (ns.cdb.prepSpec); la de otro, solo mientras la miras
   local cdb = ns.cdb or {}
   local names = ns.SPEC_NAMES[cls or ""] or {}
-  local spec = mine and (tonumber(cdb.prepSpec) or ns.MySpec() or 1) or (UI.prepViewSpec or 1)
+  local spec = mine and (UI.dayPrep or tonumber(cdb.prepSpec) or ns.MySpec() or 1) or (UI.prepViewSpec or 1)
   if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = mine and (ns.MySpec() or 1) or 1 end
-  local role = ns.PrepRole(cls, spec, (mine and spec == ns.MySpec()) and e and e.role or nil)
+  local role = ns.PrepRole(cls, spec, (mine and not UI.dayPrep and spec == ns.MySpec()) and e and e.role or nil)
   if mine and overview then
     UI.PrepOverview(S,out,cls,spec,role,names)
     return
@@ -407,6 +569,7 @@ function UI.TabPrep(S, out, inp, overview)
     local function specName(i) return names[i] and L(names[i]) or (L("Spec ") .. i) end
     local function pick(sp)
       return function()
+        UI.dayPrep=nil
         if mine then cdb.prepSpec = sp else UI.prepViewSpec = sp end
         UI.prepSel = nil; UI.RefreshWindow()
       end

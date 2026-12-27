@@ -21,7 +21,7 @@ local inc -- ultimo calculo, para el Recompute incremental: { g, snap, n, list, 
 -- { g, snap, list, pts = { { n, state }, ... } } (pts ordenados por n)
 local cps
 local CP_EVERY, CP_MAX = 400, 4
-local recJob
+local recJob, pendingDeal
 local function cancelRecompute()
   if recJob and recJob.h then recJob.h.cancelled = true end
   recJob = nil
@@ -619,6 +619,7 @@ local function recDone(j, ok, base, S)
     dirty = true
     return
   end
+  if j.deal == pendingDeal then pendingDeal = nil end
   if not base then -- nada que calcular
     inc = nil
     ns.S = nil
@@ -649,6 +650,7 @@ function ns.Recompute()
   local g = ns.G()
   if not g then ns.S = nil; if ns.UI then ns.UI.Refresh() end; return end
   local j = { g = g, snap = g.snap, toolsSnap = g.toolsSnap, i = 1, t0 = (debugprofilestop and debugprofilestop()) or (GetTime() * 1000) }
+  j.deal = pendingDeal
   recJob = j
   j.h = ns.RunSliced(function(tick)
     local list = ns.SortedRecords(g, g.snap and g.snap.day or 0)
@@ -1207,14 +1209,21 @@ function ns.BJActs(id)
 end
 function ns.BJSent(id) return bjSent[id] end
 
+-- Un cálculo iniciado antes del reparto todavía puede publicar la mesa anterior.
+function ns.BJPending()
+  return pendingDeal ~= nil and pendingDeal.guild == ns.G()
+end
+
 function ns.BJStart(bet)
   do local can, why = ns.CanPlay(); if not can then return false, why end end
-  if ns.MyBJ() then return false, L("ya tienes una mano en juego") end
+  if ns.BJPending() or ns.MyBJ() then return false, L("ya tienes una mano en juego") end
   local b, err = betOk(bet)
   if not b then return false, err end
   if ns.Chips() < b then return false, L("no tienes fichas suficientes") end
   ns.db.bjActs = {}
-  return ns.AddOwn("BJ;" .. ns.Num(GetServerTime()) .. ";" .. b)
+  local ok = ns.AddOwn("BJ;" .. ns.Num(GetServerTime()) .. ";" .. b)
+  if ok then pendingDeal = { guild = ns.G() } end
+  return ok
 end
 
 -- h = pedir carta, s = plantarse, d = doblar. La mano se juega aqui con las cartas de la semilla

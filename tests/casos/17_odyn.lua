@@ -59,7 +59,7 @@ check(lookups[141938]==calls+1,"el retrato ampliado sólo se pide al pasar el ra
 local last=assert(get("Umbrinoth"))
 check(models[259913] and last.face.faceKey=="Umbrinoth","Umbrinoth pide su apariencia por NPC")
 press("Umbrinoth")
-check(rows(objects)==21,"ultimo jefe con todas las alternativas de botin")
+check(rows(objects)==28,"Umbrinoth muestra sus 28 objetos, incluidos los siete confirmados")
 local w=u._inputs[1]
 w.def.onChange("chillhowl");u.RefreshWindow()
 check(rows(objects)==10,"busqueda en todos los jefes")

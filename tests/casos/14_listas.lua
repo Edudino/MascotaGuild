@@ -1,5 +1,9 @@
 print("153. Listas de raid, consumibles y encantamientos")
-local n = eva.ns
+-- El caso 08 sustituye las listas de guerrero en los clientes compartidos.
+local h=dofile("harness.lua")
+local player=h.Client("Listas",3)
+h.Login(player);h.Settle(20,.25)
+local n=player.ns
 local seen, valid = {}, true
 local want = { [16871]=53, [16597]=226, [249]=20 }
 for _,raid in ipairs(n.RAID_SEED) do

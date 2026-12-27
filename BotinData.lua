@@ -1,6 +1,6 @@
 -- Botin de las bandas de Forever conocido de antemano (Guild > Botin), para poder reservar sin haber entrado.
--- Revisado 21/12/2026. WOWTBC.GG /page-data/warcraftforever/loot-tables/raids/{barrow-deeps,hyjal-summit,onyxia-s-lair}/page-data.json
--- Solo bosses[].items, sin recompensas de mision. Unknown = jefe no confirmado.
+-- Revisado 27/12/2026. WOWTBC.GG /page-data/warcraftforever/loot-tables/raids/{barrow-deeps,hyjal-summit,onyxia-s-lair}/page-data.json
+-- Solo bosses[].items, sin recompensas de mision.
 -- id = identificador propio de la banda (el de la zona en Wowhead); en el juego se asocia solo a la instancia real
 -- (Botin.lua, ns.LootCanon) por el nombre o por el botin que se ve. Lo que caiga y no este aqui se sigue aprendiendo.
 -- wowtbc.gg /warcraftforever/loot-tables/raids/ y OneForAll 6.15.0. Unknown = banda conocida sin jefe confirmado.
@@ -16,8 +16,7 @@ ns.RAID_SEED = {
     { "Del'lynar Songwood", { 278665, 278671, 278937, 278940, 278941, 278943, 278945, 278971, 278975, 279499 } },
     { "Ravus and Darlissa", { 278556, 278670, 278916, 278964, 278965, 278966, 278967, 278968, 278969, 279034, 279035, 279036, 279498 } },
     { "Sonya Darkhallow", { 269027, 276786, 278944, 278957, 278976, 278977, 278978, 278979, 278980, 278981, 279037, 279038, 279039, 279503 } },
-    { "Umbrinoth", { 278608, 278613, 278655, 278678, 278913, 278917, 278922, 278923, 278924, 278925, 278926, 278946, 278951, 278956, 278970, 278973, 278985, 278986, 278988, 278990, 280573 } },
-    { "Unknown", { 278915, 278948, 278972, 278974 } },
+    { "Umbrinoth", { 278608, 278613, 278655, 278678, 278913, 278917, 278922, 278923, 278924, 278925, 278926, 278946, 278951, 278956, 278970, 278973, 278985, 278986, 278988, 278990, 280573, 278685, 278915, 278948, 278972, 278974, 278987, 278989 } },
     { "Trash", { 278991, 278992, 279511, 279512 } },
   } },
   { id = 16597, name = "Hyjal Summit", size = 20, bosses = {

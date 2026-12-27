@@ -23,7 +23,7 @@ SPECS = {
     "WARLOCK": ["affliction-warlock", "demonology-warlock", "destruction-warlock"],
     "DRUID": ["balance-druid", "feral-dps-druid", "restoration-druid", "feral-tank-druid"],
 }
-SLOTS = ["head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged"]
+SLOTS = ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged"]
 # mismo nombre, distinto hechizo (uno por estadistica): se distinguen en la clave
 VARIANT = {15397: " (Strength)", 15400: " (Stamina)", 15402: " (Agility)", 15404: " (Intellect)", 15406: " (Spirit)"}
 URL = "https://wowtbc.gg/page-data/warcraftforever/bis-list/{}/page-data.json"

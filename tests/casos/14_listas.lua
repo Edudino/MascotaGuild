@@ -38,3 +38,42 @@ local featured = {
   [279047]="Onyxia",
 }
 for id,boss in pairs(featured) do check(n.LootBossOf(id)==boss,"objeto "..id.." de "..boss) end
+
+-- Cobertura de todas las listas publicadas, incluidas las alternativas.
+local all, specsChecked = {}, 0
+for cls, specs in pairs(n.BIS_BASE) do
+  for spec in pairs(specs) do
+    specsChecked=specsChecked+1
+    for _,pool in ipairs({n.BIS_BASE,n.BIS_T1,n.BIS_ALT,n.BIS_T1_ALT}) do
+      for _,entry in pairs(pool[cls][spec]) do
+        if type(entry)=="number" then all[entry]=true
+        else for _,id in ipairs(entry) do all[id]=true end end
+      end
+    end
+    for _,row in ipairs(n.PrepRows(cls,spec)) do
+      for _,id in ipairs(row.ids) do assert(n.PREP_NAMES[id],id) end
+    end
+    for _,phase in ipairs({n.PREP_ENCH,n.PREP_ENCH_T1}) do
+      local rec=phase[cls][spec]
+      assert(rec.shoulder and n.PREP_ENCH_SLOT.shoulder==3)
+      for key,name in pairs(rec) do assert(n.PREP_ENCH_SLOT[key] and n.PREP_ENCH_IDS[name],name) end
+    end
+    for _,row in ipairs(n.DayFarm(cls,spec,false)) do
+      local function eligible(id)
+        if id then assert(not n.RAID_SEED_ITEM[id] and n.BisSource(id):match("^[DQPW]$"),id) end
+      end
+      eligible(row.pre); eligible(row.bis)
+      for _,id in ipairs(row.options) do eligible(id) end
+    end
+  end
+end
+local known,missing=0,0
+for id in pairs(all) do
+  local kind,name=n.BisSource(id)
+  if kind and name and name~="" then known=known+1 else missing=missing+1;print("Falta origen",id) end
+end
+check(specsChecked==30 and known>=1600 and missing==0,"orígenes verificados en las 30 especializaciones ("..known..")")
+check(n.BisSource(18348)=="A" and n.BisSource(19107)=="J" and n.BisSource(18404)=="A" and n.BisSource(266153)=="A","misiones de Onyxia e Hyjal no son farmeables")
+check(n.LootBossOf(278987)=="Umbrinoth" and n.LootBossOf(278948)=="Umbrinoth","botín de Umbrinoth")
+check(n.PrepRows("ROGUE",1)[1].ids[1]==274274 and n.PrepRows("ROGUE",2)[1].ids[1]==274275,"frasco según la rama de pícaro")
+check(has("DRUID",4,"food",21023) and has("WARRIOR",1,"pot1",13442),"comida de oso y poción de Armas")

@@ -325,10 +325,34 @@ function ns.DayFarm(cls,spec,active)
   end
   local function raid(id)
     if ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id] then return true end
+    if ns.BIS_SRC and (ns.BIS_SRC[id] or ""):sub(1,2)=="A|" then return true end
     for _,r in pairs(ns.S and ns.S.raidLoot or {}) do
       if r.items and (r.items[id] or r.items[tostring(id)]) then return true end
     end
     return false
+  end
+  -- Usar solo orígenes conocidos
+  -- de la lista pre-raid y descartar además el botín aprendido por la guild.
+  local function farmable(id)
+    local src=id and ns.BIS_SRC and ns.BIS_SRC[id]
+    if not src or raid(id) then return false end
+    local kind,name=src:match("^(%a)|?([^|]*)")
+    if kind=="D" then
+      local zone=name:gsub("^Stratholme: .+$","Stratholme")
+      local instance=ns.DUNGEON_INSTANCE and ns.DUNGEON_INSTANCE[zone]
+      if not instance then return false end
+      for _,r in ipairs(ns.RAID_SEED or {}) do
+        if r.id==instance or r.name==zone then return false end
+      end
+      return true
+    end
+    if kind=="Q" then
+      local side=UnitFactionGroup and UnitFactionGroup("player")
+      if side=="Alliance" and name:find("(Horde)",1,true) then return false end
+      if side=="Horde" and name:find("(Alliance)",1,true) then return false end
+      return name~="" and not name:find("Darkmoon",1,true)
+    end
+    return kind=="P" or kind=="W"
   end
   local function alternatives(t,key)
     return t and t[cls] and t[cls][spec] and t[cls][spec][key] or {}
@@ -370,19 +394,22 @@ function ns.DayFarm(cls,spec,active)
       end
     end
     if not row.have then
-      row.options={}
+      -- Mantener intactas las filas originales para resolver anillos y abalorios.
+      local offer={slot=row.slot,key=key,options={}}
+      if farmable(row.pre) then offer.pre=row.pre end
+      if farmable(row.bis) then offer.bis=row.bis end
       local seen={}
       if row.pre then seen[row.pre]=true end
       if row.bis then seen[row.bis]=true end
       for _,pool in ipairs({alternatives(ns.BIS_ALT,key),alternatives(ns.BIS_T1_ALT,key)}) do
         for _,id in ipairs(pool) do
-          if not seen[id] and not used[id] and not available(id) then
-            row.options[#row.options+1]=id
+          if not seen[id] and not used[id] and farmable(id) and not available(id) then
+            offer.options[#offer.options+1]=id
             seen[id]=true
           end
         end
       end
-      missing[#missing+1]=row
+      if offer.pre or offer.bis or #offer.options>0 then missing[#missing+1]=offer end
     end
   end
   return missing,#rows
@@ -509,20 +536,28 @@ function ns.ItemText(id)
 end
 
 -- origen de un objeto de la lista de BiS (BisAlt.lua): devuelve tipo (D, Q, P, J, S, W) y texto, o nil si no se sabe
+function ns.SourceLabel(k)
+  local en=ns.lang=="en"
+  if k=="A" then return en and "Raid" or "Banda" end
+  if k=="V" then return en and "Vendor" or "Vendedor" end
+  if k=="R" then return en and "Reputation" or "Reputación" end
+  if k=="Z" then return en and "Zone" or "Zona" end
+  if k=="E" then return en and "Special quest" or "Misión especial" end
+end
 function ns.BisSource(id)
   local v = ns.BIS_SRC and ns.BIS_SRC[id]
-  if not v then
-    -- objetos de banda (BotinData.lua): "D|banda|jefe"
+  if not v or v:sub(1,2)=="V|" then
+    -- Conservar ambos orígenes si también se vende.
     local si = ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id]
     if si then
       for _, r in ipairs(ns.RAID_SEED or {}) do
-        if r.id == si[1] then v = "D|" .. r.name .. "|" .. (si[2] == "Trash" and "Trash" or si[2]) end
+        if r.id == si[1] then v = "A|" .. r.name .. "|" .. si[2] .. (v and (" / "..v:sub(3)) or "") end
       end
     end
   end
   if not v then return nil end
   local k, a, b = string.match(v, "^(%a)|?([^|]*)|?(.*)$")
-  if k == "D" then return k, (b ~= "" and (a .. ": " .. b) or a)
+  if k == "D" or k=="A" or k=="Z" then return k, (b ~= "" and (a .. ": " .. b) or a)
   elseif k == "P" then return k, L(a)
   elseif k == "W" then return k, L("Drop de mundo (BoE)")
   else return k, a end
@@ -530,7 +565,7 @@ end
 
 -- opciones de un hueco para el selector: lista de { id, bis = true/nil, kind, src }. Primero los BiS de la lista base
 -- y luego las alternativas, agrupadas por origen (mazmorra, mision, oficio, JcJ, conjunto, mundo, otros).
-local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6 }
+local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6, A = 7, V = 8, R = 9, Z = 10, E = 11 }
 function ns.BisOptions(cls, spec, slot)
   local key = (slot == 12 and 11) or (slot == 14 and 13) or slot
   local alts = ns.BisAltOf(cls, spec)
@@ -545,7 +580,7 @@ function ns.BisOptions(cls, spec, slot)
     if base[key] == id or (sib and base[sib] == id) then o.bis = true; picks[#picks + 1] = o else alts[#alts + 1] = o end
   end
   table.sort(alts, function(x, y)
-    local rx, ry = KIND_RANK[x.kind or ""] or 7, KIND_RANK[y.kind or ""] or 7
+    local rx, ry = KIND_RANK[x.kind or ""] or 12, KIND_RANK[y.kind or ""] or 12
     if rx ~= ry then return rx < ry end
     local sx, sy = x.src or "", y.src or ""
     if sx ~= sy then return sx < sy end
@@ -655,7 +690,7 @@ function ns.BisTooltipLines(id)
     local k, txt = ns.BisSource(tonumber(id))
     if k and txt and txt ~= "" then
       local lbl = (k == "D" and L("Mazmorra")) or (k == "Q" and L("Misión")) or (k == "P" and L("Oficio")) or
-        (k == "J" and L("JcJ")) or (k == "S" and L("Conjunto")) or (k == "W" and L("Mundo")) or L("Origen")
+        (k == "J" and L("JcJ")) or (k == "S" and L("Conjunto")) or (k == "W" and L("Mundo")) or ns.SourceLabel(k) or L("Origen")
       if #txt > ns.TIP_MAX then
         local cut = ns.TIP_MAX - 3
         while cut > 1 and string.byte(txt, cut + 1) and string.byte(txt, cut + 1) >= 128 and string.byte(txt, cut + 1) < 192 do cut = cut - 1 end

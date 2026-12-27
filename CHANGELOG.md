@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.2
+- Guild Summary now only shows farmable upgrades and excludes raid rewards, including raid quests.
+- Updated gear sources, boss drops, T1 lists and enchant recommendations for 30 specs. Added shoulder enchants and revised consumable priorities.
+- Resumen solo propone equipo farmeable y excluye las recompensas de banda, incluidas las de misiones de banda.
+- Actualizados los orígenes, el botín de jefes, las listas T1 y los encantamientos de 30 especializaciones. Añadidos hombros y revisadas las prioridades de consumibles.
+
 ## 2.2.1
 - BiS lists updated to OneForAll - Forever 6.22.0 (Guild > BiS and the BiS drop alert).
 - Listas de BiS actualizadas a OneForAll - Forever 6.22.0 (Guild > BiS y el aviso de BiS al caer).

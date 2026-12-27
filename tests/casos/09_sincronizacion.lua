@@ -90,7 +90,7 @@ local _ = (function()
   local en = n.PrepEnchInfo("Enchant Bracer - Superior Strength")
   check(en and en.ench == 20010 and not en.item and type(en.name) == "string", "un encantamiento se ensena como hechizo")
   local vA, vS = n.PrepEnchInfo("Lesser Arcanum of Voracity (Agility)"), n.PrepEnchInfo("Lesser Arcanum of Voracity (Strength)")
-  check(vA and vS and vA.ench == 15402 and vS.ench == 15397 and vA.name == "Lesser Arcanum of Voracity", "cada variante del arcano de voracidad lleva su hechizo (sin el sufijo en el nombre)")
+  check(vA and vS and vA.ench == 15402 and vS.ench == 15397 and vA.name ~= vS.name, "cada variante del arcano de voracidad identifica su estadística y hechizo")
   check(n.PrepEnchInfo("Algo que no existe") == nil, "un nombre desconocido no da info")
   -- la pestana de preparacion pinta las filas con objeto o hechizo para el tooltip
   local oC, oS = n.MyClassLevel, n.MySpec

@@ -15,6 +15,7 @@ ns.DUNGEON_INSTANCE = {
   ["Scarlet Monastery: Cathedral"] = 189, ["Razorfen Downs"] = 129, ["Uldaman"] = 70, ["Zul'Farrak"] = 209,
   ["Maraudon"] = 349, ["The Temple of Atal'Hakkar"] = 109, ["Blackrock Depths"] = 230,
   ["Lower Blackrock Spire"] = 229, ["Upper Blackrock Spire"] = 229,
+  ["Dire Maul"] = 429, ["Blackrock Spire"] = 229, ["Scarlet Monastery"] = 189,
   ["Dire Maul: East"] = 429, ["Dire Maul: West"] = 429, ["Dire Maul: North"] = 429,
   ["Scholomance"] = 289, ["Stratholme"] = 329,
   ["Hall of Thanes"] = 3065, ["Ruins of Lordaeron"] = 2999, ["Excavation Site: Wetlands"] = 2998, ["City of Dalaran"] = 2959,
@@ -36,7 +37,7 @@ local function dungeonOf(id)
     return nil
   end
   local k, dn, boss = string.match(v, "^(%a)|([^|]*)|?(.*)$")
-  if k ~= "D" or not dn or dn == "" then return nil end
+  if (k ~= "D" and k ~= "A") or not dn or dn == "" then return nil end
   dn = ALIAS[dn] or dn
   return dn, (boss ~= "" and boss or nil)
 end

@@ -401,13 +401,13 @@ end
 
 local function dayFarm(out,cls,spec,active)
   local list,total=ns.DayFarm(cls,spec,active)
-  gap(out);header(out,tr("Equipo por conseguir","Gear to farm").."   ·   "..#list)
+  gap(out);header(out,tr("Equipo farmeable","Gear to farm").."   ·   "..#list)
   if total==0 then
     add(out,c("muted",tr("No hay lista para esta especialización.","No list for this spec.")))
     return
   end
   if #list==0 then
-    add(out,c("green",tr("Todos los huecos están cubiertos.","All slots covered.")))
+    add(out,c("green",tr("No hay piezas farmeables pendientes.","No farmable items pending.")))
     return
   end
   local pending=false
@@ -420,15 +420,16 @@ local function dayFarm(out,cls,spec,active)
   for _,row in ipairs(list) do
     local slot=row.slot
     local open=UI.daySlot==slot
-    local more=#row.options>0
+    local first=not row.pre and not row.bis and 1 or 0
+    local more=#row.options>first
     add(out,c("white",L(ns.SLOT_NAMES[slot])),more and (open and L("Cerrar") or tr("Alternativas","Alternatives")),
       more and function() UI.daySlot=not open and slot or nil; UI.RefreshWindow() end,"ghost")
     out[#out].fold=true
     out[#out].buttonWidth=104
     if row.pre then item(row.pre,c("accent",row.pre==row.bis and "Pre-BiS + BiS" or "Pre-BiS")) end
     if row.bis and row.bis~=row.pre then item(row.bis,c("green","BiS")) end
-    if open then
-      for _,id in ipairs(row.options) do item(id,c("muted",tr("Opción","Option"))) end
+    for i=1,open and #row.options or first do
+      item(row.options[i],c("muted",tr("Opción","Option")))
     end
   end
   if pending and (UI.dayRetry or 0)<4 and not UI.dayWaiting then
@@ -1345,7 +1346,7 @@ do
               lastKind = grp
               local label = (grp == "B") and L("Recomendado (BiS)") or (grp == "D") and L("Mazmorra") or (grp == "Q") and L("Misión") or
                 (grp == "P") and L("Oficio") or (grp == "J") and L("JcJ") or (grp == "S") and L("Conjunto") or
-                (grp == "W") and L("Mundo") or L("Otros (origen desconocido)")
+                (grp == "W") and L("Mundo") or ns.SourceLabel(grp) or L("Otros (origen desconocido)")
               rows[#rows + 1] = { text = c("accent", "   " .. label) }
             end
             local itx, itPending = ns.ItemText(o.id)

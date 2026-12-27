@@ -26,7 +26,8 @@ n.BIS_T1={WARRIOR={{[1]=2001},{[1]=201,[2]=202,[3]=203,[5]=205,[6]=106,[11]=211,
 n.BIS_ALT={WARRIOR={[2]={[1]={101,301,302}}}}
 n.BIS_T1_ALT={WARRIOR={[2]={[1]={201,301},[3]={203,303}}}}
 n.RAID_SEED_ITEM={[303]={249,"Onyxia"},[305]={249,"Onyxia"}}
-n.BIS_SRC={[101]="D|Dungeon|Boss"}
+n.BIS_SRC={[101]="D|Scholomance|Boss",[1001]="Q|Quest",[106]="P|Costura",[112]="W",
+  [113]="D|Stratholme: Living|Boss",[201]="Q|Quest",[301]="W",[302]="W"}
 inventory[5]=305;inventory[12]=111
 counts[202]=1;counts[303]=1;counts[113]=1;counts[302]=1
 local list,total=n.DayFarm("WARRIOR",2,true)
@@ -40,7 +41,26 @@ local original=n.RCMyStatus
 n.RCMyStatus=function(spec) sawSpec=spec;return original(spec) end
 h.Slash(cl,"dia")
 local out=panel()
-check(sawSpec==2 and has(out,101).text:find("Dungeon: Boss",1,true) and has(out,201),"la especialización activa prevalece sobre la guardada y muestra origen y BiS")
+check(sawSpec==2 and has(out,101).text:find("Scholomance: Boss",1,true) and has(out,201),"la especialización activa prevalece sobre la guardada y muestra origen y BiS")
+n.RAID_SEED_ITEM[201]={249,"Onyxia"}
+local savedState=n.S
+n.S={raidLoot={test={items={["301"]=true}}}}
+n.BIS_ALT.WARRIOR[2][1]={101,301,302,303,304,306,307,308}
+n.BIS_SRC[304]="D|Onyxia's Lair|Onyxia"
+n.BIS_SRC[306]="Q|Darkmoon Beast Deck"
+n.BIS_SRC[307]="J|PvP"
+n.BIS_SRC[308]="P|Herrería"
+ui.daySlot=1
+out=panel()
+check(has(out,101) and has(out,308) and not has(out,201) and not has(out,301) and not has(out,303)
+  and not has(out,304) and not has(out,306) and not has(out,307),"ni bandas ni eventos ni JcJ entre objetivos y alternativas")
+ui.daySlot=nil
+n.BIS_SRC[101]=nil
+check(has(panel(),308) and not has(panel(),101),"muestra la alternativa farmeable aunque falte el origen principal")
+n.BIS_SRC[308]=nil
+check(#n.DayFarm("WARRIOR",2,true)==2,"omite el hueco sin piezas farmeables")
+n.BIS_SRC[101]="D|Scholomance|Boss"
+n.S=savedState
 local phase=n.BisPhase()
 out[2].fn3()
 check(has(panel(),1001) and sawSpec==1 and e.GetSpecialization()==2 and n.BisPhase()==phase,"la vista previa no cambia la spec ni la fase")

@@ -15,15 +15,16 @@ ns.PREP_ROLE_NAMES = {
 -- Cada fila: key, label, kind (flask|elixir|food|oil|potion), ids = cualquiera de estos vale, opt = opcional
 local function R(key, label, kind, ids, opt) return { key = key, label = label, kind = kind, ids = ids, opt = opt and true or nil } end
 
+-- Prioridades revisadas con wowtbc.gg/warcraftforever/class-guides (27/12/2026).
 local FOOD_STR = { 20452, 250071, 250070 } -- (Smoked Desert Dumplings: la que recomienda RankedBoost, 24/11)
 local FOOD_AGI = { 250072, 250069 }
 local FOOD_INT = { 13935, 13933, 250067, 250066 }
 local FOOD_HEAL = { 249870, 249869, 250067, 250066 }
-local FOOD_TANK = { 250068, 250081, 17222 }
+local FOOD_TANK = { 21023, 250068, 250081, 17222 }
 
 ns.PREP = {
   str = {
-    R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
+    R("flask", "Frasco", "flask", { 274274, 274275, 13510 }),
     R("el1", "Elixir de fuerza o crítico", "elixir", { 250351, 13452 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_STR),
@@ -32,7 +33,7 @@ ns.PREP = {
     R("pot2", "Poción de curación", "potion", { 13446, 282011 }, true),
   },
   agi = {
-    R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
+    R("flask", "Frasco", "flask", { 274274, 274275, 13510 }),
     R("el1", "Elixir de agilidad o crítico", "elixir", { 13452, 250350 }),
     R("el2", "Elixir de poder de ataque", "elixir", { 246948 }),
     R("food", "Comida", "food", FOOD_AGI),
@@ -62,7 +63,7 @@ ns.PREP = {
     R("el2", "Elixir de maná", "elixir", { 250341 }),
     R("el3", "Elixir de intelecto o espíritu", "elixir", { 250337, 250338 }),
     R("food", "Comida", "food", FOOD_HEAL),
-    R("oil", "Aceite de maná", "oil", { 20747 }),
+    R("oil", "Aceite de mago", "oil", { 20750, 20747 }),
     R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
     R("pot2", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
     R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
@@ -80,6 +81,48 @@ ns.PREP = {
 
 -- Nombres en español de cada objeto (se usan mientras el juego no ha cargado el suyo)
 ns.PREP_NAMES = {
+  [3829] = "Frost Oil",
+  [5510] = "Greater Healthstone",
+  [5633] = "Great Rage Potion",
+  [6887] = "Spotted Yellowtail",
+  [8410] = "R.O.I.D.S.",
+  [8412] = "Ground Scorpok Assay",
+  [8928] = "Instant Poison VI",
+  [8985] = "Deadly Poison IV",
+  [9155] = "Arcane Elixir",
+  [9179] = "Elixir of Greater Intellect",
+  [9224] = "Potion of Demon Slaying",
+  [9421] = "Major Healthstone",
+  [12404] = "Dense Sharpening Stone",
+  [12451] = "Juju Power",
+  [12460] = "Juju Might",
+  [12643] = "Dense Weightstone",
+  [12662] = "Demonic Rune",
+  [12820] = "Winterfall Firewater",
+  [13442] = "Mighty Rage Potion",
+  [13445] = "Elixir of Greater Defense",
+  [13603] = "Major Spellstone",
+  [13701] = "Major Firestone",
+  [13810] = "Blessed Sunfruit",
+  [13928] = "Grilled Squid",
+  [13931] = "Nightfin Soup",
+  [13932] = "Poached Sunscale Salmon",
+  [13934] = "Mightfish Steak",
+  [16766] = "Undermine Clam Chowder",
+  [18254] = "Runn Tum Tuber Surprise",
+  [19010] = "Greater Healthstone",
+  [19011] = "Greater Healthstone",
+  [19012] = "Major Healthstone",
+  [19013] = "Major Healthstone",
+  [20520] = "Dark Rune",
+  [21546] = "Elixir of Holy Power",
+  [250065] = "Savory Stag Sliders",
+  [250335] = "Elixir of Greater Fortitude",
+  [250951] = "Caustic Smog Potion",
+  [250953] = "Dragonfire Potion",
+  [250955] = "Potion of Beast Slaying",
+  [274387] = "Swiftfeather Arrow",
+  [274388] = "Swiftstrike Shot",
   [13510] = "Frasco de los Titanes", [13511] = "Frasco de sabiduría destilada", [13512] = "Frasco de poder supremo",
   [250351] = "Elixir de Grizzly", [13452] = "Elixir de la mangosta", [250350] = "Elixir de ferocidad", [250328] = "Elixir de astucia",
   [246948] = "Aguafuego destilada", [13454] = "Elixir arcano superior", [250337] = "Elixir del búho",
@@ -97,6 +140,7 @@ ns.PREP_NAMES = {
   [277500] = "Scroll of Imbue Greater Flame", [277493] = "Scroll of Cat Familiar", [6373] = "Elixir de poder de fuego",
   [8423] = "Compuesto de corteza cerebral", [274274] = "Flask of Natural Aggression", [12217] = "Chile de aliento de dragón",
   [274273] = "Flask of Natural Accuracy", [274275] = "Flask of Natural Precision", [274276] = "Flask of Natural Swiftness",
+  [21023] = "Dirge's Kickin' Chimaerok Chops", [20844] = "Deadly Poison V", [9206] = "Elixir de fuerza superior",
   [18253] = "Poción de rejuvenecimiento sublime",
   [9187] = "Elixir de agilidad superior", [3824] = "Aceite de sombras",
 }
@@ -159,29 +203,29 @@ do
     for _, r in ipairs({
       R("flask", "Frasco", "flask", surv and { 274274, 274275, 274273, 13510 } or { 274274, 274273, 13510 }),
       R("agi", "Elixir de agilidad", "elixir", { 13452, 250328 }),
-      surv and R("str", "Elixir de fuerza", "elixir", { 9206 }, true) or false,
+      R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
       R("ap", "Poder de ataque (Juju)", "other", { 12460 }, true),
       R("bl", "Tierras Devastadas (agilidad)", "other", { 8412 }, true),
       R("crit", "Elixir de +2% crítico", "elixir", { 250337, 250338 }, true),
       R("mana", "Elixir de maná", "elixir", { 250341 }, true),
-      R("food", "Comida", "food", { 250072, 12217 }),
-      surv and R("oil", "Piedra de afilar", "oil", { 18262, 287980, 12404 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
+      R("food", "Comida", "food", { 250069, 250072 }),
+      surv and R("oil", "Piedra de afilar", "oil", { 287980, 12404, 18262 }) or R("oil", "Aceite de maná (arma cuerpo a cuerpo)", "oil", { 20747 }, true),
       R("pot1", "Poción de poder de ataque", "potion", { 250943 }, true),
       R("pot2", "Poción de maná o runa", "potion", { 13444, 282013, 12662 }, true),
       R("ammo", "Munición", "potion", { 274387, 274388 }),
     }) do add(r) end
     return t
   end
-  local function rogue()
+  local function rogue(assassination)
     return {
-      R("flask", "Frasco", "flask", { 274275, 274274, 274273, 274276, 13510 }),
+      R("flask", "Frasco", "flask", assassination and { 274274, 274275, 274273, 274276, 13510 } or { 274275, 274274, 274273, 274276, 13510 }),
       R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
       R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
       R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820, 246948 }, true),
       R("bl", "Tierras Devastadas", "other", { 8412, 8410 }, true),
       R("hp", "Elixir de salud", "elixir", { 250335, 250329 }, true),
-      R("food", "Comida", "food", { 250072, 250069, 13934, 13932 }),
-      R("oil", "Venenos", "oil", { 8928, 8985 }),
+      R("food", "Comida", "food", assassination and { 250069, 250072, 13934, 13932 } or { 13932, 13934, 250072, 250069 }),
+      R("oil", "Venenos", "oil", { 8928, 20844, 8985 }),
       R("pot1", "Poción de combate", "potion", { 250943, 250953, 250951 }, true),
     }
   end
@@ -213,7 +257,7 @@ do
         R("food", "Comida", "food", { 249870, 249869, 18254 }),
         R("mender", "Poción de sanación (jefes duros)", "potion", { 250949 }, true),
         R("rejuv", "Poción de rejuvenecimiento", "potion", { 18253 }, true),
-        R("oil", "Aceite de maná", "oil", { 20747 }),
+        R("oil", "Aceite de mago", "oil", { 20750, 20747 }),
         R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("rune", "Runa", "potion", { 20520, 12662 }, true),
         R("pot2", "Poción de salud", "potion", { 13446, 282011 }, true),
@@ -231,17 +275,17 @@ do
       },
     },
     HUNTER = { hunter(), hunter(), hunter(true), hunter(true) },
-    ROGUE = { rogue(), rogue(), rogue() },
+    ROGUE = { rogue(true), rogue(), rogue() },
     WARRIOR = {
       [2] = {
-        R("flask", "Frasco", "flask", { 13510, 274274, 274275 }),
-        R("str", "Fuerza (Juju)", "other", { 12451 }),
+        R("flask", "Frasco", "flask", { 274274, 274275, 13510 }),
+        R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }),
         R("agi", "Elixir de agilidad o crítico", "elixir", { 13452 }),
-        R("ap", "Poder de ataque (Juju)", "other", { 12460 }),
+        R("ap", "Poder de ataque (Juju)", "other", { 12460 }, true),
         R("hp", "Elixir de salud y armadura", "elixir", { 250329 }, true),
         R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
         R("food", "Comida", "food", STR_FOOD),
-        R("oil", "Piedra de afilar", "oil", { 18262, 287980, 12404 }),
+        R("oil", "Piedra de afilar", "oil", { 287980, 12404, 18262 }),
         R("pot1", "Poción de ira", "potion", { 13442 }, true),
       },
       [3] = {
@@ -251,8 +295,8 @@ do
         R("armor", "Elixir de armadura", "elixir", { 13445 }, true),
         R("agi", "Elixir de agilidad", "elixir", { 13452, 9187, 250328 }, true),
         R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820, 246948 }, true),
-        R("food", "Comida (aguante o fuerza)", "food", { 250081, 250068, 16766, 17222, 250070, 250071, 250065, 13810 }),
-        R("oil", "Piedra de afilar o de peso", "oil", { 12643, 12404, 3829, 3824 }),
+        R("food", "Comida (aguante o fuerza)", "food", { 21023, 250081, 250068, 16766, 17222, 250070, 250071, 250065, 13810 }),
+        R("oil", "Piedra de afilar o de peso", "oil", { 287980, 12643, 12404, 3829, 3824 }),
         R("pot1", "Poción de ira", "potion", { 13442, 5633 }, true),
         R("pot2", "Poción de salud", "potion", { 13446, 282011 }, true),
       },
@@ -303,8 +347,8 @@ do
         R("mana", "Elixir de maná", "elixir", { 250341 }, true),
         R("ap", "Poder de ataque (Juju)", "other", { 12820, 246948, 12460 }, true),
         R("bl", "Tierras Devastadas (fuerza)", "other", { 8410 }, true),
-        R("food", "Comida", "food", { 13928, 287974, 250067, 12217 }),
-        R("oil", "Aceite de sombras", "oil", { 3824 }),
+        R("food", "Comida", "food", { 20452, 250070, 250071, 13928, 287974, 250067 }),
+        R("oil", "Aceite de mago", "oil", { 20750, 3824 }),
         R("pot1", "Poción de maná", "potion", { 13444, 282013 }, true),
         R("rune", "Runa", "potion", { 12662, 20520 }, true),
       },
@@ -323,7 +367,7 @@ do
         R("pot2", "Poción de maná o runa", "potion", { 13444, 282013, 20520, 12662 }, true),
       },
       [2] = {
-        R("flask", "Frasco", "flask", { 13510, 274274, 274275, 274276 }),
+        R("flask", "Frasco", "flask", { 274274, 274275, 274276, 13510 }),
         R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
         R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
         R("ap", "Poder de ataque (Juju)", "other", { 12460, 12820 }, true),
@@ -333,6 +377,17 @@ do
         R("pot1", "Poción de combate", "potion", { 13442, 13444, 282013, 250955, 9224, 250943, 13446, 282011 }, true),
       },
     },
+  }
+  ns.PREP_SPEC.WARRIOR[1] = ns.PREP_SPEC.WARRIOR[2]
+  ns.PREP_SPEC.PRIEST[1] = ns.PREP_SPEC.PRIEST[2]
+  ns.PREP_SPEC.DRUID[4] = {
+    R("flask", "Frasco", "flask", { 13510 }),
+    R("agi", "Elixir de agilidad", "elixir", { 13452, 9187 }),
+    R("hp", "Elixir de salud y armadura", "elixir", { 250329 }),
+    R("str", "Elixir de fuerza", "elixir", { 12451, 9206 }, true),
+    R("food", "Comida", "food", FOOD_TANK),
+    R("oil", "Piedra de afilar o de peso", "oil", { 287980, 12643, 12404 }, true),
+    R("pot1", "Poción de armadura", "potion", { 13455 }, true),
   }
   ns.PREP_SPEC.PALADIN[4] = ns.PREP_SPEC.PALADIN[3] -- Shockadin: cuerpo a cuerpo con daño sagrado, lo mismo que Reprensión
 end
@@ -539,10 +594,10 @@ function ns.PrepOthersActive(rows, auras)
 end
 
 -- Encantamientos recomendados por clase y spec: ns.PREP_ENCH y ns.PREP_ENCH_IDS estan en PrepEnch.lua, generado de las
--- listas de BiS de WoW Forever de wowtbc.gg (tools/prep/encantamientos.py). Huecos: head, neck, back, chest, wrist,
+-- listas de BiS de WoW Forever de wowtbc.gg (tools/prep/encantamientos.py). Huecos: head, neck, shoulder, back, chest, wrist,
 -- hands, legs, feet, weapon, offhand, ranged.
-ns.PREP_ENCH_SLOT = { head = 1, neck = 2, back = 15, chest = 5, wrist = 9, hands = 10, legs = 7, feet = 8, weapon = 16, offhand = 17, ranged = 18 }
-ns.PREP_ENCH_ORDER = { "head", "neck", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged" }
+ns.PREP_ENCH_SLOT = { head = 1, neck = 2, shoulder = 3, back = 15, chest = 5, wrist = 9, hands = 10, legs = 7, feet = 8, weapon = 16, offhand = 17, ranged = 18 }
+ns.PREP_ENCH_ORDER = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "legs", "feet", "weapon", "offhand", "ranged" }
 ns.PREP_ENCH = ns.PREP_ENCH or {}
 -- encantamientos de la lista elegida en Guild > BiS: banda (PREP_ENCH_T1) o pre-raid (PREP_ENCH)
 function ns.PrepEnchBase(cls, spec)
@@ -557,7 +612,8 @@ ns.PREP_ENCH_IDS = ns.PREP_ENCH_IDS or {}
 function ns.PrepEnchInfo(en)
   local d = ns.PREP_ENCH_IDS[en]
   if not d then return nil end
-  en = string.gsub(en, " %((%a+)%)$", "") -- (variante por estadistica: el nombre de la fuente no la lleva)
+  local stat=en:match(" %((%a+)%)$")
+  en = string.gsub(en, " %((%a+)%)$", "")
   if d.i then
     local nm = ns.ItemInfoName and ns.ItemInfoName(d.i)
     return { name = nm or en, loaded = nm ~= nil, icon = ns.ItemIcon and ns.ItemIcon(d.i), item = d.i, quality = ns.ItemQuality and ns.ItemQuality(d.i),
@@ -574,7 +630,12 @@ function ns.PrepEnchInfo(en)
   end
   if name ~= nil and (type(name) ~= "string" or name == "" or not notSecret(name)) then name = nil end
   if icon ~= nil and (not notSecret(icon) or icon == 134400 or icon == 136235) then icon = nil end
-  return { name = name or en, loaded = name ~= nil, icon = icon, ench = d.s }
+  local label=name or en
+  if stat then
+    local es={Strength="Fuerza",Agility="Agilidad",Stamina="Aguante",Intellect="Intelecto",Spirit="Espíritu"}
+    label=label.." ("..(ns.lang=="en" and stat or es[stat] or stat)..")"
+  end
+  return { name = label, loaded = name ~= nil, icon = icon, ench = d.s }
 end
 
 -- el hueco lleva encantamiento? true / false, o nil si no hay objeto o no se puede leer
@@ -587,7 +648,7 @@ function ns.PrepSlotEnchanted(slot)
 end
 
 -- huecos que se suelen encantar (id de hueco de inventario)
-ns.PREP_ENCHANT_SLOTS = { 1, 2, 5, 7, 8, 9, 10, 15, 16 }
+ns.PREP_ENCHANT_SLOTS = { 1, 2, 3, 5, 7, 8, 9, 10, 15, 16 }
 
 -- equipo: lista de huecos sin encantar, y la durabilidad mas baja (en %) con su hueco. Devuelve nil si no hay API.
 function ns.PrepGear()

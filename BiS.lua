@@ -7,7 +7,7 @@
 --          (p. ej. mano izquierda con arma a dos manos).
 -- Cada jugador puede cambiar cualquier hueco para su personaje desde Guild > BiS; esta lista es solo el punto de partida.
 -- Origen: el objeto marcado como BiS (pre-raid) de las listas de wowtbc.gg para WoW Forever, tomadas de los datos del
--- addon OneForAll - Forever 6.21.0 (smoergi, GPL-3.0). Feral = Feral DPS y
+-- addon OneForAll - Forever 6.22.0 (smoergi, GPL-3.0). Feral = Feral DPS y
 -- Supervivencia = a distancia; las variantes Shockadin, Feral tanque y Supervivencia cuerpo a cuerpo son la spec 4.
 -- Caballero de la Muerte no tiene lista. Se puede revisar cuando salga la lista de raid.
 local ADDON, ns = ...
@@ -21,7 +21,7 @@ ns.BIS_BASE.WARRIOR = {
 ns.BIS_BASE.PALADIN = {
   [1] = { [1]=226981, [2]=18317, [3]=18720, [15]=18510, [5]=250601, [9]=226977, [10]=273363, [6]=18405, [7]=250600, [8]=226983, [11]=22326, [12]=18103, [13]=11832, [14]=272439, [16]=22315, [17]=13205, [18]=272436 },  -- Holy
   [2] = { [1]=226989, [2]=275736, [3]=226969, [15]=272415, [5]=226992, [9]=226985, [10]=250553, [6]=272405, [7]=226988, [8]=226991, [11]=19325, [12]=22339, [13]=272437, [14]=22321, [16]=22383, [17]=19321, [18]=23203 },  -- Protection
-  [3] = { [1]=12640, [2]=15411, [3]=226969, [15]=272411, [5]=226973, [9]=226970, [10]=226975, [6]=226971, [7]=252606, [8]=226974, [11]=19325, [12]=22433, [13]=22321, [14]=19289, [16]=13285, [18]=23203 },  -- Retribution
+  [3] = { [1]=12640, [2]=15411, [3]=226969, [15]=272411, [5]=226973, [9]=226970, [10]=226975, [6]=226971, [7]=252606, [8]=226974, [11]=19325, [12]=22433, [13]=22321, [14]=11815, [16]=13285, [18]=23203 },  -- Retribution
   [4] = { [1]=250599, [2]=22403, [3]=226969, [15]=272411, [5]=226973, [9]=226970, [10]=226975, [6]=226971, [7]=252606, [8]=226974, [11]=19325, [12]=272406, [13]=22321, [14]=13213, [16]=19323, [18]=23203 },  -- Shockadin
 }
 ns.BIS_BASE.HUNTER = {

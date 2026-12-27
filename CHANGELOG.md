@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.2.1
+- BiS lists updated to OneForAll - Forever 6.22.0 (Guild > BiS and the BiS drop alert).
+- Listas de BiS actualizadas a OneForAll - Forever 6.22.0 (Guild > BiS y el aviso de BiS al caer).
+
 ## 2.2.0
 - Summary is the first Guild tab in both modes. Track individual tasks per character. The daily artisan writ starts untracked.
 - See recommendations for your active specialization or preview another one, including missing pre-BiS and BiS gear and where to find it.

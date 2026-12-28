@@ -765,10 +765,10 @@ function UI.TabPrep(S, out, inp, overview)
       local chosen = sel and sel.t == "ench" and sel.k == k
       do -- todos los huecos que se suelen encantar, para poder poner uno que no venga en la lista
         local st
-        local have = ns.PrepSlotEnchantId(slot)
         local info, what, item, ench, note
         if en then
           info=type(en)=="table" and ns.PrepEnchCustomInfo(en) or ns.PrepEnchInfo(en)
+          if info and info.note then note=L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
           local status=ns.EnchantState(slot,en)
           if status=="ok" then st=c("green",L("encantado"))
           elseif status=="other" then st=c("accent",L("lleva otro encantamiento"))

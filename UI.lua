@@ -1262,17 +1262,35 @@ function UI.CreateWindow()
   line:SetHeight(1)
   line:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
 
+  -- Secciones compartidas. Las pestañas de cada sección ocupan el lateral.
+  local strip=CreateFrame("Frame",nil,win,"BackdropTemplate")
+  win.strip=strip
+  strip:SetPoint("TOPLEFT",head,"BOTTOMLEFT")
+  strip:SetPoint("TOPRIGHT",head,"BOTTOMRIGHT")
+  strip:SetHeight(40)
+  flat(strip,T.panel,T.panel)
+  local footer=CreateFrame("Frame",nil,win,"BackdropTemplate")
+  footer:SetPoint("BOTTOMLEFT",win,"BOTTOMLEFT",1,1)
+  footer:SetPoint("BOTTOMRIGHT",win,"BOTTOMRIGHT",-1,1)
+  footer:SetHeight(27)
+  flat(footer,T.panel,T.border)
+  win.syncLabel=font(footer,"GameFontHighlightSmall",T.text)
+  win.syncLabel:SetPoint("LEFT",footer,"LEFT",10,0)
+  win.syncLabel:SetWordWrap(false)
+  win.modeLabel=font(footer,"GameFontHighlightSmall",T.muted)
+  win.modeLabel:SetPoint("RIGHT",footer,"RIGHT",-24,0)
+  win.modeLabel:SetText(ns.GuildOnly() and (ns.lang=="en" and "Guild only" or "Solo Guild") or (ns.lang=="en" and "Full mode" or "Modo completo"))
   -- menu lateral
   local side = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  side:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
-  side:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 1, 1)
+  side:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
+  side:SetPoint("BOTTOMLEFT", footer, "TOPLEFT")
   side:SetWidth(150)
   flat(side, T.panel, T.panel)
   win.side = side
   -- los botones van dentro de un marco desplazable: si la ventana es baja se mueve con la rueda o la barra
   local sscroll = CreateFrame("ScrollFrame", nil, side)
   sscroll:SetPoint("TOPLEFT", side, "TOPLEFT", 0, 0)
-  sscroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 30)
+  sscroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 0)
   local sinner = CreateFrame("Frame", nil, sscroll)
   sinner:SetSize(150, 600)
   sscroll:SetScrollChild(sinner)
@@ -1302,14 +1320,10 @@ function UI.CreateWindow()
   sscroll:SetScript("OnMouseWheel", wheel)
   side:EnableMouseWheel(true)
   side:SetScript("OnMouseWheel", wheel)
-  side = sinner
   win.secs = {}
-  local y = -10
   for _, sec in ipairs(SECTIONS) do
-    local b = CreateFrame("Button", nil, side, "BackdropTemplate")
-    b:SetSize(150, 36)
-    b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, y)
-    y = y - 38
+    local b = CreateFrame("Button", nil, strip, "BackdropTemplate")
+    b:SetHeight(30)
     b:SetBackdrop({ bgFile = WHITE })
     b:SetBackdropColor(0, 0, 0, 0)
     b.mark = b:CreateTexture(nil, "ARTWORK")
@@ -1340,19 +1354,19 @@ function UI.CreateWindow()
     end)
     win.secs[sec.key] = b
   end
-  sinner:SetHeight(-y + 8)
-  win.sideH = -y + 8
+  sinner:SetHeight(1)
+  win.sideH=1
   -- Build once. Reanchor only the active section when the player changes groups.
   UI.odyn = { links = {} }
   for _, sec in ipairs(SECTIONS) do
     for _, key in ipairs(sec.tabs) do
       local tab = key
       local b = CreateFrame("Button", nil, sinner, "BackdropTemplate")
-      b:SetSize(143, 28)
+      b:SetSize(143, 31)
       b:SetBackdrop({ bgFile = WHITE })
       b.label = font(b, "GameFontHighlight", T.muted)
-      b.label:SetPoint("LEFT", b, "LEFT", 28, 0)
-      b.label:SetWidth(110)
+      b.label:SetPoint("LEFT", b, "LEFT", 18, 0)
+      b.label:SetWidth(122)
       b.label:SetWordWrap(false)
       b.mark = b:CreateTexture(nil, "ARTWORK")
       b.mark:SetSize(3, 26)
@@ -1360,7 +1374,7 @@ function UI.CreateWindow()
       b.mark:SetColorTexture(0.96,0.79,0.52,1)
       b.dot = b:CreateTexture(nil, "OVERLAY")
       b.dot:SetSize(6,6)
-      b.dot:SetPoint("LEFT",b,"LEFT",13,0)
+      b.dot:SetPoint("LEFT",b,"LEFT",8,0)
       b.dot:SetColorTexture(1,0.36,0.32,1)
       b:SetScript("OnEnter", function(self) if currentTab ~= tab then self:SetBackdropColor(1,1,1,0.06) end end)
       b:SetScript("OnLeave", function(self) if currentTab ~= tab then self:SetBackdropColor(0,0,0,0) end end)
@@ -1373,9 +1387,9 @@ function UI.CreateWindow()
       UI.odyn.links[tab] = b
     end
   end
-  side = win.side
-  local ver = font(side, "GameFontDisableSmall", T.muted)
-  ver:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 18, 12)
+  local ver = font(footer, "GameFontHighlightSmall", T.muted)
+  ver:SetPoint("RIGHT",win.modeLabel,"LEFT",-18,0)
+  win.syncLabel:SetPoint("RIGHT",ver,"LEFT",-10,0)
   ver:SetText("v" .. ns.VERSION .. L("  ·  /mascota ayuda"))
   win.verLabel = ver
 
@@ -1389,7 +1403,7 @@ function UI.CreateWindow()
   local banner = CreateFrame("Frame", nil, win)
   UI.odyn.banner = banner
   banner:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
-  banner:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -57)
+  banner:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT")
   banner:SetHeight(49)
   local peak = banner:CreateTexture(nil, "BACKGROUND")
   peak:SetPoint("RIGHT",banner,"RIGHT",0,0)
@@ -1401,6 +1415,18 @@ function UI.CreateWindow()
   title:SetPoint("LEFT",banner,"LEFT",18,0)
   title:SetWordWrap(false)
   UI.odyn.title = title
+  UI.odyn.peak=peak
+  local picker=button(banner,232,27,"","ghost",function()
+    local d=UI.dayPicker
+    if d then openPopup(UI.odyn.spec,d.options,function(o) d.choose(o.value) end) end
+  end)
+  picker:SetPoint("RIGHT",banner,"RIGHT",-18,0)
+  picker.label:SetWidth(222)
+  picker:Hide()
+  UI.odyn.spec=picker
+  UI.odyn.class=font(banner,"GameFontHighlightSmall",T.muted)
+  UI.odyn.class:SetPoint("RIGHT",picker,"LEFT",-10,0)
+  UI.odyn.class:Hide()
   local rule = banner:CreateTexture(nil,"ARTWORK")
   rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
   rule:SetColorTexture(0.22,0.29,0.37,1)
@@ -1428,7 +1454,7 @@ function UI.CreateWindow()
   UI.odyn.back:Hide()
   local content = CreateFrame("Frame", nil, win)
   content:SetPoint("TOPLEFT", side, "TOPRIGHT", 18, -44)
-  content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
+  content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 34)
   win.content = content
   makeInput(1); makeInput(2); makeInput(3)
 
@@ -1481,7 +1507,8 @@ function UI.CreateWindow()
     local syncing, miss, total, unknown = ns.Comm.Syncing()
     if syncing then
       local text = ns.Comm.SyncText(miss, total, unknown)
-      win.subtitle:SetText(text)
+      if not ns.ReadOnly() and IsInGuild() then win.syncLabel:SetText(text) end
+      if not SEC_OF[currentTab] or SEC_OF[currentTab].key~="guild" then win.subtitle:SetText(text) end
     elseif not ns.LightCombat() then
       win.syncActive = nil
       UI.QueueWindow()
@@ -1527,6 +1554,13 @@ function UI.UpdateWidths()
   if not win then return end
   UI.UpdateSideScroll()
   local w = win:GetWidth() or 780
+  local span=(w-18)/#SECTIONS
+  for i,sec in ipairs(SECTIONS) do
+    local b=win.secs[sec.key]
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT",win.strip,"TOPLEFT",10+floor((i-1)*span),-5)
+    b:SetWidth(floor(span)-4)
+  end
   CONTENT_W = max(400, floor(w - 150 - 36 - 24))
   if win.child then win.child:SetWidth(CONTENT_W) end
   for _, r in ipairs(rows) do r:SetWidth(CONTENT_W) end
@@ -3550,7 +3584,7 @@ local function typeKey(k)
 end
 
 local function createWordle()
-  wpanel = CreateFrame("Frame", nil, win.content)
+  wpanel = CreateFrame("Frame", nil, win.child)
   wpanel:SetHeight(UI.WORDLE_H)
   wpanel.tiles = {}
   for r = 1, ns.WOWDLE_TRIES do
@@ -4101,8 +4135,8 @@ end
 function UI.ShowWordle(top)
   if not wpanel then createWordle() end
   wpanel:ClearAllPoints()
-  wpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  wpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  wpanel:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
+  wpanel:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
   paintWordle()
   wpanel:Show()
 end
@@ -4196,7 +4230,7 @@ local function grindrSwipe(like)
 end
 
 local function createGrindr()
-  gpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
+  gpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate")
   gpanel:SetHeight(UI.GRINDR_H)
   flat(gpanel, T.panel2, T.border)
   gpanel.crit = font(gpanel, "GameFontNormal", T.text)
@@ -4245,8 +4279,8 @@ end
 function UI.ShowGrindr(top)
   if not gpanel then createGrindr() end
   gpanel:ClearAllPoints()
-  gpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  gpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  gpanel:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
+  gpanel:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
   paintGrindr()
   gpanel:Show()
 end
@@ -4607,7 +4641,7 @@ end
 UI.GemClick = gemClick
 
 local function createGems()
-  gpanel = CreateFrame("Frame", nil, win.content)
+  gpanel = CreateFrame("Frame", nil, win.child)
   gpanel:SetHeight(UI.GEMS_H)
   gpanel.status = font(gpanel, "GameFontHighlight", T.text)
   gpanel.status:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 2, -8)
@@ -4648,8 +4682,8 @@ end
 function UI.ShowGems(top)
   if not gpanel then createGems() end
   gpanel:ClearAllPoints()
-  gpanel:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  gpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  gpanel:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
+  gpanel:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
   if not ganim then paintGems() else paintStatus() end
   gpanel:Show()
 end
@@ -5245,7 +5279,7 @@ function UI.RefreshWindow()
   if win.verLabel then
     local nv = ns.db and ns.db.newVer
     if nv and not ns.VersionNewer(nv, ns.VERSION) then ns.db.newVer = nil; nv = nil end
-    win.verLabel:SetText("v" .. ns.VERSION .. (ns.GuildOnly() and "  ·  /guildhelper" or L("  ·  /mascota ayuda")) .. (nv and ("\n|cffffaa33" .. L("Nueva versión: ") .. nv .. "|r") or ""))
+    win.verLabel:SetText("v" .. ns.VERSION .. (ns.GuildOnly() and "  ·  /guildhelper" or L("  ·  /mascota ayuda")) .. (nv and ("  |cffffaa33" .. L("Nueva versión: ") .. nv .. "|r") or ""))
   end
   local S = ns.S
   local me = ns.MyKey()
@@ -5254,20 +5288,25 @@ function UI.RefreshWindow()
   local syncing, miss, total, unknown = ns.Comm.Syncing()
   local status = syncing and ns.Comm.SyncText(miss, total, unknown)
   win.syncActive = syncing
+  local state=status or (S and c("green",ns.lang=="en" and "Synced" or "Sincronizado") or L("Esperando datos de la guild..."))
+  if not IsInGuild() then state=ns.lang=="en" and "No guild" or "Sin hermandad"
+  elseif ns.ReadOnly() then state=c("red",L("Tu versión del addon es antigua")) end
+  win.syncLabel:SetText(state)
   if ns.ReadOnly() then
     header(out, c("red", L("Tu versión del addon es antigua")))
     add(out, c("red", L("La guild pide como mínimo la ") .. tostring(ns.MinVerActive()) .. L(" y tú tienes la ") .. ns.VERSION ..
       L(". Actualízala en CurseForge: hasta entonces no puedes jugar y tus aportaciones se guardan en tu PC.")))
     gap(out)
   end
-  if syncing and S then
+  if syncing and S and currentTab~="midia" then
     header(out, L("Sincronizando con la guild"))
     gap(out)
   end
   local personal = currentTab=="midia" or currentTab=="tareas"
   if not S and currentTab=="inicio" then UI.ModeChoice(out) end
+  local guildPage=SEC_OF[currentTab] and SEC_OF[currentTab].key=="guild"
   if ns.GuildOnly() then
-    UI.GuildHeader(status)
+    if not guildPage then UI.GuildHeader(status) end
     if not S and not personal then
       if currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
       elseif currentTab=="ayuda" then ns.UITabs.tabAyuda({},out,inp)
@@ -5289,7 +5328,7 @@ function UI.RefreshWindow()
     win.title:SetText(syncing and "Guild Helper" or petName(S))
     win.subtitle:SetText(status or (stageText(S) .. L("  ·  generación ") .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. L(" fichas"))
-    UI.ApplyLook(win.hIcon, S, displayStatus(S))
+    if not guildPage then UI.ApplyLook(win.hIcon, S, displayStatus(S)) end
     -- puntos rojos: cosas que requieren tu atencion
     if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then need.aventuras = true end
     if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then need.aventuras = true end
@@ -5303,8 +5342,17 @@ function UI.RefreshWindow()
       if (d.state == "pending" and ns.SamePlayer(d.b, me) and not ns.SamePlayer(d.a, me)) or (d.state == "playing" and ns.SamePlayer(d.turn, me)) then need.jugar = true end
     end
   end
-  -- secciones de la izquierda y pestanas de la seccion abierta
+  -- Secciones superiores y pestañas laterales.
   local secNow = SEC_OF[currentTab]
+  if guildPage then
+    if ns.GuildOnly() then win.chips:SetText("") end
+    win.hIcon:SetSize(40,40)
+    win.hIcon:SetVertexColor(1,1,1,1)
+    for _,tex in ipairs(win.tabard) do tex:Hide() end
+    win.hIcon:SetTexture(RART_HUB.."SimsOfOdyn")
+    win.title:SetText((IsInGuild() and GetGuildInfo("player")) or "Guild Helper")
+    win.subtitle:SetText("Guild Helper")
+  end
   if secNow then
     ns.db.ui.sub = ns.db.ui.sub or {}
     ns.db.ui.sub[secNow.key] = currentTab
@@ -5312,7 +5360,7 @@ function UI.RefreshWindow()
   for _, sec in ipairs(SECTIONS) do
     local b = win.secs[sec.key]
     local active = (sec == secNow)
-    b:SetBackdropColor(1, 1, 1, active and 0.07 or 0)
+    b:SetBackdropColor(0.98, 0.72, 0.34, active and 0.17 or 0)
     if active then b.mark:Show(); b.label:SetTextColor(T.text[1], T.text[2], T.text[3])
     else b.mark:Hide(); b.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end
     local any = false
@@ -5323,12 +5371,6 @@ function UI.RefreshWindow()
   local nav = UI.odyn
   local pos = 8
   for _, sec in ipairs(SECTIONS) do
-    local b = win.secs[sec.key]
-    if nav.section ~= secNow then
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT",win.sideInner,"TOPLEFT",0,-pos)
-    end
-    pos = pos + 38
     for _,key in ipairs(sec.tabs) do
       local link = nav.links[key]
       if sec == secNow then
@@ -5344,7 +5386,7 @@ function UI.RefreshWindow()
         link:SetBackdropColor(0.98,0.72,0.34,chosen and 0.13 or 0)
         if chosen then link.mark:Show() else link.mark:Hide() end
         if need[key] and not chosen then link.dot:Show() else link.dot:Hide() end
-        pos = pos + 28
+        pos = pos + 33
       elseif nav.section ~= secNow then link:Hide() end
     end
   end
@@ -5355,7 +5397,10 @@ function UI.RefreshWindow()
     UI.UpdateSideScroll()
     win.sideBar:SetValue(0)
   end
-  local subH = 41
+  local subH = currentTab=="midia" and 26 or 41
+  nav.banner:SetHeight(currentTab=="midia" and 42 or 49)
+  if currentTab=="midia" then nav.peak:Hide() else nav.peak:Show() end
+  nav.spec:Hide();nav.class:Hide()
   nav.title:SetText(currentTab=="bis" and (ns.lang=="en" and "BiS gear" or "Equipo BiS") or TAB_LABEL[currentTab] or "")
   if currentTab=="profesiones" and S then nav.reset:Show() else nav.reset:Hide() end
   UI.odynCount = nil
@@ -5363,8 +5408,13 @@ function UI.RefreshWindow()
   if UI.raidPanel then UI.raidPanel:Hide() end
   win.content:ClearAllPoints()
   win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
-  win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 14)
-  if currentTab == "midia" then UI.TabMyDay(S,out)
+  win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 34)
+  if currentTab == "midia" then
+    UI.TabMyDay(S,out)
+    if UI.dayPicker then
+      nav.class:SetText(UI.dayPicker.class);nav.class:Show()
+      nav.spec:SetLabel(UI.dayPicker.label.."   v");nav.spec:Show()
+    end
   elseif currentTab == "tareas" then UI.TabTareas(S,out,inp)
   elseif S then
     if currentTab == "inicio" then ns.UITabs.tabEstado(S, out, inp)
@@ -5523,8 +5573,8 @@ function UI.RefreshWindow()
     rankBar:Hide()
   end
   if currentTab == "gemas" and S then
-    UI.ShowGems(top)
-    top = top - UI.GEMS_H - 10
+    UI.ShowGems(0)
+    stageH = UI.GEMS_H + 10
   else
     UI.HideGems()
   end
@@ -5535,8 +5585,8 @@ function UI.RefreshWindow()
     UI.HideRun()
   end
   if currentTab == "wowdle" and S then
-    UI.ShowWordle(top)
-    top = top - UI.WORDLE_H - 10
+    UI.ShowWordle(0)
+    stageH = UI.WORDLE_H + 10
   else
     UI.HideWordle()
   end
@@ -5559,8 +5609,8 @@ function UI.RefreshWindow()
     UI.HideClue()
   end
   if currentTab == "grindr" and S then
-    UI.ShowGrindr(top)
-    top = top - UI.GRINDR_H - 10
+    UI.ShowGrindr(0)
+    stageH = UI.GRINDR_H + 10
   else
     UI.HideGrindr()
   end
@@ -5633,6 +5683,12 @@ function UI.RefreshWindow()
       end
       h = max(ROW_H, sh + 10)
     end
+    if def.day and def.header then
+      r.bg:SetColorTexture(.16,.17,.21,1)
+      r.text:ClearAllPoints();r.text:SetPoint("LEFT",r,"LEFT",9,0)
+      r.text:SetFontObject(GameFontNormal)
+      h=27
+    end
     if def.cells then
       if not rawget(r,"odynCols") then
         r.odynCols = {}
@@ -5647,33 +5703,54 @@ function UI.RefreshWindow()
       local available=listWidth-20-(def.prof and 188 or nb*(btnW+6))
       local left,right=def.prof and (available-205) or 94,def.prof and 108 or 88
       if def.raidWidths then left,right=def.raidWidths[1],def.raidWidths[2] end
+      if def.day then
+        available=listWidth-20-btnW-6
+        left,right=floor(available*.47),0
+        r.btn:SetHeight(25)
+      end
       local widths = {left,available-left-right,right}
       local x = 10
-      h = 33
+      h = def.day and 31 or 33
       for k,cell in ipairs(r.odynCols) do
+        if widths[k]<=5 then cell:Hide() else
         cell:ClearAllPoints()
         cell:SetPoint("LEFT",r,"LEFT",x,0)
         cell:SetWidth(widths[k]-5)
-        cell:SetWordWrap(k==2 or def.raidWidths~=nil)
+        cell:SetFontObject(def.day and GameFontHighlight or GameFontHighlightSmall)
+        cell:SetWordWrap(def.day or k==2 or def.raidWidths~=nil)
         cell:SetText(ns.TS(def.cells[k]))
         cell:Show()
         h = max(h,(cell:GetStringHeight() or 0)+10)
         x = x + widths[k]
+        end
       end
     else
       r.text:Show()
       if rawget(r,"odynCols") then for _,cell in ipairs(r.odynCols) do cell:Hide() end end
     end
-    if def.fold then h=max(h,34); r.bg:SetColorTexture(0.13,0.19,0.26,0.75) end
+    if def.fold and not def.day then h=max(h,34); r.bg:SetColorTexture(0.13,0.19,0.26,0.75) end
+    if def.count then
+      if not rawget(r,"dayCount") then
+        r.dayCount=font(r,"GameFontNormalSmall",T.accent)
+        r.dayCount:SetPoint("RIGHT",r,"RIGHT",-9,0)
+      end
+      r.dayCount:SetText(def.count);r.dayCount:Show()
+    elseif rawget(r,"dayCount") then r.dayCount:Hide() end
     if def.meter then
       if not rawget(r,"meter") then
         r.meter=bar(r,100,3,T.green)
-        r.meter:SetPoint("BOTTOMLEFT",r,"BOTTOMLEFT",10,2)
       end
-      h=max(h+4,32)
-      r.meter:SetWidth(max(10,listWidth-20-nb*(btnW+6)))
+      r.meter:ClearAllPoints()
+      if def.day then
+        r.meter:SetPoint("RIGHT",r.dayCount,"LEFT",-8,0)
+        r.meter:SetSize(94,6)
+      else
+        r.meter:SetPoint("BOTTOMLEFT",r,"BOTTOMLEFT",10,2)
+        h=max(h+4,32)
+        r.meter:SetSize(max(10,listWidth-20-nb*(btnW+6)),3)
+      end
       r.meter:SetValue(min(100,max(0,def.meter)))
-      local col=def.tint or T.green
+      local col=def.day and T.accent or def.tint or T.green
       r.meter:SetStatusBarColor(col[1],col[2],col[3],1)
       r.meter:Show()
     elseif rawget(r,"meter") then r.meter:Hide() end

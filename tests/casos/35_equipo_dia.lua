@@ -41,6 +41,10 @@ local original=n.RCMyStatus
 n.RCMyStatus=function(spec) sawSpec=spec;return original(spec) end
 h.Slash(cl,"dia")
 local out=panel()
+local target=has(out,101)
+check(target and target.btn=="Ver origen" and not has(out,201),"la lista compacta muestra un objetivo por hueco")
+target.fn()
+out=panel()
 check(sawSpec==2 and has(out,101).text:find("Scholomance: Boss",1,true) and has(out,201),"la especialización activa prevalece sobre la guardada y muestra origen y BiS")
 n.RAID_SEED_ITEM[201]={249,"Onyxia"}
 local savedState=n.S
@@ -62,9 +66,9 @@ check(#n.DayFarm("WARRIOR",2,true)==2,"omite el hueco sin piezas farmeables")
 n.BIS_SRC[101]="D|Scholomance|Boss"
 n.S=savedState
 local phase=n.BisPhase()
-out[2].fn3()
+ui.dayPicker.choose(1)
 check(has(panel(),1001) and sawSpec==1 and e.GetSpecialization()==2 and n.BisPhase()==phase,"la vista previa no cambia la spec ni la fase")
-panel()[1].fn()
+ui.dayPicker.choose(nil)
 check(has(panel(),101) and sawSpec==2 and n.cdb.prepSpec==1 and n.cdb.bisSpec==1,"volver al modo automático conserva preferencias")
 active=1
 check(has(panel(),1001) and sawSpec==1,"cambio de spec con el panel abierto")

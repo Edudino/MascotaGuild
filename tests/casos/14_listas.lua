@@ -4,6 +4,13 @@ local h=dofile("harness.lua")
 local player=h.Client("Listas",3)
 h.Login(player);h.Settle(20,.25)
 local n=player.ns
+check(n.BisSource("item:270037:0")== "Q" and n.BisSource("286645")=="P" and n.BisSource(5423)=="Z","fuentes complementarias, enlaces e identificadores de texto")
+local prior=n.S
+n.S={raidLoot={["16597"]={name="Hyjal Summit",items={["990099"]=true}}}}
+local observed,place=n.BisSource(990099)
+check(observed=="A" and place:find("Hyjal Summit",1,true),"origen observado de una pieza sin catálogo")
+n.S=prior
+check(not n.BisSource(990099),"cambiar el estado descarta el botín anterior")
 local seen, valid = {}, true
 local want = { [16871]=53, [16597]=226, [249]=20 }
 for _,raid in ipairs(n.RAID_SEED) do
@@ -32,6 +39,8 @@ check(has("HUNTER",1,"agi",250328) and has("SHAMAN",2,"el2",250328),"elixir de a
 check(has("PRIEST",2,"mender",250949,true) and has("DRUID",3,"rejuv",18253,true),"pociones de sanador opcionales")
 check(n.PrepEnchInfo(n.PREP_ENCH.MAGE[3].hands).ench==13948,"guantes de escarcha: prisa menor (wowtbc 17/12)")
 check(n.PrepEnchInfo(n.PREP_ENCH.MAGE[2].hands).ench==25078,"guantes de fuego")
+check(has("MAGE",2,"ruby",8008,true) and has("ROGUE",2,"tea",7676,true) and has("WARRIOR",3,"extraStam",8411,true),"complementos opcionales por especialización")
+check(not has("PALADIN",4,"extraStr",12451) and not has("HUNTER",4,"extraFire",6373),"las variantes sin guía no heredan extras")
 local featured = {
   [279493]="Chillhowl", [279496]="Khalith the Dreadspinner", [279494]="Amethrax",
   [279497]="Elder Tangleclaw", [279495]="Well of Sorrow", [278496]="Bandalar",

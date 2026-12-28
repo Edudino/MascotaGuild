@@ -369,7 +369,7 @@ function UI.TabTareas(S,out,inp)
 end
 
 -- Guild > Resumen. Los datos personales no necesitan sincronización con la guild.
-local function daySpec(out,cls)
+local function daySpec(cls)
   local names=ns.SPEC_NAMES[cls] or {}
   local active=ns.CurrentSpec(cls)
   if not names[UI.daySpec] then UI.daySpec=nil end
@@ -377,25 +377,29 @@ local function daySpec(out,cls)
   if UI.dayShown~=selected then
     UI.dayShown,UI.daySlot,UI.dayRetry=selected,nil,0
   end
-  local function choose(i)
-    return function()
+  local auto=tr("Automática","Auto")
+  local current=names[active] and L(names[active]) or tr("Sin detectar","Unknown")
+  local options={{text=auto.." · "..current,online=not UI.daySpec}}
+  for i,name in ipairs(names) do
+    options[#options+1]={value=i,text=L(name),online=i==UI.daySpec}
+  end
+  UI.dayPicker=#names>0 and {class=className(cls),options=options,
+    label=UI.daySpec and L(names[selected])..tr(" · Vista previa"," · Preview") or (active and current..tr(" · Activa"," · Active") or current),
+    choose=function(i)
       UI.daySpec,UI.daySlot=i,nil
       UI.RefreshWindow()
-    end
-  end
-  local text=tr("Activa","Active").."   "..(names[active] and c("green",L(names[active])) or tr("Sin detectar","Unknown"))
-  if UI.daySpec then text=text.."   ·   "..tr("Viendo","Preview").."   "..c("accent",L(names[selected])) end
-  add(out,text,tr("Automática","Auto"),choose(nil),UI.daySpec and "ghost" or "primary")
-  local def={text="",switch=true}
-  for i,name in ipairs(names) do
-    local k=#names-i+1
-    local suffix=k==1 and "" or tostring(k)
-    def["btn"..suffix]=i==4 and cls=="HUNTER" and tr("Superv. CaC","Melee Survival") or L(name)
-    def["fn"..suffix]=choose(i)
-    def["kind"..suffix]=selected==i and "primary" or "ghost"
-  end
-  if #names>0 then out[#out+1]=def end
+    end} or nil
   return selected,active
+end
+
+local function dayHeader(out,text)
+  out[#out+1]={header=true,day=true,text=text}
+  return out[#out]
+end
+local function dayRow(out,label,value,action,fn)
+  out[#out+1]={text=label.."   "..value,day=true,cells={label,value,""},btn=action,fn=fn,
+    buttonWidth=102,fold=fn~=nil,kind="ghost"}
+  return out[#out]
 end
 
 local function dayFarm(out,cls,spec,active)
@@ -410,7 +414,7 @@ local function dayFarm(out,cls,spec,active)
   end
   UI.dayClock=nil
   local list,total=saved.items,saved.count
-  gap(out);header(out,tr("Equipo farmeable","Gear to farm").."   ·   "..#list)
+  dayHeader(out,tr("Equipo farmeable","Gear to farm").."   ·   "..#list)
   if total==0 then
     add(out,c("muted",tr("No hay lista para esta especialización.","No list for this spec.")))
     return
@@ -429,16 +433,18 @@ local function dayFarm(out,cls,spec,active)
   for _,row in ipairs(list) do
     local slot=row.slot
     local open=UI.daySlot==slot
-    local first=not row.pre and not row.bis and 1 or 0
-    local more=#row.options>first
-    add(out,c("white",L(ns.SLOT_NAMES[slot])),more and (open and L("Cerrar") or tr("Alternativas","Alternatives")),
-      more and function() UI.daySlot=not open and slot or nil; UI.RefreshWindow() end,"ghost")
-    out[#out].fold=true
-    out[#out].buttonWidth=104
-    if row.pre then item(row.pre,c("accent",row.pre==row.bis and "Pre-BiS + BiS" or "Pre-BiS")) end
-    if row.bis and row.bis~=row.pre then item(row.bis,c("green","BiS")) end
+    local primary=row.pre or row.bis or row.options[1]
+    local _,source=ns.BisSource(primary)
+    local _,loading=ns.ItemText(primary)
+    pending=pending or loading
+    local entry=dayRow(out,L(ns.SLOT_NAMES[slot]),source or tr("Origen desconocido","Source unknown"),
+      open and L("Cerrar") or tr("Ver origen","View source"),
+      function() UI.daySlot=not open and slot or nil; UI.RefreshWindow() end)
+    entry.item=primary
+    if open and row.pre then item(row.pre,c("accent",row.pre==row.bis and "Pre-BiS + BiS" or "Pre-BiS")) end
+    if open and row.bis and row.bis~=row.pre then item(row.bis,c("green","BiS")) end
     local zones,byZone={},{}
-    for i=1,open and #row.options or first do
+    for i=1,open and #row.options or 0 do
       local id=row.options[i]
       local kind,src=ns.BisSource(id)
       local zone=kind=="D" and src:match("^[^:]+") or tr("Otros orígenes","Other sources")
@@ -464,50 +470,34 @@ end
 
 function UI.TabMyDay(S,out)
   local cls=ns.MyClassLevel()
-  local spec,active=daySpec(out,cls)
+  local spec,active=daySpec(cls)
   local function tasks() UI.OpenTab("tareas") end
   local function prep()
     UI.prepChar,UI.prepViewSpec,UI.prepSel=nil,nil,nil
     UI.dayPrep=spec
     UI.OpenTab("prep")
   end
-  local function line(text,label,fn)
-    add(out,text,label,fn,"ghost")
-    out[#out].fold=true
-    out[#out].buttonWidth=104
-  end
-  local total,done=taskProgress(out)
-  local meter=out[#out]
-  meter.btn,meter.fn,meter.kind=L("Tareas"),tasks,"primary"
-  if total>0 and done==total then
-    add(out,c("green",tr("Has completado todas las tareas que sigues.","All tracked tasks complete.")))
-  end
-  for _,period in ipairs({"d","w"}) do
-    for _,label in ipairs(ns.TodoPendingList(period)) do
-      line(c("accent",period=="d" and tr("Hoy","Today") or tr("Esta semana","This week")).."   "..label,L("Tareas"),tasks)
-    end
-  end
-  if ns.TodoData().wkApprox then add(out,c("muted",tr("Reinicio semanal aproximado","Estimated weekly reset"))) end
-  local ready=ns.TodoReadyList()
-  if #ready>0 then
-    gap(out);header(out,tr("Profesiones disponibles","Profession cooldowns ready"))
-    for _,name in ipairs(ready) do line(c("green",name),L("Tareas"),tasks) end
-  end
-  gap(out);header(out,tr("Antes de la banda","Before the raid"))
+  dayHeader(out,tr("Antes de la banda","Before the raid"))
   local ok,st
   if spec then ok,st=pcall(ns.RCMyStatus,spec) end
-  local function gear(text) line(text,S and tr("Preparación","Readiness"),S and prep) end
+  local function gear(label,value,action)
+    dayRow(out,label,value,S and action,S and prep)
+  end
   if not spec then
     add(out,c("muted",tr("Elige una especialización para ver las recomendaciones.","Select a spec to see recommendations.")))
   elseif ok and st then
+    local review=tr("Revisar","Review")
+    local unknown=tr("Sin comprobar","Unchecked")
+    local ench=st.noEnch>0 and (st.noEnch..tr(st.noEnch==1 and " pendiente" or " pendientes"," pending"))
+      or (st.enchUnknown and unknown or tr("Correctos","OK"))
+    if st.enchUnknown and st.noEnch>0 then ench=ench..tr(" · datos parciales"," · partial") end
+    gear(tr("Encantamientos","Enchants"),c((st.noEnch>0 or st.enchUnknown) and "accent" or "green",ench),review)
     local low=st.dur>=0 and st.dur<50
-    local dur=st.dur<0 and tr("Sin datos","Unknown") or st.dur.."%"
-    gear(tr("Durabilidad mínima","Lowest durability").."   "..c(low and "red" or "white",dur)
-      ..(low and tr("  ·  Repara","  ·  Repair") or ""))
-    gear(tr("Encantamientos por revisar","Enchants to check").."   "..c((st.noEnch>0 or st.enchUnknown) and "accent" or "green",(st.enchUnknown and st.noEnch==0 and "?" or tostring(st.noEnch))..(st.enchUnknown and tr(" · datos parciales"," · partial") or "")))
-    gear(tr("Pociones en bolsas","Potions in bags").."   "..(st.potsUnknown and "?" or st.pots))
+    local dur=st.dur<0 and unknown or st.dur.."%"..(low and tr(" · Repara"," · Repair") or "")
+    gear(tr("Durabilidad","Durability"),c(low and "red" or st.dur<0 and "muted" or "green",dur),tr("Detalles","Details"))
+    gear(tr("Pociones","Potions"),st.potsUnknown and c("muted",unknown)
+      or c(st.pots>0 and "green" or "white",st.pots..tr(" en bolsas"," in bags")),tr("Ver lista","View list"))
     if st.readable then
-      if st.unchecked then gear(c("muted",tr("Hay consumibles sin comprobar.","Some supplies are unchecked."))) end
       local missing,bag={},{}
       for i,row in ipairs(st.rows) do
         local state=st.scan[i]
@@ -516,27 +506,41 @@ function UI.TabMyDay(S,out)
           elseif state.status=="missing" then missing[#missing+1]=L(row.label) end
         end
       end
-      if #missing>0 then gear(c("red",tr("Por conseguir","To get").."   "..table.concat(missing,", "))) end
-      if #bag>0 then gear(c("accent",tr("En bolsas, sin usar","In bags, not active").."   "..table.concat(bag,", "))) end
-    else
-      gear(c("muted",tr("No se pudieron leer los beneficios activos.","Active buffs unavailable.")))
+      if #missing>0 then gear(tr("Por conseguir","To get"),c("red",table.concat(missing,", ")),review) end
+      if #bag>0 then gear(tr("En bolsas, sin usar","In bags, not active"),c("accent",table.concat(bag,", ")),review) end
+    end
+    if not st.readable or st.unchecked then
+      gear(tr("Beneficios","Buffs"),c("muted",st.readable and tr("Datos parciales","Partial data") or unknown),review)
     end
   else
-    gear(c("muted",tr("Preparación sin datos.","Readiness unavailable.")))
+    add(out,c("muted",tr("Preparación sin datos.","Readiness unavailable.")))
+  end
+  local total,done=taskProgress(out)
+  local meter=out[#out]
+  meter.day,meter.header,meter.display=true,true,L("Tareas")
+  meter.count=done.."/"..total
+  if total==0 or done==total then
+    dayRow(out,L("Tareas"),total==0 and tr("Sin seguimiento","None tracked") or c("green",tr("Completadas","Complete")),L("Tareas"),tasks)
+  end
+  for _,period in ipairs({"d","w"}) do
+    for _,label in ipairs(ns.TodoPendingList(period)) do
+      dayRow(out,period=="d" and tr("Hoy","Today") or tr("Esta semana","This week"),label,tr("Ver tarea","View task"),tasks)
+    end
+  end
+  if ns.TodoData().wkApprox then add(out,c("muted",tr("Reinicio semanal aproximado","Estimated weekly reset"))) end
+  for _,name in ipairs(ns.TodoReadyList()) do
+    dayRow(out,tr("Profesión disponible","Profession ready"),c("green",name),L("Tareas"),tasks)
   end
   if S then
+    dayHeader(out,tr("Reservas","Reserves"))
     local inst=ns.LootCurrentRaid() or US.lootInst
     local function loot()
       if inst then US.lootInst=inst end
       UI.OpenTab("botin")
     end
-    local text=tr("Elige una banda para consultar tus reservas.","Select a raid to view your reserves.")
-    if inst then
-      local locked=ns.ReservesLocked(inst)
-      text=ns.LootRaidName(inst).."   ·   "..#ns.MyReserves(inst).."/2 "..tr("reservas","reserves")
-        ..(locked and tr("  ·  Cerradas","  ·  Locked") or "")
-    end
-    line(text,tr("Botín","Loot"),loot)
+    local text=inst and (#ns.MyReserves(inst).."/2 "..tr("reservas","reserves")
+      ..(ns.ReservesLocked(inst) and tr(" · Cerradas"," · Locked") or "")) or tr("Elige una banda","Select a raid")
+    dayRow(out,inst and ns.LootRaidName(inst) or L("Botín"),text,tr("Ver botín","View loot"),loot)
   end
   if spec then dayFarm(out,cls,spec,spec==active) end
   gap(out)
@@ -1349,7 +1353,9 @@ do
           local eq=ns.EquippedIn(S,ch,slot)
           local rec=(ns.BisBaseOf(cls,spec) or {})[slot]
           rows[#rows+1]={text=c("muted",tr("Equipado","Equipped").."   ")..(eq and ns.ItemText(eq) or "-"),item=eq}
-          rows[#rows+1]={text=c("muted",tr("Recomendado","Recommended").."   ")..(rec and ns.ItemText(rec) or "-"),item=rec}
+          local _,origin=ns.BisSource(rec)
+          rows[#rows+1]={text=c("muted",tr("Recomendado","Recommended").."   ")..(rec and ns.ItemText(rec) or "-")
+            ..(origin and c("muted","   "..origin) or ""),item=rec}
           rows[#rows+1]=actions
         end
       end
@@ -1361,6 +1367,8 @@ do
           rows[#rows + 1] = { text = c("accent", "   " .. L("De tu simulador")) }
           for _, aid in ipairs(simAlts) do
             local itx = ns.ItemText(aid)
+            local _,origin=ns.BisSource(aid)
+            itx=itx..c("muted","   "..(origin or tr("Sin fuente verificada","Unverified source").." · ID "..aid))
             local cur = (id == aid)
             rows[#rows + 1] = { text = "   " .. itx .. (cur and c("green",tr("   Seleccionado","   Selected")) or ""), item = aid, btn = not cur and tr("Usar en BiS","Set as BiS") or nil, kind = "ghost",
               fn = function() choose(slot, aid) end }
@@ -1382,7 +1390,7 @@ do
             local itx, itPending = ns.ItemText(o.id)
             if itPending then pending = true end
             local t = "   " .. itx
-            if o.src then t = t .. c("muted", "   " .. o.src) end
+            t=t..c("muted","   "..(o.src or tr("Sin fuente verificada","Unverified source").." · ID "..o.id))
             local cur = (id == o.id)
             rows[#rows + 1] = { text = t .. (cur and c("green",tr("   Seleccionado","   Selected")) or ""), item = o.id, btn = not cur and tr("Usar en BiS","Set as BiS") or nil, kind = "ghost",
               fn = function() choose(slot, o.id) end }

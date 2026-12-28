@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 2.2.4
+- New Guild Helper layout with top navigation, a sidebar and persistent sync status. Summary opens with raid readiness, followed by tasks, reserves and farmable gear. Available in both modes.
+- Preview another specialization from the dropdown and expand gear slots to see sources and alternatives. Added 132 item sources and source information for imported alternatives.
+- Additional optional consumables by specialization. Existing custom lists are preserved.
+- Nueva interfaz con secciones superiores, menú lateral y estado de sincronización visible. Resumen muestra primero la preparación de banda, seguida de tareas, reservas y equipo farmeable en ambos modos.
+- El selector permite consultar otras especializaciones. Despliega cada hueco para ver orígenes y alternativas. Añadidos 132 orígenes y la procedencia de alternativas importadas.
+- Nuevos consumibles opcionales por especialización. Se conservan las listas personalizadas.
+
 ## 2.2.3
 - Separate +1 counts, priority, adjustments and resets per raid. Unattributed legacy points are listed separately. Update all officers before distributing loot.
 - Solo Guild verifies repeated transfers and retries lost data. Readiness uses the active spec, counts potions and checks enchant effects on both weapons. Unreadable data and sound delivery status are clearer.

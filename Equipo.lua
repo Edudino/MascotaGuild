@@ -304,6 +304,19 @@ function ns.PhaseItem(cls,spec,slot,phase)
 end
 -- Resumen compara ambas fases sin cambiar la lista elegida en Guild > BiS.
 local farmCache,raidIndex,raidTable
+local function learnedRaids()
+  local learned=ns.S and ns.S.raidLoot
+  if not raidIndex or learned~=raidTable then
+    raidTable,raidIndex=learned,{}
+    for inst,r in pairs(learned or {}) do
+      for id in pairs(r.items or {}) do
+        local key=tonumber(id) or id
+        if not raidIndex[key] or tostring(inst)<tostring(raidIndex[key]) then raidIndex[key]=inst end
+      end
+    end
+  end
+  return raidIndex
+end
 function ns.DayFarm(cls,spec,active)
   local equipped,stock,used,groups={},{},{},{}
   local saved=ns.S and ns.S.gear and ns.S.gear[ns.Me()]
@@ -341,17 +354,11 @@ function ns.DayFarm(cls,spec,active)
     used[id]=(used[id] or 0)+1
     return true
   end
-  local learned=ns.S and ns.S.raidLoot
-  if not raidIndex or learned~=raidTable then
-    raidTable,raidIndex=learned,{}
-    for _,r in pairs(learned or {}) do
-      for id in pairs(r.items or {}) do raidIndex[tonumber(id) or id]=true end
-    end
-  end
+  local learned=learnedRaids()
   local function raid(id)
     if ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id] then return true end
     if ns.BIS_SRC and (ns.BIS_SRC[id] or ""):sub(1,2)=="A|" then return true end
-    return raidIndex[id] or false
+    return learned[id]~=nil
   end
   -- Usar solo orígenes conocidos
   -- de la lista pre-raid y descartar además el botín aprendido por la guild.
@@ -582,9 +589,12 @@ function ns.SourceLabel(k)
   if k=="V" then return en and "Vendor" or "Vendedor" end
   if k=="R" then return en and "Reputation" or "Reputación" end
   if k=="Z" then return en and "Zone" or "Zona" end
+  if k=="C" then return en and "Combine" or "Combinar" end
   if k=="E" then return en and "Special quest" or "Misión especial" end
 end
 function ns.BisSource(id)
+  id=tonumber(id) or (type(id)=="string" and tonumber(id:match("item:(%d+)")))
+  if not id then return nil end
   local v = ns.BIS_SRC and ns.BIS_SRC[id]
   if not v or v:sub(1,2)=="V|" then
     -- Conservar ambos orígenes si también se vende.
@@ -595,7 +605,16 @@ function ns.BisSource(id)
       end
     end
   end
-  if not v then return nil end
+  if not v then
+    local inst=learnedRaids()[id]
+    if inst then
+      local raid=ns.S.raidLoot[inst]
+      local name=raid.name
+      if not name or name=="" then name=ns.LootRaidName(tonumber(inst) or inst) end
+      return "A",name..(ns.lang=="en" and " (seen by guild)" or " (visto por la guild)")
+    end
+    return nil
+  end
   local k, a, b = string.match(v, "^(%a)|?([^|]*)|?(.*)$")
   if k == "D" or k=="A" or k=="Z" then return k, (b ~= "" and (a .. ": " .. b) or a)
   elseif k == "P" then return k, L(a)
@@ -605,7 +624,7 @@ end
 
 -- opciones de un hueco para el selector: lista de { id, bis = true/nil, kind, src }. Primero los BiS de la lista base
 -- y luego las alternativas, agrupadas por origen (mazmorra, mision, oficio, JcJ, conjunto, mundo, otros).
-local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6, A = 7, V = 8, R = 9, Z = 10, E = 11 }
+local KIND_RANK = { D = 1, Q = 2, P = 3, J = 4, S = 5, W = 6, A = 7, V = 8, R = 9, Z = 10, E = 11, C = 12 }
 function ns.BisOptions(cls, spec, slot)
   local key = (slot == 12 and 11) or (slot == 14 and 13) or slot
   local alts = ns.BisAltOf(cls, spec)

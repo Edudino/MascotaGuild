@@ -20,6 +20,17 @@ local function run(only)
   check(ui.SEC_OF.midia.key=="guild" and ui.SEC_OF.midia.tabs[1]=="midia","Resumen abre la lista de Guild")
   h.Slash(cl,"dia")
   check(ui.odyn.links.midia.mark:IsShown(),"Resumen accesible desde ambos modos")
+  local win=n.UIK.state.win
+  check(win.secs.guild and (not win.secs.juegos)==only and (not win.secs.mascota)==only,"secciones superiores según el modo")
+  check(ui.odyn.spec:IsShown() and ui.dayPicker.options[1].online,"selector de especialización automático")
+  local oldWidth,oldSet=win.GetWidth,win.secs.guild.SetWidth
+  local span
+  win.secs.guild.SetWidth=function(_,w) span=w end
+  for _,size in ipairs({{700,500},{820,560},{1400,1000}}) do
+    win.GetWidth=function()return size[1] end;ui.UpdateWidths()
+    check(span==math.floor((size[1]-18)/(only and 2 or 4))-4 and ui.odyn.links.midia.mark:IsShown(),"navegación al redimensionar "..size[1])
+  end
+  win.GetWidth,win.secs.guild.SetWidth=oldWidth,oldSet
   check(not n.TodoTracked("writ") and #n.TodoPendingList("d")==0 and not find(ui.TabMyDay,"Libranza"),"diaria desactivada")
   check(#n.TodoPendingList("w")==2 and find(ui.TabMyDay,"0/2"),"semanales seguidas a nivel 60")
   local writ=find(ui.TabTareas,"Libranza")
@@ -42,7 +53,9 @@ local function run(only)
   n.LootCurrentRaid=function() return 16597 end
   check(find(ui.TabMyDay,"42%") and find(ui.TabMyDay,"comida") and find(ui.TabMyDay,"0/2 reservas"),"preparación y reservas personales")
   check(find(ui.TabMyDay,"Por conseguir") and not find(ui.TabMyDay,"opcional"),"separa faltantes y objetos en bolsas")
-  find(ui.TabMyDay,"42%").fn()
+  local dur=find(ui.TabMyDay,"42%")
+  check(dur.cells[1]=="Durabilidad" and dur.cells[2]:find("42%%") and dur.btn=="Detalles","etiqueta, estado y acción separados")
+  dur.fn()
   check(ui.odyn.links.prep.mark:IsShown(),"enlace a Preparación")
   check(ui.SEC_OF.midia.key=="guild" and ui.SEC_OF.midia.tabs[1]=="midia","Resumen abre la lista de Guild")
   h.Slash(cl,"dia");find(ui.TabMyDay,"0/2 reservas").fn()

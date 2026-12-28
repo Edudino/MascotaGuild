@@ -56,7 +56,12 @@ check(lookups[141938]==calls,"repintar no vuelve a pedir el mismo retrato")
 first:GetScript("OnEnter")(first)
 first:GetScript("OnLeave")(first)
 check(lookups[141938]==calls+1,"el retrato ampliado sólo se pide al pasar el ratón")
-local last=assert(get("Umbrinoth"))
+-- Al reducir la altura útil, los últimos jefes se consultan con el paginador.
+local function lastBoss()
+  if not get("Umbrinoth") then press(">") end
+  return assert(get("Umbrinoth"))
+end
+local last=lastBoss()
 check(models[259913] and last.face.faceKey=="Umbrinoth","Umbrinoth pide su apariencia por NPC")
 press("Umbrinoth")
 check(rows(objects)==28,"Umbrinoth muestra sus 28 objetos, incluidos los siete confirmados")
@@ -68,7 +73,7 @@ m.resolved=777777
 m:GetScript("OnModelLoaded")(m)
 check(get("Chillhowl").face.portraitID==141938,"una carga tardía no pisa el retrato filtrado")
 w.def.onChange("");u.RefreshWindow()
-check(get("Umbrinoth").face.portraitID==777777,"al limpiar el filtro se recupera el retrato resuelto")
+check(lastBoss().face.portraitID==777777,"al limpiar el filtro se recupera el retrato resuelto")
 press("Reservas de la guild")
 check(noBoss() and u.raidInset==0 and not w.def,"reservas separadas del buscador")
 press("Reparto y +1")

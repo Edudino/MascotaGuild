@@ -400,7 +400,7 @@ local function bossList(view)
   if not groups or #groups==0 then return end
   local inset=min(199,floor(width*.32))
   UI.raidInset=inset
-  local height=(US.win:GetHeight() or 560)-56-61-14-UI.raidTop-54
+  local height=(US.win.content:GetHeight() or ((US.win:GetHeight() or 560)-192))-UI.raidTop-54
   local count=max(3,floor(height/27))
   local overflow=#groups>count
   if overflow then count=count-1 end

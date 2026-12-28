@@ -81,6 +81,7 @@ ns.PREP = {
 
 -- Nombres en español de cada objeto (se usan mientras el juego no ha cargado el suyo)
 ns.PREP_NAMES = {
+  [8008]="Mana Ruby", [7676]="Thistle Tea", [8411]="Lung Juice Cocktail", [250340]="Lesser Mageblood Elixir",
   [3829] = "Frost Oil",
   [5510] = "Greater Healthstone",
   [5633] = "Great Rage Potion",
@@ -392,6 +393,49 @@ do
   ns.PREP_SPEC.PALADIN[4] = ns.PREP_SPEC.PALADIN[3] -- Shockadin: cuerpo a cuerpo con daño sagrado, lo mismo que Reprensión
 end
 
+-- Opciones adicionales de las guías de Forever. Solo en recomendaciones de
+-- especialización: nunca se exigen ni se añaden a listas importadas.
+local extras={}
+do
+  local rune=R("extraRune", "Runa", "other", {20520,12662},true)
+  local int=R("extraInt","Cerebral Cortex Compound","other",{8423},true)
+  local stam=R("extraStam","Lung Juice Cocktail","other",{8411},true)
+  local attack=R("extraAP","Poder de ataque (Juju)","other",{12460,12820},true)
+  local regen=R("extraMana","Elixir de maná","elixir",{250341,250340},true)
+  local fire=R("extraFire","Elixir de fuego","elixir",{6373},true)
+  local shadow=R("extraShadow","Elixir de sombras","elixir",{9264},true)
+  local spell=R("extraSpell","Poción de daño de hechizos","potion",{250937},true)
+  local function assign(cls,specs,rows)
+    extras[cls]=extras[cls] or {}
+    for _,spec in ipairs(specs) do extras[cls][spec]=rows end
+  end
+  assign("WARRIOR",{3},{stam})
+  assign("MAGE",{1,2,3},{R("ruby","Mana Ruby","other",{8008},true),int})
+  assign("ROGUE",{1,2,3},{R("tea","Thistle Tea","other",{7676},true),
+    R("stones","Piedra de afilar","oil",{12404,287980},true)})
+  assign("WARLOCK",{1,2,3},{regen})
+  assign("PRIEST",{1,2},{int})
+  assign("PRIEST",{3},{int,rune})
+  assign("DRUID",{1},{int})
+  assign("DRUID",{2},{regen,R("extraAgi","Ground Scorpok Assay","other",{8412},true),rune})
+  assign("DRUID",{3},{int,rune})
+  assign("DRUID",{4},{stam,attack})
+  assign("HUNTER",{3},{R("extraArcane","Elixir de daño de hechizos","elixir",{13454,9155},true),fire})
+  assign("SHAMAN",{1},{R("extraCrit","Elixir de +2% crítico","elixir",{250337,250338,13452,9206},true),spell,
+    R("firestone","Major Firestone","other",{13701},true)})
+  assign("SHAMAN",{2},{R("extraNature","Elixir de naturaleza","elixir",{250343},true),fire,spell})
+  assign("SHAMAN",{3},{int,rune})
+  assign("PALADIN",{1},{rune,int})
+  assign("PALADIN",{2},{R("extraHoly","Elixir de poder sagrado","elixir",{21546},true),shadow,regen,
+    R("extraPot","Poción de combate","potion",{250937,250943},true),rune,R("extraStr","R.O.I.D.S.","other",{8410},true),attack})
+  assign("PALADIN",{3},{shadow,regen,R("extraStr","Elixir de fuerza","elixir",{12451,9206,250350,9187},true),rune})
+end
+local function withExtras(rows,cls,spec)
+  local more=extras[cls] and extras[cls][spec]
+  if more then for _,r in ipairs(more) do rows[#rows+1]=r end end
+  return rows
+end
+
 -- filas de preparacion para esa clase y spec: la lista propia de la spec si la hay; si no (o si se pide otro rol),
 -- copia de la tabla del rol (mas el elixir de escuela si toca)
 function ns.PrepRows(cls, spec, role)
@@ -400,7 +444,7 @@ function ns.PrepRows(cls, spec, role)
   if own and (role == nil or role == ns.PrepRole(cls, spec)) then
     local out = {}
     for i, r in ipairs(own) do out[i] = r end
-    return out
+    return withExtras(out,cls,spec)
   end
   role = role or ns.PrepRole(cls, spec)
   local base = ns.PREP[role] or ns.PREP.caster
@@ -415,6 +459,7 @@ function ns.PrepRows(cls, spec, role)
       table.insert(out, pos, R("school", "Elixir de tu escuela de magia", "elixir", { sid }, true))
     end
   end
+  if role==ns.PrepRole(cls,spec) then return withExtras(out,cls,spec) end
   return out
 end
 
@@ -591,6 +636,7 @@ local function allConsumables()
         end
       end
     end
+    for _,specs in pairs(extras) do for _,rows in pairs(specs) do addRows(rows) end end
     for _, rows in pairs(ns.PREP or {}) do addRows(rows) end -- orden indiferente: se junta
     for _, specs in pairs(ns.PREP_SPEC or {}) do
       for _, rows in pairs(specs) do addRows(rows) end -- orden indiferente: se junta

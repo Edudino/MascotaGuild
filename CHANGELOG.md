@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 2.2.3
+- Separate +1 counts, priority, adjustments and resets per raid. Unattributed legacy points are listed separately. Update all officers before distributing loot.
+- Solo Guild verifies repeated transfers and retries lost data. Readiness uses the active spec, counts potions and checks enchant effects on both weapons. Unreadable data and sound delivery status are clearer.
+- Independent consumable and enchant edits, faster gear lookups, grouped farming options and improved button contrast and sizing.
+- Cada banda tiene sus propios +1, prioridad, ajustes y reinicios. Los puntos antiguos sin origen quedan sin asignar. Actualizad todos los oficiales antes de repartir.
+- Solo Guild verifica transferencias sucesivas y recupera datos perdidos. El chequeo usa la rama activa, suma pociones y comprueba mejoras en ambas armas. Se indican los datos sin verificar y el envío de la señal de sonido.
+- Edición independiente de consumibles y encantamientos, consultas de equipo más rápidas, alternativas agrupadas por origen y botones más legibles.
+
 ## 2.2.2
 - Guild Summary now only shows farmable upgrades and excludes raid rewards, including raid quests.
 - Updated gear sources, boss drops, T1 lists and enchant recommendations for 30 specs. Added shoulder enchants and revised consumable priorities.

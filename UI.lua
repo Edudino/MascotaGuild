@@ -201,7 +201,7 @@ local KINDS = {
   primary = { bg = { 0.96, 0.79, 0.52, 1 }, hover = { 1.00, 0.84, 0.45, 1 }, text = { 0.10, 0.08, 0.05 } },
   ghost   = { bg = { 0.17, 0.175, 0.215, 1 }, hover = { 0.23, 0.235, 0.285, 1 }, text = { 0.93, 0.93, 0.95 } },
   danger  = { bg = { 0.55, 0.18, 0.20, 1 }, hover = { 0.70, 0.24, 0.26, 1 }, text = { 1, 0.92, 0.92 } },
-  success = { bg = { 0.17, 0.48, 0.30, 1 }, hover = { 0.22, 0.60, 0.38, 1 }, text = { 0.92, 1, 0.94 } },
+  success = { bg = { 0.17, 0.48, 0.30, 1 }, hover = { 0.125, 0.40, 0.25, 1 }, text = { 0.92, 1, 0.94 } },
 }
 local function setKind(b, kind)
   local k = KINDS[kind] or KINDS.ghost
@@ -217,9 +217,16 @@ local function button(parent, w, h, text, kind, onClick)
   b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
   b.label:SetText(text or "")
+  if b.label.SetWordWrap then b.label:SetWordWrap(false) end
   setKind(b, kind)
-  b:SetScript("OnEnter", function(self) local k = self.kind; self:SetBackdropColor(k.hover[1], k.hover[2], k.hover[3], 1) end)
-  b:SetScript("OnLeave", function(self) local k = self.kind; self:SetBackdropColor(k.bg[1], k.bg[2], k.bg[3], 1) end)
+  b:SetScript("OnEnter", function(self) local k = self.kind; self:SetBackdropColor(k.hover[1], k.hover[2], k.hover[3], 1)
+    if GameTooltip and self.label.IsTruncated and self.label:IsTruncated() then
+      GameTooltip:SetOwner(self,"ANCHOR_TOP");GameTooltip:SetText(self.label:GetText());GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function(self) local k = self.kind; self:SetBackdropColor(k.bg[1], k.bg[2], k.bg[3], 1)
+    if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+  end)
   b:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
   b.fn = onClick
   b.SetLabel = function(self, t) self.label:SetText(t) end
@@ -1484,6 +1491,7 @@ function UI.CreateWindow()
   C_Timer.NewTicker(5, UI.RecruitTick)
   C_Timer.NewTicker(15, function()
     if win:IsShown() and (currentTab=="midia" or currentTab=="tareas") and not InCombatLockdown() then
+      if currentTab=="midia" then UI.dayClock=true end
       UI.QueueWindow()
     end
   end)
@@ -5597,7 +5605,7 @@ function UI.RefreshWindow()
       nb=nb+1
       btnW=min(126,floor((listWidth-78)/4)-6)
       if not rawget(r,"btn4") then
-        r.btn4=button(r,btnW,20,"","ghost")
+        r.btn4=button(r,btnW,23,"","ghost")
         r.btn4:SetPoint("RIGHT",r,"RIGHT",-6,0)
       end
       r.btn4:SetWidth(btnW); r.btn4:SetLabel(def.btn4); r.btn4:SetKind(def.kind4)
@@ -5610,6 +5618,8 @@ function UI.RefreshWindow()
       btnW=min(126,floor((listWidth-24)/3)-6)
       r.btn:SetWidth(btnW);r.btn2:SetWidth(btnW);r.btn3:SetWidth(btnW)
     end
+    r.btn.label:SetWidth(btnW-6);r.btn2.label:SetWidth(btnW-6);r.btn3.label:SetWidth(btnW-6)
+    if def.btn4 then r.btn4.label:SetWidth(btnW-6) end
     r.btn:SetHeight((def.cells or def.fold or def.switch) and 23 or 18)
     r.btn2:SetHeight(def.switch and 23 or 18)
     r.btn3:SetHeight(def.switch and 23 or 18)

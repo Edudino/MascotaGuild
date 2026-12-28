@@ -166,12 +166,12 @@ function ns.PrepCustom(spec)
 end
 
 -- la lista personalizada de esa spec; si no hay, se crea copiando la recomendada (para poder editar una fila)
-function ns.PrepCustomEnsure(cls, spec, role)
+function ns.PrepCustomEnsure(cls, spec, role, part)
   local db = store()
   if not db then return nil end
   local key = tostring(spec)
   local cur = db.prepCustom[key] or {}
-  if not cur.cons then
+  if part~="ench" and not cur.cons then
     cur.cons = {}
     for _, r in ipairs(ns.PrepRows(cls, spec, role or ns.PrepRole(cls, spec))) do
       local cp = {}
@@ -179,12 +179,12 @@ function ns.PrepCustomEnsure(cls, spec, role)
       cur.cons[#cur.cons + 1] = { label = r.label, kind = r.kind, ids = cp, opt = r.opt }
     end
   end
-  if not cur.ench then
+  if part=="ench" and not cur.ench then
     cur.ench = {}
     local rec = ns.PrepEnchBase(cls, spec)
     for k, en in pairs(rec or {}) do -- orden indiferente: una clave por hueco
       local d = ns.PREP_ENCH_IDS[en] or {}
-      cur.ench[k] = { name = en, item = d.i, spell = d.s }
+      cur.ench[k] = { name = en, item = d.i, spell = d.s, enchant=d.effect }
     end
   end
   db.prepCustom[key] = cur
@@ -226,7 +226,33 @@ function ns.PrepSlotEnchantId(slot)
   if type(GetInventoryItemLink) ~= "function" then return nil end
   local ok, link = pcall(GetInventoryItemLink, "player", slot)
   if not (ok and type(link) == "string") or (issecretvalue and issecretvalue(link)) then return nil end
-  return tonumber(string.match(link, "item:%d+:(%d*)")) or 0
+  local field=string.match(link,"item:%d+:(%d*)")
+  if field==nil then return nil end
+  return tonumber(field) or 0
+end
+
+function ns.EnchantState(slot,en)
+  local id=ns.PrepSlotEnchantId(slot)
+  if id==nil then
+    if GetInventoryItemID then
+      local ok,v=pcall(GetInventoryItemID,"player",slot)
+      if ok and v==nil and not (issecretvalue and issecretvalue(v)) then return "empty" end
+    end
+    return "unknown"
+  end
+  if id==0 then return "missing" end
+  local want
+  if type(en)=="table" then
+    want=en.enchant
+    if not want and en.spell then
+      for _,d in pairs(ns.PREP_ENCH_IDS) do if d.s==en.spell then want=d.effect;break end end
+    end
+  elseif en then
+    local d=ns.PREP_ENCH_IDS[en]
+    want=d and d.effect
+  end
+  if not want then return "unknown" end
+  return id==want and "ok" or "other"
 end
 
 -- nombre, icono y tooltip de un encantamiento personalizado
@@ -447,7 +473,7 @@ function ns.SimExportPlan(spec)
     if type(en) == "table" then ench[k] = { enchant = en.enchant, item = en.item, spell = en.spell, name = en.name }
     else
       local d = ns.PREP_ENCH_IDS[en] or {}
-      ench[k] = { name = en, item = d.i, spell = d.s }
+      ench[k] = { name = en, item = d.i, spell = d.s, enchant=d.effect }
     end
   end
   return ns.JsonEncode({ guildhelper = "plan", v = 1, class = string.lower(cls or ""), spec = spec, bis = bis,

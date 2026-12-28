@@ -27,6 +27,9 @@ jobs:
       - name: Simulador multi-jugador
         run: cd tests && lua5.1 run.lua ..
 
+      - name: Simulador con presupuesto de CPU reducido
+        run: cd tests && SLICE_STRESS=1 lua5.1 run.lua ..
+
   publicar:
     needs: tests
     runs-on: ubuntu-latest

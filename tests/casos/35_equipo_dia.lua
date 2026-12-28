@@ -34,7 +34,7 @@ local list,total=n.DayFarm("WARRIOR",2,true)
 check(total==9 and #list==4,"omite BiS en bolsas, alternativa de raid, pieza de raid equipada y cuenta los pares")
 check(list[1].pre==101 and list[1].bis==201 and #list[1].options==1 and list[1].options[1]==301,"alternativas sin copias ni objetos propios")
 check(list[3].pre==112 and list[4].pre==113,"una copia no cubre dos huecos, anillos intercambiables")
-counts[113]=2
+counts[113]=2;n.InvalidateEquipment()
 check(#n.DayFarm("WARRIOR",2,true)==3,"dos abalorios iguales cubren dos huecos")
 local sawSpec
 local original=n.RCMyStatus

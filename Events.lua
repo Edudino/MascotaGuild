@@ -2508,6 +2508,9 @@ ev:RegisterEvent("PLAYER_LOGOUT")
 pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
 pcall(ev.RegisterEvent, ev, "SKILL_LINES_CHANGED")
 pcall(ev.RegisterEvent, ev, "CHAT_MSG_COMBAT_FACTION_CHANGE")
+for _,event in ipairs({"BANKFRAME_OPENED","BANKFRAME_CLOSED","PLAYERBANKSLOTS_CHANGED","PLAYERBANKBAGSLOTS_CHANGED"}) do
+  pcall(ev.RegisterEvent,ev,event)
+end
 pcall(ev.RegisterEvent, ev, "BAG_UPDATE_DELAYED")
 pcall(ev.RegisterEvent, ev, "BAG_UPDATE_COOLDOWN")
 pcall(ev.RegisterEvent, ev, "TRADE_SKILL_LIST_UPDATE")
@@ -2549,6 +2552,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     end
   elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
     if ns.TodoOnFaction then ns.TodoOnFaction(a1) end
+  elseif event=="BANKFRAME_OPENED" or event=="BANKFRAME_CLOSED" or event=="PLAYERBANKSLOTS_CHANGED" or event=="PLAYERBANKBAGSLOTS_CHANGED" then
+    ns.InvalidateEquipment()
   elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE_COOLDOWN" then
     if event=="BAG_UPDATE_DELAYED" then ns.InvalidateEquipment() end
     if ns.UI and ns.UI.QueueTrinketRefresh then ns.UI.QueueTrinketRefresh() end

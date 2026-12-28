@@ -233,7 +233,7 @@ function ns.ReservedBy(id, inst)
       for _, x in ipairs(list) do if x == id then n = n + 1 end end
       if n > 0 and ns.CharInGuild(ch) then
         if seen[ch] then seen[ch].n = math.max(seen[ch].n, n)
-        else seen[ch] = { ch = ch, n = n }; out[#out + 1] = seen[ch] end
+        else seen[ch] = { ch = ch, n = n, inst=raid }; out[#out + 1] = seen[ch] end
       end
     end
   end
@@ -241,9 +241,16 @@ function ns.ReservedBy(id, inst)
   return out
 end
 
-function ns.PlusOf(ch)
-  local S = ns.S
-  return (S and S.plus[ch]) or 0
+function ns.PlusCounts(inst)
+  local S=ns.S
+  if not S then return {} end
+  if inst==nil then return S.plus or {} end
+  local id=canon(inst) or 0
+  local bucket=S.raidPlus and S.raidPlus[tostring(id)]
+  return bucket and bucket.counts or {}
+end
+function ns.PlusOf(ch,inst)
+  return ns.PlusCounts(inst)[ch] or 0
 end
 
 ---------------------------------------------------------------------------
@@ -333,6 +340,7 @@ function ns.AwardLoot(inst, id, guid, kind, delivery)
   local ok, e = officerOnly()
   if not ok then return ok, e end
   if not guid then return false, L("no se sabe quién es el ganador") end
+  inst=canon(inst) or (ns.RAID_SEED_ITEM[id] or {})[1] or 0
   local stored,ref=ns.AddOwn("LA;" .. ns.Num(GetServerTime()) .. ";" .. (inst or 0) .. ";" .. id .. ";" .. guid .. ";" .. kind .. (delivery and ";" .. delivery or "") .. ns.RankTag())
   if not stored then return false,L("No se pudo guardar el reparto.") end
   return true,nil,ref
@@ -380,20 +388,20 @@ function ns.UndoAward(ref)
 end
 
 -- un oficial suma (+1) o quita (-1) un +1 a un personaje
-function ns.AdjustPlusOne(guid, delta)
+function ns.AdjustPlusOne(guid, delta, inst)
   local ok, e = officerOnly()
   if not ok then return ok, e end
   delta = math.floor(tonumber(delta) or 0)
   if type(guid) ~= "string" or not string.find(guid, "^Player%-[%w%-]+$") or delta == 0 then return false, L("Elige a alguien.") end
-  if delta < 0 and ns.PlusOf(guid) <= 0 then return false, L("No tiene +1.") end
-  if not ns.AddOwn("PA;" .. ns.Num(GetServerTime()) .. ";" .. guid .. ";" .. delta .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  if delta < 0 and ns.PlusOf(guid,inst or 0) <= 0 then return false, L("No tiene +1.") end
+  if not ns.AddOwn("PA;" .. ns.Num(GetServerTime()) .. ";" .. guid .. ";" .. delta .. ";" .. (canon(inst) or 0) .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
-function ns.ResetPlusOnes()
+function ns.ResetPlusOnes(inst)
   local ok, e = officerOnly()
   if not ok then return ok, e end
-  if not ns.AddOwn("PZ;" .. ns.Num(GetServerTime()) .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
+  if not ns.AddOwn("PZ;" .. ns.Num(GetServerTime()) .. ";" .. (canon(inst) or 0) .. ns.RankTag()) then return false, L("No se pudo guardar el reparto.") end
   return true
 end
 
@@ -1070,7 +1078,7 @@ function ns.LootSortedRolls()
     local e = r.rolls[g]
     local kind = (e.hi == 99) and "os" or "ms"
     if e.hi == 100 and res[g] then kind = (res[g] > 1) and "sr2" or "sr" end
-    out[#out + 1] = { guid = g, name = e.name, class = e.class, roll = e.roll, kind = kind, plus = ns.PlusOf(g),
+    out[#out + 1] = { guid = g, name = e.name, class = e.class, roll = e.roll, kind = kind, plus = ns.PlusOf(g,r.inst or (ns.RAID_SEED_ITEM[r.id] or {})[1] or 0),
       first = e.first, second = e.second, scores = e.scores, again = e.again, rank = rank[kind] }
   end
   table.sort(out, function(a, b)
@@ -1315,7 +1323,7 @@ function ns.ReserveTooltipLines(id)
   if #res == 0 then return nil end
   local names = {}
   for _, e in ipairs(res) do
-    names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") .. ((ns.PlusOf(e.ch) > 0) and (" +" .. ns.PlusOf(e.ch)) or "")
+    names[#names + 1] = ns.Short(e.ch) .. (e.n > 1 and " x2" or "") .. ((ns.PlusOf(e.ch,e.inst) > 0) and (" +" .. ns.PlusOf(e.ch,e.inst)) or "")
   end
   return { ns.TipList("|cfff48cba" .. L("Reservado por:") .. "|r", names) }
 end

@@ -391,18 +391,27 @@ print("== 31. Crash ==")
 local function crashOnce(cl, cashAt)
   H.Advance(2) -- el casino no deja jugar más de una vez cada 1,2 s
   local c0 = cl.ns.Chips()
-  local ok, why = cl.ns.CrashBet(10); cl.ns.Recompute()
-  if not cl.ns.MyCrash() then print("     no arranca:", ok, why, cl.ns.Chips()) end
-  local g = cl.ns.MyCrash()
-  if not ok or not g then return nil end
+  local n=cl.ns
+  if not n.CrashBet(10) then return nil end
+  local id=n.Me().."#"..n.G().maxSeq[n.Me()]
+  n.Recompute()
+  local g
+  for _=1,100 do
+    g=n.MyCrash() or n.LastCrash()
+    if g and g.id==id then break end
+    H.Settle(.05,.05)
+  end
+  if not g or g.id~=id then return nil end
+  local elapsed=cl.env.GetServerTime()-g.t
   local info = { cp = g.cp, ct = g.ct, c0 = c0 }
-  if cashAt and cashAt < g.ct then
-    H.Advance(cashAt); cl.ns.CrashCashOut(); cl.ns.Recompute()
+  if cashAt and cashAt < g.ct and elapsed<=cashAt then
+    H.Advance(cashAt-elapsed); cl.ns.CrashCashOut(); cl.ns.Recompute()
     info.cashed = true
   else
     H.Advance(g.ct + 1); cl.ns.Recompute()
   end
   H.Settle(5)
+  if not n.LastCrash() or n.LastCrash().id~=id then return nil end
   info.c1 = cl.ns.Chips()
   return info
 end
@@ -422,7 +431,7 @@ for i = 1, 30 do
   if beto.ns.Chips() < 20 then quests(beto, 20); beto.ns.Flush(); H.Settle(3) end
 end
 print("     30 partidas retirándose a los 3 s (x" .. string.format("%.2f", beto.ns.Sim.CrashMult(3) / 100) .. "): " .. wins .. " ganadas, " .. losses .. " explotaron antes")
-check(okAll and wins > 0 and losses > 0, "el crash paga bien al retirarte y te quita la apuesta si explota")
+check(okAll and wins+losses==30 and wins > 0 and losses > 0, "el crash paga bien al retirarte y te quita la apuesta si explota")
 H.Advance(2)
 okDup = nil
 okDup, WHYDUP = beto.ns.CrashBet(10); beto.ns.Recompute()

@@ -93,7 +93,7 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
   local function needItem(id,text)
     if not seen[id] then seen[id]=true; shop[#shop+1]=text end
   end
-  local pending,bag=0,false
+  local pending,bag,partial=0,false,false
   local function line(g,slot,what,status,action,item,ench,note)
     local need=action~=nil and g~=4
     if need then pending=pending+1 end
@@ -113,13 +113,17 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     local inBag=st.status=="bag"
     local status=ok and c("green",st.status=="other" and L("llevas otro") or L("puesto"))
       or inBag and c("accent",tr("Mochila","Bags").." x"..st.count) or c("red",L("falta"))
-    if not r.opt then
+    if not r.opt and not st.unchecked then
       total=total+1
       if ok then have=have+1 elseif inBag then bag=true end
     end
     local action
-    if not ok and not r.opt then action=inBag and tr("Activar","Use") or tr("Conseguir","Get") end
-    if not ok and not r.opt and not inBag and st.id then
+    if st.unchecked then
+      status=c("muted",tr("Sin comprobar","Unchecked"))
+      if not r.opt then partial=true; action=tr("Revisar","Check") end
+    elseif not ok and not r.opt then action=inBag and tr("Activar","Use") or tr("Conseguir","Get") end
+    if st.hands then status=status.." · "..st.hands end
+    if not st.unchecked and not ok and not r.opt and not inBag and st.id then
       needItem(st.id,"1 × "..(ns.ItemName(st.id) or "#"..st.id).." · "..L(r.label))
     end
     line(r.opt and 4 or 1,L(r.label),ns.ItemText(st.id),status,action,st.id)
@@ -132,12 +136,17 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
   local enchants=ns.PrepEnchFor(cls,spec)
   local good,slots=0,0
   local function inspect(slot,en)
-    local id=ns.PrepSlotEnchantId(slot)
-    if id==nil then return end
+    local state=ns.EnchantState(slot,en)
+    if state=="empty" then return end
+    if state=="unknown" then
+      partial=true
+      line(2,L(ns.SLOT_NAMES[slot] or "?"),tr("Encantamiento","Enchant"),c("muted",tr("Sin comprobar","Unchecked")),tr("Revisar","Check"))
+      return
+    end
     slots=slots+1
     local custom=type(en)=="table"
-    local mismatch=custom and en.enchant and id>0 and en.enchant~=id
-    local ok=id>0 and not mismatch
+    local mismatch=state=="other"
+    local ok=state=="ok"
     if ok then good=good+1 end
     local info
     if custom then info=ns.PrepEnchCustomInfo(en) elseif en then info=ns.PrepEnchInfo(en) end
@@ -172,6 +181,10 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
   btn(width-170,52,65,tr("Todo","All"),function() switchFilter(true) end,showAll)
   btn(width-101,52,101,L("Actualizar"),function() UI.RefreshWindow() end)
   UI.raidTop=84
+  if spec~=ns.CheckSpec(cls) then
+    K.add(out,c("accent",tr("Vista previa · En banda se usa ","Preview · Raid check uses ")..L(names[ns.CheckSpec(cls)] or "?")),
+        tr("Automática","Auto"),function() UI.dayPrep=nil;redraw() end,"ghost")
+  end
   UI.prepShopping=shop
   if #shop>0 then
     out[#out+1]={text=c("accent",tr("Lista de compra","Shopping list").." ("..#shop..")"),btn=L("Copiar"),
@@ -185,7 +198,7 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
       if not folded[i] then for _,row in ipairs(list) do out[#out+1]=row end end
     end
   end
-  if not low or slots==0 then K.add(out,c("muted",tr("Faltan datos de equipo. Pulsa Actualizar para volver a comprobarlo.","Gear data incomplete. Refresh to check again.")))
+  if partial or not low or slots==0 then K.add(out,c("muted",tr("Faltan datos de equipo. Pulsa Actualizar para volver a comprobarlo.","Gear data incomplete. Refresh to check again.")))
   elseif pending==0 and not showAll then K.add(out,c("green",tr("Sin tareas pendientes en tu lista.","Nothing pending on your list."))) end
   if bag then K.add(out,c("muted",tr("Ya tienes consumibles en la mochila. Úsalos cuando empiece la banda.","You have supplies in your bags. Use them at raid start."))) end
 end
@@ -208,7 +221,7 @@ end
 local page,offset,lastFilter,lastRaid="items",0,nil,nil
 local function chooseRaid(inst)
   US.lootInst,US.lootFilter,UI.lootBoss=inst,nil,nil
-  page,offset="items",0
+  page,offset=page=="roll" and "roll" or "items",0
   redraw()
 end
 local function raids(view)

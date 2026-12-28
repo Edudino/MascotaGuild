@@ -235,8 +235,20 @@ function ns.ActiveSpec(cls)
   end
   return bi
 end
+function ns.CurrentSpec(cls)
+  cls=cls or ns.MyClassLevel()
+  local sp=ns.ActiveSpec(cls)
+  if cls=="DRUID" and sp==2 and call(UnitGroupRolesAssigned,"player")=="TANK" then return 4 end
+  return sp
+end
+function ns.CheckSpec(cls)
+  local sp=ns.CurrentSpec(cls)
+  if sp then return sp end
+  local saved=tonumber(ns.cdb and ns.cdb.prepSpec)
+  return (ns.SPEC_NAMES[cls] or {})[saved] and saved or 1
+end
 function ns.MySpec()
-  return ns.ActiveSpec() or 1
+  return ns.CurrentSpec() or 1
 end
 
 -- Lista de BiS en uso: "t1" (banda, BisT1.lua; de serie si existe) o "pre" (pre-raid, BiS.lua). Ajuste local
@@ -291,6 +303,7 @@ function ns.PhaseItem(cls,spec,slot,phase)
   return t and t[slot]
 end
 -- Resumen compara ambas fases sin cambiar la lista elegida en Guild > BiS.
+local farmCache,raidIndex,raidTable
 function ns.DayFarm(cls,spec,active)
   local equipped,stock,used,groups={},{},{},{}
   local saved=ns.S and ns.S.gear and ns.S.gear[ns.Me()]
@@ -307,11 +320,16 @@ function ns.DayFarm(cls,spec,active)
     id=equipped[slot]
     if id then stock[id]=(stock[id] or 0)+1 end
   end
-  local counts={}
+  local getter=C_Item and C_Item.GetItemCount or GetItemCount
+  local now,me=GetTime(),ns.Me()
+  if not farmCache or farmCache.rev~=ns.gearRev or farmCache.getter~=getter or farmCache.me~=me or now>=farmCache.expires then
+    farmCache={rev=ns.gearRev,getter=getter,me=me,expires=now+45,counts={}}
+  end
+  local counts=farmCache.counts
   local function available(id)
     if not id then return false end
     if not counts[id] then
-      local n=call(C_Item and C_Item.GetItemCount or GetItemCount,id,true)
+      local n=call(getter,id,true)
       if not notSecret(n) then n=nil end
       counts[id]=math.max(stock[id] or 0,tonumber(n) or 0)
       if not n and ns.BagHas(id) then counts[id]=counts[id]+1 end
@@ -323,13 +341,17 @@ function ns.DayFarm(cls,spec,active)
     used[id]=(used[id] or 0)+1
     return true
   end
+  local learned=ns.S and ns.S.raidLoot
+  if not raidIndex or learned~=raidTable then
+    raidTable,raidIndex=learned,{}
+    for _,r in pairs(learned or {}) do
+      for id in pairs(r.items or {}) do raidIndex[tonumber(id) or id]=true end
+    end
+  end
   local function raid(id)
     if ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[id] then return true end
     if ns.BIS_SRC and (ns.BIS_SRC[id] or ""):sub(1,2)=="A|" then return true end
-    for _,r in pairs(ns.S and ns.S.raidLoot or {}) do
-      if r.items and (r.items[id] or r.items[tostring(id)]) then return true end
-    end
-    return false
+    return raidIndex[id] or false
   end
   -- Usar solo orígenes conocidos
   -- de la lista pre-raid y descartar además el botín aprendido por la guild.
@@ -412,7 +434,25 @@ function ns.DayFarm(cls,spec,active)
       if offer.pre or offer.bis or #offer.options>0 then missing[#missing+1]=offer end
     end
   end
-  return missing,#rows
+  -- Un solo listado de alternativas para los dos huecos de cada pareja.
+  local claims,filtered={},{}
+  for _,row in ipairs(missing) do
+    local ids=claims[row.key] or {}
+    ids.num=(ids.num or 0)+1
+    claims[row.key]=ids
+    if row.pre then ids[row.pre]=true end
+    if row.bis then ids[row.bis]=true end
+  end
+  for _,row in ipairs(missing) do
+    local ids,opts=claims[row.key],{}
+    for _,id in ipairs(row.options) do
+      if not ids[id] then opts[#opts+1]=id;ids[id]=true end
+    end
+    row.shared=ids.num>1
+    row.options=opts
+    if row.pre or row.bis or #opts>0 then filtered[#filtered+1]=row end
+  end
+  return filtered,#rows
 end
 local bisPending = {}
 local function pendingItem(char, spec, slot, saved)

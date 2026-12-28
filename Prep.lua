@@ -478,31 +478,79 @@ local function wellFedNames()
   return set
 end
 
-local function weaponOiled()
-  if type(GetWeaponEnchantInfo) ~= "function" then return nil end
-  local ok, has = pcall(GetWeaponEnchantInfo)
-  if not ok then return nil end
-  return has and has ~= 0 and has ~= false or false
+-- Efectos temporales de la base de equipo de Forever. Una mejora sin ID
+-- comprobable no demuestra que se haya usado el consumible recomendado.
+local imbue={[3824]=25,[3829]=26,[8928]=625,[8985]=627,[12404]=1643,[12643]=1703,
+  [18262]=2506,[20747]=2625,[20750]=2627,[20844]=2630}
+local function weaponEffects()
+  if type(GetWeaponEnchantInfo)~="function" then return end
+  local ok,mh,_,_,mi,oh,_,_,oi=pcall(GetWeaponEnchantInfo)
+  if not ok or not notSecret(mh) or not notSecret(oh) or not notSecret(mi) or not notSecret(oi) then return end
+  local function value(on,id)
+    if not on or on==0 then return 0 end
+    return (tonumber(id) or 0)>0 and tonumber(id) or -1
+  end
+  return value(mh,mi),value(oh,oi)
 end
+local function oilState(ids,mh,oh)
+  local function hand(effect)
+    if effect==nil or effect<0 then return "?" end
+    if effect==0 then return "-" end
+    local known=true
+    for _,id in ipairs(ids) do
+      if imbue[id]==effect then return "ok" end
+      if not imbue[id] then known=false end
+    end
+    return known and "other" or "?"
+  end
+  local a,b=hand(mh),hand(oh)
+  local off=false
+  if type(GetInventoryItemID)=="function" then
+    local ok,id=pcall(GetInventoryItemID,"player",17)
+    local f=C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if ok and notSecret(id) and id and f then
+      local valid,_,_,_,loc=pcall(f,id)
+      off=valid and notSecret(loc) and (loc=="INVTYPE_WEAPON" or loc=="INVTYPE_WEAPONOFFHAND")
+    end
+  end
+  local function desc(state)
+    if state=="other" then return ns.lang=="en" and "other" or "otro" end
+    return state
+  end
+  local text=(ns.lang=="en" and "MH " or "MD ")..desc(a)
+  if off or b~="-" then text=text.." / "..(ns.lang=="en" and "OH " or "MI ")..desc(b) end
+  if a=="?" or (off and b=="?") then return nil,text end
+  return a=="ok" and (not off or b=="ok"),text
+end
+local supplies={[274387]=true,[274388]=true,[13603]=true,[13701]=true,[9421]=true,
+  [19012]=true,[19013]=true,[5510]=true,[19010]=true,[19011]=true,[20520]=true,[12662]=true}
 
 -- estado de cada fila: "active" (puesto), "bag" (lo tienes en las bolsas), "missing". Devuelve lista paralela a rows con
 -- { status, id, count } (id = el que tienes en bolsas o el primero de la lista para mostrarlo)
 function ns.PrepScan(rows)
   local auras,readable = playerAuras()
   local fed = wellFedNames()
-  local oiled = weaponOiled()
-  local res = {}
+  local mh,oh=weaponEffects()
+  local potSeen,res={},{pots=0}
+
   for i, r in ipairs(rows) do
     local status, showId, count = "missing", r.ids[1] or 0, 0
     local bagsKnown=true
+    local oiled,hands
     for _, id in ipairs(r.ids) do
       local c,ok = bagCount(id)
       if not ok then bagsKnown=false end
+      if r.kind=="potion" and not supplies[id] and not potSeen[id] then
+        potSeen[id]=true
+        res.pots=res.pots+c
+        if not ok then res.potsUnknown=true end
+      end
       if c > 0 and count == 0 then showId, count = id, c end
     end
     if r.kind == "food" then
       for nmf in pairs(fed) do if auras[nmf] then status = "active"; break end end
     elseif r.kind == "oil" then
+      oiled,hands=oilState(r.ids,mh,oh)
       if oiled then status = "active" end
     elseif r.kind == "flask" or r.kind == "elixir" or r.kind == "other" then
       for _, id in ipairs(r.ids) do
@@ -513,14 +561,14 @@ function ns.PrepScan(rows)
     if status ~= "active" and count > 0 then status = "bag" end
     local unknown=(not bagsKnown and count==0) or (r.kind=="oil" and oiled==nil)
       or (r.kind~="oil" and r.kind~="potion" and not readable)
-    res[i] = { status = status, id = showId, count = count, unchecked=unknown and status~="active" }
+    res[i] = { status = status, id = showId, count = count, hands=hands, unchecked=unknown and status~="active" }
   end
   -- consumibles puestos que no son los de tu lista (otro frasco u otro elixir): cuentan para el hueco de su tipo
   -- que te falte, con estado "other"
   local others = ns.PrepOthersActive(rows, auras)
   for _, o in ipairs(others) do
     for i, r in ipairs(rows) do
-      if r.kind == o.kind and res[i].status ~= "active" and res[i].status ~= "other" and not o.used then
+      if not res[i].unchecked and r.kind == o.kind and res[i].status ~= "active" and res[i].status ~= "other" and not o.used then
         res[i] = { status = "other", id = o.id, count = res[i].count, wanted = res[i].id }
         o.used = true
       end

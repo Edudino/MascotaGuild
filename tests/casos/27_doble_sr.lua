@@ -91,9 +91,9 @@ calls={};result(b,85);click(b)
 result(b,85);result(c,11)
 rows=n.LootSortedRolls()
 check(#calls==1 and rows[1].guid==b.guid and rows[1].second==85 and not rows[1].again,"se completa una tirada manual, también con dos dados idénticos")
-n.S.plus[b.guid]=1
+n.S.raidPlus[tostring(inst)]={counts={[b.guid]=1}}
 check(n.LootSortedRolls()[1].guid==c.guid,"se sigue comparando el +1 antes del dado entre reservistas")
-n.S.plus[b.guid]=nil
+n.S.raidPlus[tostring(inst)]=nil
 n.LootCancelRoll();h.Settle(.5,.05)
 r=start()
 calls={}

@@ -371,8 +371,7 @@ end
 -- Guild > Resumen. Los datos personales no necesitan sincronización con la guild.
 local function daySpec(out,cls)
   local names=ns.SPEC_NAMES[cls] or {}
-  local active=ns.ActiveSpec(cls)
-  if cls=="DRUID" and active==2 and UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")=="TANK" then active=4 end
+  local active=ns.CurrentSpec(cls)
   if not names[UI.daySpec] then UI.daySpec=nil end
   local selected=UI.daySpec or active
   if UI.dayShown~=selected then
@@ -400,7 +399,17 @@ local function daySpec(out,cls)
 end
 
 local function dayFarm(out,cls,spec,active)
-  local list,total=ns.DayFarm(cls,spec,active)
+  local saved=UI.farmView
+  local learned=ns.S and ns.S.raidLoot
+  if not saved or saved.cls~=cls or saved.spec~=spec or saved.active~=active or saved.gear~=ns.gearRev
+    or saved.bis~=ns.bisRev or saved.learned~=learned or saved.untilTime<=GetTime() or not UI.dayClock then
+    local items,count=ns.DayFarm(cls,spec,active)
+    saved={cls=cls,spec=spec,active=active,gear=ns.gearRev,bis=ns.bisRev,learned=learned,
+      untilTime=GetTime()+45,items=items,count=count}
+    UI.farmView=saved
+  end
+  UI.dayClock=nil
+  local list,total=saved.items,saved.count
   gap(out);header(out,tr("Equipo farmeable","Gear to farm").."   ·   "..#list)
   if total==0 then
     add(out,c("muted",tr("No hay lista para esta especialización.","No list for this spec.")))
@@ -428,8 +437,19 @@ local function dayFarm(out,cls,spec,active)
     out[#out].buttonWidth=104
     if row.pre then item(row.pre,c("accent",row.pre==row.bis and "Pre-BiS + BiS" or "Pre-BiS")) end
     if row.bis and row.bis~=row.pre then item(row.bis,c("green","BiS")) end
+    local zones,byZone={},{}
     for i=1,open and #row.options or first do
-      item(row.options[i],c("muted",tr("Opción","Option")))
+      local id=row.options[i]
+      local kind,src=ns.BisSource(id)
+      local zone=kind=="D" and src:match("^[^:]+") or tr("Otros orígenes","Other sources")
+      if not byZone[zone] then zones[#zones+1]=zone;byZone[zone]={} end
+      table.insert(byZone[zone],id)
+    end
+    for _,zone in ipairs(zones) do
+      local label=tr("Opción","Option")
+      if row.shared then label=row.key==11 and tr("Ambos anillos","Either ring") or tr("Ambos abalorios","Either trinket") end
+      if open then add(out,c("accent",zone)) end
+      for _,id in ipairs(byZone[zone]) do item(id,c("muted",label)) end
     end
   end
   if pending and (UI.dayRetry or 0)<4 and not UI.dayWaiting then
@@ -467,6 +487,7 @@ function UI.TabMyDay(S,out)
       line(c("accent",period=="d" and tr("Hoy","Today") or tr("Esta semana","This week")).."   "..label,L("Tareas"),tasks)
     end
   end
+  if ns.TodoData().wkApprox then add(out,c("muted",tr("Reinicio semanal aproximado","Estimated weekly reset"))) end
   local ready=ns.TodoReadyList()
   if #ready>0 then
     gap(out);header(out,tr("Profesiones disponibles","Profession cooldowns ready"))
@@ -483,9 +504,10 @@ function UI.TabMyDay(S,out)
     local dur=st.dur<0 and tr("Sin datos","Unknown") or st.dur.."%"
     gear(tr("Durabilidad mínima","Lowest durability").."   "..c(low and "red" or "white",dur)
       ..(low and tr("  ·  Repara","  ·  Repair") or ""))
-    gear(tr("Encantamientos por revisar","Enchants to check").."   "..c(st.noEnch>0 and "accent" or "green",tostring(st.noEnch)))
-    gear(tr("Pociones en bolsas","Potions in bags").."   "..st.pots)
+    gear(tr("Encantamientos por revisar","Enchants to check").."   "..c((st.noEnch>0 or st.enchUnknown) and "accent" or "green",(st.enchUnknown and st.noEnch==0 and "?" or tostring(st.noEnch))..(st.enchUnknown and tr(" · datos parciales"," · partial") or "")))
+    gear(tr("Pociones en bolsas","Potions in bags").."   "..(st.potsUnknown and "?" or st.pots))
     if st.readable then
+      if st.unchecked then gear(c("muted",tr("Hay consumibles sin comprobar.","Some supplies are unchecked."))) end
       local missing,bag={},{}
       for i,row in ipairs(st.rows) do
         local state=st.scan[i]
@@ -518,7 +540,7 @@ function UI.TabMyDay(S,out)
   end
   if spec then dayFarm(out,cls,spec,spec==active) end
   gap(out)
-  add(out,c("muted",tr("Datos de este personaje","Current character")),tr("Actualizar","Refresh"),function() UI.RefreshWindow() end,"ghost")
+  add(out,c("muted",tr("Datos de este personaje","Current character")),tr("Actualizar","Refresh"),function() ns.InvalidateEquipment(); UI.RefreshWindow() end,"ghost")
 end
 
 -- Guild > Preparación: que consumibles, encantamientos y durabilidad te faltan para la raid (todo local a tu personaje)
@@ -529,14 +551,11 @@ function UI.TabPrep(S, out, inp, overview)
   local ch = UI.prepChar or me
   if ch ~= me and not ((S.roster and S.roster[ch]) or (ns.rosterInfo and ns.rosterInfo[ch])) then ch = me; UI.prepChar = nil end
   local mine = (ch == me)
-  local e = S and S.roster and S.roster[ch]
   local cls = ns.DisplayClass(S, ch, mine and ns.MyClassLevel())
-  -- spec: la ultima elegida se guarda en tu personaje (ns.cdb.prepSpec); la de otro, solo mientras la miras
-  local cdb = ns.cdb or {}
   local names = ns.SPEC_NAMES[cls or ""] or {}
-  local spec = mine and (UI.dayPrep or tonumber(cdb.prepSpec) or ns.MySpec() or 1) or (UI.prepViewSpec or 1)
-  if spec < 1 or spec > 4 or (spec == 4 and not names[4]) then spec = mine and (ns.MySpec() or 1) or 1 end
-  local role = ns.PrepRole(cls, spec, (mine and not UI.dayPrep and spec == ns.MySpec()) and e and e.role or nil)
+  local spec = mine and (UI.dayPrep or ns.CheckSpec(cls)) or (UI.prepViewSpec or 1)
+  if not names[spec] then spec=1 end
+  local role=ns.PrepRole(cls,spec)
   if mine and overview then
     UI.PrepOverview(S,out,cls,spec,role,names)
     return
@@ -571,9 +590,16 @@ function UI.TabPrep(S, out, inp, overview)
     local function pick(sp)
       return function()
         UI.dayPrep=nil
-        if mine then cdb.prepSpec = sp else UI.prepViewSpec = sp end
+        if mine then
+          UI.dayPrep=sp
+          if not ns.CurrentSpec(cls) then ns.cdb.prepSpec=sp end
+        else UI.prepViewSpec = sp end
         UI.prepSel = nil; UI.RefreshWindow()
       end
+    end
+    if mine and UI.dayPrep then
+      add(out,c("muted",tr("Vista previa · En banda se usa ","Preview · Raid check uses ")..L(names[ns.CheckSpec(cls)] or "?")),
+        tr("Automática","Auto"),function() UI.dayPrep=nil;UI.prepSel=nil;UI.RefreshWindow() end,"ghost")
     end
     local def = { text = L("Spec:") }
     local slots = { { "btn", "fn", "kind" }, { "btn2", "fn2", "kind2" }, { "btn3", "fn3", "kind3" } }
@@ -636,8 +662,8 @@ function UI.TabPrep(S, out, inp, overview)
     end
   end
   local sel = UI.prepSel
-  local function editable()
-    return ns.PrepCustomEnsure(cls, spec, role)
+  local function editable(part)
+    return ns.PrepCustomEnsure(cls, spec, role,part or "cons")
   end
   -- caja para poner un objeto o encantamiento en lo elegido (Mayus+clic en un objeto, su numero o el de un encantamiento)
   inp[#inp + 1] = { bis = true, maxLetters = 300,
@@ -646,18 +672,23 @@ function UI.TabPrep(S, out, inp, overview)
       or L("Añadir un consumible (Mayús+clic en el objeto o su número)"),
     btn = (sel and L("Poner")) or L("Añadir"),
     fn = function(txt)
-      local cur = editable()
-      if not cur then return false end
       if sel and sel.t == "ench" then
         local e = { item = tonumber(string.match(txt, "item:(%d+)")), spell = tonumber(string.match(txt, "enchant:(%d+)") or string.match(txt, "spell:(%d+)")) }
         if not (e.item or e.spell) then e.enchant = tonumber(string.match(txt, "^%s*(%d+)%s*$")) end
         if not (e.item or e.spell or e.enchant) then ns.Print(L("Pon el número del encantamiento o un enlace (Mayús+clic).")); return false end
+        local id=e.item or e.spell or e.enchant
+        if id<1 or id>9999999 then return false end
+        local cur=editable("ench")
+        if not cur then return false end
         cur.ench[sel.k] = e
       else
         local list = {}
         for id in string.gmatch(txt, "item:(%d+)") do list[#list + 1] = tonumber(id) end
-        if #list == 0 then for id in string.gmatch(txt, "%d+") do list[#list + 1] = tonumber(id) end end
+        if #list == 0 and not txt:find("[^%d%s,]") then for id in string.gmatch(txt, "%d+") do list[#list + 1] = tonumber(id) end end
         if #list == 0 then ns.Print(L("Pon un enlace de objeto (Mayús+clic) o su número.")); return false end
+        for _,id in ipairs(list) do if id<1 or id>9999999 then return false end end
+        local cur=editable("cons")
+        if not cur then return false end
         if sel and sel.t == "cons" and cur.cons[sel.i] then cur.cons[sel.i].ids = list
         else cur.cons[#cur.cons + 1] = { label = "Consumible", kind = "other", ids = list } end
       end
@@ -675,8 +706,8 @@ function UI.TabPrep(S, out, inp, overview)
     btn2 = L("Copiar"), kind2 = "ghost", fn2 = function()
       UI.ShowCopy(L("Tu BiS, consumibles y encantamientos de esta spec (Ctrl+C)"), ns.SimExportPlan(spec))
     end,
-    btn3 = ns.PrepCustom(spec) and L("Recomendada") or nil, kind3 = "ghost", fn3 = function()
-      ns.PrepCustomReset(spec); UI.prepSel = nil; UI.RefreshWindow()
+    btn3 = isCustom and L("Recomendada") or nil, kind3 = "ghost", fn3 = function()
+      ns.PrepCustomReset(spec,"cons"); UI.prepSel = nil; UI.RefreshWindow()
     end }
   local res = ns.PrepScan(rows)
   local pending, okCount, total = false, 0, 0
@@ -690,11 +721,14 @@ function UI.TabPrep(S, out, inp, overview)
     local col = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q] and ITEM_QUALITY_COLORS[q].hex or nil
     local itx = "|T" .. ic .. ":16:16|t " .. (col and (col .. nameTxt .. "|r") or nameTxt)
     local stTxt
-    if st.status == "active" then stTxt = c("green", L("puesto"))
+    if st.unchecked then stTxt=c("muted",tr("Sin comprobar","Unchecked"))
+    elseif st.status == "active" then stTxt = c("green", L("puesto"))
     elseif st.status == "other" then stTxt = c("green", L("llevas otro"))
     elseif st.status == "bag" then stTxt = c("accent", L("en la mochila") .. " x" .. st.count)
+    elseif r.opt then stTxt=c("muted",tr("No disponible","Unavailable"))
     else stTxt = c("red", L("falta")) end
-    if not r.opt then total = total + 1; if st.status == "active" or st.status == "other" then okCount = okCount + 1 end end
+    if st.hands then stTxt=stTxt.." · "..st.hands end
+    if not r.opt and not st.unchecked then total = total + 1; if st.status == "active" or st.status == "other" then okCount = okCount + 1 end end
     local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
     local row = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
     if useCustom then
@@ -733,20 +767,16 @@ function UI.TabPrep(S, out, inp, overview)
         local st
         local have = ns.PrepSlotEnchantId(slot)
         local info, what, item, ench, note
-        if type(en) == "table" then
-          info = ns.PrepEnchCustomInfo(en)
-          if have == nil then st = c("muted", L("sin objeto"))
-          elseif en.enchant and have == en.enchant then st = c("green", L("encantado"))
-          elseif en.enchant and have > 0 then st = c("accent", L("lleva otro encantamiento"))
-          elseif have > 0 then st = c("green", L("encantado"))
-          else st = c("red", L("falta")) end
-        elseif en then
-          info = ns.PrepEnchInfo(en)
-          local done = ns.PrepSlotEnchanted(slot)
-          st = (done == nil) and c("muted", L("sin objeto")) or (done and c("green", L("encantado")) or c("red", L("falta")))
-          if info and info.note then note = L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites.") end
+        if en then
+          info=type(en)=="table" and ns.PrepEnchCustomInfo(en) or ns.PrepEnchInfo(en)
+          local status=ns.EnchantState(slot,en)
+          if status=="ok" then st=c("green",L("encantado"))
+          elseif status=="other" then st=c("accent",L("lleva otro encantamiento"))
+          elseif status=="missing" then st=c("red",L("falta"))
+          elseif status=="empty" then st=c("muted",L("sin objeto"))
+          else st=c("muted",tr("Sin comprobar","Unchecked")) end
         else
-          st = c("muted", L("(sin encantamiento)"))
+          st=c("muted",L("(sin encantamiento)"))
         end
         what = (type(en) == "string") and en or ""
         if info then
@@ -763,12 +793,12 @@ function UI.TabPrep(S, out, inp, overview)
         row.fn2 = function()
           local id = ns.PrepSlotEnchantId(slot)
           if not id or id == 0 then ns.Print(L("Ese hueco no lleva encantamiento (o está vacío).")); return end
-          local cur = editable(); if cur then cur.ench[k] = { enchant = id } end
+          local cur = editable("ench"); if cur then cur.ench[k] = { enchant = id } end
           UI.RefreshWindow()
         end
         if en then
           row.btn3, row.kind3 = L("Quitar"), "ghost"
-          row.fn3 = function() local cur = editable(); if cur then cur.ench[k] = nil end; UI.prepSel = nil; UI.RefreshWindow() end
+          row.fn3 = function() local cur = editable("ench"); if cur then cur.ench[k] = nil end; UI.prepSel = nil; UI.RefreshWindow() end
         end
         out[#out + 1] = row
       end

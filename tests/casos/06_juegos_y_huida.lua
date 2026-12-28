@@ -136,10 +136,16 @@ do
   for _ = 1, 10 do if allEqual(H.Hashes({ ana, beto, caro, eva })) then break end H.Settle(30, 2) end
   check(allEqual(H.Hashes({ ana, beto, caro, eva })), "todos ven el mismo resultado del blackjack")
   -- si no juegas, a los 5 min te plantas solo
-  H.Advance(2)
-  local okB2 = eva.ns.BJStart(10)
-  local g2b, closed2 = waitDeal()
-  check(okB2 and (g2b or closed2) ~= nil, "se procesa el segundo reparto")
+  local okB2,g2b,closed2
+  for _=1,10 do
+    H.Advance(2)
+    okB2=eva.ns.BJStart(10)
+    if not okB2 then break end
+    g2b,closed2=waitDeal()
+    if g2b or not closed2 then break end
+    H.Settle(3)
+  end
+  check(okB2 and g2b~=nil,"se obtiene una mano abierta para probar el tiempo de espera")
   if okB2 and g2b then
     H.Settle(C.BJ_IDLE + 5, 5)
     eva.ns.Recompute()

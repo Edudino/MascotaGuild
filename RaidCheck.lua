@@ -41,13 +41,13 @@ end
 ---------------------------------------------------------------------------
 function ns.RCMyStatus(previewSpec)
   local cls = ns.MyClassLevel and ns.MyClassLevel() or nil
-  -- la spec elegida en Guild > Preparacion (como alli) o la que llevas
-  local spec = previewSpec or tonumber(ns.cdb and ns.cdb.prepSpec) or (ns.MySpec and ns.MySpec()) or 1
-  local me = ns.S and ns.S.roster and ns.S.roster[ns.Me()]
-  local role = ns.PrepRole(cls, spec, not previewSpec and spec == ns.MySpec() and me and me.role or nil)
+  local spec=previewSpec or ns.CheckSpec(cls)
+  local role=ns.PrepRole(cls,spec)
   local rows = ns.PrepRowsFor(cls, spec, role, true)
   local res = ns.PrepScan and ns.PrepScan(rows) or {}
   local st = { flask = "-", food = "-", oil = "-", el = 0, elNeed = 0, elBag = 0, pots = 0 }
+  st.pots=res.pots or 0
+  st.potsUnknown=res.potsUnknown
   local function mark(key, s)
     local v = (s == "active" and "1") or (s == "other" and "o") or (s == "bag" and "b") or "0"
     local rank = { ["-"] = 0, ["0"] = 1, b = 2, o = 3, ["1"] = 4 }
@@ -55,9 +55,8 @@ function ns.RCMyStatus(previewSpec)
   end
   for i, r in ipairs(rows) do
     local s = res[i] and res[i].status or "missing"
-    if r.kind=="potion" then
-      st.pots=st.pots+((res[i] and res[i].count) or 0)
-    elseif not r.opt and res[i] and not res[i].unchecked then
+    if not r.opt and res[i] and res[i].unchecked then st.unchecked=true end
+    if r.kind~="potion" and not r.opt and res[i] and not res[i].unchecked then
       if r.kind == "flask" then mark("flask", s)
       elseif r.kind == "food" then mark("food", s)
       elseif r.kind == "oil" then mark("oil", s)
@@ -74,9 +73,9 @@ function ns.RCMyStatus(previewSpec)
   if rec and ns.PREP_ENCH_SLOT and ns.PrepSlotEnchanted then
     for key in pairs(rec) do -- orden indiferente: solo se cuenta
       local slot = ns.PREP_ENCH_SLOT[key]
-      local have = slot and ns.PrepSlotEnchantId(slot)
-      local want = type(rec[key]) == "table" and rec[key].enchant
-      if have and (have == 0 or (want and want ~= have)) then noEnch = noEnch + 1 end
+      local state=slot and ns.EnchantState(slot,rec[key])
+      if state=="missing" or state=="other" then noEnch=noEnch+1 end
+      if state=="unknown" then st.enchUnknown=true end
     end
   end
   st.noEnch = noEnch
@@ -90,7 +89,7 @@ function ns.RCMyStatus(previewSpec)
   local _, lowest = nil, nil
   if ns.PrepGear then _, lowest = ns.PrepGear() end
   st.dur = tonumber(lowest) or -1
-  st.profile=ns.RCProfile(cls,res.auras)
+  st.profile=ns.RCProfile(cls,res.auras,spec)
   st.readable=res.readable
   st.rows,st.scan=rows,res
   return st
@@ -100,7 +99,8 @@ function ns.RCAnswerPayload(token)
   local s = ns.RCMyStatus()
   local base=table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "", s.elBag or 0 }, ";")
   local head=base..";"..s.profile..";"..(s.readable and "1" or "0")..";"
-  return head..ns.RCDetails(s.rows,s.scan,240-#head)
+  local tail=";"..(s.enchUnknown and "1" or "0")..(s.potsUnknown and "1" or "0")
+  return head..ns.RCDetails(s.rows,s.scan,240-#head-#tail)..tail
 end
 
 ---------------------------------------------------------------------------
@@ -131,6 +131,7 @@ function ns.RCMyMissing()
   if st.el < st.elNeed then out[#out + 1] = L("elixires"); out.supplies = true end
   if st.noEnch > 0 then out[#out + 1] = L("encantamientos") end
   if st.dur >= 0 and st.dur < 50 then out[#out + 1] = L("durabilidad") end
+  out.partial=st.unchecked or st.enchUnknown or st.potsUnknown
   return out
 end
 ns.RC_WARN_EVERY = 5 -- segundos entre avisos a la misma persona
@@ -139,9 +140,11 @@ function ns.RCWarnShow(who)
   local miss = ns.RCMyMissing()
   local txt
   if miss and #miss > 0 then txt = tr("Prepárate para la banda. Te falta: ", "Get ready for the raid. You are missing: ") .. table.concat(miss, ", ")
+  elseif miss and miss.partial then txt=tr("Preparación parcialmente comprobada.","Readiness partially checked.")
   elseif miss then txt = tr("Aviso de preparación: tú ya lo tienes todo.", "Raid prep reminder: you are all set.")
   else txt = tr("Prepárate para la banda: consumibles y encantamientos.", "Get ready for the raid: consumables and enchants.") end
-  if not miss or miss.supplies then ns.RCWarnSound() end -- (si no se puede saber lo que llevas, suena)
+  if miss and miss.partial and #miss>0 then txt=txt..tr(" · Datos parciales"," · Partial data") end
+  if miss and miss.supplies then ns.RCWarnSound() end
   if ns.Notif().screenAll then ns.BigAlert(txt) end
   ns.Print((who and (who .. ": ") or "") .. txt)
 end
@@ -203,6 +206,9 @@ function ns.OnCheckMsg(sender, f, channel)
     local a=ns.RC.answers[guid]
     ns.RCDecode(a,f[15],f[17])
     a.scanned=f[16]=="1"
+    a.enchUnknown=(f[18] or ""):sub(1,1)=="1"
+    a.potsUnknown=(f[18] or ""):sub(2,2)=="1"
+    if a.enchUnknown or a.potsUnknown then a.unknown=true end
     queuePaint()
   end
 end
@@ -361,11 +367,14 @@ function ns.RCWhisper(guid)
         local ok, sent = pcall(SendChatMessage, text, "WHISPER", nil, target)
         if ok and sent ~= false then
           told[guid] = GetTime()
+          local signal=false
           if not safe(InCombatLockdown) then
             local peer = ns.Comm.peerName[guid]
             if peer and ns.NameKey(ns.StripRealm(peer)) == ns.NameKey(r.full) then target = peer end
-            ns.Comm.SendNow("C;w;" .. math.floor(GetTime()*10) .. ";" .. guid, "WHISPER", target, ns.PREFIX_LOOT)
+            signal=ns.Comm.SendNow("C;w;" .. math.floor(GetTime()*10) .. ";" .. guid, "WHISPER", target, ns.PREFIX_LOOT)
           end
+          ns.Print(r.name.." · "..(signal and tr("Susurro y señal enviados","Whisper and signal sent")
+            or tr("Susurro enviado · señal no enviada","Whisper sent · signal not sent")))
         else ns.Print(tr("No se ha podido enviar el susurro.", "The whisper could not be sent.")) end
       end
       return
@@ -536,8 +545,8 @@ function ns.RCPaint()
         row[2]:SetText(cell(a.flask)); row[3]:SetText(cell(a.food))
         row[4]:SetText((a.elNeed > 0 and a.el < a.elNeed and "|cffff4040" or "|cff40ff40") .. a.el .. "/" .. a.elNeed .. "|r")
         row[5]:SetText(cell(a.oil))
-        row[6]:SetText((a.pots > 0 and "|cffffffff" or "|cffff4040") .. a.pots .. "|r")
-        row[7]:SetText(a.noEnch > 0 and ("|cffff4040" .. a.noEnch .. "|r") or "|cff40ff40ok|r")
+        row[6]:SetText(a.potsUnknown and "?" or (a.pots > 0 and "|cffffffff" or "|cffff4040") .. a.pots .. "|r")
+        row[7]:SetText(a.noEnch > 0 and ("|cffff4040" .. a.noEnch .. "|r") or (a.enchUnknown and "?" or "|cff40ff40ok|r"))
         row[9]:SetText(ns.RCPreview(a))
         row[8]:SetText(a.dur < 0 and "-" or (a.dur < 50 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
       end

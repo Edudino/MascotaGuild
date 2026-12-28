@@ -1127,6 +1127,8 @@ function Comm.SyncText(miss, total, unknown, short)
     reason, brief = en and "Resuming after combat" or "Reanudando tras el combate", en and "Resume" or "Retomando"
   elseif lastIn > 0 then
     reason, brief = en and "Applying data" or "Aplicando datos", en and "Saving" or "Guardando"
+  elseif ns.ToolsSync() and ns.GuildSync.Verifying() then
+    reason, brief = en and "Verifying changes" or "Verificando cambios", en and "Checking" or "Verificando"
   elseif unknown then
     reason, brief = en and "Waiting for guild data" or "Esperando datos de la guild", en and "Checking" or "Buscando"
   elseif c and c.guildMode then

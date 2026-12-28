@@ -97,9 +97,14 @@ def main():
             lines.append("  },")
         lines.append("}")
     lines.append("")
+    from pathlib import Path
+    effects = json.loads(Path(__file__).with_name("effects.json").read_text())
+    lines.append("-- effect = ID del enlace de objeto, enchantsData de WoW Forever.")
     lines.append("ns.PREP_ENCH_IDS = {")
     for key in sorted(used):
-        lines.append("  [" + lua_str(key) + "] = { s = " + str(used[key]) + " },")
+        effect = effects.get(str(used[key]))
+        extra = ", effect = " + str(effect) if effect else ""
+        lines.append("  [" + lua_str(key) + "] = { s = " + str(used[key]) + extra + " },")
     lines.append("}")
     open("PrepEnch.lua", "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print("PrepEnch.lua: %d specs, %d encantamientos distintos" % (sum(len(v) for v in SPECS.values()), len(used)))

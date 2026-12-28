@@ -276,8 +276,15 @@ function Sim.Parse(id, payload)
     r.ref = f[3]
     if type(r.ref) ~= "string" or not string.find(r.ref, "#%d+$") then return nil end
   elseif k == "PZ" then
-    -- (sin campos)
+    if f[3] then
+      r.inst=tonumber(f[3])
+      if not r.inst or r.inst<0 or r.inst%1~=0 then return nil end
+    end
   elseif k == "PA" then
+    if f[5] then
+      r.inst=tonumber(f[5])
+      if not r.inst or r.inst<0 or r.inst%1~=0 then return nil end
+    end
     -- un oficial suma o quita +1 a alguien: PA;t;guid;cambio;rN
     r.target, r.delta = f[3], floor(tonumber(f[4]) or 0)
     if type(r.target) ~= "string" or not string.find(r.target, "^Player%-[%w%-]+$") or r.delta == 0 or r.delta < -9 or r.delta > 9 then return nil end
@@ -2467,6 +2474,47 @@ local function mergePlayer(S, old, new)
   end
 end
 
+-- Los contadores se reproducen con los datos del registro, sin depender de la zona local.
+local function plusBucket(S,inst)
+  local key=tostring(inst or 0)
+  local bucket=S.raidPlus[key]
+  if not bucket then bucket={counts={}}; S.raidPlus[key]=bucket end
+  return bucket
+end
+local function changePlus(S,b,who,delta)
+  local old=b.counts[who] or 0
+  local value=math.max(0,old+delta)
+  b.counts[who]=value>0 and value or nil
+  local total=(S.plus[who] or 0)+value-old
+  S.plus[who]=total>0 and total or nil
+end
+local function awardRaid(a)
+  if a.inst and a.inst>0 then return a.inst end
+  local v=ns.RAID_SEED_ITEM and ns.RAID_SEED_ITEM[a.item]
+  return v and v[1] or 0
+end
+local function migratePlus(S)
+  if S.raidPlus then return end
+  S.raidPlus={}
+  local old,known=S.plus,{}
+  S.plus={}
+  for _,a in ipairs(S.awards) do
+    if a.kind=="ms" and a.period==S.plusPeriod and a.t>=(S.plusReset or 0) then
+      known[a.who]=(known[a.who] or 0)+1
+    end
+  end
+  for _,a in ipairs(S.awards) do
+    if a.kind=="ms" and a.period==S.plusPeriod and a.t>=(S.plusReset or 0)
+      and known[a.who]<=(old[a.who] or 0) then
+      changePlus(S,plusBucket(S,awardRaid(a)),a.who,1)
+    end
+  end
+  for ch,n in pairs(old) do -- orden indiferente: saldo independiente por personaje
+    local rest=n-(S.plus[ch] or 0)
+    if rest>0 then changePlus(S,plusBucket(S,0),ch,rest) end
+  end
+end
+
 function Sim.Apply(S, r)
   local T = r.t
   S.consumed = (S.consumed or 0) + 1
@@ -3101,8 +3149,10 @@ function Sim.Apply(S, r)
       end
       local a = { id = r.id, inst = r.inst, item = r.item, who = r.target, kind = r.kind, t = T, by = r.char }
       a.period = S.plusPeriod
+      local bucket = plusBucket(S,awardRaid(a))
+      a.raidPeriod=bucket.period
       S.awards[#S.awards + 1] = a
-      if r.kind == "ms" then S.plus[r.target] = (S.plus[r.target] or 0) + 1 end
+      if r.kind == "ms" then changePlus(S,bucket,r.target,1) end
       while #S.awards > 600 do table.remove(S.awards, 1) end
     end
   elseif k == "LX" then
@@ -3110,9 +3160,9 @@ function Sim.Apply(S, r)
       for i = #S.awards, 1, -1 do
         local a = S.awards[i]
         if a.id == r.ref then
-          if a.kind == "ms" and a.period == S.plusPeriod and a.t >= (S.plusReset or 0) and (S.plus[a.who] or 0) > 0 then
-            S.plus[a.who] = S.plus[a.who] - 1
-            if S.plus[a.who] == 0 then S.plus[a.who] = nil end
+          local b=plusBucket(S,awardRaid(a))
+          if a.kind=="ms" and a.period==S.plusPeriod and a.raidPeriod==b.period and a.t>=(S.plusReset or 0) then
+            changePlus(S,b,a.who,-1)
           end
           table.remove(S.awards, i)
           break
@@ -3120,11 +3170,27 @@ function Sim.Apply(S, r)
       end
     end
   elseif k == "PZ" then
-    if byOfficer(r) then S.plus, S.plusReset, S.plusPeriod = {}, T, r.id end
+    if byOfficer(r) then
+      if r.inst then
+        local b=plusBucket(S,r.inst)
+        for who,n in pairs(b.counts) do changePlus(S,b,who,-n) end -- orden indiferente: vaciar por personaje
+        b.period=r.id
+      else
+        S.plus,S.plusReset,S.plusPeriod,S.raidPlus={},T,r.id,{}
+      end
+    end
   elseif k == "PA" then
     if byOfficer(r) then
-      local v = (S.plus[r.target] or 0) + r.delta
-      S.plus[r.target] = (v > 0) and v or nil
+      local b=plusBucket(S,r.inst)
+      -- Un descuento histórico sin origen no permite elegir qué raid lo pagó.
+      if not r.inst and r.delta<0 and (b.counts[r.target] or 0)<-r.delta then
+        local total=S.plus[r.target] or 0
+        for _,bucket in pairs(S.raidPlus) do -- orden indiferente: consolidar un único saldo
+          bucket.counts[r.target]=nil
+        end
+        b.counts[r.target]=total
+      end
+      changePlus(S,b,r.target,r.delta)
     end
   elseif k == "RO" or (k == "RX" and byOfficer(r)) then
     -- RX: lo hace un oficial para otro personaje (quitar a quien se fue de la guild, cambiarle el rol, apuntarlo)
@@ -3219,7 +3285,8 @@ function Sim.Upgrade(S)
   S.sr = S.sr or {}             -- ["instancia:semana"] = { [personaje] = { id, id } } (reservas)
   S.srLock = S.srLock or {}     -- ["instancia:semana"] = hora del bloqueo
   S.awards = S.awards or {}     -- adjudicaciones { id, inst, item, who, kind, t, by }
-  S.plus = S.plus or {}         -- [personaje] = +1 desde el ultimo reinicio
+  S.plus = S.plus or {} -- total de compatibilidad. Nunca decide tiradas.
+  migratePlus(S)
   S.prof = S.prof or {}
   S.gearX = S.gearX or {}       -- [personaje] = { s = "ench.sufijo.bonus,..." } (lo que el EQ no lleva, 1.86.4)
   S.rcp = S.rcp or {}

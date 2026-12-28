@@ -9,14 +9,14 @@ local toc=manifest:read("*a");manifest:close()
 check(toc:match("## Version:%s*([^%s]+)")==n.VERSION,"la versión publicada coincide con la versión interna")
 local rows={
  {kind="flask",ids={13512}}, {kind="food",ids={13933,13935}}, {kind="elixir",ids={13454}},
- {kind="potion",ids={13444},opt=true}, {kind="oil",ids={20749}}, {kind="other",ids={12345}},
+ {kind="potion",ids={13444},opt=true}, {kind="oil",ids={20750}}, {kind="other",ids={12345}},
 }
 n.PrepRowsFor=function()return rows end
 e.GetSpecialization=function()return 3 end
 e.IsPlayerSpell=function(id)return id==16190 end
 e.GetSpellInfo=function(id)if id==1243 then return "Fortaleza" end end
 e.UnitBuff=function(_,i)if i==1 then return "Fortaleza" end end
-e.GetWeaponEnchantInfo=function()return true end
+e.GetWeaponEnchantInfo=function()return true,10000,0,2627 end
 e.C_Item.GetItemCount=function(id) return id==13454 and 1 or 0 end
 n.PrepName=function(id)return "Item"..id end
 n.RC.token=987
@@ -29,7 +29,7 @@ local v,msg=receive()
 check(#msg<=240 and v.sp==3 and v.kit=="M" and v.cover:sub(1,1)=="A","una sola respuesta con beneficios y especialización")
 local txt=n.RCDetailText(v)
 check(txt:find("Falta · Item13512") and txt:find("Item13933 o Item13935") and txt:find("Item12345"),"objetos precisos y alternativas")
-check(txt:find("Sin usar · Item13454") and txt:find("Opcional · Item13444") and not txt:find("20749"),"mochila, opcionales y activo")
+check(txt:find("Sin usar · Item13454") and txt:find("Opcional · Item13444") and not txt:find("20750"),"mochila, opcionales y activo")
 check(not n.RCDetailText(v,true):find("13444"),"el aviso no exige opcionales")
 e.UnitBuff=nil
 local u=receive()

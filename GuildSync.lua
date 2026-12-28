@@ -31,7 +31,7 @@ function G.Attach(g)
   if g.toolsSnap and g.snap and g.snap.day>=g.toolsSnap.day then g.toolsSnap=nil end
 end
 local keys = {"names","acct","alias","mainChar","nick","nickT","roster","raidLock","prof","rcp","rcbuf",
-  "bis","gear","gearX","raidLoot","sr","srLock","awards","plus","plusPeriod","plusReset","deliveryKeys"}
+  "bis","gear","gearX","raidLoot","sr","srLock","awards","plus","raidPlus","plusPeriod","plusReset","deliveryKeys"}
 local function project(S)
   local out={}
   for _,k in ipairs(keys) do out[k]=S[k] end
@@ -137,9 +137,12 @@ function G.Hello()
   if not ns.ToolsSync() or not ns.G() then return end
   session.hello=GetTime()+0.1
 end
+function G.Verifying()
+  return session.verify or session.checking or session.retryAt
+end
 function G.Status()
   local s=session
-  local busy=s.hello or s.wait or building or (not C.gotSummary and GetTime()-(C.startT or 0)<20)
+  local busy=s.hello or s.wait or s.verify or s.checking or s.retryAt or building or (not C.gotSummary and GetTime()-(C.startT or 0)<20)
   return not not busy,0,0,not not busy
 end
 function G.Legacy(kind,text,channel,sender)
@@ -179,7 +182,7 @@ local function consider(idx,peer)
       (peer.n==0 or (peer.n==idx.n and peer.digest==idx.digest))) then return end
   -- Una copia reducida nunca sustituye a la partida social.
   if peer.day==idx.day and peer.hash~=idx.hash and (not ns.GuildOnly() or peer.hash>idx.hash) then return end
-  if session.wait or (session.last[peer.name] or -1000)>GetTime()-30 then return end
+  if session.wait or G.Verifying() or (session.last[peer.name] or -1000)>GetTime()-30 then return end
   session.last[peer.name]=GetTime()
   request(idx,peer)
 end
@@ -311,17 +314,30 @@ function G.Pump(t)
     s.offer,s.offers=nil,{}
     if guid then index(function(idx) advertise("D",idx,guid) end) end
   end
+  if s.retryAt and t>=s.retryAt then
+    s.retryAt=nil
+    G.Hello()
+  end
   if s.verify and t>=s.verify.at then
     local p=s.verify.peer
     s.verify=nil
+    s.checking=t
     index(function(idx)
-      if idx.day==p.day and idx.n<p.n and (s.retried or 0)<3 then
-        s.retried=(s.retried or 0)+1
-        s.last[p.name]=nil
-        consider(idx,p)
+      if session~=s or s.checking~=t then return end
+      s.checking=nil
+      if idx.day~=p.day or idx.hash~=p.hash or idx.n>p.n
+        or (idx.n==p.n and idx.digest==p.digest) then return end
+      -- Presupuesto de la transferencia, no de toda la sesión.
+      p.retries=(p.retries or 0)+1
+      if p.retries<=3 and not s.wait then
+        s.last[p.name]=t
+        request(idx,p)
+      else
+        s.retryAt=t+30
       end
     end)
   end
+  if s.checking and t-s.checking>24 then s.checking=nil;G.Hello() end
   if s.wait and t-s.wait.t>24 then
     s.last[s.wait.name]=nil
     s.wait=nil

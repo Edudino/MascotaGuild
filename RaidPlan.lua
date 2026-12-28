@@ -32,18 +32,8 @@ local function spellName(id)
 end
 
 -- Extensión de la respuesta existente. Un único mensaje, sin inspecciones remotas.
-function ns.RCProfile(cls,auras)
-  local sp=read(GetSpecialization)
-  if not tonumber(sp) or not ns.SPEC_NAMES[cls] or not ns.SPEC_NAMES[cls][sp] then
-    sp=0
-    local max=0
-    if GetTalentTabInfo then
-      for i=1,3 do
-        local ok,_,_,points=pcall(GetTalentTabInfo,i)
-        if ok and tonumber(points) and tonumber(points)>max then sp,max=i,tonumber(points) end
-      end
-    end
-  end
+function ns.RCProfile(cls,auras,spec)
+  local sp=spec or ns.CurrentSpec(cls) or 0
   local me=ns.S and ns.S.roster and ns.S.roster[ns.Me()]
   local role=read(UnitGroupRolesAssigned,"player")
   role=({TANK="tank",HEALER="heal",DAMAGER="dps"})[role] or (me and me.role)

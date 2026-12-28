@@ -319,10 +319,21 @@ local function tabBotin(S,out,inp,view)
   if not page or page=="roll" then
   -- +1
   gap(out)
-  header(out, "+1")
+  local scope=inst or 0
+  local label=inst and ns.LootRaidName(inst) or shortLabel("Sin asignar","Unassigned")
+  local counts=ns.PlusCounts(scope)
+  header(out, "+1  ·  "..label)
+  local other={}
+  for ch,n in pairs(ns.PlusCounts(0)) do
+    if n>0 and ns.CharInGuild(ch) then other[#other+1]=nameOf(S,ch).." +"..n end
+  end
+  if inst and #other>0 then
+    table.sort(other)
+    add(out,c("muted",shortLabel("Sin asignar · no afecta a las tiradas: ","Unassigned · excluded from raid rolls: ")..table.concat(other,", ")))
+  end
   add(out, c("muted", shortLabel("Principal sin reserva suma +1. Tiene prioridad quien acumule menos.","Unreserved main spec wins add +1. Lower totals have priority.")))
   local plist = {}
-  for ch, n in pairs(S.plus or {}) do -- orden indiferente: se ordena
+  for ch, n in pairs(counts) do -- orden indiferente: se ordena
     if n > 0 and ns.CharInGuild(ch) then plist[#plist + 1] = { ch = ch, n = n } end
   end
   table.sort(plist, function(a, b) if a.n ~= b.n then return a.n > b.n end return charName(S, a.ch) < charName(S, b.ch) end)
@@ -338,7 +349,7 @@ local function tabBotin(S,out,inp,view)
         local opts, seen = {}, {}
         local function addo(ch)
           if type(ch) == "string" and string.find(ch, "^Player%-") and not seen[ch] and ns.CharInGuild(ch) then
-            seen[ch] = true; opts[#opts + 1] = { value = ch, text = charName(S, ch) .. ((ns.PlusOf(ch) > 0) and ("  +" .. ns.PlusOf(ch)) or "") }
+            seen[ch] = true; opts[#opts + 1] = { value = ch, text = charName(S, ch) .. ((ns.PlusOf(ch,scope) > 0) and ("  +" .. ns.PlusOf(ch,scope)) or "") }
           end
         end
         local n = (type(GetNumGroupMembers) == "function" and GetNumGroupMembers()) or 0
@@ -349,22 +360,22 @@ local function tabBotin(S,out,inp,view)
         end
         local rest = {}
         for ch in pairs(S.roster or {}) do rest[#rest + 1] = ch end -- orden indiferente: se ordena
-        for ch in pairs(S.plus or {}) do rest[#rest + 1] = ch end -- orden indiferente: se ordena
+        for ch in pairs(counts) do rest[#rest + 1] = ch end -- orden indiferente: se ordena
         table.sort(rest, function(a, b) return charName(S, a) < charName(S, b) end)
         for _, ch in ipairs(rest) do addo(ch) end
         return opts
       end,
       fn = function(o) US.plusWho = o.value; UI.RefreshWindow() end }
     if who then
-      add(out, L("+1 de ") .. nameOf(S, who) .. ": " .. c("accent", "+" .. ns.PlusOf(who)), L("Sumar +1"), function()
-        local ok, e = ns.AdjustPlusOne(who, 1); if not ok then ns.Print(e) end
+      add(out, L("+1 de ") .. nameOf(S, who) .. ": " .. c("accent", "+" .. ns.PlusOf(who,scope)), L("Sumar +1"), function()
+        local ok, e = ns.AdjustPlusOne(who, 1,scope); if not ok then ns.Print(e) end
       end, "primary")
       add(out, c("muted", L("Quitarle uno (no baja de cero)")), L("Quitar +1"), function()
-        local ok, e = ns.AdjustPlusOne(who, -1); if not ok then ns.Print(e) end
+        local ok, e = ns.AdjustPlusOne(who, -1,scope); if not ok then ns.Print(e) end
       end, "ghost")
     end
-    add(out, c("muted", L("Ponerlos a cero (por ejemplo, al empezar una fase nueva)")), L("Poner a cero"), function()
-      local ok, e = ns.ResetPlusOnes(); if not ok then ns.Print(e) end
+    add(out, c("muted", shortLabel("Reiniciar solo los +1 de ","Reset +1 only for ")..label), L("Poner a cero"), function()
+      local ok, e = ns.ResetPlusOnes(scope); if not ok then ns.Print(e) end
     end, "danger")
   end
 

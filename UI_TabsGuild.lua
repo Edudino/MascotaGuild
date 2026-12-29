@@ -491,7 +491,12 @@ function UI.TabMyDay(S,out)
     local ench=st.noEnch>0 and (st.noEnch..tr(st.noEnch==1 and " pendiente" or " pendientes"," pending"))
       or (st.enchUnknown and unknown or tr("Correctos","OK"))
     if st.enchUnknown and st.noEnch>0 then ench=ench..tr(" · datos parciales"," · partial") end
-    gear(tr("Encantamientos","Enchants"),c((st.noEnch>0 or st.enchUnknown) and "accent" or "green",ench),review)
+    if (st.enchOther or 0)>0 then
+      local other=st.enchOther..tr(" distintos"," different")
+      if st.enchOther==1 then other=tr("1 distinto","1 different") end
+      ench=st.noEnch==0 and not st.enchUnknown and other or ench.." · "..other
+    end
+    gear(tr("Encantamientos","Enchants"),c((st.noEnch>0 or st.enchUnknown or (st.enchOther or 0)>0) and "accent" or "green",ench),review)
     local low=st.dur>=0 and st.dur<50
     local dur=st.dur<0 and unknown or st.dur.."%"..(low and tr(" · Repara"," · Repair") or "")
     gear(tr("Durabilidad","Durability"),c(low and "red" or st.dur<0 and "muted" or "green",dur),tr("Detalles","Details"))
@@ -502,7 +507,7 @@ function UI.TabMyDay(S,out)
       for i,row in ipairs(st.rows) do
         local state=st.scan[i]
         if not row.opt and state and not state.unchecked then
-          if state.status=="bag" then bag[#bag+1]=L(row.label)
+          if state.status=="bag" and row.kind~="potion" then bag[#bag+1]=L(row.label)
           elseif state.status=="missing" then missing[#missing+1]=L(row.label) end
         end
       end

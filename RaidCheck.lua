@@ -39,6 +39,23 @@ end
 ---------------------------------------------------------------------------
 -- Lo mio
 ---------------------------------------------------------------------------
+-- El miembro calcula los estados con su lista. El oficial traduce los huecos
+-- con su propio idioma sin inferir especialización, fase o equipo del compañero.
+function ns.RCDecodeEnchants(a,wire)
+  if type(wire)~="string" or #wire~=#ns.PREP_ENCH_ORDER+1 or not wire:match("^[CB][MYOU%-]+$") then return false end
+  local groups={M={},O={},U={},Y={}}
+  for i,key in ipairs(ns.PREP_ENCH_ORDER) do
+    local list=groups[wire:sub(i+1,i+1)]
+    if list then list[#list+1]=ns.PREP_ENCH_SLOT[key] end
+  end
+  if a.noEnch and a.noEnch~=#groups.M then return false end
+  a.enchSlots,a.enchCustom=groups,wire:sub(1,1)=="C"
+  a.noEnch,a.enchOther=#groups.M,#groups.O
+  a.enchChecked=#groups.M+#groups.O+#groups.Y
+  a.enchUnknown=#groups.U>0 or a.enchChecked==0
+  return true
+end
+
 function ns.RCMyStatus(previewSpec)
   local cls = ns.MyClassLevel and ns.MyClassLevel() or nil
   local spec=previewSpec or ns.CheckSpec(cls)
@@ -67,18 +84,16 @@ function ns.RCMyStatus(previewSpec)
       end
     end
   end
-  -- huecos sin encantar de los que tu lista recomienda encantar
-  local rec = ns.PrepEnchFor(cls, spec)
-  local noEnch = 0
-  if rec and ns.PREP_ENCH_SLOT and ns.PrepSlotEnchanted then
-    for key in pairs(rec) do -- orden indiferente: solo se cuenta
-      local slot = ns.PREP_ENCH_SLOT[key]
-      local state=slot and ns.EnchantState(slot,rec[key])
-      if state=="missing" or state=="other" then noEnch=noEnch+1 end
-      if state=="unknown" then st.enchUnknown=true end
-    end
+  -- Solo un efecto ausente es una falta. El orden de transmisión es fijo.
+  local rec,custom=ns.PrepEnchFor(cls,spec)
+  local codes={}
+  for i,key in ipairs(ns.PREP_ENCH_ORDER) do
+    local state=rec and rec[key] and ns.EnchantState(ns.PREP_ENCH_SLOT[key],rec[key])
+    codes[i]=state=="missing" and "M" or state=="other" and "O" or state=="unknown" and "U"
+      or state=="ok" and "Y" or "-"
   end
-  st.noEnch = noEnch
+  st.enchWire=(custom and "C" or "B")..table.concat(codes)
+  ns.RCDecodeEnchants(st,st.enchWire)
   -- consumibles puestos que no son los de su lista (otro frasco u otro elixir)
   local oth = {}
   for _, o in ipairs(res.others or {}) do
@@ -99,7 +114,7 @@ function ns.RCAnswerPayload(token)
   local s = ns.RCMyStatus()
   local base=table.concat({ "C", "a", tostring(token), ns.Me() or "?", s.flask, s.food, s.el, s.elNeed, s.oil, s.pots, s.noEnch, s.dur, s.others or "", s.elBag or 0 }, ";")
   local head=base..";"..s.profile..";"..(s.readable and "1" or "0")..";"
-  local tail=";"..(s.enchUnknown and "1" or "0")..(s.potsUnknown and "1" or "0")
+  local tail=";"..(s.enchUnknown and "1" or "0")..(s.potsUnknown and "1" or "0")..(s.enchWire and ";"..s.enchWire or "")
   return head..ns.RCDetails(s.rows,s.scan,240-#head-#tail)..tail
 end
 
@@ -129,6 +144,15 @@ function ns.RCMyMissing()
   local function item(v, name) if v == "0" or v == "b" then out[#out + 1] = name; out.supplies = true end end
   item(st.flask, L("frasco")); item(st.food, L("comida")); item(st.oil, L("aceite/piedra"))
   if st.el < st.elNeed then out[#out + 1] = L("elixires"); out.supplies = true end
+  for i,r in ipairs(st.rows or {}) do
+    local v=st.scan and st.scan[i]
+    if not r.opt and v and not v.unchecked and (r.kind=="other" or r.kind=="potion") then
+      if v.status=="missing" or (r.kind=="other" and v.status=="bag") then
+        out[#out+1]=ns.PrepName(v.id)
+        out.supplies=true
+      end
+    end
+  end
   if st.noEnch > 0 then out[#out + 1] = L("encantamientos") end
   if st.dur >= 0 and st.dur < 50 then out[#out + 1] = L("durabilidad") end
   out.partial=st.unchecked or st.enchUnknown or st.potsUnknown
@@ -208,6 +232,11 @@ function ns.OnCheckMsg(sender, f, channel)
     a.scanned=f[16]=="1"
     a.enchUnknown=(f[18] or ""):sub(1,1)=="1"
     a.potsUnknown=(f[18] or ""):sub(2,2)=="1"
+    if not ns.RCDecodeEnchants(a,f[19]) then
+      -- Hasta 2.2.4 el total podía mezclar huecos vacíos y mejoras distintas.
+      a.enchLegacy=true
+      if f[19] or not tonumber(f[11]) or a.noEnch>0 then a.enchUnknown=true end
+    end
     if a.enchUnknown or a.potsUnknown then a.unknown=true end
     queuePaint()
   end
@@ -249,7 +278,7 @@ function ns.RCRows()
         if a.food == "0" or a.food == "b" then bad[#bad + 1] = L("comida") end
         if a.el < a.elNeed then bad[#bad + 1] = L("elixires") end
         if a.oil == "0" or a.oil == "b" then bad[#bad + 1] = L("aceite/piedra") end
-        if a.noEnch > 0 then bad[#bad + 1] = L("encantamientos") end
+        if a.noEnch > 0 and not a.enchLegacy then bad[#bad + 1] = L("encantamientos") end
         if a.dur < 0 then bad[#bad+1] = L("Sin datos") elseif a.dur < 50 then bad[#bad + 1] = L("durabilidad") end
       end
       if a and a.details then
@@ -257,8 +286,8 @@ function ns.RCRows()
         if custom and a.flask~="0" and a.flask~="b" and a.food~="0" and a.food~="b" and a.oil~="0" and a.oil~="b" and a.el>=a.elNeed then
           bad[#bad+1]=tr("consumibles","consumables")
         end
-        if (a.unknown or a.partial) and a.dur>=0 then bad[#bad+1]=L("Sin datos") end
       end
+      if a and (a.unknown or a.partial) and a.dur>=0 then bad[#bad+1]=L("Sin datos") end
       out[#out + 1] = { unit=u, full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
     end
   end
@@ -337,7 +366,7 @@ function ns.RCFlags(r)
   local a=r.a
   if not a then return {[1]=true,[6]=true} end
   return {true, #r.bad==0, a.inBag or a.flask=="b" or a.food=="b" or a.oil=="b" or (a.elBag or 0)>0,
-    a.missing or a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or a.noEnch>0,
+    a.missing or a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or (a.noEnch>0 and not a.enchLegacy),
     a.dur>=0 and a.dur<50, false, a.dur<0 or a.unknown or a.partial}
 end
 -- boton "Avisar" de cada fila: el susurro sale al pulsar (no deja el texto escrito en el chat). 5 s entre avisos a la misma persona.
@@ -354,8 +383,11 @@ function ns.RCWhisper(guid)
       local text = r.a and (#r.bad>0 and (tr("Revisa ","Please check ")..table.concat(r.bad,", ")) or nil)
       if r.a and r.a.details and text then
         local precise=ns.RCDetailText(r.a,true)
+        if r.a.noEnch>0 and not r.a.enchLegacy then
+          local ench=ns.RCEnchantText(r.a,true)
+          precise=ench..(precise~="" and (", "..precise) or "")
+        end
         if precise~="" then
-          if r.a.noEnch>0 then precise=precise..", "..L("encantamientos") end
           if r.a.dur>=0 and r.a.dur<50 then precise=precise..", "..L("durabilidad") end
           text=ns.Utf8Trunc(precise,200)
         end
@@ -454,7 +486,7 @@ local function build()
     if not groupChan() then self:Hide() else queuePaint() end
   end)
   P.head = {}
-  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), tr("Consumibles · ver detalle","Consumables · details") }
+  local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), L("Poc."), L("Enc."), L("Dur."), tr("Preparación · ver detalle","Readiness · details") }
   for i, col in ipairs(COLS) do
     local h = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
@@ -546,7 +578,7 @@ function ns.RCPaint()
         row[4]:SetText((a.elNeed > 0 and a.el < a.elNeed and "|cffff4040" or "|cff40ff40") .. a.el .. "/" .. a.elNeed .. "|r")
         row[5]:SetText(cell(a.oil))
         row[6]:SetText(a.potsUnknown and "?" or (a.pots > 0 and "|cffffffff" or "|cffff4040") .. a.pots .. "|r")
-        row[7]:SetText(a.noEnch > 0 and ("|cffff4040" .. a.noEnch .. "|r") or (a.enchUnknown and "?" or "|cff40ff40ok|r"))
+        row[7]:SetText(ns.RCEnchantCell(a))
         row[9]:SetText(ns.RCPreview(a))
         row[8]:SetText(a.dur < 0 and "-" or (a.dur < 50 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
       end

@@ -612,11 +612,16 @@ function ns.PrepScan(rows)
   -- que te falte, con estado "other"
   local others = ns.PrepOthersActive(rows, auras)
   for _, o in ipairs(others) do
+    local slot
     for i, r in ipairs(rows) do
-      if not res[i].unchecked and r.kind == o.kind and res[i].status ~= "active" and res[i].status ~= "other" and not o.used then
-        res[i] = { status = "other", id = o.id, count = res[i].count, wanted = res[i].id }
-        o.used = true
+      if not res[i].unchecked and r.kind == o.kind and res[i].status ~= "active" and res[i].status ~= "other" then
+        slot = i
+        if not r.opt then break end
       end
+    end
+    if slot then
+      res[slot] = { status = "other", id = o.id, count = res[slot].count, wanted = res[slot].id }
+      o.used = true
     end
   end
   res.auras,res.readable=auras,readable

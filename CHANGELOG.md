@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.5
+- Raid check now distinguishes missing, different and unreadable enchants by slot. Individual reminders name the unenchanted pieces.
+- Individual reminders now include required potions and custom consumables. Potions in bags count as ready. Alternative elixirs and flasks fill required slots first.
+- Repasar banda distingue por hueco los encantamientos ausentes, distintos y sin verificar. El aviso individual indica qué piezas están sin encantar.
+- El aviso individual incluye pociones y consumibles personalizados obligatorios. Las pociones en bolsas cuentan como preparadas. Los elixires y frascos alternativos cubren primero los huecos obligatorios.
+
 ## 2.2.4
 - New Guild Helper layout with top navigation, a sidebar and persistent sync status. Summary opens with raid readiness, followed by tasks, reserves and farmable gear. Available in both modes.
 - Preview another specialization from the dropdown and expand gear slots to see sources and alternatives. Added 132 item sources and source information for imported alternatives.

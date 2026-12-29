@@ -98,7 +98,7 @@ function ns.RCDetails(rows,res,limit)
           out[#out+1]=a
           v.index=#out
           left=left-#a-1
-        else partial=true end
+        elseif k~="O" then partial=true end
       end
     end
   end
@@ -461,6 +461,41 @@ function ns.ShowRaidPlan(p,rows)
   f:Show()
 end
 
+function ns.RCEnchantCell(a)
+  if a.enchLegacy then return a.noEnch>0 and (gold..a.noEnch.."?|r") or (a.enchUnknown and "?" or grey.."ok*|r") end
+  if (a.noEnch or 0)>0 then return red..a.noEnch..(a.enchUnknown and "?" or "").."|r" end
+  if a.enchUnknown then return gold.."?|r" end
+  if (a.enchOther or 0)>0 then return gold..tr("Otro","Other").."|r" end
+  return green.."ok|r"
+end
+
+function ns.RCEnchantText(a,brief)
+  local groups=a.enchSlots
+  if not groups then
+    if a.enchLegacy then
+      if brief then return "" end
+      return tr("Encantamientos · cliente anterior, sin desglose","Enchants · older client, no breakdown")
+        ..(a.noEnch>0 and (" · "..a.noEnch..tr(" por revisar"," to check")) or "")
+    end
+    return (a.noEnch or 0)>0 and ns.L("encantamientos") or ""
+  end
+  local function slots(list)
+    local names={}
+    for i,slot in ipairs(list) do names[i]=ns.L(ns.SLOT_NAMES[slot] or "?") end
+    return table.concat(names,", ")
+  end
+  local missing=#groups.M>0 and tr("Sin encantar · ","Unenchanted · ")..slots(groups.M) or ""
+  if brief then return missing end
+  local lines={tr("Encantamientos","Enchants")..(a.enchCustom and tr(" · lista personal"," · custom list") or "")
+    ..tr(" · comprobados "," · checked ")..a.enchChecked}
+  if missing~="" then lines[#lines+1]=red..missing.."|r" end
+  if #groups.O>0 then lines[#lines+1]=gold..tr("Otro encantamiento · ","Different enchant · ")..slots(groups.O).."|r" end
+  if #groups.U>0 then lines[#lines+1]=grey..tr("Sin comprobar · ","Unchecked · ")..slots(groups.U).."|r" end
+  if a.enchChecked==0 and #groups.U==0 then lines[#lines+1]=tr("Sin huecos comprobables","No slots to check") end
+  if #groups.Y>0 then lines[#lines+1]=green..tr("Recomendado · ","Recommended · ")..slots(groups.Y).."|r" end
+  return table.concat(lines,"\n")
+end
+
 function ns.RCPreview(a)
   if not a.details then return grey..tr("Sin detalle","No detail").."|r" end
   local first,n=nil,0
@@ -471,7 +506,10 @@ function ns.RCPreview(a)
     local more=n>1 and (" +"..(n-1)) or ""
     return (first.kind=="M" and red or gold)..title(first.kind)..more.."|r  "..item(first.ids[1])
   end
-  if a.partial then return gold..tr("Detalle parcial","Partial details").."|r" end
+  if (a.noEnch or 0)>0 and not a.enchLegacy then return red..ns.RCEnchantText(a,true).."|r" end
+  if a.enchUnknown then return gold..tr("Encantamientos sin verificar","Unverified enchants").."|r" end
+  if (a.enchOther or 0)>0 then return gold..tr("Otro encantamiento","Different enchant").."|r" end
+  if a.partial or a.unknown then return gold..tr("Detalle parcial","Partial details").."|r" end
   if a.others and a.others[1] then return green..tr("Otro · ","Other · ")..item(a.others[1]).."|r" end
   return green..tr("Al día","Ready").."|r"
 end
@@ -483,6 +521,8 @@ local function details(r)
     text=text.."\n"..green..tr("Otros activos · ","Other active · ")..table.concat(active,", ").."|r"
   end
   if text=="" then text=green..tr("Consumibles al día","Consumables ready").."|r" end
+  local ench=r.a and ns.RCEnchantText(r.a,false) or ""
+  if ench~="" then text=ench.."\n\n"..text end
   return ns.CharacterText(ns.S,r.guid,r.name,r.class).."\n"..text
 end
 function ns.RCDetailTip(owner,r)

@@ -119,7 +119,8 @@ do
   local st=n.RCMyStatus()
   check(st.rows[1].ids[1]==13510 and st.profile:sub(1,1)=="3" and st.enchUnknown,"perfil activo y enlaces sin leer")
   e.GetInventoryItemLink=function(_,slot) if slot==1 then return "item:123:1:0:0" end end
-  check(n.RCMyStatus().noEnch==1,"un efecto distinto no valida el casco")
+  local other=n.RCMyStatus()
+  check(other.noEnch==0 and other.enchOther==1,"un efecto distinto no valida el casco ni cuenta como ausente")
   local seen={}
   for _,r in ipairs(n.DayFarm("WARRIOR",3,true)) do
     for _,id in ipairs(r.options) do assert(not seen[id]);seen[id]=true end

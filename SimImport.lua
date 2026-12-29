@@ -225,25 +225,39 @@ end
 function ns.PrepSlotEnchantId(slot)
   if type(GetInventoryItemLink) ~= "function" then return nil end
   local ok, link = pcall(GetInventoryItemLink, "player", slot)
-  if not (ok and type(link) == "string") or (issecretvalue and issecretvalue(link)) then return nil end
-  local field=string.match(link,"item:%d+:(%d*)")
-  if field==nil then return nil end
-  return tonumber(field) or 0
+  if not ok or (issecretvalue and issecretvalue(link)) then return nil,"unknown" end
+  if link==nil then return nil,"absent" end
+  if type(link)~="string" then return nil,"unknown" end
+  local field=string.match(link,"item:%d+:([^:|]*)")
+  if field=="" then return 0 end
+  if not field or not field:match("^%d+$") then return nil end
+  return tonumber(field)
 end
 
 function ns.EnchantState(slot,en)
-  local id=ns.PrepSlotEnchantId(slot)
+  local id,reason=ns.PrepSlotEnchantId(slot)
   if id==nil then
-    if GetInventoryItemID then
+    if reason=="absent" and GetInventoryItemID then
       local ok,v=pcall(GetInventoryItemID,"player",slot)
-      if ok and v==nil and not (issecretvalue and issecretvalue(v)) then return "empty" end
+      if ok and not (issecretvalue and issecretvalue(v)) and v==nil then return "empty" end
     end
     return "unknown"
+  end
+  if slot==17 or slot==18 then
+    local info=C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if info and GetInventoryItemID then
+      local ok,item=pcall(GetInventoryItemID,"player",slot)
+      if ok and not (issecretvalue and issecretvalue(item)) and item then
+        local valid,_,_,_,loc=pcall(info,item)
+        if valid and not (issecretvalue and issecretvalue(loc)) and
+          (loc=="INVTYPE_HOLDABLE" or loc=="INVTYPE_RELIC") then return "empty" end
+      end
+    end
   end
   if id==0 then return "missing" end
   local want
   if type(en)=="table" then
-    want=en.enchant
+    want=tonumber(en.enchant)
     if not want and en.spell then
       for _,d in pairs(ns.PREP_ENCH_IDS) do if d.s==en.spell then want=d.effect;break end end
     end
@@ -251,7 +265,7 @@ function ns.EnchantState(slot,en)
     local d=ns.PREP_ENCH_IDS[en]
     want=d and d.effect
   end
-  if not want then return "unknown" end
+  if not want or want<=0 then return "unknown" end
   return id==want and "ok" or "other"
 end
 

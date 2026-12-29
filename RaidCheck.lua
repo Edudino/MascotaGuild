@@ -583,7 +583,8 @@ local function build()
   if P or not CreateFrame or not UIParent then return end
   P = CreateFrame("Frame", "MascotaGuildRaidCheck", UIParent, "BackdropTemplate")
   P:SetSize(WIDTH, 120)
-  if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
+  -- Por encima de Guild (DIALOG) y debajo del detalle y la vista previa (FULLSCREEN_DIALOG).
+  P:SetFrameStrata("FULLSCREEN")
   if P.SetBackdrop then
     P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
     P:SetBackdropColor(0.0667,0.098,0.1373,1); P:SetBackdropBorderColor(0.1961,0.251,0.3137,1)

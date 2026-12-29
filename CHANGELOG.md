@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.2.12
+- Raid Check stays above the Guild window in both modes. Player details and the message preview still open above Raid Check.
+- Repasar banda se mantiene por encima de la ventana de Guild en ambos modos. Los detalles de cada jugador y la vista previa de mensajes siguen apareciendo por encima del repaso.
+
 ## 2.2.11
 - Group loot cards and automatic results now use separate space. Fixed classic roll scrolling and aligned the compact timer and raid check rows.
 - Dropdowns follow the window scale and close when changing tabs. Recipe lists, ClueWoW cards and pet speech bubbles now fit their available space.

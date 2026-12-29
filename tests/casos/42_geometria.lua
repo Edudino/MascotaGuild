@@ -8,6 +8,7 @@ local function exercise(only)
     function f:SetPoint(point,relative,to,x,y) m.points[point]={relative,to,x,y} end
     function f:ClearAllPoints() m.points={} end
     function f:SetScale(s) m.scale=s end
+    function f:SetFrameStrata(s) m.strata=s end
     function f:GetScale() return m.scale end
     function f:SetSize(w,hgt) m.w=w;m.h=hgt end
     function f:SetWidth(w) m.w=w end
@@ -89,7 +90,15 @@ local function exercise(only)
     check(point and point[2]=="TOP" and point[3]==-40,"Bocadillo dentro del borde derecho")
   end
   n.RCShow()
-  local row=n.RCFrame().rows[1]
+  local panel=n.RCFrame()
+  ui.OpenTab("prep")
+  check(win:IsShown() and panel:IsShown() and metrics[win].strata=="DIALOG" and metrics[panel].strata=="FULLSCREEN",
+    "Repasar banda permanece encima de Guild al volver a Preparación")
+  n.RCDetailPanel(panel,{guid=cl.guid,name=cl.name,class="MAGE"})
+  check(metrics[panel.detail].strata=="FULLSCREEN_DIALOG" and metrics[panel.preview].strata=="FULLSCREEN_DIALOG",
+    "Los detalles y la vista previa quedan encima de Repasar banda")
+  panel.detail:Hide()
+  local row=panel.rows[1]
   local hit=metrics[row.hit].points.TOPLEFT
   check(hit[1]==row.stripe and hit[4]==0 and row.hit:GetHeight()==row.stripe:GetHeight(),"La fila de banda coincide con su zona de clic")
   e.GetLootRollItemInfo=function() return 134400,"Prueba",1,4,false,true,true end

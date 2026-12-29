@@ -79,7 +79,7 @@ local function meter(index,title,value,pct,warn)
   label(x,-3,w,c("muted",title))
   label(x,14,w,value)
   local bar=acquire("bar",x,38,w,4)
-  if warn then bar:SetStatusBarColor(1,.62,.41) else bar:SetStatusBarColor(.5,.85,.7) end
+  if warn then bar:SetStatusBarColor(0.949,0.349,0.349) else bar:SetStatusBarColor(0.349,0.851,0.502) end
   bar:SetValue(pct or 0)
 end
 local function switchFilter(all)

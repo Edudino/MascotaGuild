@@ -43,23 +43,32 @@ ns.UI = UI
 ---------------------------------------------------------------------------
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local T = {
-  bg      = { 0.067, 0.098, 0.137, 0.99 },
-  panel   = { 0.090, 0.137, 0.192, 1 },
-  panel2  = { 0.106, 0.157, 0.215, 1 },
-  border  = { 0.196, 0.25, 0.314, 1 },
-  text    = { 0.93, 0.93, 0.95 },
-  muted   = { 0.67, 0.72, 0.79 },
-  accent  = { 0.96, 0.79, 0.52 },
-  purple  = { 0.62, 0.50, 1.00 },
-  green   = { 0.35, 0.85, 0.50 },
-  red     = { 0.95, 0.35, 0.35 },
-  blue    = { 0.35, 0.65, 1.00 },
+  bg = {0.0667,0.098,0.1373,1},
+  panel = {0.0902,0.1373,0.1922,1},
+  panel2 = {0.1059,0.1569,0.2157,1},
+  border = {0.1961,0.251,0.3137,1},
+  text = {0.9294,0.9294,0.949},
+  muted = {0.6706,0.7216,0.7922},
+  accent = {0.9608,0.7882,0.5216},
+  green = {0.349,0.851,0.502},
+  red = {0.949,0.349,0.349},
+  blue = {0.349,0.651,1.0},
+  soft = {0.2078,0.2,0.2078},
+  sub = {0.1059,0.1569,0.2157},
+  ink = {0.102,0.0784,0.051},
+  ghost = {0.1686,0.1765,0.2157},
+  hover = {0.2314,0.2353,0.2863},
+  purple = {0.62,0.50,1},
   hunger  = { 1.00, 0.60, 0.25 },
   joy     = { 1.00, 0.84, 0.30 },
   adv     = { 0.40, 0.70, 1.00 },
 }
 local HEX = {
-  accent = "fff5c985", muted = "ffabb8ca", green = "ff59d980", red = "fff25959",
+  accent = "fff5c985",
+  muted = "ffabb8ca",
+  green = "ff59d980",
+  red = "fff25959",
+  blue = "ff59a6ff",
   purple = "ff9e80ff", blue = "ff59a6ff", white = "ffededf2", pink = "ffff80d9",
 }
 local function c(name, txt) return "|c" .. (HEX[name] or name) .. txt .. "|r" end
@@ -198,8 +207,9 @@ end
 
 -- boton plano: kind = "primary" | "ghost" | "danger" | "success"
 local KINDS = {
-  primary = { bg = { 0.96, 0.79, 0.52, 1 }, hover = { 1.00, 0.84, 0.45, 1 }, text = { 0.10, 0.08, 0.05 } },
-  ghost   = { bg = { 0.17, 0.175, 0.215, 1 }, hover = { 0.23, 0.235, 0.285, 1 }, text = { 0.93, 0.93, 0.95 } },
+  primary = {bg=T.accent,hover={0.97,0.839,0.636},text=T.ink},
+  ghost = {bg=T.ghost,hover=T.hover,text=T.text},
+  link = {bg=T.bg,hover=T.panel2,text=T.accent},
   danger  = { bg = { 0.55, 0.18, 0.20, 1 }, hover = { 0.70, 0.24, 0.26, 1 }, text = { 1, 0.92, 0.92 } },
   success = { bg = { 0.17, 0.48, 0.30, 1 }, hover = { 0.125, 0.40, 0.25, 1 }, text = { 0.92, 1, 0.94 } },
 }
@@ -207,7 +217,8 @@ local function setKind(b, kind)
   local k = KINDS[kind] or KINDS.ghost
   b.kind = k
   b:SetBackdropColor(k.bg[1], k.bg[2], k.bg[3], 1)
-  b:SetBackdropBorderColor(k.bg[1] * 0.7, k.bg[2] * 0.7, k.bg[3] * 0.7, 1)
+  local edge=kind=="ghost" and T.border or k.bg
+  b:SetBackdropBorderColor(edge[1],edge[2],edge[3],1)
   b.label:SetTextColor(k.text[1], k.text[2], k.text[3])
 end
 local function button(parent, w, h, text, kind, onClick)
@@ -982,7 +993,7 @@ local function segBar(parent, onPick)
   end
   return sb
 end
-local ROW_H = 24
+local ROW_H = 28
 local CONTENT_W = 590 -- se recalcula al cambiar el tamano de la ventana
 local MIN_W, MIN_H, MAX_W, MAX_H = 700, 500, 1400, 1000
 local rows, inputs = {}, {}
@@ -996,6 +1007,10 @@ local function getRow(i)
   r:SetSize(CONTENT_W, ROW_H)
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints(r)
+  r.hoverLine=r:CreateTexture(nil,"BORDER")
+  r.hoverLine:SetAllPoints(r)
+  r.hoverLine:SetColorTexture(0.9608,0.7882,0.5216,0.065)
+  r.hoverLine:Hide()
   r.accent = r:CreateTexture(nil, "ARTWORK")
   r.accent:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.accent:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
@@ -1015,6 +1030,7 @@ local function getRow(i)
     if mouse=="LeftButton" and self.fold and self:IsMouseOver() and self.btn.fn then self.btn.fn() end
   end)
   r:SetScript("OnEnter", function(self)
+    self.hoverLine:Show()
     if not GameTooltip then return end
     if self.tipNote and not self.itemId and not self.enchId then
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -1041,7 +1057,7 @@ local function getRow(i)
     if self.tipNote and GameTooltip.AddLine then GameTooltip:AddLine(self.tipNote, 0.7, 0.7, 0.7, true) end
     GameTooltip:Show()
   end)
-  r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  r:SetScript("OnLeave", function(self) self.hoverLine:Hide();if GameTooltip then GameTooltip:Hide() end end)
   rows[i] = r
   return r
 end
@@ -1224,7 +1240,7 @@ function UI.CreateWindow()
   if win then return end
   win = CreateFrame("Frame", "MascotaGuildWindow", UIParent, "BackdropTemplate")
   local sz = ns.db.ui.winSize
-  win:SetSize(sz and max(MIN_W, min(MAX_W, sz[1])) or 820, sz and max(MIN_H, min(MAX_H, sz[2])) or 560)
+  win:SetSize(sz and max(MIN_W, min(MAX_W, sz[1])) or 896, sz and max(MIN_H, min(MAX_H, sz[2])) or 664)
   flat(win, T.bg, T.border)
   win:SetFrameStrata("DIALOG")
   draggable(win, "win")
@@ -1245,7 +1261,7 @@ function UI.CreateWindow()
   head:SetHeight(56)
   flat(head, T.panel, T.panel)
   local hIcon = roundIcon(head, 40)
-  hIcon:SetPoint("LEFT", head, "LEFT", 14, 0)
+  hIcon:SetPoint("LEFT", head, "LEFT", 16, 0)
   win.hIcon = hIcon
   win.tabard = {}
   win.title = font(head, "GameFontNormalLarge", T.text)
@@ -1286,14 +1302,14 @@ function UI.CreateWindow()
   local footer=CreateFrame("Frame",nil,win,"BackdropTemplate")
   footer:SetPoint("BOTTOMLEFT",win,"BOTTOMLEFT",1,1)
   footer:SetPoint("BOTTOMRIGHT",win,"BOTTOMRIGHT",-1,1)
-  footer:SetHeight(27)
+  footer:SetHeight(28)
   flat(footer,T.panel,T.border)
   win.syncLabel=font(footer,"GameFontHighlightSmall",T.text)
-  win.syncLabel:SetPoint("LEFT",footer,"LEFT",10,0)
+  win.syncLabel:SetPoint("LEFT",footer,"LEFT",16,0)
   win.syncLabel:SetWordWrap(false)
   win.modeLabel=font(footer,"GameFontHighlightSmall",T.muted)
   win.modeLabel:SetPoint("RIGHT",footer,"RIGHT",-24,0)
-  win.modeLabel:SetText(ns.GuildOnly() and (ns.lang=="en" and "Guild only" or "Solo Guild") or (ns.lang=="en" and "Full mode" or "Modo completo"))
+  win.modeLabel:SetText((ns.GuildOnly() and (ns.lang=="en" and "Guild only" or "Solo Guild") or (ns.lang=="en" and "Full mode" or "Modo completo")).."   ·   Odyn")
   -- menu lateral
   local side = CreateFrame("Frame", nil, win, "BackdropTemplate")
   side:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
@@ -1337,7 +1353,7 @@ function UI.CreateWindow()
   win.secs = {}
   for _, sec in ipairs(SECTIONS) do
     local b = CreateFrame("Button", nil, strip, "BackdropTemplate")
-    b:SetHeight(30)
+    b:SetHeight(32)
     b:SetBackdrop({ bgFile = WHITE })
     b:SetBackdropColor(0, 0, 0, 0)
     b.mark = b:CreateTexture(nil, "ARTWORK")
@@ -1348,9 +1364,9 @@ function UI.CreateWindow()
     b.label = font(b, "GameFontNormal", T.muted)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(20, 20)
-    b.icon:SetPoint("LEFT", b, "LEFT", 14, 0)
+    b.icon:SetPoint("LEFT", b, "LEFT", 12, 0)
     b.icon:SetTexture(RART_HUB .. "sec_" .. sec.key)
-    b.label:SetPoint("LEFT", b, "LEFT", 42, 0)
+    b.label:SetPoint("LEFT", b, "LEFT", 40, 0)
     b.label:SetText(sec.label)
     b.dot = b:CreateTexture(nil, "OVERLAY")
     b.dot:SetSize(7, 7)
@@ -1376,20 +1392,20 @@ function UI.CreateWindow()
     for _, key in ipairs(sec.tabs) do
       local tab = key
       local b = CreateFrame("Button", nil, sinner, "BackdropTemplate")
-      b:SetSize(143, 31)
+      b:SetSize(144, 32)
       b:SetBackdrop({ bgFile = WHITE })
       b.label = font(b, "GameFontHighlight", T.muted)
-      b.label:SetPoint("LEFT", b, "LEFT", 18, 0)
-      b.label:SetWidth(122)
+      b.label:SetPoint("LEFT", b, "LEFT", 20, 0)
+      b.label:SetWidth(120)
       b.label:SetWordWrap(false)
       b.mark = b:CreateTexture(nil, "ARTWORK")
-      b.mark:SetSize(3, 26)
+      b.mark:SetSize(3, 24)
       b.mark:SetPoint("LEFT")
-      b.mark:SetColorTexture(0.96,0.79,0.52,1)
+      b.mark:SetColorTexture(0.9608,0.7882,0.5216,1)
       b.dot = b:CreateTexture(nil, "OVERLAY")
       b.dot:SetSize(6,6)
       b.dot:SetPoint("LEFT",b,"LEFT",8,0)
-      b.dot:SetColorTexture(1,0.36,0.32,1)
+      b.dot:SetColorTexture(0.949,0.349,0.349,1)
       b:SetScript("OnEnter", function(self) if currentTab ~= tab then self:SetBackdropColor(1,1,1,0.06) end end)
       b:SetScript("OnLeave", function(self) if currentTab ~= tab then self:SetBackdropColor(0,0,0,0) end end)
       b:SetScript("OnClick", function()
@@ -1419,22 +1435,22 @@ function UI.CreateWindow()
   banner:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
   banner:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT")
   banner:SetHeight(49)
-  local peak = banner:CreateTexture(nil, "BACKGROUND")
-  peak:SetPoint("RIGHT",banner,"RIGHT",0,0)
-  peak:SetSize(275,49)
+  local peak = head:CreateTexture(nil,"ARTWORK",nil,-2)
+  peak:SetPoint("RIGHT",head,"RIGHT",0,0)
+  peak:SetSize(384,54)
+  peak:SetTexCoord(0,1,0.10,0.48)
+  peak:SetAlpha(0.72)
   peak:SetTexture(RART_HUB .. "odyn_peak")
-  peak:SetTexCoord(0,1,0.29,0.65)
-  peak:SetAlpha(0.38)
-  local title = font(banner, "GameFontNormalLarge", T.accent)
-  title:SetPoint("LEFT",banner,"LEFT",18,0)
+  local title = font(banner, "GameFontNormalLarge", T.text)
+  title:SetPoint("LEFT",banner,"LEFT",16,0)
   title:SetWordWrap(false)
   UI.odyn.title = title
   UI.odyn.peak=peak
-  local picker=button(banner,232,27,"","ghost",function()
+  local picker=button(banner,232,28,"","ghost",function()
     local d=UI.dayPicker
     if d then openPopup(UI.odyn.spec,d.options,function(o) d.choose(o.value) end) end
   end)
-  picker:SetPoint("RIGHT",banner,"RIGHT",-18,0)
+  picker:SetPoint("RIGHT",banner,"RIGHT",-16,0)
   picker.label:SetWidth(222)
   picker:Hide()
   UI.odyn.spec=picker
@@ -1572,7 +1588,7 @@ function UI.UpdateWidths()
   for i,sec in ipairs(SECTIONS) do
     local b=win.secs[sec.key]
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT",win.strip,"TOPLEFT",10+floor((i-1)*span),-5)
+    b:SetPoint("TOPLEFT",win.strip,"TOPLEFT",10+floor((i-1)*span),-4)
     b:SetWidth(floor(span)-4)
   end
   CONTENT_W = max(400, floor(w - 150 - 36 - 24))
@@ -5378,7 +5394,8 @@ function UI.RefreshWindow()
   for _, sec in ipairs(SECTIONS) do
     local b = win.secs[sec.key]
     local active = (sec == secNow)
-    b:SetBackdropColor(0.98, 0.72, 0.34, active and 0.17 or 0)
+    b:SetBackdropColor(0.9608,0.7882,0.5216,active and 0.12 or 0)
+    b.icon:SetAlpha(active and 1 or 0.58)
     if active then b.mark:Show(); b.label:SetTextColor(T.text[1], T.text[2], T.text[3])
     else b.mark:Hide(); b.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3]) end
     local any = false
@@ -5401,10 +5418,10 @@ function UI.RefreshWindow()
         link.label:SetText(TAB_LABEL[key])
         local col = chosen and T.accent or T.muted
         link.label:SetTextColor(col[1],col[2],col[3])
-        link:SetBackdropColor(0.98,0.72,0.34,chosen and 0.13 or 0)
+        link:SetBackdropColor(0.2078,0.2,0.2078,chosen and 1 or 0)
         if chosen then link.mark:Show() else link.mark:Hide() end
         if need[key] and not chosen then link.dot:Show() else link.dot:Hide() end
-        pos = pos + 33
+        pos = pos + 34
       elseif nav.section ~= secNow then link:Hide() end
     end
   end
@@ -5415,9 +5432,9 @@ function UI.RefreshWindow()
     UI.UpdateSideScroll()
     win.sideBar:SetValue(0)
   end
-  local subH = currentTab=="midia" and 26 or 41
-  nav.banner:SetHeight(currentTab=="midia" and 42 or 49)
-  if currentTab=="midia" then nav.peak:Hide() else nav.peak:Show() end
+  local subH = currentTab=="midia" and 32 or 44
+  nav.banner:SetHeight(currentTab=="midia" and 48 or 52)
+  if guildPage then nav.peak:Show() else nav.peak:Hide() end
   nav.spec:Hide();nav.class:Hide()
   nav.title:SetText(currentTab=="bis" and (ns.lang=="en" and "BiS gear" or "Equipo BiS") or TAB_LABEL[currentTab] or "")
   if currentTab=="profesiones" and S then nav.reset:Show() else nav.reset:Hide() end
@@ -5425,8 +5442,8 @@ function UI.RefreshWindow()
   UI.raidTop, UI.raidInset = 0, 0
   if UI.raidPanel then UI.raidPanel:Hide() end
   win.content:ClearAllPoints()
-  win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 18, -10 - subH - 10)
-  win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -18, 34)
+  win.content:SetPoint("TOPLEFT", win.side, "TOPRIGHT", 16, -10 - subH - 10)
+  win.content:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -20, 36)
   if currentTab == "midia" then
     UI.TabMyDay(S,out)
     if UI.dayPicker then
@@ -5644,14 +5661,16 @@ function UI.RefreshWindow()
     local r = getRow(i)
     r:SetWidth(listWidth)
     r:ClearAllPoints()
-    local h = def.gap and 10 or (def.header and 26 or ROW_H)
+    local h = def.gap and 8 or (def.header and 28 or ROW_H)
     r:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, -y)
     -- las frases largas pasan a la fila siguiente (solo cabeceras y huecos no)
     local wrap = (def.wrap ~= false) and not def.header and not def.gap
     r.text:SetWordWrap(wrap and true or false)
     r.text:SetText(ns.TS(def.display or def.text))
     r.accent:Hide()
+    if rawget(r,"rule") then r.rule:Hide() end
     r.itemId, r.enchId, r.tipNote, r.itemLink = def.item, def.ench, def.note, def.itemLink
+    r.hoverLine:Hide()
     r.fold=def.fold or false
     r:EnableMouse((def.item or def.ench or def.fold or def.note) and true or false)
     if def.header then
@@ -5664,7 +5683,7 @@ function UI.RefreshWindow()
       r.bg:SetColorTexture(0, 0, 0, 0)
     else
       zebra = not zebra
-      r.bg:SetColorTexture(1, 1, 1, zebra and 0.035 or 0.015)
+      r.bg:SetColorTexture(1, 1, 1, zebra and 0.032 or 0.006)
       r.text:SetFontObject(GameFontHighlightSmall)
       r.text:SetTextColor(T.text[1], T.text[2], T.text[3])
       r.text:ClearAllPoints(); r.text:SetPoint("LEFT", r, "LEFT", 10, 0)
@@ -5690,10 +5709,10 @@ function UI.RefreshWindow()
     end
     r.btn.label:SetWidth(btnW-6);r.btn2.label:SetWidth(btnW-6);r.btn3.label:SetWidth(btnW-6)
     if def.btn4 then r.btn4.label:SetWidth(btnW-6) end
-    r.btn:SetHeight((def.cells or def.fold or def.switch) and 23 or 18)
-    r.btn2:SetHeight(def.switch and 23 or 18)
-    r.btn3:SetHeight(def.switch and 23 or 18)
-    if def.switch then h=max(h,31) end
+    r.btn:SetHeight((def.cells or def.fold or def.switch) and 24 or 20)
+    r.btn2:SetHeight(def.switch and 24 or 20)
+    r.btn3:SetHeight(def.switch and 24 or 20)
+    if def.switch then h=max(h,32) end
     r.text:SetWidth(listWidth - 20 - nb * (btnW+6))
     if wrap then
       local sh = r.text.GetStringHeight and r.text:GetStringHeight()
@@ -5704,10 +5723,19 @@ function UI.RefreshWindow()
       h = max(ROW_H, sh + 10)
     end
     if def.day and def.header then
-      r.bg:SetColorTexture(.16,.17,.21,1)
-      r.text:ClearAllPoints();r.text:SetPoint("LEFT",r,"LEFT",9,0)
+      r.bg:SetColorTexture(0.1059,0.1569,0.2157,1)
+      r.text:SetTextColor(0.9608,0.7882,0.5216)
+      if not rawget(r,"rule") then
+        r.rule=r:CreateTexture(nil,"ARTWORK")
+        r.rule:SetPoint("BOTTOMLEFT",r,"BOTTOMLEFT",0,0)
+        r.rule:SetPoint("BOTTOMRIGHT",r,"BOTTOMRIGHT",0,0)
+        r.rule:SetHeight(1)
+      end
+      r.rule:SetColorTexture(0.1961,0.251,0.3137,1)
+      r.rule:Show()
+      r.text:ClearAllPoints();r.text:SetPoint("LEFT",r,"LEFT",12,0)
       r.text:SetFontObject(GameFontNormal)
-      h=27
+      h=32
     end
     if def.cells then
       if not rawget(r,"odynCols") then
@@ -5725,12 +5753,12 @@ function UI.RefreshWindow()
       if def.raidWidths then left,right=def.raidWidths[1],def.raidWidths[2] end
       if def.day then
         available=listWidth-20-btnW-6
-        left,right=floor(available*.47),0
-        r.btn:SetHeight(25)
+        left,right=floor(available*.40),0
+        r.btn:SetHeight(24)
       end
       local widths = {left,available-left-right,right}
       local x = 10
-      h = def.day and 31 or 33
+      h = def.day and 32 or 32
       for k,cell in ipairs(r.odynCols) do
         if widths[k]<=5 then cell:Hide() else
         cell:ClearAllPoints()
@@ -5738,6 +5766,8 @@ function UI.RefreshWindow()
         cell:SetWidth(widths[k]-5)
         cell:SetFontObject(def.day and GameFontHighlight or GameFontHighlightSmall)
         cell:SetWordWrap(def.day or k==2 or def.raidWidths~=nil)
+        local color=def.day and k==1 and T.muted or T.text
+        cell:SetTextColor(color[1],color[2],color[3])
         cell:SetText(ns.TS(def.cells[k]))
         cell:Show()
         h = max(h,(cell:GetStringHeight() or 0)+10)
@@ -5748,10 +5778,10 @@ function UI.RefreshWindow()
       r.text:Show()
       if rawget(r,"odynCols") then for _,cell in ipairs(r.odynCols) do cell:Hide() end end
     end
-    if def.fold and not def.day then h=max(h,34); r.bg:SetColorTexture(0.13,0.19,0.26,0.75) end
+    if def.fold and not def.day then h=max(h,34); r.bg:SetColorTexture(0.1059,0.1569,0.2157,1) end
     if def.count then
       if not rawget(r,"dayCount") then
-        r.dayCount=font(r,"GameFontNormalSmall",T.accent)
+        r.dayCount=font(r,"GameFontHighlightSmall",T.text)
         r.dayCount:SetPoint("RIGHT",r,"RIGHT",-9,0)
       end
       r.dayCount:SetText(def.count);r.dayCount:Show()
@@ -5763,7 +5793,7 @@ function UI.RefreshWindow()
       r.meter:ClearAllPoints()
       if def.day then
         r.meter:SetPoint("RIGHT",r.dayCount,"LEFT",-8,0)
-        r.meter:SetSize(94,6)
+        r.meter:SetSize(96,4)
       else
         r.meter:SetPoint("BOTTOMLEFT",r,"BOTTOMLEFT",10,2)
         h=max(h+4,32)
@@ -5806,7 +5836,8 @@ function UI.RefreshWindow()
     else r.btn3:Hide(); r.btn3.fn = nil end
     if UI.focusKey and def.focusKey==UI.focusKey and not focusY then
       focusY=math.max(0,y-h-4)
-      r.bg:SetColorTexture(0.65,0.42,0.12,0.38)
+      r.bg:SetColorTexture(0.2078,0.2,0.2078,1)
+      r.accent:SetColorTexture(0.9608,0.7882,0.5216,1);r.accent:Show()
     end
     r:Show()
   end
@@ -6599,7 +6630,7 @@ end
 
 -- piezas comunes para las pestanas que estan en otros ficheros (UI_Tabs*.lua, se cargan despues de este)
 ns.UIK = {
-  button=button, font=font, bar=bar, openPopup=openPopup,
+  palette=T, button=button, font=font, bar=bar, openPopup=openPopup,
   C = C,
   DAYNAME = DAYNAME,
   L = L,

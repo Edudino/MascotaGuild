@@ -480,7 +480,7 @@ local function previewPage(page)
   local lines={}
   for i=page*4-3,math.min(count,page*4) do
     local entry=preview.list[i]
-    lines[#lines+1]=(entry.name and "|cffffd180"..entry.name.."|r  " or "")..entry.text
+    lines[#lines+1]=(entry.name and "|cfff5c985"..entry.name.."|r  " or "")..entry.text
   end
   d.content:SetText(table.concat(lines,"\n\n"))
   d.page:SetText(page.." / "..pages)
@@ -528,7 +528,7 @@ local function buildPreview()
   d:SetWidth(570);d:SetPoint("CENTER");d:SetFrameStrata("FULLSCREEN_DIALOG")
   d:SetClampedToScreen(true);d:EnableMouse(true)
   d:SetBackdrop({bgFile=WHITE,edgeFile=WHITE,edgeSize=1})
-  d:SetBackdropColor(.045,.065,.09,1);d:SetBackdropBorderColor(.85,.65,.2,1)
+  d:SetBackdropColor(0.0902,0.1373,0.1922,1);d:SetBackdropBorderColor(0.1961,0.251,0.3137,1)
   local function label(y,style)
     local f=d:CreateFontString(nil,"OVERLAY",style)
     f:SetPoint("TOPLEFT",d,"TOPLEFT",16,y);f:SetWidth(538);f:SetJustifyH("LEFT")
@@ -562,18 +562,23 @@ local function buildPreview()
   end)
   d:Hide()
 end
-local ROWS, ROW_H, WIDTH = 40, 19, 940
+local ROWS, ROW_H, WIDTH = 40, 20, 940
 local COLS = { { "name", 12, 144 }, { "flask", 158, 59 }, { "food", 219, 59 }, { "el", 280, 50 }, { "oil", 332, 58 },
   { "pots", 392, 66 }, { "ench", 460, 71 }, { "dur", 533, 58 }, { "others", 593, 246 } }
 
 local function cell(v)
-  if v == "1" then return "|cff40ff40" .. L("Sí") .. "|r" end
-  if v == "o" then return "|cff9fff60" .. L("Otro") .. "|r" end
-  if v == "b" then return "|cffffa040" .. L("Mochila") .. "|r" end
-  if v == "0" then return "|cffff4040No|r" end
-  return "|cff808080–|r"
+  if v == "1" then return "|cff59d980" .. L("Sí") .. "|r" end
+  if v == "o" then return "|cff59d980" .. L("Otro") .. "|r" end
+  if v == "b" then return "|cfff5c985" .. L("Mochila") .. "|r" end
+  if v == "0" then return "|cfff25959No|r" end
+  return "|cffabb8ca–|r"
 end
 
+local function raidButton(parent,label,fn,kind)
+  local b=ns.UIK.button(parent,120,24,label,kind or "ghost",fn)
+  b.tx=b.label
+  return b
+end
 local function build()
   if P or not CreateFrame or not UIParent then return end
   P = CreateFrame("Frame", "MascotaGuildRaidCheck", UIParent, "BackdropTemplate")
@@ -581,7 +586,7 @@ local function build()
   if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
   if P.SetBackdrop then
     P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    P:SetBackdropColor(0.04, 0.04, 0.06, 0.96); P:SetBackdropBorderColor(0.85, 0.65, 0.2, 1)
+    P:SetBackdropColor(0.0667,0.098,0.1373,1); P:SetBackdropBorderColor(0.1961,0.251,0.3137,1)
   end
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
@@ -594,29 +599,30 @@ local function build()
   P.title = P:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 12, -9)
   P.title:SetText(L("Repaso de la banda"))
+  P.title:SetTextColor(0.9294,0.9294,0.949)
   P.count = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   P.count:SetPoint("LEFT", P.title, "RIGHT", 10, 0)
   P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
   P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
   P.close:SetScript("OnClick", function() P:Hide() end)
   P.tabs, P.filter = {}, 1
-  P.mode=ns.LootControl(P,tr("Composición","Composition"),function()
+  P.mode=raidButton(P,tr("Composición","Composition"),function()
     P.planning=not P.planning
     ns.RCPaint()
   end)
   P.mode:SetSize(150,21);P.mode:SetPoint("TOPRIGHT",P,"TOPRIGHT",-32,-5)
   P.planning=false
   for i=1,#labels do
-    local b=ns.LootControl(P,"",function() P.filter=i; ns.RCPaint() end)
+    local b=raidButton(P,"",function() P.filter=i; ns.RCPaint() end)
     b:SetSize(127,21); b:SetPoint("TOPLEFT",P,"TOPLEFT",12+(i-1)*131,-31)
     P.tabs[i]=b
   end
-  P.auto=ns.LootControl(P,"",function()
+  P.auto=raidButton(P,"",function()
     ns.db.ui=ns.db.ui or {}
     ns.db.ui.rcManual=not ns.db.ui.rcManual
     ns.RCPaint()
   end)
-  P.auto:SetSize(132,24); P.auto:SetPoint("BOTTOMRIGHT",P,"BOTTOMRIGHT",-12,10)
+  P.auto:SetSize(132,28); P.auto:SetPoint("BOTTOMRIGHT",P,"BOTTOMRIGHT",-12,10)
   P.elapsed,P.nextTryAt=0,0
   P:SetScript("OnUpdate",function(self,dt)
     self.elapsed=(self.elapsed or 0)+dt
@@ -638,8 +644,8 @@ local function build()
   local heads = { L("Nombre"), L("Frasco"), L("Comida"), L("Elixir"), L("Aceite"), tr("Pociones","Potions"), tr("Encant.","Enchants"), tr("Durab.","Durab."), tr("Preparación · ver detalle","Readiness · details") }
   for i, col in ipairs(COLS) do
     local h = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58); h:SetWidth(col[3]); h:SetJustifyH("LEFT")
-    h:SetText(heads[i]); h:SetTextColor(0.85, 0.75, 0.45)
+    h:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58); h:SetWidth(col[3]); h:SetJustifyH((i==1 or i==9) and "LEFT" or "CENTER")
+    h:SetText(heads[i]); h:SetTextColor(0.6706,0.7216,0.7922)
     P.head[i] = h
   end
   P.rows = {}
@@ -648,14 +654,14 @@ local function build()
     row.stripe=P:CreateTexture(nil,"BACKGROUND")
     row.stripe:SetPoint("TOPLEFT",P,"TOPLEFT",8,-55-r*ROW_H)
     row.stripe:SetSize(WIDTH-16,ROW_H)
-    row.stripe:SetColorTexture(.45,.62,.86,r%2==0 and .095 or .025)
+    row.stripe:SetColorTexture(0.9294,0.9294,0.949,r%2==0 and .045 or .01)
     for i, col in ipairs(COLS) do
       local fs = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      fs:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -58 - r * ROW_H); fs:SetWidth(col[3]); fs:SetJustifyH("LEFT")
+      fs:SetPoint("TOPLEFT", P, "TOPLEFT", col[2], -60 - r * ROW_H); fs:SetWidth(col[3]); fs:SetJustifyH((i==1 or i==9) and "LEFT" or "CENTER")
       if fs.SetWordWrap then fs:SetWordWrap(false) end
       row[i] = fs
     end
-    row.tell=ns.LootControl(P,tr("Susurrar","Whisper"),function() ns.RCWhisper(row.guid) end)
+    row.tell=raidButton(P,tr("Susurrar","Whisper"),function() ns.RCWhisper(row.guid) end)
     row.tell:SetSize(82,18); row.tell:SetPoint("TOPRIGHT",P,"TOPRIGHT",-10,-56-r*ROW_H)
     row.hit=CreateFrame("Button",nil,P)
     row.hit:SetSize(834,ROW_H);row.hit:SetPoint("TOPLEFT",P,"TOPLEFT",10,-56-r*ROW_H)
@@ -669,21 +675,27 @@ local function build()
     end)
     P.rows[r] = row
   end
-  local function fb(text, r, g, b, fn)
-    if ns.FancyButton then return ns.FancyButton(P, 140, 24, nil, text, r, g, b, fn) end
-    local bt = CreateFrame("Button", nil, P, "UIPanelButtonTemplate"); bt:SetSize(140, 24); bt:SetText(text); bt:SetScript("OnClick", fn); bt.fn = fn; bt.tx=bt
-    return bt
+  local function fb(text,kind,fn)
+    local b=raidButton(P,text,fn,kind)
+    b:SetSize(144,28)
+    return b
   end
-  P.again = fb(L("Repasar otra vez"), 0.4, 0.75, 1, function() local ok, e = ns.RCStart(); if not ok then ns.Print(e) end end)
-  P.say = fb(tr("Publicar en banda","Post to raid"), 1, 0.82, 0.25, function() openPreview(false) end)
+  P.again = fb(L("Repasar otra vez"), "ghost", function() local ok, e = ns.RCStart(); if not ok then ns.Print(e) end end)
+  P.say = fb(tr("Publicar en banda","Post to raid"), "ghost", function() openPreview(false) end)
   P.say:SetWidth(163)
-  P.all=fb(tr("Susurrar a todos","Whisper all"),0.42,0.87,0.75,function() openPreview(true) end)
+  P.all=fb(tr("Susurrar a todos","Whisper all"),"primary",function() openPreview(true) end)
   P.all:SetWidth(161)
   P.all.tipText=tr("Vista previa sin filtros · Solo suena si faltan consumibles o están sin usar.","Unfiltered preview · Sound only for missing or unused supplies.")
-  P.stop=ns.LootControl(P,tr("Detener","Stop"),finish)
+  P.all:SetScript("OnEnter",function(self)
+    local col=self.kind.hover
+    self:SetBackdropColor(col[1],col[2],col[3],1)
+    if GameTooltip then GameTooltip:SetOwner(self,"ANCHOR_TOP");GameTooltip:SetText(self.tipText);GameTooltip:Show() end
+  end)
+  P.stop=raidButton(P,tr("Detener","Stop"),finish)
   P.stop:SetSize(142,24);P.stop:Hide()
   P.legend=P:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-  P.legend:SetPoint("BOTTOMLEFT",P,"BOTTOMLEFT",13,42)
+  P.legend:SetPoint("BOTTOMLEFT",P,"BOTTOMLEFT",12,44)
+  P.legend:SetTextColor(0.6706,0.7216,0.7922)
   P.legend:SetText(tr("Otro = alternativa  ·  ? = sin verificar  ·  ok* = sin desglose  ·  – = no aplica  ·  Mochila = sin usar  ·  Clic en la fila para ver detalles",
     "Other = alternative  ·  ? = unverified  ·  ok* = no breakdown  ·  – = not applicable  ·  Bags = not used  ·  Click a row for details"))
   buildPreview()
@@ -699,7 +711,7 @@ function ns.RCPaint()
   local rows = ns.RCRows()
   local got = 0
   for _, r in ipairs(rows) do if r.a then got = got + 1 end end
-  P.count:SetText("|cffaaaaaa" .. got .. "/" .. #rows .. " " .. (ns.lang == "en" and "replies" or "respuestas") .. "|r")
+  P.count:SetText("|cffabb8ca" .. got .. "/" .. #rows .. " " .. (ns.lang == "en" and "replies" or "respuestas") .. "|r")
   if type(P.detail)=="table" and P.detail:IsShown() then
     local found
     for _,r in ipairs(rows) do if r.guid==P.detail.guid then found=r end end
@@ -724,7 +736,8 @@ function ns.RCPaint()
     if flags[P.filter] then filtered[#filtered+1]=r end
   end
   for i,b in ipairs(P.tabs) do
-    b.tx:SetText((P.filter==i and "|cffffd180" or "|cffdddddd")..tr(labels[i][1],labels[i][2]).." "..(counts[i] or 0).."|r")
+    b:SetKind(P.filter==i and "primary" or "ghost")
+    b:SetLabel(tr(labels[i][1],labels[i][2]).."  "..(counts[i] or 0))
   end
   P.auto.tx:SetText(ns.db.ui and ns.db.ui.rcManual and "Manual" or "Auto · 30 s")
   rows=P.planning and {} or filtered
@@ -740,16 +753,16 @@ function ns.RCPaint()
       row[1]:SetText(ns.CharacterText(ns.S, r.guid, r.name, r.class))
       local a = r.a
       if not a then
-        row[2]:SetText("|cff808080" .. (ns.lang == "en" and "Waiting" or "Sin resp.") .. "|r")
+        row[2]:SetText("|cffabb8ca" .. (ns.lang == "en" and "Waiting" or "Sin resp.") .. "|r")
       else
         row[2]:SetText(cell(a.flask)); row[3]:SetText(cell(a.food))
-        local elColor=a.el+(a.elBag or 0)<a.elNeed and "|cffff4040" or a.el<a.elNeed and "|cffffa040" or "|cff40ff40"
+        local elColor=a.el+(a.elBag or 0)<a.elNeed and "|cfff25959" or a.el<a.elNeed and "|cfff5c985" or "|cff59d980"
         row[4]:SetText(a.elNeed==0 and cell("-") or elColor..a.el.."/"..a.elNeed.."|r")
         row[5]:SetText(cell(a.oil))
-        row[6]:SetText(a.potsUnknown and "?" or (a.potsMissing and "|cffff4040" or a.pots>0 and "|cffffffff" or "|cffaaaaaa") .. a.pots .. "|r")
+        row[6]:SetText(a.potsUnknown and "?" or (a.potsMissing and "|cfff25959" or a.pots>0 and "|cffffffff" or "|cffabb8ca") .. a.pots .. "|r")
         row[7]:SetText(ns.RCEnchantCell(a))
         row[9]:SetText(ns.RCPreview(a))
-        row[8]:SetText(a.dur < 0 and "?" or (a.dur < 50 and "|cffff4040" or (a.dur < 60 and "|cffffa040" or "|cff40ff40")) .. a.dur .. "%|r")
+        row[8]:SetText(a.dur < 0 and "?" or (a.dur < 50 and "|cfff25959" or (a.dur < 60 and "|cfff5c985" or "|cff59d980")) .. a.dur .. "%|r")
       end
     end
   end

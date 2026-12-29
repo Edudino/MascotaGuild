@@ -347,10 +347,10 @@ function ns.RaidSwaps(plan)
   return out
 end
 
-local gold="|cffffd180"
-local green="|cff83ddb9"
+local gold="|cfff5c985"
+local green="|cff59d980"
 local grey="|cffacb8c5"
-local red="|cffff9079"
+local red="|cfff25959"
 local function label(f,x,y,w,font)
   local t=f:CreateFontString(nil,"OVERLAY",font or "GameFontHighlightSmall")
   t:SetPoint("TOPLEFT",f,"TOPLEFT",x,-y);t:SetWidth(w);t:SetJustifyH("LEFT")

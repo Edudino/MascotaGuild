@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.8
+- The Odyn design keeps Guild Helper's blue and gold colors. Clearer navigation, more consistent spacing and visible row highlights make Summary and guild tools easier to scan.
+- Raid check now aligns the status columns and makes private reminders easier to distinguish from public posts. Whisper all keeps the consumable sound alert.
+- El diseño Odyn conserva el azul y dorado de Guild Helper. Mejoran la navegación, el espaciado y el resaltado de filas en Resumen y las herramientas de hermandad.
+- Repasar banda alinea las columnas de estado y diferencia los susurros de la publicación en el chat. Susurrar a todos mantiene el aviso sonoro de consumibles.
+
 ## 2.2.7
 - Whisper all now plays the raid reminder sound for players with missing or unused required consumables. Each recipient checks their supplies again and respects local sound settings. Public posts remain silent.
 - Susurrar a todos ahora reproduce el aviso sonoro a quienes les falten consumibles obligatorios o los tengan sin usar. El addon de cada jugador vuelve a comprobar sus consumibles y respeta sus ajustes de sonido. Publicar en banda sigue sin reproducir audio.

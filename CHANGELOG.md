@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 2.2.11
+- Group loot cards and automatic results now use separate space. Fixed classic roll scrolling and aligned the compact timer and raid check rows.
+- Dropdowns follow the window scale and close when changing tabs. Recipe lists, ClueWoW cards and pet speech bubbles now fit their available space.
+- The Escape board scrolls with the instructions and standings. Player and obstacle sizes now adapt to wide windows.
+- Las tarjetas de botín y los resultados automáticos usan espacios separados. Corregidos el desplazamiento de tiradas clásicas y la alineación del temporizador compacto y las filas de Repasar banda.
+- Los desplegables siguen la escala de la ventana y se cierran al cambiar de pestaña. Ajustados el ancho de Recetas, las tarjetas de ClueWoW y los bocadillos de la mascota.
+- En La Huida, el tablero se desplaza junto con las instrucciones y la clasificación. El personaje y los obstáculos se adaptan a las ventanas anchas.
+
 ## 2.2.10
 - Full mode now keeps the pet portrait on all Guild tabs, including Summary. The Odyn logo remains in Guild only mode.
 - Aligned the experience bar with the gold stripe at the bottom left of the compact pet frame.

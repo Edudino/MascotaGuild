@@ -597,6 +597,7 @@ function UI.Create()
   -- bocadillo
   bubble = CreateFrame("Frame", nil, pet, "BackdropTemplate")
   bubble:SetSize(264, 40)
+  bubble:SetClampedToScreen(true)
   bubble:SetPoint("BOTTOM", pet, "TOP", 0, 6)
   UI.OdynPanel(bubble,nil,T.panel2)
   bubble.text = font(bubble, "GameFontHighlightSmall", T.text)
@@ -669,6 +670,7 @@ function UI.ApplyPetLayout()
       acc = acc + (el or 0)
       if acc < 0.1 then return end
       acc = 0
+      if bubble and bubble:IsShown() then UI.PlaceBubble() end
       if not UI.PetCompact() then if self.alphaNow ~= 1 then petAlpha(1) end return end
       local a = self:IsMouseOver() and 1 or PET_FADE
       if self.alphaNow ~= a then petAlpha(a) end
@@ -778,6 +780,22 @@ function UI.Bounce()
 end
 
 local bubbleToken = 0
+function UI.PlaceBubble()
+  local scale = pet:GetScale() or 1
+  local screenW = (UIParent:GetWidth() or 1920)/scale
+  local screenH = (UIParent:GetHeight() or 1080)/scale
+  local top, left = pet:GetTop(), pet:GetLeft()
+  local half = (bubble:GetWidth() or 264)/2
+  local center = (left or screenW/2) + (pet:GetWidth() or 0)/2
+  local dx = max(half,min(screenW-half,center))-center
+  local below = top and top + (bubble:GetHeight() or 40) + 6 > screenH
+  if bubble.offsetX == dx and bubble.below == below then return end
+  bubble.offsetX, bubble.below = dx, below
+  bubble:ClearAllPoints()
+  if below then bubble:SetPoint("TOP",pet,"BOTTOM",dx,-6)
+  else bubble:SetPoint("BOTTOM",pet,"TOP",dx,6) end
+end
+
 function UI.Say(text)
   if not bubble or not text or InCombatLockdown() then return end
   text = ns.TS(text)
@@ -785,6 +803,7 @@ function UI.Say(text)
   bubbleToken = bubbleToken + 1
   local my = bubbleToken
   bubble.text:SetText(text)
+  UI.PlaceBubble()
   bubble:Show()
   C_Timer.After(8, function() if my == bubbleToken then bubble:Hide() end end)
 end
@@ -1103,13 +1122,35 @@ end
 ---------------------------------------------------------------------------
 local popup
 local POP_ROWS = 10
-local function closePopup() if popup then popup:Hide() end end
+local function closePopup()
+  if popup then popup:Hide(); popup.owner=false end
+end
 UI.ClosePopup = closePopup
+
+function UI.PlacePicker()
+  local owner = popup and popup.owner
+  if not owner then return end
+  if popup.tab ~= currentTab or not owner:IsShown() then closePopup(); return end
+  local rootScale = UIParent:GetEffectiveScale() or 1
+  local scale = (owner:GetEffectiveScale() or (win:GetScale() or 1)*rootScale)/rootScale
+  popup:SetScale(scale)
+  popup:SetWidth(max(220,owner:GetWidth() or 220))
+  local h = popup:GetHeight() or 0
+  local top,bottom = owner:GetTop(),owner:GetBottom()
+  local above = top and (UIParent:GetHeight() or 0)/scale-top
+  popup:ClearAllPoints()
+  if bottom and bottom<h+2 and above and above>bottom then
+    popup:SetPoint("BOTTOMLEFT",owner,"TOPLEFT",0,2)
+  else
+    popup:SetPoint("TOPLEFT",owner,"BOTTOMLEFT",0,-2)
+  end
+end
 
 local function openPopup(anchor, options, onPick)
   if not popup then
     popup = CreateFrame("Frame", "MascotaGuildPicker", UIParent, "BackdropTemplate")
     popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:SetClampedToScreen(true)
     UI.OdynPanel(popup,nil,T.panel)
     popup:EnableMouse(true)
     popup:EnableMouseWheel(true)
@@ -1136,7 +1177,7 @@ local function openPopup(anchor, options, onPick)
     end
     popup.empty = font(popup, "GameFontHighlightSmall", T.muted)
     popup.empty:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, -8)
-    popup.empty:SetWidth(300)
+    popup.empty:SetPoint("RIGHT",popup,"RIGHT",-12,0)
     popup:SetScript("OnMouseWheel", function(self, delta)
       local maxOff = max(0, #self.options - POP_ROWS)
       self.offset = max(0, min(maxOff, self.offset - delta))
@@ -1160,11 +1201,11 @@ local function openPopup(anchor, options, onPick)
       end
     end
   end
-  popup:ClearAllPoints()
-  popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-  popup:SetWidth(max(220, anchor:GetWidth() or 220))
+  popup.owner,popup.tab = anchor,currentTab
   local n = min(POP_ROWS, #options)
-  popup:SetHeight(max(30, n * 24 + 2))
+  popup:SetHeight(n==0 and 46 or max(30,n*24+2))
+  UI.PlacePicker()
+  if not popup.owner then return end
   if #options == 0 then
     popup.empty:SetText(L("Nadie más de la guild tiene el addon todavía."))
     popup.empty:Show()
@@ -1268,7 +1309,7 @@ end
 function UI.FitWindow()
   if not win then return end
   local s = UI.FitScale(win:GetWidth(), win:GetHeight(), ns.db.ui.winScale or 1, UIParent:GetWidth(), UIParent:GetHeight())
-  if win:GetScale() ~= s then win:SetScale(s) end
+  if win:GetScale() ~= s then win:SetScale(s); UI.PlacePicker() end
   return s
 end
 
@@ -2332,6 +2373,7 @@ function UI.Toggle()
 end
 
 function UI.OpenTab(key)
+  closePopup()
   if ns.GuildOnly() and key~="funciones" and not SEC_OF[key] then key="roster" end
   if key=="funciones" then key="ajustes"; UI.settingsPage="tools" end
   UI.resetRaidScroll=true
@@ -4022,16 +4064,14 @@ do
     rpanel.title:SetText(ns.CharacterText(S, rv.c, charName(S, rv.c)))
     rpanel.sub:SetText(L(ns.RECIPE_PROFS[rv.code]) .. "  ·  " .. #list .. L(" recetas") ..
       (profFilter and L("  (filtradas por la búsqueda)") or "") .. L("  ·  pasa el ratón por una receta"))
-    local w = (win.content.GetWidth and win.content:GetWidth()) or 540
-    if w < 200 then w = 540 end
-    local inner = w - 22 - 24
+    local inner = CONTENT_W - 24
     local cols = math.max(1, math.floor(inner / 230))
     local cellW = math.floor((inner - (cols - 1) * CELLGAP) / cols)
     local rows = math.max(1, math.ceil(#list / cols))
     local h = 36 + rows * ROWH + 6
     rpanel:ClearAllPoints()
     rpanel:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
-    rpanel:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+    rpanel:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
     rpanel:SetHeight(h)
     local key = rv.c .. ":" .. rv.code
     if rpanel.key ~= key then rpanel.key, rpanel.tries = key, 0 end
@@ -4834,7 +4874,9 @@ end
 local function paintRunCanvas(cv)
   local g = ns.RunGame()
   local W, H = cv:GetWidth() or 300, cv:GetHeight() or 240
-  if W <= 0 then return end
+  if W <= 0 or H <= 0 then return end
+  -- Mantener espacio para el salto incluso en ventanas muy anchas.
+  local sprite = min(W, H * 2)
   local interp = ns.RunInterp()
   -- suelo en movimiento (2 repeticiones verticales que se desplazan hacia el jugador)
   local off = ((g and (g.tick + interp)) or 0) * 0.14
@@ -4863,26 +4905,27 @@ local function paintRunCanvas(cv)
         if row.kind == "barrier" then
           o:SetTexture(RTEX.barrier)
           pcall(o.SetBlendMode, o, "BLEND")
-          local w = W * 0.30 * sc
+          local w = sprite * 0.30 * sc
           o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", laneX(row.lane, sc), y)
           o:SetSize(w, w)
         else
-          local span = (W * 0.62 + W * 0.30) * sc   -- a lo ancho de los 3 carriles
+          local span = (W * 0.62 + sprite * 0.30) * sc   -- a lo ancho de los 3 carriles
+          local depth = min(span, H * 1.6 * sc)
           if row.kind == "pit" then           -- fuego en el suelo (saltar)
             o:SetTexture(RTEX.pit)
             pcall(o.SetBlendMode, o, "ADD")
             o:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, y)
-            o:SetSize(span, span * 0.42)
+            o:SetSize(span, depth * 0.42)
           else                                 -- rayo de energia (deslizar): elevado + sombra
             o:SetTexture(RTEX.beam)
             pcall(o.SetBlendMode, o, "ADD")
-            o:SetPoint("CENTER", cv, "BOTTOMLEFT", W / 2, y + span * 0.34)
-            o:SetSize(span, span * 0.30)
+            o:SetPoint("CENTER", cv, "BOTTOMLEFT", W / 2, y + depth * 0.34)
+            o:SetSize(span, depth * 0.30)
             local sh = cv.osh[oi]
             sh:SetVertexColor(1, 1, 1, dim * 0.95)
             sh:ClearAllPoints()
             sh:SetPoint("CENTER", cv, "BOTTOMLEFT", W / 2, y)
-            sh:SetSize(span * 0.82, span * 0.16)
+            sh:SetSize(span * 0.82, depth * 0.16)
             sh:Show()
           end
         end
@@ -4894,8 +4937,8 @@ local function paintRunCanvas(cv)
         cn:SetDrawLayer("ARTWORK", 6 - rel)
         cn:SetVertexColor(dim, dim, dim, 1)
         cn:ClearAllPoints()
-        cn:SetPoint("CENTER", cv, "BOTTOMLEFT", laneX(row.coin, sc), y + W * 0.09 * sc)
-        cn:SetSize(W * 0.10 * sc, W * 0.10 * sc)
+        cn:SetPoint("CENTER", cv, "BOTTOMLEFT", laneX(row.coin, sc), y + sprite * 0.09 * sc)
+        cn:SetSize(sprite * 0.10 * sc, sprite * 0.10 * sc)
         cn:Show()
       end
     end
@@ -4912,18 +4955,18 @@ local function paintRunCanvas(cv)
   if vs == "slide" then
     cv.player:SetTexture(RTEX.slide)
     cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0))
-    cv.player:SetSize(W * 0.36, W * 0.30)
+    cv.player:SetSize(sprite * 0.36, sprite * 0.30)
   else
     cv.player:SetTexture(vs == "jump" and RTEX.jump or RTEX.run)
     local lift = (vs == "jump") and H * 0.16 or 0
     cv.player:SetPoint("BOTTOM", cv, "BOTTOMLEFT", px, yAt(0) + lift)
-    cv.player:SetSize(W * 0.30, W * 0.30)
+    cv.player:SetSize(sprite * 0.30, sprite * 0.30)
   end
   cv.player:Show() -- se ve tambien en reposo (escena lista para jugar)
   -- Hogger persiguiendo, detras del jugador y pegado abajo
   cv.chaser:ClearAllPoints()
   cv.chaser:SetPoint("BOTTOM", cv, "BOTTOMLEFT", W / 2, -H * 0.22)
-  cv.chaser:SetSize(W * 0.42, W * 0.42)
+  cv.chaser:SetSize(sprite * 0.42, sprite * 0.42)
   cv.chaser:Show()
   if g then
     cv.score:SetText(g.score .. (g.coins > 0 and ("  " .. c("ffffd64d", "+" .. g.coins)) or ""))
@@ -4989,6 +5032,14 @@ local function buildTkFrame()
     if not ok then ns.Print(err or L("No se puede")) end
   end)
   f.play:SetPoint("BOTTOM", f, "BOTTOM", 0, 9)
+  local function controls(g)
+    local manual = ns.RunMode() == "manual"
+    local playing = g and g.alive and manual
+    for _, b in ipairs({ f.bl, f.bj, f.bs, f.br }) do b:SetShown(playing) end
+    f.play:SetShown(manual and not playing)
+    f.play:SetLabel((g and not g.alive) and L("OTRA") or L("¡CORRER!"))
+  end
+  f:SetScript("OnShow", function() controls(ns.RunGame()) end)
   f:SetScript("OnUpdate", function(self, dt)
     ns.RunTick(dt) -- el tick avanza por tiempo: se llama siempre
     local g = ns.RunGame()
@@ -4996,11 +5047,7 @@ local function buildTkFrame()
     if self._pacc < (g and 0.033 or 0.4) then return end -- pintar a ~30 fps jugando, muy poco en reposo
     self._pacc = 0
     paintRunCanvas(cv)
-    local manual = ns.RunMode() == "manual"
-    local playing = g and g.alive and manual
-    for _, b in ipairs({ f.bl, f.bj, f.bs, f.br }) do b:SetShown(playing) end
-    f.play:SetShown(manual and not playing)
-    f.play:SetLabel((g and not g.alive) and L("OTRA") or L("¡CORRER!"))
+    controls(g)
   end)
   f:EnableKeyboard(true)
   f:SetScript("OnKeyDown", function(self, key) runKey(self, key) end)
@@ -5055,11 +5102,11 @@ function UI.RunTabRender(S, out)
 end
 
 local function createRunPanel()
-  runTab = CreateFrame("Frame", nil, win.content)
+  runTab = CreateFrame("Frame", nil, win.child)
   runTab:SetHeight(UI.RUN_H + 44)
   local cv = makeRunCanvas(runTab)
   cv:SetPoint("TOPLEFT", runTab, "TOPLEFT", 0, 0)
-  cv:SetPoint("TOPRIGHT", runTab, "TOPRIGHT", -22, 0)
+  cv:SetPoint("TOPRIGHT", runTab, "TOPRIGHT", 0, 0)
   cv:SetHeight(UI.RUN_H)
   runTab.cv = cv
   runTab:EnableKeyboard(true)
@@ -5097,8 +5144,8 @@ end
 function UI.ShowRun(top)
   if not runTab then createRunPanel() end
   runTab:ClearAllPoints()
-  runTab:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, top)
-  runTab:SetPoint("RIGHT", win.content, "RIGHT", -22, 0)
+  runTab:SetPoint("TOPLEFT", win.child, "TOPLEFT", 0, top)
+  runTab:SetPoint("RIGHT", win.child, "RIGHT", 0, 0)
   paintRunCanvas(runTab.cv)
   runTab:Show()
 end
@@ -5137,7 +5184,7 @@ local function marksFor(day)
 end
 local function layoutClue(self)
   local w = (self:GetWidth() or 540) - 24
-  local sw = math.max(90, floor((w - 4 * 8) / 5))
+  local sw = math.max(1, floor((w - 4 * 8) / 5))
   for i, s in ipairs(self.seats) do
     s:SetSize(sw, 120)
     s:ClearAllPoints()
@@ -5661,8 +5708,8 @@ function UI.RefreshWindow()
     UI.HideGems()
   end
   if currentTab == "huida" and S then
-    UI.ShowRun(top)
-    top = top - (UI.RUN_H + 44) - 10
+    UI.ShowRun(0)
+    stageH = UI.RUN_H + 44 + 10
   else
     UI.HideRun()
   end
@@ -5894,6 +5941,7 @@ function UI.RefreshWindow()
     UI.resetRaidScroll=nil
   end
   UI.focusKey=nil
+  UI.PlacePicker()
 end
 
 ---------------------------------------------------------------------------
@@ -6188,11 +6236,15 @@ do
   end
   -- Cada control se vincula al registro de la tirada, incluso con enlaces iguales.
   function UI.RollControlsForTests() return rp.controls end
+  local ROW, PER_COL = 14, 5
   local function build()
     if rp then return rp end
     rp = CreateFrame("Frame", "MascotaGuildRollPanel", UIParent, "BackdropTemplate")
     rp.controls = {}
     rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
+    rp:RegisterEvent("UI_SCALE_CHANGED")
+    rp:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    rp:SetScript("OnEvent",function() C_Timer.After(0, UI.PositionRolls) end)
     rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx and UI.OnePx(rp) or 1 })
     UI.OdynSurface(rp,T.bg,0.98)
     rp.txt={GetText=function() return UI.RollSummary(rp.shownRolls or {}) end}
@@ -6224,17 +6276,41 @@ do
     ns.RollsSetPanel(rp)
     return rp
   end
+  -- Las tarjetas de decisión y el seguimiento tienen posiciones independientes.
+  -- El panel automático usa el lado con más espacio, sin mover las tarjetas.
   local function anchor()
     if moving then return end
     if ns.db.ui.rollsPos then
       -- con sitio guardado se coloca una vez al salir; despues se deja donde este
-      if not placed then restorePos(rp, "rollsPos", "TOP", 0, -180); placed = ns.db.ui.rollsPos ~= nil end
+      if not placed then
+        rp:SetScale(1)
+        restorePos(rp, "rollsPos", "TOP", 0, -180)
+        placed = ns.db.ui.rollsPos ~= nil
+      end
       if ns.db.ui.rollsPos then return end
     end
     rp:ClearAllPoints()
+    local cards = ns.GroupLootAnchor and ns.GroupLootAnchor()
+    if cards then
+      local sw, sh = UIParent:GetWidth() or 1366, UIParent:GetHeight() or 768
+      local cw = cards:GetWidth() or 300
+      local left = cards:GetLeft() or (sw - cw) / 2
+      local right = sw - left - cw
+      local w, h = rp:GetWidth() or 360, rp:GetHeight() or 40
+      local scale = min(1, max(1,max(left,right)-24)/w, max(1,sh-24)/h)
+      local x = right >= left and left + cw + 12 or left - 12 - w * scale
+      local y = max(12,min(180,sh - h * scale - 12))
+      rp:SetScale(scale)
+      rp:SetPoint("TOPLEFT",UIParent,"TOPLEFT",x/scale,-y/scale)
+      return
+    end
+    rp:SetScale(1)
     local gc = _G.GroupLootContainer
     if gc and gc.IsShown and gc:IsShown() then rp:SetPoint("TOP", gc, "BOTTOM", 0, -4)
     else rp:SetPoint("TOP", UIParent, "TOP", 0, -180) end
+  end
+  function UI.PositionRolls()
+    if rp and rp:IsShown() then anchor() end
   end
   -- cada fila es su propio texto: asi en banda los jugadores van en columnas de 5 (no ocupa tanto hacia abajo).
   -- El resumen de texto se genera únicamente al consultarlo.
@@ -6252,7 +6328,6 @@ do
   -- Se ven 5 personas por objeto y el resto con la rueda del raton (en banda, con un patron que todos pueden tirar,
   -- las columnas hacian la ventana enorme). El desplazamiento va en cada tirada (r.uiScroll); el orden pone arriba
   -- a quien ha elegido (Necesidad primero, de mayor a menor numero) y abajo a quien falta.
-  local ROW, PER_COL = 14, 5
   local lastCols
   function UI.RollsScroll(r, delta, n)
     if not r then return end

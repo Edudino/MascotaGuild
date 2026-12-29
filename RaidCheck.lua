@@ -662,7 +662,7 @@ local function build()
     row.tell=raidButton(P,tr("Susurrar","Whisper"),function() ns.RCWhisper(row.guid) end)
     row.tell:SetSize(82,18); row.tell:SetPoint("TOPRIGHT",P,"TOPRIGHT",-10,-56-r*ROW_H)
     row.hit=CreateFrame("Button",nil,P)
-    row.hit:SetSize(834,ROW_H);row.hit:SetPoint("TOPLEFT",P,"TOPLEFT",10,-56-r*ROW_H)
+    row.hit:SetSize(834,ROW_H);row.hit:SetPoint("TOPLEFT",row.stripe,"TOPLEFT",2,0)
     row.hit:SetScript("OnEnter",function(self)
       if not row.data or not GameTooltip then return end
       ns.RCDetailTip(self,row.data)

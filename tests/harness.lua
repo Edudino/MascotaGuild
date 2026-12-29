@@ -174,6 +174,7 @@ local function makeEnv(cl)
   env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(cl.chat, m) end }
   env.MascotaGuildDB = deepcopy(cl.saved)
   env.MascotaGuildCharDB = deepcopy(cl.savedChar)
+  if H.setupUI then H.setupUI(env) end
   return env
 end
 

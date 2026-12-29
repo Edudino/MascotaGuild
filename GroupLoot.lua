@@ -69,9 +69,14 @@ local anchor
 
 local QCOL = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
 
+function ns.GroupLootAnchor()
+  if #cards > 0 then return anchor end
+end
+
 local function savePos()
   local p, _, rp, x, y = anchor:GetPoint()
   ns.db.ui.glPos = { p, rp, x, y }
+  ns.UI.PositionRolls()
 end
 
 local function buildAnchor()
@@ -284,7 +289,8 @@ local function paint(c)
     f.name:SetPoint("LEFT", f.iconBtn, "RIGHT", 6, 0); f.name:SetPoint("RIGHT", f.time, "LEFT", -6, 0)
     f.time:SetPoint("RIGHT", f.toggle, "LEFT", -6, 0)
     f.sub:Hide(); f.hint:Hide()
-    f.barBg:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 2); f.barBg:SetPoint("RIGHT", f, "RIGHT", -4, 0); f.barBg:SetHeight(2)
+    f.barBg:SetPoint("BOTTOMLEFT", f.stripe, "BOTTOMRIGHT", 0, 0)
+    f.barBg:SetPoint("RIGHT", f, "RIGHT", -4, 0); f.barBg:SetHeight(2)
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0); f.bar:SetHeight(2)
     f.barW = W - 8
     f.bNeed:Hide(); f.bGreed:Hide(); f.bPass:Hide()
@@ -302,6 +308,7 @@ relayout = function()
     f:Show()
     y = y + (c.open and H_OPEN or H_MIN) + GAP
   end
+  ns.UI.PositionRolls()
 end
 
 local hintDue

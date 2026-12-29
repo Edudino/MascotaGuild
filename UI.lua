@@ -68,7 +68,6 @@ local HEX = {
   muted = "ffabb8ca",
   green = "ff59d980",
   red = "fff25959",
-  blue = "ff59a6ff",
   purple = "ff9e80ff", blue = "ff59a6ff", white = "ffededf2", pink = "ffff80d9",
 }
 local function c(name, txt) return "|c" .. (HEX[name] or name) .. txt .. "|r" end

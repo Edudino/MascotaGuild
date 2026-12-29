@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.10
+- Full mode now keeps the pet portrait on all Guild tabs, including Summary. The Odyn logo remains in Guild only mode.
+- Aligned the experience bar with the gold stripe at the bottom left of the compact pet frame.
+- En modo completo, todas las pestañas de Guild, incluido Resumen, mantienen el retrato de la mascota. El logo de Odyn se conserva en Solo Guild.
+- La barra de experiencia y la línea dorada de la mascota compacta quedan alineadas en la esquina inferior izquierda.
+
 ## 2.2.9
 - The Odyn theme now covers loot and roll windows, raid tools, trinket alerts and secondary dialogs.
 - Updated full and compact pet layouts, Solo Guild launcher hover, game menu and minigame boards. Game status now appears below each title.

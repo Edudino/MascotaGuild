@@ -612,7 +612,7 @@ function UI.Create()
 end
 
 do
--- cuadro de la mascota: completo (250x116) o compacto (180x64, fondo al 55% que se solidifica con el raton)
+-- cuadro de la mascota: completo (264x128) o compacto (184x64, fondo al 55% que se solidifica con el raton)
 local PET_FADE = 0.55
 local function petAlpha(a)
   pet.alphaNow = a
@@ -639,8 +639,10 @@ function UI.ApplyPetLayout()
       b:SetSize(112, 4); b:ClearAllPoints(); b:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, y + 20 - 14)
       y = y - 8
     end
-    pet.xpbar:SetSize(180, 2); pet.xpbar:ClearAllPoints(); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 2, 2)
-    pet.xpbar:SetPoint("BOTTOMRIGHT", pet, "BOTTOMRIGHT", -2, 2)
+    -- Compartir la esquina con la franja evita un saliente al redondear a píxeles.
+    pet.xpbar:ClearAllPoints()
+    pet.xpbar:SetSize(180, 2)
+    pet.xpbar:SetPoint("BOTTOMLEFT", pet.strip, "BOTTOMRIGHT", 0, 0)
     petAlpha(PET_FADE)
   else
     pet:SetSize(264, 128)
@@ -5404,7 +5406,7 @@ function UI.RefreshWindow()
     win.title:SetText(syncing and "Guild Helper" or petName(S))
     win.subtitle:SetText(status or (stageText(S) .. L("  ·  generación ") .. S.gen .. "  ·  " .. (STATUS_TXT[displayStatus(S)] or "")))
     win.chips:SetText(ns.Chips() .. L(" fichas"))
-    if not guildPage then UI.ApplyLook(win.hIcon, S, displayStatus(S)) end
+    UI.ApplyLook(win.hIcon, S, displayStatus(S))
     -- puntos rojos: cosas que requieren tu atencion
     if S.exp and S.exp.state == "vote" and not S.exp.voters[me] then need.aventuras = true end
     if S.boss and (S.boss.state ~= "vote" or not S.boss.voters[me]) then need.aventuras = true end
@@ -5421,11 +5423,13 @@ function UI.RefreshWindow()
   -- Secciones superiores y pestañas laterales.
   local secNow = SEC_OF[currentTab]
   if guildPage then
-    if ns.GuildOnly() then win.chips:SetText("") end
-    win.hIcon:SetSize(40,40)
-    win.hIcon:SetVertexColor(1,1,1,1)
-    for _,tex in ipairs(win.tabard) do tex:Hide() end
-    win.hIcon:SetTexture(RART_HUB.."SimsOfOdyn")
+    if ns.GuildOnly() then
+      win.chips:SetText("")
+      win.hIcon:SetSize(40,40)
+      win.hIcon:SetVertexColor(1,1,1,1)
+      for _,tex in ipairs(win.tabard) do tex:Hide() end
+      win.hIcon:SetTexture(RART_HUB.."SimsOfOdyn")
+    end
     win.title:SetText((IsInGuild() and GetGuildInfo("player")) or "Guild Helper")
     win.subtitle:SetText("Guild Helper")
   end

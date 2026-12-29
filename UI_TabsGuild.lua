@@ -331,6 +331,7 @@ local function trackButton(out,key,label,it)
   end
   add(out,label,tracked and tr("Dejar de seguir","Untrack") or tr("Seguir","Track"),toggle,tracked and "ghost" or "primary",
     it and (done and tr("Desmarcar","Undo") or tr("Hecha","Done")),it and complete,done and "success" or "ghost")
+  out[#out].focusKey=key
   out[#out].buttonWidth=104
   out[#out].switch=true
 end
@@ -472,7 +473,8 @@ function UI.TabMyDay(S,out)
   local cls=ns.MyClassLevel()
   local spec,active=daySpec(cls)
   local function tasks() UI.OpenTab("tareas") end
-  local function prep()
+  local function prep(key)
+    UI.focusKey=key
     UI.prepChar,UI.prepViewSpec,UI.prepSel=nil,nil,nil
     UI.dayPrep=spec
     UI.OpenTab("prep")
@@ -480,8 +482,8 @@ function UI.TabMyDay(S,out)
   dayHeader(out,tr("Antes de la banda","Before the raid"))
   local ok,st
   if spec then ok,st=pcall(ns.RCMyStatus,spec) end
-  local function gear(label,value,action)
-    dayRow(out,label,value,S and action,S and prep)
+  local function gear(label,value,action,key)
+    dayRow(out,label,value,S and action,S and function() prep(key or "supplies") end)
   end
   if not spec then
     add(out,c("muted",tr("Elige una especialización para ver las recomendaciones.","Select a spec to see recommendations.")))
@@ -496,12 +498,12 @@ function UI.TabMyDay(S,out)
       if st.enchOther==1 then other=tr("1 distinto","1 different") end
       ench=st.noEnch==0 and not st.enchUnknown and other or ench.." · "..other
     end
-    gear(tr("Encantamientos","Enchants"),c((st.noEnch>0 or st.enchUnknown or (st.enchOther or 0)>0) and "accent" or "green",ench),review)
+    gear(tr("Encantamientos","Enchants"),c((st.noEnch>0 or st.enchUnknown or (st.enchOther or 0)>0) and "accent" or "green",ench),review,"ench")
     local low=st.dur>=0 and st.dur<50
     local dur=st.dur<0 and unknown or st.dur.."%"..(low and tr(" · Repara"," · Repair") or "")
-    gear(tr("Durabilidad","Durability"),c(low and "red" or st.dur<0 and "muted" or "green",dur),tr("Detalles","Details"))
+    gear(tr("Durabilidad","Durability"),c(low and "red" or st.dur<0 and "muted" or "green",dur),tr("Detalles","Details"),"dur")
     gear(tr("Pociones","Potions"),st.potsUnknown and c("muted",unknown)
-      or c(st.pots>0 and "green" or "white",st.pots..tr(" en bolsas"," in bags")),tr("Ver lista","View list"))
+      or c(st.pots>0 and "green" or "white",st.pots..tr(" en bolsas"," in bags")),tr("Ver lista","View list"),"pots")
     if st.readable then
       local missing,bag={},{}
       for i,row in ipairs(st.rows) do
@@ -528,8 +530,9 @@ function UI.TabMyDay(S,out)
     dayRow(out,L("Tareas"),total==0 and tr("Sin seguimiento","None tracked") or c("green",tr("Completadas","Complete")),L("Tareas"),tasks)
   end
   for _,period in ipairs({"d","w"}) do
-    for _,label in ipairs(ns.TodoPendingList(period)) do
-      dayRow(out,period=="d" and tr("Hoy","Today") or tr("Esta semana","This week"),label,tr("Ver tarea","View task"),tasks)
+    local keys={}
+    for i,label in ipairs(ns.TodoPendingList(period,keys)) do
+      dayRow(out,period=="d" and tr("Hoy","Today") or tr("Esta semana","This week"),label,tr("Ver tarea","View task"),function() UI.focusKey=keys[i]; tasks() end)
     end
   end
   if ns.TodoData().wkApprox then add(out,c("muted",tr("Reinicio semanal aproximado","Estimated weekly reset"))) end
@@ -733,11 +736,12 @@ function UI.TabPrep(S, out, inp, overview)
     if st.unchecked then stTxt=c("muted",tr("Sin comprobar","Unchecked"))
     elseif st.status == "active" then stTxt = c("green", L("puesto"))
     elseif st.status == "other" then stTxt = c("green", L("llevas otro"))
+    elseif st.status=="bag" and r.kind=="potion" then stTxt=c("green",tr("Preparada","Ready").." x"..st.count)
     elseif st.status == "bag" then stTxt = c("accent", L("en la mochila") .. " x" .. st.count)
     elseif r.opt then stTxt=c("muted",tr("No disponible","Unavailable"))
     else stTxt = c("red", L("falta")) end
     if st.hands then stTxt=stTxt.." · "..st.hands end
-    if not r.opt and not st.unchecked then total = total + 1; if st.status == "active" or st.status == "other" then okCount = okCount + 1 end end
+    if not r.opt and not st.unchecked then total = total + 1; if st.status == "active" or st.status == "other" or (r.kind=="potion" and st.status=="bag") then okCount = okCount + 1 end end
     local label = c("white", L(r.label)) .. (r.opt and c("muted", L("  (opcional)")) or "")
     local row = { text = label .. "   " .. itx .. "   " .. stTxt, item = id }
     if useCustom then
@@ -759,7 +763,7 @@ function UI.TabPrep(S, out, inp, overview)
       out[#out + 1] = { text = c("white", L("También llevas")) .. "   |T" .. ic .. ":16:16|t " .. (ns.PrepName(o.id)) .. "   " .. c("green", L("puesto")), item = o.id }
     end
   end
-  add(out, c("muted", L("Puestos: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
+  add(out, c("muted", tr("Preparados: ","Ready: ") .. okCount .. L(" de ") .. total .. L(" imprescindibles.")), L("Actualizar"), function() UI.RefreshWindow() end, "ghost")
   gap(out)
   header(out, L("Equipo"))
   local noEnch, lowest, lowSlot = ns.PrepGear()

@@ -1143,9 +1143,23 @@ local function makeInput(i)
   local clear = button(holder, 24, 24, "X", "ghost")
   clear:SetPoint("RIGHT", btn, "LEFT", -5, 0)
   clear:Hide()
-  local function submit()
+  function w:Describe(txt)
+    if self.def and self.def.describe then
+      local caption,hint=self.def.describe(txt)
+      self.label:SetText(hint)
+      self.btn:SetLabel(caption)
+      self.btn:SetKind(caption==L("Reservar") and "primary" or "ghost")
+      self.previewID=caption==L("Reservar") and txt or nil
+    end
+  end
+  local function submit(enter)
     local txt = box:GetText() or ""
     local search = w.guildSearch
+    if w.def and w.def.describe then
+      local caption=w.def.describe(txt)
+      if caption==L("Reservar") and w.previewID~=txt then w:Describe(txt);return end
+      if enter==true and caption==L("Limpiar") then box:ClearFocus();return end
+    end
     if box.fn and (search or txt ~= "") then
       local done=box.fn(txt)
       if w.def and w.def.lootSearch and done==false then return end
@@ -1154,8 +1168,8 @@ local function makeInput(i)
     box:ClearFocus()
   end
   btn.fn = submit
-  box:SetScript("OnEnterPressed", submit)
-  box:SetScript("OnTextChanged", function(self) if self.onChange then self.onChange(self:GetText() or "") end end)
+  box:SetScript("OnEnterPressed", function() submit(true) end)
+  box:SetScript("OnTextChanged", function(self) if self.onChange then w:Describe(self:GetText() or "");self.onChange(self:GetText() or "") end end)
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   box:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
   box:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end)
@@ -5318,6 +5332,10 @@ function UI.RefreshWindow()
     win.chips:SetText("")
     win.hIcon:SetTexture(ItemIcon(ns.STAGE_ICON[0]))
     if not personal and currentTab=="ajustes" then ns.UITabs.tabAjustes({},out)
+    elseif currentTab=="ayuda" then ns.UITabs.tabAyuda({},out,inp)
+    elseif guildPage and not personal then
+      local waiting=ns.lang=="en" and "Waiting for guild data" or "Esperando datos de la hermandad"
+      add(out,c("muted",IsInGuild() and (TAB_LABEL[currentTab].." · "..(status or waiting)) or L("Tienes que estar en una guild")))
     elseif not personal and syncing then
       header(out, L("Sincronizando con la guild..."))
       add(out, c("muted", ns.lang == "en" and "Pet data will appear here." or "Aquí aparecerán los datos de la mascota."))
@@ -5518,6 +5536,7 @@ function UI.RefreshWindow()
         w.dd:Hide(); w.box:Show()
       end
       w.def = def
+      if def.describe then w:Describe(w.box:GetText() or "") else w.btn:SetKind("primary") end
       w.holder:Show()
     else
       w.def, w.value = nil, nil
@@ -5619,6 +5638,7 @@ function UI.RefreshWindow()
   local listWidth=CONTENT_W-UI.raidInset
   win.child:SetWidth(listWidth)
   win.scroll:SetPoint("BOTTOMRIGHT", win.content, "BOTTOMRIGHT", -22, 0)
+  local focusY
   local y, zebra = recipeH + stageH, false
   for i, def in ipairs(out) do
     local r = getRow(i)
@@ -5784,11 +5804,19 @@ function UI.RefreshWindow()
     if def.btn3 and def.btn2 then
       r.btn3:SetLabel(def.btn3); r.btn3:SetKind(def.kind3 or "ghost"); r.btn3.fn = def.fn3; r.btn3:Show()
     else r.btn3:Hide(); r.btn3.fn = nil end
+    if UI.focusKey and def.focusKey==UI.focusKey and not focusY then
+      focusY=math.max(0,y-h-4)
+      r.bg:SetColorTexture(0.65,0.42,0.12,0.38)
+    end
     r:Show()
   end
   for i = #out + 1, #rows do rows[i]:Hide() end
   win.child:SetHeight(max(1, y))
-  if UI.resetRaidScroll then win.scroll:SetVerticalScroll(0); UI.resetRaidScroll=nil end
+  if UI.resetRaidScroll then
+    win.scroll:SetVerticalScroll(min(focusY or 0,max(0,y-(win.scroll:GetHeight() or 0))))
+    UI.resetRaidScroll=nil
+  end
+  UI.focusKey=nil
 end
 
 ---------------------------------------------------------------------------

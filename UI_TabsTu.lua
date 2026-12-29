@@ -293,20 +293,34 @@ function ns.UITabs.tabAyuda(S,out,inp)
   if not ns.GuildOnly() then helpRows(S,rows) end
   local i=0
   local function match(t) return string.find(string.lower(t),string.lower(query.text),1,true) end
+  local aliases={
+    prep="repaso repasar banda raid check avisar poción pocion frascos elixires susurrar whisper pociones potions frasco comida aceite buffs durabilidad reparar enchants",
+    tareas="seguimiento seguir diaria semanal track tracking",
+    ajustes="sonido audio avisos alertas sound alerts modo solo guild",
+    funciones="trinkets importar exportar sims",
+    midia="spec especialización especializacion spec /guildhelper dia /guildhelper today",
+    roster="rol roles main alter miembros members",
+    personajes="equipo gear ficha",
+    botin="sr loot reservas +1"
+  }
   local function link(k,t)
-    if match(t.." "..k) then add(out,t,tr("Abrir","Open"),function() UI.OpenTab(k) end,"ghost") end
+    if match(t.." "..k.." "..(aliases[k] or "")) then add(out,t,tr("Abrir","Open"),function() UI.OpenTab(k) end,"ghost") end
   end
   link("botin",tr("Botín · Reservas, reparto, tiradas y +1","Loot · Reserves, rolls and +1"))
-  link("prep",tr("Preparación · Consumibles y encantamientos","Readiness · Consumables and enchants"))
+  link("prep",tr("Preparación · Consumibles, encantamientos y repaso de banda (oficiales)","Readiness · Consumables, enchants and raid check (officers)"))
   link("bis",tr("BiS · Equipo y alternativas","BiS · Gear and alternatives"))
-  link("midia",tr("Resumen · /guildhelper dia","Summary · /guildhelper today"))
+  link("midia",tr("Resumen · /guildhelper resumen","Summary · /guildhelper summary"))
   link("tareas",tr("Tareas · Diarias y semanales","Tasks · Daily and weekly"))
   link("funciones",tr("Herramientas · Tiradas, abalorios y simulador","Tools · Rolls, trinkets and simulator"))
+  if match("sincronizar resincronizar sincronización sincronizacion sync /guildhelper sync") then
+    add(out,tr("Sincronizar con la hermandad · /guildhelper sync","Sync guild data · /guildhelper sync"))
+  end
   if ns.GuildOnly() then
     for _,k in ipairs({"roster","personajes","profesiones","ranking","reclutar","perfil","ajustes"}) do
       link(k,L(({roster="Roster",personajes="Personajes",profesiones="Profesiones",ranking="Equipo",reclutar="Reclutar",perfil="Mi perfil",ajustes="Ajustes"})[k]))
     end
-    add(out,c("muted",tr("/guildhelper · /guildhelper ajustes · /guildhelper sync","/guildhelper · /guildhelper settings · /guildhelper sync")))
+    if query.text=="" then add(out,c("muted",tr("/guildhelper · /guildhelper ajustes","/guildhelper · /guildhelper settings"))) end
+    if #out==0 then add(out,tr("Sin coincidencias","No matches")) end
     return
   end
   link("grindr",tr("Grindr · Perfiles del día","Grindr · Daily profiles"))

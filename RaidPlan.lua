@@ -521,6 +521,10 @@ local function details(r)
     text=text.."\n"..green..tr("Otros activos · ","Other active · ")..table.concat(active,", ").."|r"
   end
   if text=="" then text=green..tr("Consumibles al día","Consumables ready").."|r" end
+  if r.a then
+    text=text.."\n"..tr("Pociones de la lista en bolsas · ","Listed potions in bags · ")..(r.a.potsUnknown and "?" or tostring(r.a.pots or 0))
+      ..tr(" (sin runas ni materiales)"," (excludes runes and supplies)")
+  end
   local ench=r.a and ns.RCEnchantText(r.a,false) or ""
   if ench~="" then text=ench.."\n\n"..text end
   return ns.CharacterText(ns.S,r.guid,r.name,r.class).."\n"..text

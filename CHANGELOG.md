@@ -1,5 +1,13 @@
 # Guild Helper
 
+## 2.2.6
+- Raid check adds Whisper all with a recipient preview, private messages without audio and a stop button. Group posts require confirmation. Only individual whispers can trigger the sound.
+- Readiness distinguishes items in bags, missing supplies and optional potions. Alternative enchants are suggestions and stay off the shopping list. Updated raid columns and legend.
+- Improved Summary shortcuts, task navigation, Help search, loading messages, double reserve tips and item previews. Use /guildhelper summary.
+- Repasar banda incorpora Susurrar a todos con vista previa, mensajes privados sin sonido y botón para detenerlos. Publicar en banda pide confirmación. El sonido sigue reservado al susurro individual.
+- Preparación distingue consumibles en bolsas, faltas y pociones opcionales. Los encantamientos distintos son sugerencias y quedan fuera de la compra. Nuevas columnas y leyenda en el repaso.
+- Mejoras en los accesos del Resumen, Tareas, Ayuda y mensajes de carga. Botín explica la doble reserva y muestra el objeto antes de reservar. Acceso con /guildhelper resumen.
+
 ## 2.2.5
 - Raid check now distinguishes missing, different and unreadable enchants by slot. Individual reminders name the unenchanted pieces.
 - Individual reminders now include required potions and custom consumables. Potions in bags count as ready. Alternative elixirs and flasks fill required slots first.

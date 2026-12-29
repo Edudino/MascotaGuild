@@ -175,17 +175,39 @@ local function tabBotin(S,out,inp,view)
       end
     end
     if not locked then
-      inp[#inp + 1] = { label = shortLabel("Buscar objeto o jefe   ·   Reserva con enlace o ID","Search item or boss   ·   Reserve by link or ID"), btn = L("Reservar"),
-        onChange = setFilter, fn = function(txt)
-        local id = tonumber(string.match(txt or "", "item:(%d+)") or string.match(txt or "", "^%s*(%d+)%s*$"))
-        if not id then
-          if US.lootFilter then return false end -- es una busqueda: el filtro ya esta puesto
-          ns.Print(L("No es un objeto válido.")) return false
-        end
-        local ok, e = ns.AddReserve(inst, id)
-        if not ok then ns.Print(e) return false end
-        return true
-      end }
+      if view and view.mine and not view.mine[2] then
+        add(out,c("muted",shortLabel("Dos reservas por banda. Repite objeto para quedarte con la mejor de dos tiradas.",
+          "Two reserves per raid. Reserve the same item twice to keep the higher roll.")))
+      end
+      local function parse(txt)
+        local id=tonumber(txt:match("item:(%d+)") or txt:match("^%s*(%d+)%s*$"))
+        if id and id>0 and id<10000000 then return id end
+      end
+      local function identify(txt)
+        local id=parse(txt)
+        if not id then return end
+        local name=ns.ItemName(id)
+        if name and name~="#"..id then return id,name end
+      end
+      local label=shortLabel("Buscar objeto o jefe · Pega enlace o ID para reservar","Search item or boss · Paste link or ID to reserve")
+      inp[#inp+1]={label=label,btn=L("Limpiar"),onChange=setFilter,
+        describe=function(txt)
+          local id,name=identify(txt)
+          if id then return L("Reservar"),name.."  ·  #"..id end
+          if parse(txt) then return L("Actualizar"),shortLabel("Objeto sin identificar · Comprueba el ID","Unknown item · Check the ID") end
+          return L("Limpiar"),label
+        end,
+        fn=function(txt)
+          local id=identify(txt)
+          if not id then
+            if parse(txt) then UI.RefreshWindow();return false end
+            setFilter("")
+            return true
+          end
+          local ok,e=ns.AddReserve(inst,id)
+          if not ok then ns.Print(e);return false end
+          return true
+        end}
     else
       inp[#inp + 1] = { label = shortLabel("Buscar objeto o jefe","Search item or boss"), btn = L("Limpiar"),
         onChange = setFilter, fn = function() US.lootFilter = nil; UI.RefreshWindow(); return true end }

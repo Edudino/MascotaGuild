@@ -290,10 +290,13 @@ function ns.TodoReadyList()
 end
 
 -- tareas diarias o semanales (segun period) que aun no estan hechas y que este personaje puede hacer
-function ns.TodoPendingList(period)
+function ns.TodoPendingList(period,keys)
   local list = {}
   for _, it in ipairs(ns.TODO_ITEMS) do
-    if it.period == period and ns.TodoTracked(it.key) and ns.TodoAvailable(it) and not ns.TodoDone(it.key) then list[#list + 1] = L(it.label) end
+    if it.period == period and ns.TodoTracked(it.key) and ns.TodoAvailable(it) and not ns.TodoDone(it.key) then
+      list[#list + 1] = L(it.label)
+      if keys then keys[#list]=it.key end
+    end
   end
   return list
 end

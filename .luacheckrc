@@ -15,4 +15,4 @@ ignore = {
   "143/table",  -- table.unpack como respaldo de unpack (Lua 5.1 no lo tiene; las pruebas tambien corren en 5.3)
 }
 globals = { "MascotaGuildDB", "MascotaGuildCharDB", "SlashCmdList", "SLASH_MASCOTAGUILD1", "SLASH_MASCOTAGUILD2",
-  "SLASH_MASCOTAGUILD3", "SLASH_MASCOTAGUILD4", "UISpecialFrames" }
+  "SLASH_GUILDHELPER1", "SLASH_MASCOTAGUILD4", "UISpecialFrames" }

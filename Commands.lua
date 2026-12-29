@@ -248,7 +248,12 @@ end
 
 SLASH_MASCOTAGUILD1 = "/mascota"
 SLASH_MASCOTAGUILD2 = "/mguild"
-SLASH_MASCOTAGUILD3 = "/guildhelper"
+SLASH_GUILDHELPER1 = "/guildhelper"
+SlashCmdList["GUILDHELPER"] = function(msg)
+  local cmd=string.lower(ns.Trim(msg or ""))
+  if cmd=="resumen" or cmd=="summary" then msg="dia" end
+  return SlashCmdList["MASCOTAGUILD"](msg)
+end
 SlashCmdList["MASCOTAGUILD"] = function(msg)
   msg = ns.Trim(msg or "")
   local cmd, rest = string.match(msg, "^(%S+)%s*(.*)$")

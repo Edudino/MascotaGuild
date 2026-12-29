@@ -87,17 +87,18 @@ local function switchFilter(all)
   redraw()
 end
 function UI.PrepOverview(S,out,cls,spec,role,names)
-  local groups={{},{},{},{}}
+  local groups={{},{},{},{},{}}
   local shop={}
   local seen={}
   local function needItem(id,text)
     if not seen[id] then seen[id]=true; shop[#shop+1]=text end
   end
   local pending,bag,partial=0,false,false
+  local focus={ench=2,dur=3,supplies=1}
   local function line(g,slot,what,status,action,item,ench,note)
     local need=action~=nil and g~=4
     if need then pending=pending+1 end
-    if need or showAll then
+    if need or showAll or g==5 then
       local entries=groups[g]
       entries[#entries+1]={text=slot.." "..what.." "..status,item=item,ench=ench,note=note,
         cells={c("muted",slot),what,status..(action and ("  "..c("muted",action)) or "")},
@@ -113,6 +114,12 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     local inBag=st.status=="bag"
     local status=ok and c("green",st.status=="other" and L("llevas otro") or L("puesto"))
       or inBag and c("accent",tr("Mochila","Bags").." x"..st.count) or c("red",L("falta"))
+    if r.kind=="potion" and inBag then
+      ok=true
+      status=c("green",tr("Preparada","Ready").." x"..st.count)
+    elseif r.opt and st.status=="missing" then
+      status=c("muted",tr("Opcional","Optional"))
+    end
     if not r.opt and not st.unchecked then
       total=total+1
       if ok then have=have+1 elseif inBag then bag=true end
@@ -126,7 +133,9 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     if not st.unchecked and not ok and not r.opt and not inBag and st.id then
       needItem(st.id,"1 × "..(ns.ItemName(st.id) or "#"..st.id).." · "..L(r.label))
     end
-    line(r.opt and 4 or 1,L(r.label),ns.ItemText(st.id),status,action,st.id)
+    local g=r.opt and 4 or 1
+    line(g,L(r.label),ns.ItemText(st.id),status,action,st.id)
+    if showAll and r.kind=="potion" then groups[g][#groups[g]].focusKey="pots" end
   end
   if showAll then
     for _,other in ipairs(states.others or {}) do
@@ -134,7 +143,7 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     end
   end
   local enchants=ns.PrepEnchFor(cls,spec)
-  local good,slots=0,0
+  local good,slots,different=0,0,0
   local function inspect(slot,en)
     local state=ns.EnchantState(slot,en)
     if state=="empty" then return end
@@ -154,11 +163,12 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
       or type(en)=="string" and en or tr("Encantamiento","Enchant")
     local status=ok and c("green",L("encantado")) or mismatch and c("accent",tr("Otro","Different")) or c("red",tr("Sin encantar","Missing"))
     local action
-    if not ok then action=mismatch and tr("Revisar","Check") or tr("Encantar","Enchant") end
-    if not ok and en and not (info and info.item and ns.BagHas(info.item)) then
+    if mismatch then different=different+1
+    elseif not ok then action=tr("Encantar","Enchant") end
+    if state=="missing" and en and not (info and info.item and ns.BagHas(info.item)) then
       needItem("e"..slot,L(ns.SLOT_NAMES[slot] or "?").." · "..(info and info.name or type(en)=="string" and en or tr("Encantamiento","Enchant")))
     end
-    line(2,L(ns.SLOT_NAMES[slot] or "?"),what,status,action,info and info.item,info and info.ench,
+    line(mismatch and 5 or 2,L(ns.SLOT_NAMES[slot] or "?"),what,status,action,info and info.item,info and info.ench,
       info and info.note and L("Hay 5 variantes de este arcano, una por estadística: elige la que necesites."))
   end
   if enchants then
@@ -172,8 +182,8 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
   local damaged=low and low<50
   if low then line(3,L(ns.SLOT_NAMES[slot] or "?"),tr("Pieza más dañada","Lowest durability"),c(damaged and "red" or "green",low.."%"),damaged and tr("Reparar","Repair") or nil) end
   local unknown=tr("Sin datos","Unavailable")
-  meter(1,L("Consumibles"),total>0 and (have.." / "..total..tr(" activos"," active")) or "-",100*have/max(1,total))
-  meter(2,L("Encantamientos"),slots>0 and (good.." / "..slots..tr(" revisados"," checked")) or unknown,100*good/max(1,slots))
+  meter(1,L("Consumibles"),total>0 and (have.." / "..total..tr(" preparados"," ready")) or "-",100*have/max(1,total))
+  meter(2,L("Encantamientos"),slots>0 and (slots..tr(" revisados"," checked")..(different>0 and (" · "..different..tr(" dif."," diff.")) or "")) or unknown,100*(good+different)/max(1,slots))
   meter(3,tr("Durabilidad mínima","Lowest durability"),low and low.."%  "..L(ns.SLOT_NAMES[slot] or "?") or unknown,low,damaged)
   local specLabel=names[spec] and L(names[spec]) or ("Spec "..spec)
   label(0,53,width-276,c("accent",specLabel).."  ·  "..tr("Pendientes","Pending").." ("..pending..")")
@@ -190,12 +200,22 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
     out[#out+1]={text=c("accent",tr("Lista de compra","Shopping list").." ("..#shop..")"),btn=L("Copiar"),
       fn=function() UI.ShowCopy(tr("Lista de compra","Shopping list"),table.concat(shop,"\n")) end,kind="ghost"}
   end
-  local titles={L("Consumibles"),L("Encantamientos"),tr("Durabilidad","Durability"),tr("Opcionales y extras","Optional and extra")}
+  local titles={L("Consumibles"),L("Encantamientos"),tr("Durabilidad","Durability"),tr("Opcionales y extras","Optional and extra"),tr("Mejoras sugeridas · ya encantado","Suggested upgrades · already enchanted")}
+  if different>0 then focus.ench=5 end
+  if #groups[1]==0 then focus.supplies=4 end
   for i,list in ipairs(groups) do
     if #list>0 then
       local function toggle() folded[i]=not folded[i]; UI.RefreshWindow() end
-      out[#out+1]={fold=true,text=c("accent",titles[i].."  ("..#list..")"),btn=folded[i] and tr("Desplegar","Expand") or tr("Plegar","Collapse"),fn=toggle}
+      out[#out+1]={focusKey=focus[UI.focusKey]==i and UI.focusKey or nil,fold=true,text=c("accent",titles[i].."  ("..#list..")"),btn=folded[i] and tr("Desplegar","Expand") or tr("Plegar","Collapse"),fn=toggle}
       if not folded[i] then for _,row in ipairs(list) do out[#out+1]=row end end
+    end
+  end
+  if UI.focusKey=="pots" then
+    local found=false
+    for _,row in ipairs(out) do if row.focusKey=="pots" then found=true; break end end
+    if not found then
+      K.add(out,c("muted",tr("No hay pociones en esta lista.","No potions in this list.")))
+      out[#out].focusKey="pots"
     end
   end
   if partial or not low or slots==0 then K.add(out,c("muted",tr("Faltan datos de equipo. Pulsa Actualizar para volver a comprobarlo.","Gear data incomplete. Refresh to check again.")))
@@ -204,6 +224,7 @@ function UI.PrepOverview(S,out,cls,spec,role,names)
 end
 
 local function prep(S,out,inp)
+  if UI.focusKey then edit,showAll,folded=false,true,{} end
   local editing=edit or UI.prepChar~=nil
   btn(width-113,-49,119,editing and tr("Volver","Back") or tr("Editar lista","Edit list"),function()
     edit=not editing

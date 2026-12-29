@@ -7,7 +7,7 @@
 --  * Las ventanas del juego (GroupLootFrame1..4) se esconden mientras la opcion este activada; la confirmacion de
 --    "se liga al recogerlo" sigue siendo la del juego.
 --  Opcion ns.db.ui.groupLoot (de serie activada; false deja las del juego). Posicion en ns.db.ui.glPos. Prueba 157.
---  ns.FancyButton(parent, w, h, icono, texto, r, g, b, fn) es el boton moderno que usan tambien otras ventanas.
+--  ns.FancyButton(parent, w, h, icono, texto, estilo, fn) es el boton moderno que usan tambien otras ventanas.
 local ADDON, ns = ...
 local L = ns.L
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -23,69 +23,38 @@ local function notSecret(v) return not (issecretvalue and issecretvalue(v)) end
 function ns.GroupLootOn() return not (ns.db and ns.db.ui and ns.db.ui.groupLoot == false) end
 
 ---------------------------------------------------------------------------
--- Boton moderno: fondo oscuro con degradado, borde fino del color del boton, franja de color a la izquierda,
--- icono y texto. Se ilumina al pasar el raton, se hunde al pulsar y se apaga si no se puede usar.
----------------------------------------------------------------------------
-local function grad(tex, r1, g1, b1, a1, r2, g2, b2, a2)
-  if CreateColor and tex.SetGradient then
-    if pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2)) then return end
-  end
-  tex:SetColorTexture((r1 + r2) / 2, (g1 + g2) / 2, (b1 + b2) / 2, (a1 + a2) / 2)
-end
-
-function ns.FancyButton(parent, w, h, icon, text, r, g, b, fn)
-  local bt = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  bt:SetSize(w, h)
-  if bt.SetBackdrop then
-    bt:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    bt:SetBackdropColor(0.07, 0.07, 0.09, 1)
-    bt:SetBackdropBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
-  end
-  bt.bg = bt:CreateTexture(nil, "BACKGROUND", nil, 1)
-  bt.bg:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.bg:SetPoint("BOTTOMRIGHT", bt, "BOTTOMRIGHT", -1, 1)
-  bt.bg:SetTexture(WHITE)
-  grad(bt.bg, r * 0.10, g * 0.10, b * 0.10, 1, r * 0.22, g * 0.22, b * 0.22, 1)
-  bt.accent = bt:CreateTexture(nil, "ARTWORK")
-  bt.accent:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.accent:SetPoint("BOTTOMLEFT", bt, "BOTTOMLEFT", 1, 1)
-  bt.accent:SetWidth(3); bt.accent:SetColorTexture(r, g, b, 0.9)
-  bt.shine = bt:CreateTexture(nil, "ARTWORK")
-  bt.shine:SetPoint("TOPLEFT", bt, "TOPLEFT", 1, -1); bt.shine:SetPoint("TOPRIGHT", bt, "TOPRIGHT", -1, -1)
-  bt.shine:SetHeight(math.floor(h / 2)); bt.shine:SetTexture(WHITE)
-  grad(bt.shine, 1, 1, 1, 0, 1, 1, 1, 0.06)
-  bt.ic = bt:CreateTexture(nil, "OVERLAY")
-  bt.ic:SetSize(h - 10, h - 10); bt.ic:SetPoint("LEFT", bt, "LEFT", 9, 0)
-  if icon then bt.ic:SetTexture(icon) end
-  bt.tx = bt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bt.tx:SetPoint("LEFT", bt.ic, "RIGHT", 5, 0); bt.tx:SetPoint("RIGHT", bt, "RIGHT", -4, 0)
-  bt.tx:SetJustifyH("LEFT"); bt.tx:SetText(text); bt.tx:SetTextColor(r, g, b)
-  bt.label = bt.tx
-  bt.off = false
-  bt.col = { r, g, b }
-  bt:SetScript("OnEnter", function(self)
-    if self.off then return end
-    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(r, g, b, 1) end
-    grad(self.bg, r * 0.18, g * 0.18, b * 0.18, 1, r * 0.38, g * 0.38, b * 0.38, 1)
+-- Botones de tirada Odyn. Una opción bloqueada conserva el motivo en el tooltip.
+local T=ns.UIK.palette
+function ns.FancyButton(parent,w,h,icon,text,kind,fn)
+  local bt=ns.UIK.button(parent,w,h,text,kind)
+  bt.ic=bt:CreateTexture(nil,"ARTWORK")
+  bt.ic:SetSize(16,16)
+  bt.ic:SetPoint("LEFT",bt,"LEFT",6,0)
+  bt.ic:SetTexture(icon)
+  bt.tx=bt.label
+  bt.tx:ClearAllPoints()
+  bt.tx:SetPoint("LEFT",bt.ic,"RIGHT",4,0)
+  bt.tx:SetPoint("RIGHT",bt,"RIGHT",-4,0)
+  bt.tx:SetJustifyH("CENTER")
+  bt.off=false
+  bt.fn=function() if not bt.off and fn then fn(bt) end end
+  local enter,leave=bt:GetScript("OnEnter"),bt:GetScript("OnLeave")
+  bt:SetScript("OnEnter",function(self)
+    if not self.off then enter(self) end
     if self.tipText and GameTooltip then
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.tipText, 1, 1, 1, 1, true); GameTooltip:Show()
+      GameTooltip:SetOwner(self,"ANCHOR_TOP");GameTooltip:SetText(self.tipText,1,1,1,1,true);GameTooltip:Show()
     end
   end)
-  bt:SetScript("OnLeave", function(self)
-    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(r * 0.55, g * 0.55, b * 0.55, 1) end
-    grad(self.bg, r * 0.10, g * 0.10, b * 0.10, 1, r * 0.22, g * 0.22, b * 0.22, 1)
-    if GameTooltip then GameTooltip:Hide() end
+  bt:SetScript("OnLeave",function(self)
+    leave(self)
+    if self.tipText and GameTooltip then GameTooltip:Hide() end
   end)
-  bt:SetScript("OnMouseDown", function(self) if not self.off then self.ic:SetPoint("LEFT", self, "LEFT", 10, -1) end end)
-  bt:SetScript("OnMouseUp", function(self) self.ic:SetPoint("LEFT", self, "LEFT", 9, 0) end)
-  bt:SetScript("OnClick", function(self) if not self.off and fn then fn(self) end end)
-  bt.fn = function() if not bt.off and fn then fn(bt) end end
-  -- apagado: gris y sin efecto (p. ej. no puedes pedir Necesidad de ese objeto)
-  function bt:SetUsable(on, why)
-    self.off = not on
-    self.tipText = (not on) and why or nil
-    local k = on and 1 or 0.35
-    self.tx:SetTextColor(r * k + (1 - k) * 0.5, g * k + (1 - k) * 0.5, b * k + (1 - k) * 0.5)
+  function bt:SetUsable(on,why)
+    self.off=not on
+    self.tipText=self.off and why or nil
+    self:SetKind(on and kind or "ghost")
+    self:SetAlpha(on and 1 or 0.55)
     if self.ic.SetDesaturated then self.ic:SetDesaturated(not on) end
-    self.accent:SetAlpha(on and 0.9 or 0.25)
   end
   return bt
 end
@@ -116,20 +85,9 @@ local function buildAnchor()
   if not ok then anchor:ClearAllPoints(); anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 260) end
 end
 
-function ns.LootControl(parent, text, fn)
-  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  b:SetSize(18, 18)
-  if b.SetBackdrop then
-    b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    b:SetBackdropColor(0.125, 0.175, 0.225, 1); b:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
-  end
-  b.tx = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  b.tx:SetPoint("CENTER", b, "CENTER", 0, 1); b.tx:SetText(text); b.tx:SetTextColor(0.9, 0.9, 0.9)
-  b.label = b.tx
-  b:SetScript("OnEnter", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.9, 0.75, 0.3, 1) end end)
-  b:SetScript("OnLeave", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.35, 0.35, 0.4, 1) end end)
-  b:SetScript("OnClick", fn)
-  b.fn = fn
+function ns.LootControl(parent,text,fn)
+  local b=ns.UIK.button(parent,18,18,text,"ghost",fn)
+  b.tx=b.label
   return b
 end
 
@@ -151,10 +109,7 @@ local function newFrame()
   if f then return f end
   f = CreateFrame("Frame", nil, anchor, "BackdropTemplate")
   f:SetSize(W, H_OPEN)
-  if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    f:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
-  end
+  ns.UIK.panel(f,nil,T.panel)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function() anchor:StartMoving() end)
@@ -195,12 +150,12 @@ local function newFrame()
   f.hint:SetWidth(W-62); f.hint:SetJustifyH("LEFT")
   if f.hint.SetWordWrap then f.hint:SetWordWrap(false) end
   f.time = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.barBg = f:CreateTexture(nil, "ARTWORK"); f.barBg:SetColorTexture(0.15, 0.15, 0.18, 1)
+  f.barBg = f:CreateTexture(nil, "ARTWORK"); f.barBg:SetColorTexture(T.border[1],T.border[2],T.border[3],1)
   f.bar = f:CreateTexture(nil, "OVERLAY"); f.bar:SetTexture(WHITE)
   local bw = math.floor((W - 24 - 8) / 3)
-  f.bNeed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L("Necesidad"), 0.30, 0.90, 0.40, function() ns.GLRoll(f.card.id, 1) end)
-  f.bGreed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Coin-Up", L("Codicia"), 1, 0.82, 0.25, function() ns.GLRoll(f.card.id, 2) end)
-  f.bPass = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L("Pasar"), 0.80, 0.80, 0.85, function() ns.GLRoll(f.card.id, 0) end)
+  f.bNeed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L("Necesidad"), "primary", function() ns.GLRoll(f.card.id, 1) end)
+  f.bGreed = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Coin-Up", L("Codicia"), "ghost", function() ns.GLRoll(f.card.id, 2) end)
+  f.bPass = ns.FancyButton(f, bw, 28, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L("Pasar"), "ghost", function() ns.GLRoll(f.card.id, 0) end)
   f:SetScript("OnUpdate", function(self, el)
     self.acc = (self.acc or 0) + (el or 0)
     if self.acc < 0.1 then return end
@@ -222,7 +177,8 @@ local function newFrame()
     if ns.GLStale(c, now) then ns.GLEnd(c.id); return end
     local frac = (c.total and c.total > 0 and c.left) and math.max(0, math.min(1, c.left / c.total)) or 0
     self.bar:SetWidth(math.max(1, (self.barW or 1) * frac))
-    self.bar:SetVertexColor(frac > 0.5 and 0.3 or 1, frac > 0.25 and 0.85 or 0.3, 0.3, 1)
+    local tint=frac>0.5 and T.green or frac>0.25 and T.accent or T.red
+    self.bar:SetVertexColor(tint[1],tint[2],tint[3],1)
     self.time:SetText(c.left and string.format("%d s", math.floor(c.left + 0.5)) or "")
   end)
   return f
@@ -294,7 +250,6 @@ local function paint(c)
   c.drawn=c.open
   local col = QCOL[c.quality or 1] or QCOL[1]
   f.stripe:SetColorTexture(col[1], col[2], col[3], 1)
-  if f.SetBackdropBorderColor then f:SetBackdropBorderColor(col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1) end
   f.icon:SetTexture(c.icon or 134400)
   if f.name.SetWordWrap then f.name:SetWordWrap(false) end
   f.name:SetText((c.name or "?") .. ((c.count or 1) > 1 and (" x" .. c.count) or ""))

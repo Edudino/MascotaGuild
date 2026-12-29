@@ -41,23 +41,9 @@ local function restorePos()
   if not ok then P:ClearAllPoints(); P:SetPoint("CENTER", UIParent, "CENTER", 0, 160) end
 end
 
--- boton moderno: fondo oscuro, borde fino, icono y texto; se ilumina al pasar el raton
-local function modernButton(parent, icon, text, r, g, b, fn)
-  if ns.FancyButton then return ns.FancyButton(parent, (W - 24) / 3, 30, icon, text, r, g, b, fn) end
-  local bt = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  bt:SetSize((W - 24) / 3, 30)
-  bt:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  bt:SetBackdropColor(0.10, 0.10, 0.13, 1)
-  bt:SetBackdropBorderColor(r * 0.7, g * 0.7, b * 0.7, 1)
-  bt.ic = bt:CreateTexture(nil, "ARTWORK"); bt.ic:SetSize(20, 20); bt.ic:SetPoint("LEFT", bt, "LEFT", 8, 0)
-  bt.ic:SetTexture(icon)
-  bt.tx = bt:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bt.tx:SetPoint("LEFT", bt.ic, "RIGHT", 5, 0); bt.tx:SetText(text)
-  bt.tx:SetTextColor(r, g, b)
-  bt:SetScript("OnEnter", function(self) self:SetBackdropColor(r * 0.25, g * 0.25, b * 0.25, 1) end)
-  bt:SetScript("OnLeave", function(self) self:SetBackdropColor(0.10, 0.10, 0.13, 1) end)
-  bt:SetScript("OnClick", fn)
-  return bt
+local T=ns.UIK.palette
+local function modernButton(parent,icon,text,kind,fn)
+  return ns.FancyButton(parent,(W-24)/3,28,icon,text,kind,fn)
 end
 
 local function build()
@@ -65,8 +51,7 @@ local function build()
   P = CreateFrame("Frame", "MascotaGuildRollPopup", UIParent, "BackdropTemplate")
   P:SetSize(W, H)
   if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
-  P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
+  ns.UIK.panel(P,22)
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
   P:SetScript("OnDragStart", function(self) self:StartMoving() end)
@@ -128,7 +113,7 @@ local function build()
   P.iconBtn:SetScript("OnClick",share)
   P:SetScript("OnMouseUp",share)
   -- barra de tiempo
-  P.barBg = P:CreateTexture(nil, "BACKGROUND", nil, 1); P.barBg:SetTexture(WHITE); P.barBg:SetVertexColor(0.15, 0.15, 0.18, 1)
+  P.barBg = P:CreateTexture(nil, "BACKGROUND", nil, 1); P.barBg:SetTexture(WHITE); P.barBg:SetVertexColor(T.border[1],T.border[2],T.border[3],1)
   P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -26); P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0); P.barBg:SetHeight(4)
   P.bar = P:CreateTexture(nil, "ARTWORK"); P.bar:SetTexture(WHITE)
   P.bar:SetPoint("TOPLEFT", P.barBg, "TOPLEFT", 0, 0); P.bar:SetHeight(4)
@@ -163,9 +148,9 @@ local function build()
       ns.RollPopupPaint()
     end
   end
-  P.bMain = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L("Principal"), 0.25, 0.85, 0.35, roll(100, "ms"))
-  P.bOff = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Coin-Up", L("Secundaria"), 1, 0.82, 0.2, roll(99, "os"))
-  P.bPass = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L("Pasar"), 0.75, 0.75, 0.78, function()
+  P.bMain = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Dice-Up", L("Principal"), "primary", roll(100, "ms"))
+  P.bOff = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Coin-Up", L("Secundaria"), "ghost", roll(99, "os"))
+  P.bPass = modernButton(P, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L("Pasar"), "ghost", function()
     if cur then cur.done = "pass" end
     P:Hide()
   end)
@@ -193,7 +178,6 @@ function ns.RollPopupPaint()
   local name, link, icon, r, g, b = itemInfo(cur.id)
   cur.link = link
   P.stripe:SetVertexColor(r, g, b, 1)
-  P:SetBackdropBorderColor(r * 0.55, g * 0.55, b * 0.55, 1)
   P.bar:SetVertexColor(r, g, b, 1)
   P.icon:SetTexture(icon)
   P.name:SetText(name); P.name:SetTextColor(r, g, b)
@@ -238,7 +222,7 @@ function ns.RollPopupPaint()
     P.bMain:Hide(); P.bOff:Hide(); P.bPass:Hide(); P.doneTxt:Hide()
     P.barBg:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 12, 7)
   else
-    P.head:SetTextColor(0.78,0.83,0.9)
+    P.head:SetTextColor(T.muted[1],T.muted[2],T.muted[3])
     P.barBg:SetPoint("TOPLEFT", P.iconBtn, "BOTTOMLEFT", 0, -26)
   end
   P.barBg:SetPoint("RIGHT", P, "RIGHT", -12, 0)

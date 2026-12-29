@@ -131,6 +131,27 @@ local function flat(f, bg, border)
   f:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
 end
 
+-- Odyn: superficies comunes. Los adornos se crean una sola vez al montar el marco.
+function UI.OdynPanel(frame,headHeight,base)
+  flat(frame,base or T.bg,T.border)
+  if not headHeight then return end
+  local band=frame:CreateTexture(nil,"BACKGROUND",nil,2)
+  band:SetPoint("TOPLEFT",frame,"TOPLEFT",1,-1)
+  band:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-1,-1)
+  band:SetHeight(headHeight)
+  band:SetColorTexture(T.panel[1],T.panel[2],T.panel[3],1)
+  local mark=frame:CreateTexture(nil,"ARTWORK")
+  mark:SetPoint("TOPLEFT",band,"TOPLEFT",0,-4)
+  mark:SetPoint("BOTTOMLEFT",band,"BOTTOMLEFT",0,4)
+  mark:SetWidth(2)
+  mark:SetColorTexture(T.accent[1],T.accent[2],T.accent[3],1)
+end
+
+function UI.OdynSurface(frame,base,alpha)
+  frame:SetBackdropColor(base[1],base[2],base[3],alpha or 1)
+  frame:SetBackdropBorderColor(T.border[1],T.border[2],T.border[3],1)
+end
+
 local function font(parent, template, col, size)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
   col = col or T.text
@@ -248,6 +269,11 @@ end
 local function gsndLbl(v)
   if v == 0 then return L("Mudo") elseif v == 1 then return L("Bajo") else return L("Son.") end
 end
+function UI.OdynClose(parent)
+  local b=button(parent,20,20,"x","ghost",function() parent:Hide() end)
+  b:SetPoint("TOPRIGHT",parent,"TOPRIGHT",-6,-6)
+  return b
+end
 local function addSoundBtn(parent, w)
   local b
   b = button(parent, w or 44, 22, gsndLbl(ns.Notif().gsnd or 2), "ghost", function()
@@ -355,12 +381,20 @@ local inCombat = false
 local currentTab = "inicio"
 local lastPhraseWindow
 
+function UI.OdynIconHover(frame)
+  local mark=frame:CreateTexture(nil,"HIGHLIGHT")
+  mark:SetPoint("BOTTOM",frame,"BOTTOM",0,0)
+  mark:SetSize(24,2)
+  mark:SetColorTexture(T.accent[1],T.accent[2],T.accent[3],1)
+end
+
 function UI.Create()
   if ns.GuildOnly() then
     if UI.guildButton then return end
     currentTab = "midia"
     local b = CreateFrame("Button", "MascotaGuildLauncher", UIParent)
     UI.guildButton = b
+    UI.OdynIconHover(b)
     b:SetSize(44, 44)
     draggable(b, "guildButtonPos")
     restorePos(b, "guildButtonPos", "RIGHT", -260, 160)
@@ -383,7 +417,7 @@ function UI.Create()
   end
   if pet then return end
   pet = CreateFrame("Frame", "MascotaGuildPetFrame", UIParent, "BackdropTemplate")
-  pet:SetSize(250, 116)
+  pet:SetSize(264, 128)
   flat(pet, T.bg, T.border)
   draggable(pet, "pet")
   restorePos(pet, "pet", "RIGHT", -220, 120)
@@ -395,17 +429,17 @@ function UI.Create()
     UI.SetPetScale((ns.db.ui.petScale or 1) + delta * 0.1)
   end)
 
-  -- franja de color arriba (cambia con el estado)
+  -- marca Odyn lateral; el aro del retrato y el texto indican el estado
   pet.strip = pet:CreateTexture(nil, "ARTWORK")
   pet.strip:SetPoint("TOPLEFT", pet, "TOPLEFT", 1, -1)
-  pet.strip:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -1, -1)
-  pet.strip:SetHeight(2)
+  pet.strip:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 1, 1)
+  pet.strip:SetWidth(2)
   pet.strip:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
 
   -- retrato redondo
   local portrait = CreateFrame("Button", nil, pet)
   portrait:SetSize(64, 64)
-  portrait:SetPoint("TOPLEFT", pet, "TOPLEFT", 10, -12)
+  portrait:SetPoint("TOPLEFT", pet, "TOPLEFT", 12, -12)
   local ring = portrait:CreateTexture(nil, "BACKGROUND")
   ring:SetSize(70, 70)
   ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
@@ -468,10 +502,10 @@ function UI.Create()
 
   -- pastilla de estado
   pet.pill = CreateFrame("Frame", nil, pet, "BackdropTemplate")
-  pet.pill:SetSize(72, 15)
-  pet.pill:SetPoint("CENTER", portrait, "BOTTOM", 0, -1) -- etiqueta bajo el retrato
+  pet.pill:SetSize(76, 18)
+  pet.pill:SetPoint("CENTER", portrait, "BOTTOM", 0, -10) -- etiqueta bajo el retrato
   pet.pill:SetFrameLevel((portrait:GetFrameLevel() or 1) + 2)
-  flat(pet.pill, T.panel2, T.panel2)
+  UI.OdynPanel(pet.pill,nil,T.panel)
   pet.pillText = font(pet.pill, "GameFontHighlightSmall", T.text)
   pet.pillText:SetPoint("CENTER", pet.pill, "CENTER", 0, 0)
   pet.pillText:SetJustifyH("CENTER")
@@ -481,32 +515,33 @@ function UI.Create()
     local l = font(pet, "GameFontHighlightSmall", T.muted)
     l:SetPoint("TOPLEFT", portrait, "TOPRIGHT", 10, y)
     l:SetText(label)
-    l:SetWidth(52)
-    local b = bar(pet, 76, 5, col)
+    l:SetWidth(54)
+    local b = bar(pet, 80, 4, col)
     b:SetPoint("LEFT", l, "RIGHT", 2, 0)
     local v = font(pet, "GameFontHighlightSmall", T.text)
     v:SetPoint("LEFT", b, "RIGHT", 4, 0)
     v:SetWidth(24)
+    v:SetJustifyH("RIGHT")
     b.val = v
     b.lbl = l
     return b
   end
-  pet.barH = row(-37, T.hunger, L("Hambre"))
-  pet.barF = row(-49, T.joy, L("Felicidad"))
-  pet.barA = row(-61, T.adv, L("Aventura"))
+  pet.barH = row(-36, T.hunger, L("Hambre"))
+  pet.barF = row(-52, T.joy, L("Felicidad"))
+  pet.barA = row(-68, T.adv, L("Aventura"))
 
   -- xp abajo
-  pet.xpbar = bar(pet, 230, 4, T.purple)
-  pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 10, 10)
+  pet.xpbar = bar(pet, 240, 4, T.accent)
+  pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 12, 10)
   pet.xptext = font(pet, "GameFontHighlightSmall", T.muted)
   pet.xptext:SetPoint("BOTTOMLEFT", pet.xpbar, "TOPLEFT", 0, 3)
   pet.xptext:SetWidth(200)
 
-  local open = button(pet, 18, 14, "+", "ghost", function() UI.Toggle() end)
+  local open = button(pet, 20, 16, "+", "ghost", function() UI.Toggle() end)
   pet.openBtn = open
   open:SetPoint("BOTTOMRIGHT", pet.xpbar, "TOPRIGHT", 0, 3)
   -- minimizar a un icono
-  local minBtn = button(pet, 18, 14, "-", "ghost", function() UI.SetMini(true) end)
+  local minBtn = button(pet, 20, 16, "-", "ghost", function() UI.SetMini(true) end)
   minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
   pet.minBtn = minBtn
   minBtn:SetScript("OnEnter", function(self)
@@ -520,6 +555,7 @@ function UI.Create()
   -- icono minimizado
   mini = CreateFrame("Button", "MascotaGuildMini", UIParent)
   mini:SetSize(48, 48)
+  UI.OdynIconHover(mini)
   mini:SetFrameStrata("MEDIUM")
   mini:SetMovable(true)
   mini:EnableMouse(true)
@@ -560,9 +596,9 @@ function UI.Create()
 
   -- bocadillo
   bubble = CreateFrame("Frame", nil, pet, "BackdropTemplate")
-  bubble:SetSize(250, 36)
+  bubble:SetSize(264, 40)
   bubble:SetPoint("BOTTOM", pet, "TOP", 0, 6)
-  flat(bubble, T.panel2, T.accent)
+  UI.OdynPanel(bubble,nil,T.panel2)
   bubble.text = font(bubble, "GameFontHighlightSmall", T.text)
   bubble.text:SetPoint("TOPLEFT", bubble, "TOPLEFT", 8, -4)
   bubble.text:SetPoint("BOTTOMRIGHT", bubble, "BOTTOMRIGHT", -8, 4)
@@ -589,39 +625,39 @@ function UI.ApplyPetLayout()
   local p = pet.portrait
   local compact = UI.PetCompact()
   if compact then
-    pet:SetSize(180, 64)
+    pet:SetSize(184, 64)
     p:SetSize(40, 40); p:ClearAllPoints(); p:SetPoint("LEFT", pet, "LEFT", 9, 1)
     pet.ring:SetSize(44, 44); pet.icon:SetSize(38, 38)
     UI.lookW[pet.ring], UI.lookW[pet.icon] = 44, 38
     pet.badge:SetSize(14, 14); pet.acc:SetSize(16, 16); pet.crown:SetSize(12, 12)
     pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, 2); pet.name:SetWidth(104)
     pet.sub:Hide(); pet.pill:Hide(); pet.xptext:Hide(); pet.openBtn:Hide()
-    pet.minBtn:SetSize(14, 12); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -4, -4)
+    pet.minBtn:SetSize(16, 16); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -4, -4)
     local y = -20
     for _, b in ipairs({ pet.barH, pet.barF, pet.barA }) do
       b.lbl:Hide(); b.val:Hide()
       b:SetSize(112, 4); b:ClearAllPoints(); b:SetPoint("TOPLEFT", p, "TOPRIGHT", 8, y + 20 - 14)
       y = y - 8
     end
-    pet.xpbar:SetSize(176, 2); pet.xpbar:ClearAllPoints(); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 2, 2)
+    pet.xpbar:SetSize(180, 2); pet.xpbar:ClearAllPoints(); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 2, 2)
     pet.xpbar:SetPoint("BOTTOMRIGHT", pet, "BOTTOMRIGHT", -2, 2)
     petAlpha(PET_FADE)
   else
-    pet:SetSize(250, 116)
-    p:SetSize(64, 64); p:ClearAllPoints(); p:SetPoint("TOPLEFT", pet, "TOPLEFT", 10, -12)
+    pet:SetSize(264, 128)
+    p:SetSize(64, 64); p:ClearAllPoints(); p:SetPoint("TOPLEFT", pet, "TOPLEFT", 12, -12)
     pet.ring:SetSize(70, 70); pet.icon:SetSize(62, 62)
     UI.lookW[pet.ring], UI.lookW[pet.icon] = 70, 62
     pet.badge:SetSize(22, 22); pet.acc:SetSize(26, 26); pet.crown:SetSize(18, 18)
     pet.name:ClearAllPoints(); pet.name:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, -2); pet.name:SetWidth(134)
     pet.sub:Show(); pet.pill:Show(); pet.xptext:Show(); pet.openBtn:Show()
-    pet.minBtn:SetSize(18, 14); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
-    local ys = { -37, -49, -61 }
+    pet.minBtn:SetSize(20, 16); pet.minBtn:ClearAllPoints(); pet.minBtn:SetPoint("TOPRIGHT", pet, "TOPRIGHT", -6, -6)
+    local ys = { -36, -52, -68 }
     for i, b in ipairs({ pet.barH, pet.barF, pet.barA }) do
       b.lbl:Show(); b.val:Show()
       b.lbl:ClearAllPoints(); b.lbl:SetPoint("TOPLEFT", p, "TOPRIGHT", 10, ys[i])
-      b:SetSize(76, 5); b:ClearAllPoints(); b:SetPoint("LEFT", b.lbl, "RIGHT", 2, 0)
+      b:SetSize(80, 4); b:ClearAllPoints(); b:SetPoint("LEFT", b.lbl, "RIGHT", 2, 0)
     end
-    pet.xpbar:ClearAllPoints(); pet.xpbar:SetSize(230, 4); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 10, 10)
+    pet.xpbar:ClearAllPoints(); pet.xpbar:SetSize(240, 4); pet.xpbar:SetPoint("BOTTOMLEFT", pet, "BOTTOMLEFT", 12, 10)
     petAlpha(1)
   end
   if not pet.fadeHooked then
@@ -888,7 +924,6 @@ local function refreshPet()
   pet.icon:SetDesaturated(st == "aventura")
   pet.icon:SetAlpha(st == "aventura" and 0.55 or 1)
   pet.ring:SetVertexColor(col[1], col[2], col[3], 1)
-  pet.strip:SetColorTexture(col[1], col[2], col[3], 1)
   if S.branch and S.stage >= 3 then pet.badge:SetTexture(ItemIcon(ns.BRANCHES[S.branch].icon)); pet.badge:Show()
   else pet.badge:Hide() end
   local who = caretakerToday(S)
@@ -1073,7 +1108,7 @@ local function openPopup(anchor, options, onPick)
   if not popup then
     popup = CreateFrame("Frame", "MascotaGuildPicker", UIParent, "BackdropTemplate")
     popup:SetFrameStrata("FULLSCREEN_DIALOG")
-    flat(popup, T.panel, T.accent)
+    UI.OdynPanel(popup,nil,T.panel)
     popup:EnableMouse(true)
     popup:EnableMouseWheel(true)
     popup.rows = {}
@@ -2257,9 +2292,8 @@ function UI.ModelTest(page, zoom)
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    flat(f, T.bg, T.border)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
+    UI.OdynPanel(f,28)
+    UI.OdynClose(f)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 10, -8)
     f.cells, f.lbls = {}, {}
@@ -2425,8 +2459,7 @@ function UI.TrinketToggleMenu(slot)
     tmenu = CreateFrame("Frame", "MascotaGuildTrinketMenu", UIParent, "BackdropTemplate")
     tmenu:SetFrameStrata("DIALOG")
     tmenu:SetClampedToScreen(true)
-    tmenu:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    tmenu:SetBackdropColor(0.05, 0.05, 0.07, 0.95); tmenu:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    UI.OdynPanel(tmenu)
     tmenu.empty = tmenu:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tmenu.empty:SetPoint("TOPLEFT", tmenu, "TOPLEFT", 10, -10)
     tmenu:EnableMouse(true)
@@ -2488,7 +2521,7 @@ local function buildTrinketBar()
   tbar:SetMovable(true)
   tbar:SetClampedToScreen(true)
   tbar:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  tbar:SetBackdropColor(0.05, 0.05, 0.07, 0.8); tbar:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+  UI.OdynSurface(tbar,T.panel,0.9)
   restorePos(tbar, "trinketPos", "CENTER", 0, -200)
   -- se arrastra desde cualquier sitio de la barra (el fondo, el asa de la izquierda o los propios trinkets); en combate no
   -- se puede mover porque los botones de usar son seguros
@@ -2522,7 +2555,7 @@ local function buildTrinketBar()
   local grip = CreateFrame("Frame", nil, tbar)
   grip:SetSize(14, 44); grip:SetPoint("LEFT", tbar, "LEFT", 0, 0)
   grip:EnableMouse(true); grip:RegisterForDrag("LeftButton")
-  grip.t = grip:CreateTexture(nil, "ARTWORK"); grip.t:SetAllPoints(grip); grip.t:SetColorTexture(1, 0.78, 0.28, 0.35)
+  grip.t = grip:CreateTexture(nil, "ARTWORK"); grip.t:SetAllPoints(grip); grip.t:SetColorTexture(T.accent[1],T.accent[2],T.accent[3],0.65)
   grip.dots = grip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   grip.dots:SetPoint("CENTER", grip, "CENTER", 0, 0); grip.dots:SetText(":")
   grip:SetScript("OnDragStart", startMove); grip:SetScript("OnDragStop", stopMove)
@@ -2534,7 +2567,7 @@ local function buildTrinketBar()
   close:SetSize(14, 14); close:SetPoint("TOPRIGHT", tbar, "TOPRIGHT", -2, -2)
   close.txt = close:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   close.txt:SetPoint("CENTER", close, "CENTER", 0, 0); close.txt:SetText("x")
-  close.hl = close:CreateTexture(nil, "HIGHLIGHT"); close.hl:SetAllPoints(close); close.hl:SetColorTexture(1, 0.3, 0.3, 0.35)
+  close.hl = close:CreateTexture(nil, "HIGHLIGHT"); close.hl:SetAllPoints(close); close.hl:SetColorTexture(T.red[1],T.red[2],T.red[3],0.35)
   close:SetScript("OnClick", function()
     UI.TrinketInit(false)
     ns.Print(L("Barra de trinkets: desactivada. Vuelve con /mascota trinkets o en Tú > Funcionalidades."))
@@ -2776,7 +2809,7 @@ function UI.Animating() return anim ~= nil or drAnim ~= nil end
 local function makeDie(parent)
   local d = CreateFrame("Frame", nil, parent, "BackdropTemplate")
   d:SetSize(66, 66)
-  flat(d, { 0.94, 0.92, 0.86, 1 }, { 0.55, 0.5, 0.42, 1 })
+  flat(d, { 0.94, 0.92, 0.86, 1 }, T.accent)
   d.pips = {}
   for k, pos in pairs(PIP_POS) do
     local t = d:CreateTexture(nil, "OVERLAY")
@@ -2860,7 +2893,7 @@ local function buildSlot(card)
   card.flash = card:CreateTexture(nil, "OVERLAY")
   card.flash:SetPoint("TOPLEFT", card.reels[1], "TOPLEFT", -12, 12)
   card.flash:SetPoint("BOTTOMRIGHT", card.reels[3], "BOTTOMRIGHT", 12, -12)
-  card.flash:SetColorTexture(1, 0.86, 0.38, 1)
+  card.flash:SetColorTexture(T.accent[1],T.accent[2],T.accent[3],1)
   pcall(card.flash.SetBlendMode, card.flash, "ADD")
   card.flash:SetAlpha(0)
   card.res = big(card, T.text)
@@ -2957,7 +2990,7 @@ local function buildCrash(card)
   card.barBg:SetPoint("TOPLEFT", card, "TOPLEFT", 40, -90)
   card.barBg:SetPoint("TOPRIGHT", card, "TOPRIGHT", -40, -90)
   card.barBg:SetHeight(10)
-  card.barBg:SetColorTexture(1, 1, 1, 0.07)
+  card.barBg:SetColorTexture(T.border[1],T.border[2],T.border[3],1)
   card.bar = card:CreateTexture(nil, "OVERLAY")
   card.bar:SetPoint("TOPLEFT", card.barBg, "TOPLEFT", 0, 0)
   card.bar:SetHeight(10)
@@ -3198,7 +3231,7 @@ local function makeCardRow(card, y, label)
     local f = CreateFrame("Frame", nil, card, "BackdropTemplate")
     f:SetSize(34, 46)
     f:SetPoint("TOPLEFT", card, "TOPLEFT", 80 + (i - 1) * 40, y + 4)
-    flat(f, { 0.95, 0.94, 0.9, 1 }, { 0.55, 0.5, 0.42, 1 })
+    flat(f, { 0.95, 0.94, 0.9, 1 }, T.accent)
     f.txt = font(f, "GameFontNormalLarge", { 0.12, 0.1, 0.1 })
     f.txt:SetPoint("CENTER", f, "CENTER", 0, 0)
     f.txt:SetJustifyH("CENTER")
@@ -3212,9 +3245,9 @@ local function paintCards(row, cards, hideSecond)
     local f, c2 = row.cards[i], cards and cards[i]
     if c2 then
       if hideSecond and i == 2 then
-        f:SetBackdropColor(0.25, 0.18, 0.35, 1)
+        f:SetBackdropColor(T.panel2[1], T.panel2[2], T.panel2[3], 1)
         f.txt:SetText("?")
-        f.txt:SetTextColor(0.9, 0.85, 1)
+        f.txt:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
       else
         f:SetBackdropColor(0.95, 0.94, 0.9, 1)
         f.txt:SetText(CARD_TXT[c2] or tostring(c2))
@@ -3385,7 +3418,7 @@ local function createStage()
     card:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, -40)
     card:SetPoint("RIGHT", stage, "RIGHT", 0, 0)
     card:SetHeight(206)
-    flat(card, T.panel, T.border)
+    UI.OdynPanel(card,nil,T.panel)
     builders[gdef.key](card)
     stage.games[gdef.key] = card
   end
@@ -3404,7 +3437,7 @@ local function createStage()
   local eb = CreateFrame("EditBox", nil, stage, "BackdropTemplate")
   eb:SetSize(64, 30)
   eb:SetPoint("LEFT", stage.bets[#BETS], "RIGHT", 6, 0)
-  flat(eb, T.panel, T.border)
+  UI.OdynPanel(eb)
   eb:SetFontObject("GameFontHighlight")
   eb:SetAutoFocus(false)
   eb:SetNumeric(true)
@@ -3554,7 +3587,7 @@ end
 UI.WORDLE_H = 342
 local wpanel
 local wTyped = ""
-local WCOL = { g = { 0.25, 0.62, 0.32 }, y = { 0.80, 0.66, 0.18 }, x = { 0.22, 0.23, 0.27 } }
+local WCOL = { g = { 0.14, 0.47, 0.31 }, y = { 0.59, 0.41, 0.12 }, x = T.ghost }
 local KB = { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" }
 
 local function wordleInput() return inputs[1] and inputs[1].box end
@@ -3613,7 +3646,8 @@ local function typeKey(k)
 end
 
 local function createWordle()
-  wpanel = CreateFrame("Frame", nil, win.child)
+  wpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate")
+  UI.OdynPanel(wpanel,nil,T.panel)
   wpanel:SetHeight(UI.WORDLE_H)
   wpanel.tiles = {}
   for r = 1, ns.WOWDLE_TRIES do
@@ -3660,7 +3694,7 @@ local rpanel
 local function createRecruitSlider()
   rpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   rpanel:SetHeight(UI.RECRUIT_H)
-  flat(rpanel, T.panel2, T.border)
+  UI.OdynPanel(rpanel,28)
   rpanel.label = font(rpanel, "GameFontHighlight", T.text)
   rpanel.label:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -10)
   local sl = CreateFrame("Slider", nil, rpanel, "BackdropTemplate")
@@ -3706,7 +3740,7 @@ local function createRecruitPopup()
   rpop:SetSize(380, 150)
   rpop:SetPoint("TOP", UIParent, "TOP", 0, -180)
   rpop:SetFrameStrata("DIALOG")
-  flat(rpop, T.panel, T.border)
+  UI.OdynPanel(rpop,30)
   rpop.title = font(rpop, "GameFontNormal", T.accent)
   rpop.title:SetPoint("TOP", rpop, "TOP", 0, -12)
   rpop.title:SetText(L("Toca anunciar el reclutamiento"))
@@ -3761,7 +3795,7 @@ end
 local function createFicha()
   fpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   fpanel:SetHeight(UI.FICHA_H)
-  flat(fpanel, T.panel2, T.border)
+  UI.OdynPanel(fpanel,28)
   fpanel.title = font(fpanel, "GameFontNormal", T.text)
   fpanel.title:SetPoint("TOPLEFT", fpanel, "TOPLEFT", 12, -10)
   fpanel.sub = font(fpanel, "GameFontHighlightSmall", T.muted)
@@ -3946,7 +3980,7 @@ do
     if not e then UI.HideRecipes(); return 0 end
     if not rpanel then
       rpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate") -- dentro del desplazamiento: con muchas recetas se baja con la rueda
-      flat(rpanel, T.panel2, T.border)
+      UI.OdynPanel(rpanel,28)
       rpanel.title = font(rpanel, "GameFontNormal", T.text)
       rpanel.title:SetPoint("TOPLEFT", rpanel, "TOPLEFT", 12, -10)
       rpanel.sub = font(rpanel, "GameFontHighlightSmall", T.muted)
@@ -4087,7 +4121,7 @@ UI.PaintBoss = paintBoss
 local function createBoss()
   bpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   bpanel:SetHeight(UI.BOSS_H)
-  flat(bpanel, T.panel2, T.border)
+  UI.OdynPanel(bpanel,nil,T.panel)
   local function side(isBoss)
     local icon = roundIcon(bpanel, 56)
     if isBoss then icon:SetPoint("TOPRIGHT", bpanel, "TOPRIGHT", -16, -14) else icon:SetPoint("TOPLEFT", bpanel, "TOPLEFT", 16, -14) end
@@ -4261,7 +4295,7 @@ end
 local function createGrindr()
   gpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate")
   gpanel:SetHeight(UI.GRINDR_H)
-  flat(gpanel, T.panel2, T.border)
+  UI.OdynPanel(gpanel,30)
   gpanel.crit = font(gpanel, "GameFontNormal", T.text)
   gpanel.crit:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 12, -10)
   gpanel.crit:SetPoint("RIGHT", gpanel, "RIGHT", -12, 0)
@@ -4351,46 +4385,53 @@ local function cardStatus(key)
 end
 local function layoutHub(self)
   local w = ((self:GetWidth() or 540) - 24)
-  local cw = math.max(110, floor((w - 30) / 4))
+  local cw = math.max(100, floor((w - 24) / 4))
   for i, card in ipairs(self.cards) do
     local col, row = (i - 1) % 4, floor((i - 1) / 4)
     card:SetSize(cw, 104)
     card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", self, "TOPLEFT", 12 + col * (cw + 10), -12 - row * 114)
+    card:SetPoint("TOPLEFT", self, "TOPLEFT", 12 + col * (cw + 8), -12 - row * 112)
   end
 end
 local function createHub()
   hpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   hpanel:SetHeight(UI.HUB_H)
-  flat(hpanel, T.panel, T.border)
+  UI.OdynPanel(hpanel,nil,T.panel)
   hpanel.cards = {}
   for i, def in ipairs(CARDS) do
     local card = CreateFrame("Button", nil, hpanel, "BackdropTemplate")
     flat(card, T.panel2, T.border)
     card.icon = card:CreateTexture(nil, "ARTWORK")
-    card.icon:SetSize(40, 40)
-    card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -10)
+    card.icon:SetSize(32, 32)
+    card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -8)
     card.icon:SetTexture(RART_HUB .. def[2])
     card.title = font(card, "GameFontNormal", T.text)
-    card.title:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -6)
+    card.title:SetPoint("TOPLEFT", card.icon, "BOTTOMLEFT", 0, -4)
     card.title:SetText(L(def[3]))
     card.sub = font(card, "GameFontDisableSmall", T.muted)
     card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -2)
     card.sub:SetText(L(def[4]))
+    for _, label in ipairs({card.title,card.sub}) do
+      label:SetPoint("RIGHT",card,"RIGHT",-8,0)
+      label:SetJustifyH("LEFT")
+      label:SetWordWrap(false)
+    end
     card.pill = card:CreateTexture(nil, "ARTWORK")
-    card.pill:SetSize(78, 20)
-    card.pill:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -10)
+    card.pill:SetSize(2, 12)
+    card.pill:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 8, 8)
     card.pt = font(card, "GameFontDisableSmall", T.text)
-    card.pt:SetPoint("CENTER", card.pill, "CENTER", 0, 0)
-    card:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(T.accent[1], T.accent[2], T.accent[3], 1) end)
-    card:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(T.border[1], T.border[2], T.border[3], 1) end)
+    card.pt:SetPoint("LEFT", card.pill, "RIGHT", 6, 0)
+    card:SetScript("OnEnter", function(self)
+      UI.OdynSurface(self,T.ghost)
+      self:SetBackdropBorderColor(T.accent[1],T.accent[2],T.accent[3],1)
+    end)
+    card:SetScript("OnLeave", function(self) UI.OdynSurface(self,T.panel2) end)
     card:SetScript("OnClick", function() ns.Sfx("click"); UI.OpenTab(def[1]) end)
     hpanel.cards[i] = card
   end
   hpanel:SetScript("OnSizeChanged", layoutHub)
 end
-local PILL = { gold = "pill_gold", green = "pill_green", gray = "pill_gray" }
-local PCOL = { gold = T.accent, green = T.green, gray = T.muted }
+local PCOL = { gold = T.accent, green = T.green, gray = T.muted, red = T.red }
 function UI.ShowHub(top)
   if not hpanel then createHub() end
   hpanel:ClearAllPoints()
@@ -4399,7 +4440,8 @@ function UI.ShowHub(top)
   for i, def in ipairs(CARDS) do
     local card = hpanel.cards[i]
     local txt, kind = cardStatus(def[1])
-    card.pill:SetTexture(RART_HUB .. PILL[kind])
+    if txt=="Fallado" then kind="red" end
+    card.pill:SetColorTexture(PCOL[kind][1],PCOL[kind][2],PCOL[kind][3],1)
     card.pt:SetText(L(txt))
     card.pt:SetTextColor(PCOL[kind][1], PCOL[kind][2], PCOL[kind][3])
   end
@@ -4430,7 +4472,7 @@ end
 local function createToday()
   tpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   tpanel:SetHeight(UI.TODAY_H)
-  flat(tpanel, T.panel, T.border)
+  UI.OdynPanel(tpanel,28)
   tpanel.hi = font(tpanel, "GameFontNormalLarge", T.text)
   tpanel.hi:SetPoint("TOPLEFT", tpanel, "TOPLEFT", 12, -10)
   tpanel.sub = font(tpanel, "GameFontDisableSmall", T.muted)
@@ -4670,10 +4712,11 @@ end
 UI.GemClick = gemClick
 
 local function createGems()
-  gpanel = CreateFrame("Frame", nil, win.child)
+  gpanel = CreateFrame("Frame", nil, win.child, "BackdropTemplate")
+  UI.OdynPanel(gpanel,28)
   gpanel:SetHeight(UI.GEMS_H)
   gpanel.status = font(gpanel, "GameFontHighlight", T.text)
-  gpanel.status:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 2, -8)
+  gpanel.status:SetPoint("TOPLEFT", gpanel, "TOPLEFT", 12, -8)
   gpanel.msg = font(gpanel, "GameFontHighlight", T.text)
   gpanel.msg:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", -70, -8)
   gpanel.msg:SetJustifyH("RIGHT")
@@ -4681,7 +4724,7 @@ local function createGems()
     local g = ns.GemGame()
     if g and not ganim then gemHint = ns.Sim.GemHint(g.b); gemSel = nil; paintGems() end
   end)
-  gpanel.hint:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", 0, -2)
+  gpanel.hint:SetPoint("TOPRIGHT", gpanel, "TOPRIGHT", -4, -2)
   -- tablero (recorta las gemas que caen desde arriba)
   local board = CreateFrame("Frame", nil, gpanel, "BackdropTemplate")
   board:SetSize(8 * GEM_CELL, 8 * GEM_CELL)
@@ -4739,7 +4782,7 @@ local RTEX = { run = RART .. "player_run", jump = RART .. "player_jump", slide =
 
 local function makeRunCanvas(parent)
   local cv = CreateFrame("Frame", nil, parent)
-  flat(cv, { 0.06, 0.05, 0.08, 1 }, T.border)
+  UI.OdynPanel(cv)
   if cv.SetClipsChildren then cv:SetClipsChildren(true) end
   -- suelo del pasillo (se desplaza) y oscurecido de la lejania para dar profundidad
   cv.floor = cv:CreateTexture(nil, "BACKGROUND")
@@ -4748,11 +4791,11 @@ local function makeRunCanvas(parent)
   cv.fog = cv:CreateTexture(nil, "BACKGROUND", nil, 1)
   cv.fog:SetTexture("Interface\\Buttons\\WHITE8X8")
   if cv.fog.SetGradient and CreateColor then
-    cv.fog:SetGradient("VERTICAL", CreateColor(0.03, 0.02, 0.05, 0.0), CreateColor(0.03, 0.02, 0.05, 0.94))
+    cv.fog:SetGradient("VERTICAL", CreateColor(T.bg[1], T.bg[2], T.bg[3], 0.0), CreateColor(T.bg[1], T.bg[2], T.bg[3], 0.94))
   elseif cv.fog.SetGradientAlpha then
-    cv.fog:SetGradientAlpha("VERTICAL", 0.03, 0.02, 0.05, 0.0, 0.03, 0.02, 0.05, 0.94)
+    cv.fog:SetGradientAlpha("VERTICAL", T.bg[1], T.bg[2], T.bg[3], 0.0, T.bg[1], T.bg[2], T.bg[3], 0.94)
   else
-    cv.fog:SetColorTexture(0.03, 0.02, 0.05, 0.6)
+    cv.fog:SetColorTexture(T.bg[1], T.bg[2], T.bg[3], 0.6)
   end
   cv.fog:SetAllPoints(cv)
   -- rayas que separan los 3 carriles (se estrechan al fondo y se desplazan)
@@ -4907,7 +4950,7 @@ local function buildTkFrame()
   local f = CreateFrame("Frame", "MascotaGuildTikTok", UIParent, "BackdropTemplate")
   f:SetSize(240, 380)
   f:SetFrameStrata("HIGH")
-  flat(f, { 0.05, 0.04, 0.07, 0.96 }, T.accent)
+  UI.OdynPanel(f,30)
   f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function(self) self:StartMoving() end)
   f:SetScript("OnDragStop", function(self)
@@ -5145,7 +5188,7 @@ end
 local function createClue()
   cpanel = CreateFrame("Frame", nil, win.content, "BackdropTemplate")
   cpanel:SetHeight(UI.CLUE_H)
-  flat(cpanel, T.panel, T.border)
+  UI.OdynPanel(cpanel,26)
   cpanel.l = font(cpanel, "GameFontDisableSmall", T.muted)
   cpanel.l:SetPoint("TOPLEFT", cpanel, "TOPLEFT", 12, -8)
   cpanel.r = font(cpanel, "GameFontDisableSmall", T.muted)
@@ -5189,8 +5232,8 @@ local function createClue()
   cpanel.table:SetHeight(16)
   cpanel.table.tex = cpanel.table:CreateTexture(nil, "ARTWORK")
   cpanel.table.tex:SetAllPoints(cpanel.table)
-  cpanel.table.tex:SetColorTexture(0.36, 0.25, 0.13, 1)
-  cpanel.table.lbl = font(cpanel.table, "GameFontDisableSmall", { 0.95, 0.85, 0.65 })
+  cpanel.table.tex:SetColorTexture(T.panel2[1],T.panel2[2],T.panel2[3],1)
+  cpanel.table.lbl = font(cpanel.table, "GameFontDisableSmall", T.accent)
   cpanel.table.lbl:SetPoint("CENTER", cpanel.table, "CENTER", 0, 0)
   cpanel.table.lbl:SetText(L("haz clic en un sospechoso para tacharlo"))
   cpanel:SetScript("OnSizeChanged", layoutClue)
@@ -5862,7 +5905,7 @@ local function createUvas()
   uvasFrame:SetSize(340, 170)
   uvasFrame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   uvasFrame:SetFrameStrata("DIALOG")
-  flat(uvasFrame, T.panel, T.border)
+  UI.OdynPanel(uvasFrame,32)
   uvasFrame.title = font(uvasFrame, "GameFontNormalLarge", T.accent)
   uvasFrame.title:SetPoint("TOP", uvasFrame, "TOP", 0, -14)
   uvasFrame.title:SetText(L("Campanadas de Nochevieja"))
@@ -5955,7 +5998,7 @@ local function showFuneral()
     funeral:SetSize(420, 220)
     funeral:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
     funeral:SetFrameStrata("DIALOG")
-    flat(funeral, T.bg, T.purple)
+    UI.OdynPanel(funeral,72)
     funeral.icon = roundIcon(funeral, 48)
     funeral.icon:SetPoint("TOP", funeral, "TOP", 0, -16)
     funeral.icon:SetDesaturated(true)
@@ -6032,20 +6075,21 @@ do
     if not cf then
       cf = CreateFrame("Frame", "MascotaGuildCopyFrame", UIParent, "BackdropTemplate")
       cf:SetSize(600, 380); cf:SetPoint("CENTER"); cf:SetFrameStrata("DIALOG")
-      cf:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-      cf:SetBackdropColor(0.05, 0.05, 0.07, 0.95); cf:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+      UI.OdynPanel(cf,30)
       cf:EnableMouse(true); cf:SetMovable(true); cf:SetClampedToScreen(true); cf:RegisterForDrag("LeftButton")
       cf:SetScript("OnDragStart", function(self) self:StartMoving() end)
       cf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
       cf.title = cf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      cf.title:SetWidth(540); cf.title:SetJustifyH("LEFT"); cf.title:SetWordWrap(false)
+      cf.title:SetTextColor(T.text[1],T.text[2],T.text[3])
       cf.title:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -10)
       cf.hint = cf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cf.hint:SetTextColor(T.muted[1],T.muted[2],T.muted[3])
       cf.hint:SetPoint("BOTTOMLEFT", cf, "BOTTOMLEFT", 12, 9)
       cf.hint:SetText(L("Ya está todo seleccionado: Ctrl+C para copiar  ·  Esc para cerrar"))
-      local close = CreateFrame("Button", nil, cf, "UIPanelCloseButton")
-      close:SetPoint("TOPRIGHT", cf, "TOPRIGHT", 0, 0)
+      UI.OdynClose(cf)
       local sf = CreateFrame("ScrollFrame", "MascotaGuildCopyScroll", cf, "UIPanelScrollFrameTemplate")
-      sf:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -32, 28)
+      sf:SetPoint("TOPLEFT", cf, "TOPLEFT", 12, -40); sf:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -32, 28)
       local eb = CreateFrame("EditBox", nil, sf)
       eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550); eb:SetMaxLetters(0)
       eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
@@ -6074,19 +6118,20 @@ do
     if not inf then
       inf = CreateFrame("Frame", "MascotaGuildInputFrame", UIParent, "BackdropTemplate")
       inf:SetSize(600, 380); inf:SetPoint("CENTER"); inf:SetFrameStrata("DIALOG")
-      inf:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-      inf:SetBackdropColor(0.05, 0.05, 0.07, 0.95); inf:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+      UI.OdynPanel(inf,30)
       inf:EnableMouse(true); inf:SetMovable(true); inf:SetClampedToScreen(true); inf:RegisterForDrag("LeftButton")
       inf:SetScript("OnDragStart", function(self) self:StartMoving() end)
       inf:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
       inf.title = inf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+      inf.title:SetWidth(540); inf.title:SetJustifyH("LEFT"); inf.title:SetWordWrap(false)
+      inf.title:SetTextColor(T.text[1],T.text[2],T.text[3])
       inf.title:SetPoint("TOPLEFT", inf, "TOPLEFT", 12, -10)
       inf.hint = inf:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      inf.hint:SetTextColor(T.muted[1],T.muted[2],T.muted[3])
       inf.hint:SetPoint("BOTTOMLEFT", inf, "BOTTOMLEFT", 12, 12); inf.hint:SetWidth(440); inf.hint:SetJustifyH("LEFT")
-      local close = CreateFrame("Button", nil, inf, "UIPanelCloseButton")
-      close:SetPoint("TOPRIGHT", inf, "TOPRIGHT", 0, 0)
+      UI.OdynClose(inf)
       local sf = CreateFrame("ScrollFrame", "MascotaGuildInputScroll", inf, "UIPanelScrollFrameTemplate")
-      sf:SetPoint("TOPLEFT", inf, "TOPLEFT", 12, -32); sf:SetPoint("BOTTOMRIGHT", inf, "BOTTOMRIGHT", -32, 40)
+      sf:SetPoint("TOPLEFT", inf, "TOPLEFT", 12, -40); sf:SetPoint("BOTTOMRIGHT", inf, "BOTTOMRIGHT", -32, 40)
       local eb = CreateFrame("EditBox", nil, sf)
       eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(550); eb:SetMaxLetters(0)
       eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
@@ -6095,7 +6140,7 @@ do
       sf:EnableMouse(true)
       sf:SetScript("OnMouseDown", function() eb:SetFocus() end)
       inf.eb = eb
-      inf.go = button(inf, 110, 24, L("Importar"), "success", function()
+      inf.go = button(inf, 112, 24, L("Importar"), "primary", function()
         local ok, lines = inf.fn(inf.eb:GetText() or "")
         for _, l in ipairs(lines or {}) do ns.Print(l) end
         if ok then inf:Hide(); UI.RefreshWindow() end
@@ -6145,7 +6190,7 @@ do
     rp.controls = {}
     rp:SetSize(360, 40); rp:SetFrameStrata("HIGH")
     rp:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI.OnePx and UI.OnePx(rp) or 1 })
-    rp:SetBackdropColor(0.05, 0.09, 0.13, 0.96); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    UI.OdynSurface(rp,T.bg,0.98)
     rp.txt={GetText=function() return UI.RollSummary(rp.shownRolls or {}) end}
     -- se arrastra con el boton izquierdo y recuerda donde se dejo (/mascota tiradas reset la devuelve a su sitio)
     rp:SetMovable(true); rp:EnableMouse(true)
@@ -6346,7 +6391,7 @@ do
       if not r.uiMini and n > PER_COL then c.more:SetText(first .. "-" .. last .. " / " .. n .. "  " .. L("(rueda)")); c.more:Show() else c.more:Hide() end
       c:ClearAllPoints(); c:SetPoint("TOPLEFT", rp, "TOPLEFT", UI.SnapPx(rp, 6), UI.SnapPx(rp, y)); c:SetSize(UI.SnapPx(rp, W - 12), UI.SnapPx(rp, HEAD + rowsH + 6))
       local qr, qg, qb = qualityRGB(r.link)
-      c:SetBackdropColor(0.075, 0.116, 0.16, 0.98); c:SetBackdropBorderColor(qr * 0.5, qg * 0.5, qb * 0.5, 0.9)
+      UI.OdynSurface(c,T.panel,0.98)
       c.stripe:SetVertexColor(qr, qg, qb, 1); c.iconBorder:SetVertexColor(qr, qg, qb, 1)
       c.icon:SetTexture(itemIcon(r.link) or "Interface\\Icons\\INV_Misc_QuestionMark")
       c.name:SetText(r.link); c.name:SetWidth(W - 112); c.link = r.link
@@ -6385,7 +6430,7 @@ do
           w.num:SetText(row.n and ((row.win and "|cffffd040" or "|cffffffff") .. row.n .. "|r") or
             ("|c" .. (ns.ROLL_COLOR[row.c or ""] or "ffffffff") .. ns.RollChoiceText(row.c) .. "|r"))
         end
-        if row.win then w.hl:SetVertexColor(1, 0.82, 0.2, 0.16); w.hl:Show() else w.hl:Hide() end
+        if row.win then w.hl:SetVertexColor(T.accent[1],T.accent[2],T.accent[3],0.16); w.hl:Show() else w.hl:Hide() end
         w:Show()
       end
       y = y - (HEAD + rowsH + 6) - 6
@@ -6501,14 +6546,14 @@ do
     local blocks,data=UI.RollBlocks(rolls,modern)
     if modern then
       for i = 1, #pool do pool[i]:Hide() end
-      rp:SetBackdropColor(0.035, 0.064, 0.095, 0.96); rp:SetBackdropBorderColor(0.18, 0.18, 0.22, 1)
+      UI.OdynSurface(rp,T.bg,0.98)
       paintModern(blocks, data)
       anchor()
       rp:Show()
       return
     end
     hideModern()
-    rp:SetBackdropColor(0.05, 0.09, 0.13, 0.96); rp:SetBackdropBorderColor(0.3, 0.3, 0.35, 1)
+    UI.OdynSurface(rp,T.bg,0.98)
     -- una columna; de cada objeto se ven 5 personas y el resto con la rueda del raton (sobre la ventana: mueve todos)
     local W = 360
     rp:SetWidth(W); lastCols = 1
@@ -6629,7 +6674,7 @@ end
 
 -- piezas comunes para las pestanas que estan en otros ficheros (UI_Tabs*.lua, se cargan despues de este)
 ns.UIK = {
-  palette=T, button=button, font=font, bar=bar, openPopup=openPopup,
+  palette=T, panel=UI.OdynPanel, surface=UI.OdynSurface, button=button, font=font, bar=bar, openPopup=openPopup,
   C = C,
   DAYNAME = DAYNAME,
   L = L,

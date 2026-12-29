@@ -5,7 +5,8 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local W, ROW, MAXROWS = 416, 23, 10
+local T=ns.UIK.palette
+local W, ROW, MAXROWS = 416, 24, 10
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local P, rows, closedKey
 
@@ -49,7 +50,7 @@ local function restorePos()
 end
 
 local function button(parent, text, w, fn)
-  local b = ns.UIK.button(parent, w, 19, text, "ghost")
+  local b = ns.UIK.button(parent, w, 20, text, "ghost")
   b:SetScript("OnClick", fn)
 
   return b
@@ -62,7 +63,7 @@ local function row(i)
   r:SetSize(W - 16, ROW)
   r.shade = r:CreateTexture(nil, "BACKGROUND")
   r.shade:SetAllPoints(r); r.shade:SetTexture(WHITE)
-  r.shade:SetVertexColor(0.55,0.72,0.95,i % 2 == 0 and 0.07 or 0.02)
+  r.shade:SetVertexColor(T.text[1],T.text[2],T.text[3],i%2==0 and 0.05 or 0.012)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
   r.txt = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   if r.txt.SetWordWrap then r.txt:SetWordWrap(false) end
@@ -97,16 +98,16 @@ local function build()
   P = CreateFrame("Frame", "MascotaGuildLootPanel", UIParent, "BackdropTemplate")
   P:SetSize(W, 120)
   if P.SetFrameStrata then P:SetFrameStrata("HIGH") end
-  P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P:SetBackdropColor(0.05, 0.09, 0.13, 0.97)
-  P:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
+  ns.UIK.panel(P,22)
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
   P:SetScript("OnDragStart", function(self) self:StartMoving() end)
   P:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos() end)
   P.title = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 8, -6)
+  P.title:SetPoint("TOPLEFT", P, "TOPLEFT", 12, -6)
+  P.title:SetTextColor(T.text[1],T.text[2],T.text[3])
   P.clock = P:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  P.clock:SetTextColor(T.accent[1],T.accent[2],T.accent[3])
   P.clock:SetPoint("TOPRIGHT", P, "TOPRIGHT", -53, -7)
   P:SetScript("OnUpdate", function(self)
     local r = ns.LootRoll
@@ -129,8 +130,7 @@ local function build()
   -- tarjeta del objeto (tirada en curso)
   P.card = CreateFrame("Frame", nil, P, "BackdropTemplate")
   P.card:SetPoint("TOPLEFT", P, "TOPLEFT", 6, -22); P.card:SetSize(W - 12, 46)
-  P.card:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-  P.card:SetBackdropColor(0.09, 0.14, 0.19, 1)
+  ns.UIK.panel(P.card,nil,T.panel2)
   P.card.stripe = P.card:CreateTexture(nil, "ARTWORK"); P.card.stripe:SetTexture(WHITE)
   P.card.stripe:SetPoint("TOPLEFT", P.card, "TOPLEFT", 1, -1); P.card.stripe:SetPoint("BOTTOMLEFT", P.card, "BOTTOMLEFT", 1, 1)
   P.card.stripe:SetWidth(3)
@@ -222,8 +222,7 @@ function ns.LootPanelPaint()
     P.card.itemId, P.card.link = roll.id, link
     P.card.icon:SetTexture(icon)
     P.card.stripe:SetVertexColor(cr, cg, cb, 1)
-    P.card:SetBackdropBorderColor(cr * 0.6, cg * 0.6, cb * 0.6, 1)
-    P.card.name:SetText(name); P.card.name:SetTextColor(cr, cg, cb)
+      P.card.name:SetText(name); P.card.name:SetTextColor(cr, cg, cb)
     local res = roll.reserves or ns.ReservedBy(roll.id, roll.inst)
     local names = {}
     for _, e in ipairs(res) do names[#names + 1] = ns.CharacterText(ns.S, e.ch, ns.Short(e.ch)) .. (e.n > 1 and " x2" or "") end

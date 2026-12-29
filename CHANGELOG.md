@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.9
+- The Odyn theme now covers loot and roll windows, raid tools, trinket alerts and secondary dialogs.
+- Updated full and compact pet layouts, Solo Guild launcher hover, game menu and minigame boards. Game status now appears below each title.
+- El diseño Odyn se extiende a las ventanas de botín y tiradas, las herramientas de banda, los avisos de abalorios y los cuadros de diálogo.
+- Renovados los dos tamaños de mascota, el resaltado del icono de Solo Guild, el menú de juegos y los tableros. El estado de cada juego aparece bajo su título.
+
 ## 2.2.8
 - The Odyn design keeps Guild Helper's blue and gold colors. Clearer navigation, more consistent spacing and visible row highlights make Summary and guild tools easier to scan.
 - Raid check now aligns the status columns and makes private reminders easier to distinguish from public posts. Whisper all keeps the consumable sound alert.

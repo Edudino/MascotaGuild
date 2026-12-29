@@ -602,9 +602,7 @@ local function build()
   P.title:SetTextColor(0.9294,0.9294,0.949)
   P.count = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   P.count:SetPoint("LEFT", P.title, "RIGHT", 10, 0)
-  P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
-  P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
-  P.close:SetScript("OnClick", function() P:Hide() end)
+  P.close=ns.UI.OdynClose(P)
   P.tabs, P.filter = {}, 1
   P.mode=raidButton(P,tr("Composición","Composition"),function()
     P.planning=not P.planning

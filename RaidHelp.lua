@@ -237,17 +237,18 @@ end
 
 local function zoneBuild()
   if Z or not CreateFrame or not UIParent then return end
-  Z = CreateFrame("Frame", "MascotaGuildRaidZone", UIParent)
-  Z:SetSize(320, 22)
+  Z = CreateFrame("Frame", "MascotaGuildRaidZone", UIParent,"BackdropTemplate")
+  Z:SetSize(320, 24)
   Z:SetMovable(true); Z:EnableMouse(true); Z:SetClampedToScreen(true)
   Z:RegisterForDrag("LeftButton")
   Z:SetScript("OnDragStart", function(self) self:StartMoving() end)
   Z:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); zoneSavePos() end)
-  Z.bg = Z:CreateTexture(nil, "BACKGROUND")
-  Z.bg:SetAllPoints(); Z.bg:SetColorTexture(0, 0, 0, 0.45)
+  ns.UIK.panel(Z)
+  ns.UIK.surface(Z,ns.UIK.palette.bg,0.85)
   Z.txt = Z:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   Z.txt:SetPoint("CENTER", Z, "CENTER", 0, 0)
-  Z.txt:SetTextColor(1, 1, 1)
+  local ink=ns.UIK.palette.text
+  Z.txt:SetTextColor(ink[1],ink[2],ink[3])
   local p = ns.db and ns.db.ui and ns.db.ui.raidZonePos
   local ok = type(p) == "table" and p[1] and pcall(Z.SetPoint, Z, p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
   if not ok then Z:ClearAllPoints(); Z:SetPoint("TOP", UIParent, "TOP", 0, -28) end
@@ -406,7 +407,7 @@ end
 
 -- ventanita
 local P
-local WHITE = "Interface\\Buttons\\WHITE8X8"
+local T=ns.UIK.palette
 local function iconOf(id)
   return safe(C_Item and C_Item.GetItemIconByID, id) or safe(GetItemIcon, id) or 134400
 end
@@ -418,25 +419,12 @@ local function nameList(ids)
   return table.concat(out, "\n")
 end
 
-local function button(parent, text, fn)
-  local bt = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  bt:SetSize(150, 22)
-  bt:SetText(text)
-  bt:SetScript("OnClick", fn)
-  bt.fn = fn
-  return bt
-end
-
 local function build()
   if P or not CreateFrame or not UIParent then return end
   P = CreateFrame("Frame", "MascotaGuildBossTrinket", UIParent, "BackdropTemplate")
   P:SetSize(360, 124)
   if P.SetFrameStrata then P:SetFrameStrata("DIALOG") end
-  if P.SetBackdrop then
-    P:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-    P:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-    P:SetBackdropBorderColor(0.85, 0.65, 0.2, 1)
-  end
+  ns.UIK.panel(P,30)
   P:SetMovable(true); P:EnableMouse(true); P:SetClampedToScreen(true)
   P:RegisterForDrag("LeftButton")
   P:SetScript("OnDragStart", function(self) self:StartMoving() end)
@@ -446,19 +434,19 @@ local function build()
     ns.db.ui.bossTrPos = { p, rp, x, y }
   end)
   P.head = P:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  P.head:SetPoint("TOPLEFT", P, "TOPLEFT", 10, -8)
+  P.head:SetPoint("TOPLEFT",P,"TOPLEFT",12,-8)
+  P.head:SetTextColor(T.text[1],T.text[2],T.text[3])
+  P.head:SetJustifyH("LEFT");P.head:SetWidth(308);P.head:SetWordWrap(false)
   P.body = P:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  P.body:SetPoint("TOPLEFT", P.head, "BOTTOMLEFT", 0, -6)
-  P.body:SetWidth(340); P.body:SetJustifyH("LEFT")
-  P.close = CreateFrame("Button", nil, P, "UIPanelCloseButton")
-  P.close:SetSize(20, 20); P.close:SetPoint("TOPRIGHT", P, "TOPRIGHT", 1, 1)
-  P.close:SetScript("OnClick", function() P:Hide() end)
-  P.put = button(P, L("Ponerlos"), function()
+  P.body:SetPoint("TOPLEFT",P,"TOPLEFT",12,-38)
+  P.body:SetWidth(336); P.body:SetJustifyH("LEFT")
+  P.close=ns.UI.OdynClose(P)
+  P.put=ns.UIK.button(P,144,24,L("Ponerlos"),"primary",function()
     ns.BossTrinketApply(P.rec)
     P:Hide()
   end)
   P.put:SetPoint("BOTTOMLEFT", P, "BOTTOMLEFT", 10, 8)
-  P.save = button(P, L("Guardar los que llevo"), function()
+  P.save=ns.UIK.button(P,164,24,L("Guardar los que llevo"),"ghost",function()
     if ns.BossTrinketSave(P.key, P.name) then ns.Print(L("Trinkets guardados para ") .. P.name .. ".") end
     P:Hide()
   end)
@@ -511,6 +499,7 @@ function ns.BossTrinketCheck()
     P.body:SetText(L("No tienes trinkets guardados para este jefe. Ponte los que quieras usar aquí y pulsa «Guardar los que llevo»: la próxima vez te los recomendará."))
     P.put:Hide()
   end
+  P:SetHeight(math.max(132,82+(P.body:GetStringHeight() or 0)))
   P.until_ = now + 30
   P:Show()
 end

@@ -1,5 +1,9 @@
 # Guild Helper
 
+## 2.2.7
+- Whisper all now plays the raid reminder sound for players with missing or unused required consumables. Each recipient checks their supplies again and respects local sound settings. Public posts remain silent.
+- Susurrar a todos ahora reproduce el aviso sonoro a quienes les falten consumibles obligatorios o los tengan sin usar. El addon de cada jugador vuelve a comprobar sus consumibles y respeta sus ajustes de sonido. Publicar en banda sigue sin reproducir audio.
+
 ## 2.2.6
 - Raid check adds Whisper all with a recipient preview, private messages without audio and a stop button. Group posts require confirmation. Only individual whispers can trigger the sound.
 - Readiness distinguishes items in bags, missing supplies and optional potions. Alternative enchants are suggestions and stay off the shopping list. Updated raid columns and legend.

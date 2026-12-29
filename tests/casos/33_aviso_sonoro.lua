@@ -61,3 +61,29 @@ check(n(m,"aviso.ogg")==1 and #alerts==3,"sin sonido cuando solo faltan encantam
 m.ns.RCMyStatus=missing;m.ns.Notif().sndWarn=false
 notify(m);h.Settle(1,.1)
 check(n(m,"aviso.ogg")==1 and #alerts==4,"preferencia de silencio conservada")
+
+-- El lote usa el mismo canal privado, también en Solo Guild.
+h.Settle(6,.25)
+m.ns.Notif().sndWarn=true
+local function batch()
+  panel.all.fn()
+  panel.preview.send.fn()
+  h.Settle(8,.25)
+end
+local function enchOnly()
+  local st=missing()
+  st.flask="1"
+  return st
+end
+o.ns.RC.answers[m.guid]=enchOnly()
+m.ns.RCMyStatus=enchOnly
+batch()
+check(n(m,"aviso.ogg")==1 and n(b,"aviso.ogg")==2 and n(o,"aviso.ogg")==0,"lote: solo suena al miembro de Solo Guild sin frasco")
+o.ns.RC.answers[m.guid]=missing()
+m.ns.RCMyStatus=missing
+b.ns.RCMyStatus=enchOnly
+batch()
+check(n(m,"aviso.ogg")==2 and n(b,"aviso.ogg")==2,"lote: comprueba de nuevo si ya usó el frasco")
+m.ns.Notif().sndWarn=false
+batch()
+check(n(m,"aviso.ogg")==2 and n(b,"aviso.ogg")==2,"lote: respeta la preferencia de silencio")

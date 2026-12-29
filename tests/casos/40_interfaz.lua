@@ -102,7 +102,7 @@ check(txt:find("Agua Mar") and txt:find("Bella Luz") and not txt:find("Cris Luna
 d.send.fn()
 check(#sent==1 and sent[1][2]=="WHISPER","envío espaciado")
 h.Settle(2,.1)
-check(#sent==2 and sent[2][2]=="WHISPER" and sent[1][3]~=sent[2][3] and signals==0,"un susurro por persona sin sonido")
+check(#sent==2 and sent[2][2]=="WHISPER" and sent[1][3]~=sent[2][3] and signals==1,"un susurro por persona y señal solo para la comida sin usar")
 p.all.fn()
 check(not d:IsShown(),"no repetir inmediatamente")
 h.Settle(6,.25)
@@ -111,8 +111,9 @@ check(#sent==3,"detener la cola")
 h.Settle(6,.25)
 p.all.fn();d.send.fn();n.RC.token=51;h.Settle(2,.25)
 check(#sent==4,"no enviar tras otro repaso")
+local before=signals
 p.say.fn();d.send.fn()
-check(#sent==5 and sent[5][2]=="RAID" and signals==0,"publicación confirmada sin audio")
+check(#sent==5 and sent[5][2]=="RAID" and signals==before,"publicación confirmada sin audio")
 -- 40 jugadores, paginación y cambios de disponibilidad entre vista previa y envío.
 h.Settle(6,.25)
 for i=5,40 do units["raid"..i]={guid="Player-4184-"..i,name="Persona "..i} end

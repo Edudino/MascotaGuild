@@ -284,7 +284,7 @@ function ns.RCRows()
       local name = (ns.UnitFullName and ns.UnitFullName(u)) or safe(UnitName, u) or "?"
       local _, cls = safe(UnitClass, u)
       local a = ns.RC.answers[guid]
-      local bad = {}
+      local bad,needsSupplies = {},false
       if a then
         local function missing(label) bad[#bad+1]=L("Falta ")..label end
         local function bag(label) bad[#bad+1]=tr("Sin usar · ","Not used · ")..label end
@@ -300,11 +300,12 @@ function ns.RCRows()
         local extras=tr("consumibles","consumables")
         if a.extraMissing or (a.extraMissing==nil and a.missing and a.flask~="0" and a.food~="0" and a.oil~="0" and a.el+(a.elBag or 0)>=a.elNeed) then missing(extras) end
         if a.extraBag or (a.extraBag==nil and a.inBag and a.flask~="b" and a.food~="b" and a.oil~="b" and (a.elBag or 0)==0) then bag(extras) end
+        needsSupplies=#bad>0
         if a.noEnch>0 and not a.enchLegacy then bad[#bad+1]=tr("Sin encantamientos","Missing enchants") end
         if a.dur>=0 and a.dur<50 then bad[#bad+1]=tr("Reparar","Repair") end
         if a.dur<0 or a.unknown or a.partial then bad[#bad+1]=L("Sin datos") end
       end
-      out[#out + 1] = { unit=u, full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad }
+      out[#out + 1] = { unit=u, full = name, name = ns.StripRealm and ns.StripRealm(name) or name, class = cls, guid = guid, a = a, bad = bad, needsSupplies=needsSupplies }
     end
   end
   table.sort(out, function(x, y)
@@ -371,7 +372,7 @@ function ns.RCFlags(r)
     a.missing or a.flask=="0" or a.food=="0" or a.oil=="0" or a.el+(a.elBag or 0)<a.elNeed or (a.noEnch>0 and not a.enchLegacy),
     a.dur>=0 and a.dur<50, false, a.dur<0 or a.unknown or a.partial}
 end
--- Los envíos en lote son solo texto. La señal de audio requiere el botón de la fila.
+-- La señal es privada. El receptor vuelve a comprobar sus consumibles antes de sonar.
 local function whisperText(r)
   local text = r.a and (#r.bad>0 and table.concat(r.bad,", ") or nil)
   if r.a and r.a.details and text then
@@ -395,6 +396,16 @@ local function locked()
   return C_ChatInfo and safe(C_ChatInfo.InChatMessagingLockdown)
 end
 local told = {}
+local function sendPrivate(r,text,notify)
+  local target=ns.TellName(r.full) or r.full
+  local ok,sent=pcall(SendChatMessage,text,"WHISPER",nil,target)
+  if not ok or sent==false then return false,false end
+  told[r.guid]=GetTime()
+  if not notify or safe(InCombatLockdown) then return true,false end
+  local peer=ns.Comm.peerName[r.guid]
+  if peer and ns.NameKey(ns.StripRealm(peer))==ns.NameKey(r.full) then target=peer end
+  return true,ns.Comm.SendNow("C;w;"..math.floor(GetTime()*10)..";"..r.guid,"WHISPER",target,ns.PREFIX_LOOT)
+end
 function ns.RCWhisper(guid)
   if not groupChan() or not ns.AmOfficer() or not ns.IsGuildGroup() or not SendChatMessage then return end
   if locked() then
@@ -407,16 +418,8 @@ function ns.RCWhisper(guid)
     if r.guid==guid and r.guid~=ns.Me() and r.full~="?" then
       local text=whisperText(r)
       if text then
-        local target = ns.TellName(r.full) or r.full
-        local ok, sent = pcall(SendChatMessage, text, "WHISPER", nil, target)
-        if ok and sent ~= false then
-          told[guid] = GetTime()
-          local signal=false
-          if not safe(InCombatLockdown) then
-            local peer = ns.Comm.peerName[guid]
-            if peer and ns.NameKey(ns.StripRealm(peer)) == ns.NameKey(r.full) then target = peer end
-            signal=ns.Comm.SendNow("C;w;" .. math.floor(GetTime()*10) .. ";" .. guid, "WHISPER", target, ns.PREFIX_LOOT)
-          end
+        local ok,signal=sendPrivate(r,text,true)
+        if ok then
           ns.Print(r.name.." · "..(signal and tr("Susurro y señal enviados","Whisper and signal sent")
             or tr("Susurro enviado · señal no enviada","Whisper sent · signal not sent")))
         else ns.Print(tr("No se ha podido enviar el susurro.", "The whisper could not be sent.")) end
@@ -451,8 +454,7 @@ local function sendNext(q)
       local it=q.list[q.index]
       local r=current[it.guid]
       if r and r.full==it.name and canTell(r) and whisperText(r)==it.text then
-        ok,sent=pcall(SendChatMessage,it.text,"WHISPER",nil,ns.TellName(r.full) or r.full)
-        if ok and sent~=false then told[r.guid]=GetTime() end
+        ok=sendPrivate(r,it.text,r.needsSupplies)
         break
       end
       q.index=q.index+1
@@ -513,8 +515,8 @@ local function openPreview(private)
   local d=P.preview
   d.title:SetText(private and tr("Susurros privados · ","Private whispers · ")..#q.list
     or (q.chan=="RAID" and tr("Publicar en banda","Post to raid") or tr("Publicar en grupo","Post to party")))
-  d.note:SetText(private and tr("Toda la banda, sin filtros · Solo pendientes o sin respuesta · Sin sonido",
-    "All rows, ignoring filters · Pending or no reply only · No sound")
+  d.note:SetText(private and tr("Sin filtros · Pendientes o sin respuesta · Audio solo por consumibles pendientes",
+    "All rows · Pending or no reply · Sound only for missing or unused supplies")
     or tr("El grupo verá los nombres y los resultados en el chat.","Everyone in the group will see names and results in chat."))
   d.send.tx:SetText(private and tr("Enviar susurros","Send whispers") or tr("Publicar","Post"))
   previewPage(1)
@@ -677,7 +679,7 @@ local function build()
   P.say:SetWidth(163)
   P.all=fb(tr("Susurrar a todos","Whisper all"),0.42,0.87,0.75,function() openPreview(true) end)
   P.all:SetWidth(161)
-  P.all.tipText=tr("Vista previa · Pendientes o sin respuesta, sin filtros ni sonido.","Preview · Pending or no reply, no filters or sound.")
+  P.all.tipText=tr("Vista previa sin filtros · Solo suena si faltan consumibles o están sin usar.","Unfiltered preview · Sound only for missing or unused supplies.")
   P.stop=ns.LootControl(P,tr("Detener","Stop"),finish)
   P.stop:SetSize(142,24);P.stop:Hide()
   P.legend=P:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")

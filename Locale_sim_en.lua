@@ -30,6 +30,8 @@ add("Nadie propuso nombres, así que se llamará (.-)%.", "Nobody proposed names
 add("Descansa en paz, (.-)%.", "Rest in peace, %1.")
 add("Ha aparecido un huevo nuevo %(generación (%d+)%)%. ¡Proponed nombres!", "A new egg has appeared (generation %1). Propose names!")
 add("(.-) murió estando a cargo de (.-)%. Descanse en paz%.", "%1 died while in the care of %2. Rest in peace.")
+add("(.-) fue sacrificada por (.-)%. Descanse en paz%.", "%1 was sacrificed by %2. Rest in peace.")
+add("Querido diario: hoy me despido de la hermandad%. Guardad una caricia para quien venga después%.", "Dear diary: today I say goodbye to the guild. Save a pat for whoever comes next.")
 add("(.-) no volvió de una aventura%. Descanse en paz%.", "%1 never came back from an adventure. Rest in peace.")
 add("(.-) murió de hambre%. Descanse en paz%.", "%1 starved to death. Rest in peace.")
 add("(.-) cayó luchando contra un jefe%. Descanse en paz%.", "%1 fell fighting a boss. Rest in peace.")

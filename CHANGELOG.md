@@ -1,5 +1,11 @@
 # Guild Helper
 
+## 2.2.13
+- Guild leaders and officers can sacrifice a hatched pet from Pet > Home. Type SACRIFICE to confirm. The guild receives a new egg and the pet's memorial records who confirmed the action.
+- All players using the shared pet should update to 2.2.13 to stay in sync.
+- El líder y los oficiales pueden sacrificar a la mascota desde Mascota > Inicio una vez que haya salido del huevo. Para confirmar hay que escribir SACRIFICAR. La hermandad recibe un huevo nuevo y la lápida indica quién lo confirmó.
+- Todos los que usen la mascota compartida deben actualizar a la 2.2.13 para mantenerla sincronizada.
+
 ## 2.2.12
 - Raid Check stays above the Guild window in both modes. Player details and the message preview still open above Raid Check.
 - Repasar banda se mantiene por encima de la ventana de Guild en ambos modos. Los detalles de cada jugador y la vista previa de mensajes siguen apareciendo por encima del repaso.

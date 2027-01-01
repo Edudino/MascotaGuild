@@ -1,9 +1,9 @@
 -- Guild Helper - datos y constantes
 local ADDON, ns = ...
 
-ns.VERSION = "2.2.12"
+ns.VERSION = "2.2.13"
 ns.PREFIX_GUILD = "MGuildTools2"
-ns.PROTO = 58
+ns.PROTO = 59
 ns.PREFIX = "MascotaGuild" -- maximo 16 caracteres
 ns.PREFIX_LOOT = "MascotaGuildL" -- solo tiradas de botin: el limite de envio del juego va por prefijo y la sincronizacion
                                    -- gastaba el del otro (la tarjeta para tirar llegaba tarde)
@@ -164,6 +164,7 @@ ns.BRANCHES = {
 }
 
 ns.CAUSES = {
+  sacrificio = "fue sacrificada por decisión de la hermandad",
   hambre = "murió de hambre",
   aventura = "no volvió de una aventura",
   valiente = "murió en modo valiente",

@@ -548,6 +548,8 @@ local NONCE_KINDS = { EV = true, G = true, CR = true, GM = true, BJ = true, L = 
 function ns.AddOwn(payload)
   if ns.GuildOnly() and not ns.GuildSync.Allowed(payload) then return false end
   local kind = string.match(payload, "^(%a+);")
+  -- Una acción irreversible nunca debe quedar pendiente para otra sesión.
+  if kind == "SC" and (not ns.AmOfficer() or not ns.ready or ns.ToolsSync() or ns.ReadOnly() or ns.Comm.Syncing(true)) then return false end
   if kind and NONCE_KINDS[kind] and not string.find(payload, ";~%d+$") then
     payload = payload .. ";~" .. math.random(1, 2147483646)
   end
@@ -816,6 +818,13 @@ function ns.VetoName(raw)
   if not ns.AmOfficer() then return false, L("solo los oficiales pueden vetar nombres") end
   ns.AddOwn("X;" .. ns.Num(GetServerTime()) .. ";" .. ns.Esc(disp) .. ns.RankTag())
   return true, disp
+end
+
+function ns.SacrificePet(guild, gen, born)
+  local S = ns.S
+  if not guild or guild ~= ns.GuildKey() or not S or S.guildView or S.stage <= 0
+    or S.gen ~= gen or S.start ~= born then return false end
+  return ns.AddOwn("SC;" .. ns.Num(GetServerTime()) .. ";" .. ns.Num(gen) .. ";" .. ns.Num(born) .. ns.RankTag())
 end
 
 function ns.ProposeEpitaph(raw)

@@ -16,6 +16,7 @@ D["La guild vive con la caña en la mano."] = "The guild lives with a fishing ro
 D["pescadora"] = "angler"
 D["no volvió de una aventura"] = "never came back from an adventure"
 D["murió de hambre"] = "starved to death"
+D["fue sacrificada por decisión de la hermandad"] = "was sacrificed by the guild"
 D["cayó luchando contra un jefe"] = "fell fighting a boss"
 D["murió en modo valiente"] = "died in brave mode"
 D["murió de vieja, rodeada de su guild"] = "died of old age, surrounded by her guild"

@@ -12,7 +12,7 @@ ns.Sim = Sim
 
 local LIMITS = { q = 50, l = 5, mx = 80, fi = 100, z = 20, b = 20, g = 12, p = 20 }
 local OFFICER_KINDS = { X = true, Z = true, ZQ = true, RL = true, U = true, GB = true, Y = true, RX = true,
-  SK = true, LA = true, LX = true, PZ = true, PA = true }
+  SK = true, LA = true, LX = true, PZ = true, PA = true, SC = true }
 -- es de oficial: si el registro trae el rango, ese manda; los antiguos (sin rango) se miran en la lista de la guild
 local function byOfficer(r)
   if r.rank ~= nil then return r.rank <= 1 end
@@ -50,6 +50,10 @@ function Sim.Parse(id, payload)
     end
   elseif k == "D" then
     r.inst = (f[3] == "1")
+  elseif k == "SC" then
+    if #f ~= 4 or not r.rank or not byOfficer(r) or not f[3]:match("^%d+$") or not f[4]:match("^%d+$") then return nil end
+    r.gen, r.born = tonumber(f[3]), tonumber(f[4])
+    if r.gen < 1 or r.born > r.t then return nil end
   elseif k == "N" or k == "V" or k == "X" then
     local disp, key = ns.NormalizeName(ns.Unesc(f[3] or ""))
     if not disp then return nil end
@@ -763,6 +767,7 @@ function Sim.Die(S, T, cause, by)
     while #S.deadNames > 3 do table.remove(S.deadNames) end
   end
   local txt = tomb.name .. " " .. (SD.CAUSES[cause] or "ha muerto")
+  if cause == "sacrificio" then txt = tomb.name .. " fue sacrificada por " .. who(S, by) end
   if cause == "valiente" then txt = tomb.name .. " murió estando a cargo de " .. (by and whoS(by) or "alguien") end
   album(S, T, "death", txt .. ". Descanse en paz.")
   Sim.NewGen(S, T)
@@ -2148,6 +2153,7 @@ local function writeDiary(S, day, T)
 end
 
 local LAST = {
+  sacrificio = "Querido diario: hoy me despido de la hermandad. Guardad una caricia para quien venga después.",
   hambre = "Querido diario: llevo días sin comer. Si alguien encuentra esto: era culpa vuestra. Os quiero igual. Un poco.",
   aventura = "Querido diario: me han mandado a %s. Tengo un mal presentimiento. Si no vuelvo, mi colección de piedras es para %s.",
   valiente = "Querido diario: %s me ha llevado a una mazmorra y la cosa pinta fatal. Si no vuelvo, que conste que fue idea suya.",
@@ -2665,6 +2671,11 @@ function Sim.Apply(S, r)
           end
         end
       end
+    end
+  elseif k == "SC" then
+    -- Dos oficiales pueden confirmar a la vez. Solo vale para la vida que vieron.
+    if not S.guildView and r.rank and byOfficer(r) and S.stage > 0 and S.gen == r.gen and S.start == r.born then
+      Sim.Die(S, T, "sacrificio", r.a)
     end
   elseif k == "X" then
     if byOfficer(r) then

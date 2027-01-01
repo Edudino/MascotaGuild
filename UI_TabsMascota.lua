@@ -82,6 +82,64 @@ local function eventSection(S, out, inp)
   end
 end
 
+local function confirmSacrifice(guild, gen, born)
+  local function valid()
+    local S = ns.S
+    return US.win and US.win:IsShown() and US.currentTab == "inicio" and ns.AmOfficer()
+      and not ns.GuildOnly() and guild and guild == ns.GuildKey() and S and not S.guildView
+      and S.stage > 0 and S.gen == gen and S.start == born
+  end
+  if not valid() then return end
+  local f = UI.sacrificeDialog
+  if not f then
+    f = CreateFrame("Frame", "MascotaGuildSacrifice", US.win, "BackdropTemplate")
+    UI.sacrificeDialog = f
+    f:SetSize(430, 226); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetClampedToScreen(true); f:EnableMouse(true)
+    K.panel(f, 32)
+    local function line(y, color, text)
+      local label = K.font(f, "GameFontHighlight", color)
+      label:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -y); label:SetWidth(398)
+      label:SetText(text)
+      return label
+    end
+    line(10, K.palette.red, tr("Sacrificar mascota", "Sacrifice pet"))
+    f.pet = line(46, K.palette.accent, "")
+    line(70, K.palette.text, tr("La mascota morirá y aparecerá un huevo nuevo para toda la hermandad. No se puede deshacer.",
+      "The pet will die and the whole guild will receive a new egg. This cannot be undone."))
+    line(114, K.palette.text, tr("Escribe SACRIFICAR para confirmar.", "Type SACRIFICE to confirm."))
+    local box = CreateFrame("EditBox", nil, f, "BackdropTemplate")
+    f.box = box
+    K.panel(box, nil, K.palette.panel)
+    box:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -136); box:SetSize(398, 28)
+    box:SetAutoFocus(false); box:SetTextInsets(8, 8, 0, 0); box:SetFontObject(GameFontHighlight)
+    box:SetScript("OnEscapePressed", function() f:Hide() end)
+    box:SetScript("OnEnterPressed", function() box:ClearFocus() end)
+    f:SetScript("OnHide", function() box:ClearFocus(); box:SetText("") end)
+    local function typed() return box:GetText() == tr("SACRIFICAR", "SACRIFICE") end
+    f.cancel = K.button(f, 112, 28, tr("Cancelar", "Cancel"), "ghost", function() f:Hide() end)
+    f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 16)
+    f.go = K.button(f, 126, 28, tr("Sacrificar", "Sacrifice"), "danger", function()
+      if not f:IsShown() or not typed() then return end
+      local ok = f.valid() and ns.SacrificePet(f.guild, f.gen, f.born)
+      f:Hide()
+      if not ok then
+        ns.Print(tr("No se pudo sacrificar la mascota. Comprueba tu rango, la generación y la sincronización.",
+          "Could not sacrifice the pet. Check your rank, the generation and sync status."))
+      end
+    end)
+    f.go:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+    box:SetScript("OnTextChanged", function()
+      f.go:SetEnabled(typed()); f.go:SetAlpha(typed() and 1 or 0.45)
+    end)
+    table.insert(UISpecialFrames, "MascotaGuildSacrifice")
+  end
+  f.valid, f.guild, f.gen, f.born = valid, guild, gen, born
+  f.pet:SetText(petName(ns.S) .. L(" · generación ") .. gen)
+  f.box:SetText(""); f.go:Disable(); f.go:SetAlpha(0.45)
+  f:Show(); f.box:SetFocus()
+end
+
 local function tabEstado(S, out, inp)
   local st = displayStatus(S)
   local done=0
@@ -166,6 +224,13 @@ local function tabEstado(S, out, inp)
   add(out, table.concat({ plural(cn.q, L("misión"), "misiones"), plural(cn.l, "nivel", "niveles"), plural(cn.fi, "pez", "peces"),
     plural(cn.z, "lugar", "lugares"), plural(cn.b, "jefe", "jefes"), plural(cn.d, "muerte", "muertes"),
     plural(cn.cap, "capricho", "caprichos"), plural(cn.exp or 0, "aventura", "aventuras") }, " · "))
+  if ns.AmOfficer() and not ns.GuildOnly() and not S.guildView and S.stage > 0 then
+    local guild, gen, born = ns.GuildKey(), S.gen, S.start
+    gap(out); header(out, tr("Oficiales", "Officers"))
+    add(out, tr("Sacrificar a la mascota actual y empezar con un huevo nuevo.",
+      "Sacrifice the current pet and start with a new egg."), tr("Sacrificar...", "Sacrifice..."),
+      function() confirmSacrifice(guild, gen, born) end, "danger")
+  end
 end
 
 local function tabAventuras(S, out, inp)

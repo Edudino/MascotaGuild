@@ -1606,7 +1606,10 @@ function UI.CreateWindow()
     UI.UpdateSideScroll()
     UI.RefreshWindow()
   end)
-  win:SetScript("OnHide", function() closePopup() end)
+  win:SetScript("OnHide", function()
+    closePopup()
+    if UI.sacrificeDialog then UI.sacrificeDialog:Hide() end
+  end)
   -- Solo cambia el subtítulo mientras la ventana está a la vista. No
   -- reconstruir listas de banda cada vez que avanza un bloque.
   C_Timer.NewTicker(1, function()
@@ -3606,13 +3609,19 @@ end
 
 
 
+function UI.TombCause(tb)
+  local cause = ns.CAUSES[tb.cause] or L("murió")
+  if tb.cause == "valiente" and tb.by then cause = L("murió estando a cargo de ") .. nm(tb.by)
+  elseif tb.cause == "sacrificio" and tb.by then cause = L("fue sacrificada por ") .. nm(tb.by)
+  elseif tb.cause == "aventura" and tb.by then cause = cause .. L(" (la envió ") .. nm(tb.by) .. ")" end
+  return cause
+end
+
 local function tombRows(out, tb, pending)
   local days = floor((tb.died - tb.born) / C.DAY)
   local stage = ns.STAGES[tb.stage] or "?"
   if tb.branch and tb.stage >= 3 then stage = stage .. " " .. ns.BRANCHES[tb.branch].name end
-  local cause = ns.CAUSES[tb.cause] or L("murió")
-  if tb.cause == "valiente" and tb.by then cause = L("murió estando a cargo de ") .. nm(tb.by)
-  elseif tb.cause == "aventura" and tb.by then cause = cause .. L(" (la envió ") .. nm(tb.by) .. ")" end
+  local cause = UI.TombCause(tb)
   add(out, c("white", tb.name) .. c("muted", L("   generación ") .. tb.gen .. " · " .. stage .. " · " .. ((days < 1) and L("menos de un día") or plural(days, L("día"), L("días"))) .. " · " .. cause))
   add(out, c("muted", date("%d/%m/%Y", tb.born) .. " - " .. date("%d/%m/%Y", tb.died) ..
     (tb.caretaker and (L(" · cuidador: ") .. nm(tb.caretaker)) or "") ..
@@ -5395,6 +5404,8 @@ end
 
 function UI.RefreshWindow()
   if not win or not win:IsShown() then return end
+  local dialog = UI.sacrificeDialog
+  if dialog and dialog:IsShown() and not dialog.valid() then dialog:Hide() end
   if currentTab~="prep" then UI.dayPrep=nil end
   -- aviso de version nueva (se quita solo cuando ya la tienes)
   if win.verLabel then
@@ -6067,9 +6078,7 @@ local function showFuneral()
     b2:SetPoint("BOTTOMRIGHT", funeral, "BOTTOMRIGHT", -24, 14)
   end
   local days = floor((tb.died - tb.born) / C.DAY)
-  local cause = ns.CAUSES[tb.cause] or L("murió")
-  if tb.cause == "valiente" and tb.by then cause = L("murió estando a cargo de ") .. nm(tb.by)
-  elseif tb.cause == "aventura" and tb.by then cause = cause .. L(" (la envió ") .. nm(tb.by) .. ")" end
+  local cause = UI.TombCause(tb)
   UI.ApplyLook(funeral.icon, { gen = tb.gen, start = tb.born, stage = tb.stage }, nil)
   funeral.icon:SetDesaturated(true)
   funeral.title:SetText(L("Descanse en paz, ") .. tb.name)

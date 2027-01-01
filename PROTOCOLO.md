@@ -46,7 +46,8 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
 - `RX;t;guid;rol;main;clase;nivel;rN` (1.75+): un oficial apunta, cambia o quita (rol `-`) del roster a otro personaje.
 - Mensaje `L` (1.77+, por RAID/PARTY, no es registro): `L;r;objeto;segundos;token;banda` el maestro despojador empieza una tirada (a todos les sale la ventanita para tirar) y `L;e;token` se acabó. Las versiones viejas lo ignoran.
 - Botín de banda (1.76+, Botin.lua): `LS;t;inst;nombre;id,id...` botín visto en una banda; `SR;t;inst;semana;id;id` reservas (0 = hueco libre; la semana es Sim.LootWeek, miércoles 04:00 UTC); `SK;t;inst;semana;1|0;rN` bloquear reservas; `LA;t;inst;id;guid;sr|ms|os|de;rN` adjudicar (ms suma +1); `LX;t;idRegistroLA;rN` deshacer; `PZ;t;inst;rN` reinicia solo esa banda desde 2.2.3 (sin inst es el reinicio histórico global). Los ajustes antiguos sin instancia se conservan sin asignar. Actualizar a todos los oficiales antes de repartir. `PA;t;guid;cambio;inst;rN` (1.86, protocolo 57) un oficial suma o quita +1 a alguien (no baja de cero).
-- Las acciones de oficial (`X Z U GB Y RX SK LA LX PZ PA`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
+- Las acciones de oficial (`X Z U GB Y RX SK LA LX PZ PA SC`) llevan el rango al final (`ns.RankTag`) y se validan con `byOfficer`.
+- `SC;t;generación;nacimiento;rN` (protocolo 59) sacrifica la mascota de la hermandad. Requiere rango 0 o 1 y una mascota que haya salido del huevo. La generación y el instante de nacimiento deben coincidir al aplicar el registro. Si dos oficiales confirman a la vez, solo el primer registro en el orden de simulación tiene efecto.
 - `RN` (La Huida) va troceado: `RN;t;semilla;trozo;total;movimientos`.
 - Un registro que una versión no entiende **no se descarta**: se guarda en `g.unk`, se reenvía a quien lo pida y se
   vuelve a leer al actualizar (`ns.RetryUnknown`).
@@ -63,7 +64,7 @@ mascota con los mismos registros (prueba 107 para los `pairs()`). Tipos que enti
 6. Quien atiende `K`, `N` y `Q` tiene un tope total (`Comm.ServeOK`: cubo de 40 puntos que se rellena a 1 por segundo;
    `K` y `Q` cuestan 10, `N` 1), además de la pausa por jugador. Lo que no se atiende se vuelve a pedir.
 
-Versión del protocolo actual: `ns.PROTO = 54` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).
+Versión del protocolo actual: `ns.PROTO = 59` (Data.lua). Versión de los datos guardados: `ns.DB_SCHEMA` (Core.lua).
 
 ## Protocolo 55 (candidato 1.80.1)
 
